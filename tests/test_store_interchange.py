@@ -128,6 +128,28 @@ class PublicationAndBuild(unittest.TestCase):
         self.assertGreater(report["omission_count"], 0)
         self.assertFalse(list(out.rglob("*.sqlite")))
 
+    def test_database_projection_only_maps_grades_from_the_project_vocabulary(self) -> None:
+        self.fx.project.config.grades["uncertain"] = {
+            "label": "Uncertain", "meaning": "Needs stronger evidence.", "confidence": "possible",
+        }
+        research = self.fx.research
+        with self.fx.write() as tx:
+            research.assess(tx, self.ids["father"], expected_revision=2, status="uncertain",
+                            grade="uncertain", vocabulary="project-grades")
+            research.assess(tx, self.ids["rival"], expected_revision=1, status="uncertain",
+                            grade="uncertain", confidence="unknown")
+            sibling = research.relationship_claim(tx, child_id=self.ids["wren"], relative_id=self.ids["caleb"],
+                                                   role="sibling", access="public")
+            research.assess(tx, sibling, new=True, status="uncertain", grade="uncertain",
+                            vocabulary="imported-grades", confidence="probable")
+
+        case, _ = public_case(self.fx.project, build_year=2026)
+        relationships = {row.id: (row.grade, row.confidence.value) for row in case.records("Relationship")}
+
+        self.assertEqual(("uncertain", "possible"), relationships[self.ids["father"]])
+        self.assertEqual((None, "unknown"), relationships[self.ids["rival"]])
+        self.assertEqual((None, "probable"), relationships[sibling])
+
     def test_prose_naming_a_withheld_person_is_not_published(self) -> None:
         with self.fx.write() as tx:
             finding = self.fx.research.add_finding(tx, statement="Isaac lodged with Hidden Quillfeather in 1851.",

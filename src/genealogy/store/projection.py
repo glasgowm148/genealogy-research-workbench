@@ -331,7 +331,7 @@ def public_case(project: Project, *, build_year: int | None = None,
         if not revision:
             return None, Confidence.UNKNOWN
         grade = revision.get("grade")
-        if grade in grades:
+        if revision.get("vocabulary") == "project-grades" and grade in grades:
             return grade, Confidence(grades[grade]["confidence"])
         if revision.get("confidence") in CONFIDENCES:
             return None, Confidence(revision["confidence"])
