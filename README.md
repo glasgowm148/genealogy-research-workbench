@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/glasgowm148/genealogy-research-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/glasgowm148/genealogy-research-workbench/actions/workflows/ci.yml) · [Releases](https://github.com/glasgowm148/genealogy-research-workbench/releases) · [MIT](LICENSE)
 
-[Get started](#get-started) · [Your first site](docs/first-site.md) · [Take a look](#what-you-can-build) · [Import formats](docs/imports.md) · [Privacy](docs/privacy.md) · [Developer guide](docs/development.md)
+**[Explore the fictional Alderwick family](https://glasgowm148.github.io/genealogy-research-workbench/)** · [Get started](#get-started) · [Your first site](docs/first-site.md) · [Take a look](#what-you-can-build) · [Import formats](docs/imports.md) · [Privacy](docs/privacy.md) · [Developer guide](docs/development.md)
 
 </div>
 
@@ -119,14 +119,9 @@ Everything the importer does not interpret is counted in the import report and k
 
 ### Try it before importing your family
 
-From the toolkit checkout (the demo is stored in the earlier JSON-case format, so this also shows the upgrade):
+[Open the research notebook](https://glasgowm148.github.io/genealogy-research-workbench/research.html). A register and a letter point to different households. Follow the links to the [findings](https://glasgowm148.github.io/genealogy-research-workbench/findings.html) and [sources](https://glasgowm148.github.io/genealogy-research-workbench/sources.html) to see why the question is still open.
 
-```sh
-cp -R examples/demo /tmp/alderwick
-genealogy --project /tmp/alderwick upgrade
-genealogy --project /tmp/alderwick build
-python -m http.server 8000 --bind 127.0.0.1 --directory /tmp/alderwick/dist
-```
+To build the same site locally, use the [sample project instructions](examples/demo/README.md). They work on a temporary copy and leave your own research alone.
 
 The demo has 42 invented people, four generations, sources, uncertainty (including one person with two candidate fathers and a reassessment still to make on the tree), three invented DNA branches, and research questions. The [matching GEDCOM and OneTree files](examples/demo/input/) let you exercise the complete import workflow.
 
