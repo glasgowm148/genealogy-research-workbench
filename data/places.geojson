@@ -1,0 +1,68 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -4.25,
+          55.86
+        ]
+      },
+      "properties": {
+        "id": "place:lantern",
+        "name": "Lanternford (fictional)",
+        "parent_id": null,
+        "latitude": 55.86,
+        "longitude": -4.25,
+        "external_ids": [],
+        "sensitivity": "public",
+        "precision": "settlement",
+        "region": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -4.76,
+          56.12
+        ]
+      },
+      "properties": {
+        "id": "place:reed",
+        "name": "Reedhaven (fictional)",
+        "parent_id": null,
+        "latitude": 56.12,
+        "longitude": -4.76,
+        "external_ids": [],
+        "sensitivity": "public",
+        "precision": "parish",
+        "region": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -3.19,
+          55.95
+        ]
+      },
+      "properties": {
+        "id": "place:willow",
+        "name": "Willowmere (fictional)",
+        "parent_id": null,
+        "latitude": 55.95,
+        "longitude": -3.19,
+        "external_ids": [],
+        "sensitivity": "public",
+        "precision": "settlement",
+        "region": null
+      }
+    }
+  ]
+}

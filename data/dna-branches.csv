@@ -1,0 +1,4 @@
+branch_id,branch_name,parent_branch_id,reported_date,person_id,person_name,attachment_note
+haplo:fable1,R-FABLE1,,c. 1050 CE,,,
+haplo:fable2,R-FABLE2,haplo:fable1,c. 1480 CE,person:01,Ada Alder,reported root: an invented tester's pedigree reaches him
+haplo:fable3,R-FABLE3,haplo:fable1,c. 1520 CE,person:03,Celia Bell,reported root of the invented Willowmere line

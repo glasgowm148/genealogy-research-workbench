@@ -1,0 +1,870 @@
+0 HEAD
+1 SOUR genealogy-research-workbench
+2 NAME Genealogy Research Workbench
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 NOTE Public, privacy-filtered export of The Alderwick Family — Synthetic Demo. Relationships are recorded assertions; see the site's JSON for assessments.
+0 @I1@ INDI
+1 NAME Ada /Alder/
+2 TYPE birth
+1 BIRT
+2 DATE 1754-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1808-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMS @F1@
+1 FAMS @F2@
+0 @I2@ INDI
+1 NAME Bram /Alder/
+2 TYPE birth
+1 BIRT
+2 DATE 1755-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1810-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMS @F2@
+0 @I3@ INDI
+1 NAME Celia /Bell/
+2 TYPE birth
+1 BIRT
+2 DATE 1756-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1812-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMS @F3@
+1 FAMS @F4@
+1 FAMS @F5@
+0 @I4@ INDI
+1 NAME Dorian /Bell/
+2 TYPE birth
+1 BIRT
+2 DATE 1757-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1814-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMS @F5@
+0 @I5@ INDI
+1 NAME Elara /Cairn/
+2 TYPE birth
+1 BIRT
+2 DATE 1784-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1842-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMC @F1@
+1 FAMS @F6@
+1 FAMS @F7@
+0 @I6@ INDI
+1 NAME Felix /Cairn/
+2 TYPE birth
+1 BIRT
+2 DATE 1785-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1844-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMC @F1@
+1 FAMS @F8@
+1 FAMS @F9@
+0 @I7@ INDI
+1 NAME Greta /Dale/
+2 TYPE birth
+1 BIRT
+2 DATE 1786-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1846-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMC @F1@
+1 FAMS @F10@
+1 FAMS @F11@
+0 @I8@ INDI
+1 NAME Hugo /Dale/
+2 TYPE birth
+1 BIRT
+2 DATE 1780-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1841-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMC @F1@
+1 FAMS @F12@
+1 FAMS @F13@
+0 @I9@ INDI
+1 NAME Iris /Ember/
+2 TYPE birth
+1 BIRT
+2 DATE 1781-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1843-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMC @F3@
+1 FAMS @F14@
+1 FAMS @F15@
+0 @I10@ INDI
+1 NAME Jonas /Ember/
+2 TYPE birth
+1 BIRT
+2 DATE 1782-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1845-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMC @F4@
+1 FAMS @F16@
+1 FAMS @F17@
+0 @I11@ INDI
+1 NAME Kezia /Firth/
+2 TYPE birth
+1 BIRT
+2 DATE 1783-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1847-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMC @F3@
+1 FAMS @F18@
+1 FAMS @F19@
+0 @I12@ INDI
+1 NAME Luca /Firth/
+2 TYPE birth
+1 BIRT
+2 DATE 1784-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1849-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMC @F3@
+1 FAMS @F20@
+1 FAMS @F21@
+0 @I13@ INDI
+1 NAME Mara /Grove/
+2 TYPE birth
+1 BIRT
+2 DATE 1785-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1851-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMS @F7@
+0 @I14@ INDI
+1 NAME Nico /Grove/
+2 TYPE birth
+1 BIRT
+2 DATE 1786-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1853-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMS @F9@
+0 @I15@ INDI
+1 NAME Orla /Hale/
+2 TYPE birth
+1 BIRT
+2 DATE 1780-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1848-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMS @F11@
+0 @I16@ INDI
+1 NAME Pavel /Hale/
+2 TYPE birth
+1 BIRT
+2 DATE 1781-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1850-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMS @F13@
+0 @I17@ INDI
+1 NAME Rhea /Alder/
+2 TYPE birth
+1 BIRT
+2 DATE 1782-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1852-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMS @F15@
+0 @I18@ INDI
+1 NAME Silas /Alder/
+2 TYPE birth
+1 BIRT
+2 DATE 1783-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1854-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMS @F17@
+0 @I19@ INDI
+1 NAME Talia /Bell/
+2 TYPE birth
+1 BIRT
+2 DATE 1784-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1856-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMS @F19@
+0 @I20@ INDI
+1 NAME Ulric /Bell/
+2 TYPE birth
+1 BIRT
+2 DATE 1785-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1858-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMS @F21@
+0 @I21@ INDI
+1 NAME Vera /Cairn/
+2 TYPE birth
+1 BIRT
+2 DATE 1816-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1890-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMC @F6@
+1 FAMS @F22@
+0 @I22@ INDI
+1 NAME Wes /Cairn/
+2 TYPE birth
+1 BIRT
+2 DATE 1810-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1885-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMC @F6@
+1 FAMS @F23@
+0 @I23@ INDI
+1 NAME Xanthe /Dale/
+2 TYPE birth
+1 BIRT
+2 DATE 1811-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1887-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMC @F8@
+1 FAMS @F24@
+0 @I24@ INDI
+1 NAME Yorick /Dale/
+2 TYPE birth
+1 BIRT
+2 DATE 1812-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1889-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMC @F8@
+1 FAMS @F25@
+0 @I25@ INDI
+1 NAME Zella /Ember/
+2 TYPE birth
+1 BIRT
+2 DATE 1813-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1891-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMC @F10@
+1 FAMS @F26@
+0 @I26@ INDI
+1 NAME Arden /Ember/
+2 TYPE birth
+1 BIRT
+2 DATE 1814-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1893-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMC @F10@
+1 FAMS @F27@
+0 @I27@ INDI
+1 NAME Briony /Firth/
+2 TYPE birth
+1 BIRT
+2 DATE 1815-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1895-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMC @F12@
+0 @I28@ INDI
+1 NAME Cato /Firth/
+2 TYPE birth
+1 BIRT
+2 DATE 1816-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1897-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMC @F12@
+0 @I29@ INDI
+1 NAME Delia /Grove/
+2 TYPE birth
+1 BIRT
+2 DATE 1810-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1892-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMC @F14@
+0 @I30@ INDI
+1 NAME Emil /Grove/
+2 TYPE birth
+1 BIRT
+2 DATE 1811-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1865-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMC @F14@
+0 @I31@ INDI
+1 NAME Flora /Hale/
+2 TYPE birth
+1 BIRT
+2 DATE 1812-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1867-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMC @F16@
+0 @I32@ INDI
+1 NAME Galen /Hale/
+2 TYPE birth
+1 BIRT
+2 DATE 1813-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1869-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMC @F16@
+0 @I33@ INDI
+1 NAME Hester /Alder/
+2 TYPE birth
+1 BIRT
+2 DATE 1814-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1871-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMC @F18@
+0 @I34@ INDI
+1 NAME Ivo /Alder/
+2 TYPE birth
+1 BIRT
+2 DATE 1815-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1873-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMC @F18@
+0 @I35@ INDI
+1 NAME June /Bell/
+2 TYPE birth
+1 BIRT
+2 DATE 1816-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1875-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMC @F20@
+0 @I36@ INDI
+1 NAME Kellan /Bell/
+2 TYPE birth
+1 BIRT
+2 DATE 1810-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1870-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMC @F20@
+0 @I37@ INDI
+1 NAME Liora /Cairn/
+2 TYPE birth
+1 BIRT
+2 DATE 1842-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1899-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMC @F22@
+0 @I38@ INDI
+1 NAME Milo /Cairn/
+2 TYPE birth
+1 BIRT
+2 DATE 1843-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1899-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMC @F23@
+0 @I39@ INDI
+1 NAME Nessa /Dale/
+2 TYPE birth
+1 BIRT
+2 DATE 1844-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1899-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMC @F24@
+0 @I40@ INDI
+1 NAME Oren /Dale/
+2 TYPE birth
+1 BIRT
+2 DATE 1845-01-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 DEAT
+2 DATE 1899-12-31
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 FAMC @F25@
+0 @I41@ INDI
+1 NAME Petra /Ember/
+2 TYPE birth
+1 BIRT
+2 DATE 1846-01-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+1 DEAT
+2 DATE 1899-12-31
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 FAMC @F26@
+0 @I42@ INDI
+1 NAME Quill /Ember/
+2 TYPE birth
+1 BIRT
+2 DATE 1847-01-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+1 DEAT
+2 DATE 1899-12-31
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+1 FAMC @F27@
+0 @F1@ FAM
+1 HUSB @I1@
+1 CHIL @I5@
+1 CHIL @I6@
+1 CHIL @I7@
+1 CHIL @I8@
+0 @F2@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 MARR
+2 DATE 1777-06-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+0 @F3@ FAM
+1 HUSB @I3@
+1 CHIL @I9@
+1 CHIL @I11@
+1 CHIL @I12@
+0 @F4@ FAM
+1 HUSB @I3@
+1 WIFE @I3@
+1 CHIL @I10@
+0 @F5@ FAM
+1 HUSB @I3@
+1 WIFE @I4@
+1 MARR
+2 DATE 1779-06-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+0 @F6@ FAM
+1 HUSB @I5@
+1 CHIL @I21@
+1 CHIL @I22@
+0 @F7@ FAM
+1 HUSB @I5@
+1 WIFE @I13@
+1 MARR
+2 DATE 1802-06-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+0 @F8@ FAM
+1 HUSB @I6@
+1 CHIL @I23@
+1 CHIL @I24@
+0 @F9@ FAM
+1 HUSB @I6@
+1 WIFE @I14@
+1 MARR
+2 DATE 1804-06-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+0 @F10@ FAM
+1 HUSB @I7@
+1 CHIL @I25@
+1 CHIL @I26@
+0 @F11@ FAM
+1 HUSB @I7@
+1 WIFE @I15@
+1 MARR
+2 DATE 1806-06-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+0 @F12@ FAM
+1 HUSB @I8@
+1 CHIL @I27@
+1 CHIL @I28@
+0 @F13@ FAM
+1 HUSB @I8@
+1 WIFE @I16@
+1 MARR
+2 DATE 1808-06-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+0 @F14@ FAM
+1 HUSB @I9@
+1 CHIL @I29@
+1 CHIL @I30@
+0 @F15@ FAM
+1 HUSB @I9@
+1 WIFE @I17@
+1 MARR
+2 DATE 1810-06-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+0 @F16@ FAM
+1 HUSB @I10@
+1 CHIL @I31@
+1 CHIL @I32@
+0 @F17@ FAM
+1 HUSB @I10@
+1 WIFE @I18@
+1 MARR
+2 DATE 1812-06-01
+2 PLAC Reedhaven (fictional)
+3 MAP
+4 LATI N56.12
+4 LONG W4.76
+0 @F18@ FAM
+1 HUSB @I11@
+1 CHIL @I33@
+1 CHIL @I34@
+0 @F19@ FAM
+1 HUSB @I11@
+1 WIFE @I19@
+1 MARR
+2 DATE 1814-06-01
+2 PLAC Willowmere (fictional)
+3 MAP
+4 LATI N55.95
+4 LONG W3.19
+0 @F20@ FAM
+1 HUSB @I12@
+1 CHIL @I35@
+1 CHIL @I36@
+0 @F21@ FAM
+1 HUSB @I12@
+1 WIFE @I20@
+1 MARR
+2 DATE 1816-06-01
+2 PLAC Lanternford (fictional)
+3 MAP
+4 LATI N55.86
+4 LONG W4.25
+0 @F22@ FAM
+1 HUSB @I21@
+1 CHIL @I37@
+0 @F23@ FAM
+1 HUSB @I22@
+1 CHIL @I38@
+0 @F24@ FAM
+1 HUSB @I23@
+1 CHIL @I39@
+0 @F25@ FAM
+1 HUSB @I24@
+1 CHIL @I40@
+0 @F26@ FAM
+1 HUSB @I25@
+1 CHIL @I41@
+0 @F27@ FAM
+1 HUSB @I26@
+1 CHIL @I42@
+0 @S1@ SOUR
+1 TITL Alderwick Family Letters (invented manuscript collection)
+1 NOTE Repository: Fictional Lanternford Archive
+0 @S2@ SOUR
+1 TITL The Lanternford Parish Register, 1750–1899 (invented)
+1 NOTE Repository: Fictional Lanternford Archive
+0 @S3@ SOUR
+1 TITL Willowmere Household Returns, 1801–1891 (invented)
+1 NOTE Repository: Fictional Lanternford Archive
+0 TRLR

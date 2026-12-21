@@ -1,0 +1,15 @@
+{
+  "snapshots": [
+    {
+      "assessed_parent_links": 31,
+      "connected_groups": 2,
+      "date": "2026-10-20",
+      "draft_findings": 2,
+      "family_heads": 2,
+      "open_questions": 2,
+      "parent_links": 31,
+      "people": 42,
+      "with_assessed_parent": 30
+    }
+  ]
+}
