@@ -425,7 +425,40 @@ class Reader:
             )
 
     def library(self) -> None:
-        studies, notables = [], []
+        studies = []
+        notable_entries = defaultdict(list)
+        featured = {}
+        fields = {}
+        ranks = {}
+        related = defaultdict(set)
+        surname = self.config.catalogue_surname
+        variants = self.config.name_variants
+        bearers = set()
+        if surname:
+            bearers = {
+                pid for pid, p in self.people.items()
+                if any(variants.get(n.casefold(), n).casefold() == surname.casefold()
+                       for item in p.get("names", ()) if (n := item.get("surname")))
+            }
+        for r in self.rels.values():
+            if r["kind"].lower() not in {"spouse", "partner", "husband", "wife", "marriage"} or r.get("confidence") == "disproved":
+                continue
+            a, b = r["subject_id"], r["object_id"]
+            if b in bearers:
+                related[a].add(b)
+            if a in bearers:
+                related[b].add(a)
+        for claim in self.claims.values():
+            if claim.get("status") != "supported":
+                continue
+            pid, key, value = claim["subject_id"], claim["predicate"].casefold(), str(claim["value"]).strip()
+            if key == "notability_field":
+                fields[pid] = short(value, 88)
+            elif key == "notability_rank" and value.isdecimal() and 0 < len(value) <= 5:
+                ranks[pid] = int(value)
+        for index, sid in enumerate(home_settings(self.config.raw.get("home", {}))["studies"] or []):
+            if isinstance(sid, str) and sid in self.studies:
+                featured[sid] = index
         by_type = Counter()
         for sid, study in self.studies.items():
             kind = words(study.get("kind")) or "Study"
@@ -441,10 +474,10 @@ class Reader:
                 year_of(study.get("updated_on")),
                 terms=terms,
             )
-            studies.append(entry)
+            studies.append((featured.get(sid, 10000), entry))
             if kind.casefold() in {"notable", "notables", "biography", "biographical study"}:
                 for pid in ids:
-                    notables.append(
+                    notable_entries[pid].append(
                         Entry(
                             self.label(pid),
                             self.urls[pid],
@@ -462,7 +495,7 @@ class Reader:
                 and claim["predicate"].casefold() in {"notable", "notability", "distinction"}
                 and claim["status"] != "rejected"
             ):
-                notables.append(
+                notable_entries[pid].append(
                     Entry(
                         self.label(pid),
                         self.urls[pid],
@@ -471,14 +504,32 @@ class Reader:
                         self.links([claim["id"], *sorted(self.claim_citations[claim["id"]])]),
                     )
                 )
-        studies.sort(key=lambda e: (-(e.year or 0), e.title.casefold()))
-        notables.sort(key=lambda e: e.title.casefold())
+        studies = [e for _, e in sorted(studies, key=lambda t: (t[0], -(t[1].year or 0), t[1].title.casefold()))]
+        notables = []
+        for pid in sorted(notable_entries, key=lambda p: (p not in bearers, ranks.get(p, 100000), self.label(p).casefold(), p)):
+            entries = notable_entries[pid]
+            connection = ""
+            if bearers:
+                connection = (f"{surname} surname bearers" if pid in bearers else
+                              "Partner connections" if related[pid] else "Other connections")
+            status = joined(*dict.fromkeys(r.tags.get("status") for r in entries))
+            details = joined(*dict.fromkeys(r.detail for r in entries))
+            year = year_of(self.births.get(pid, {}).get("date"))
+            related_links = self.links(sorted(related[pid]))
+            links = list(dict.fromkeys([ln for r in entries for ln in r.links] + related_links))
+            notables.append(Entry(self.label(pid), self.urls[pid], short(details, 530),
+                                  {"connection": connection, "field": fields.get(pid, entries[0].tags.get("field", "")),
+                                   "status": status}, links[:12], year, terms=details))
+        connections = Counter(e.tags["connection"] for e in notables if e.tags["connection"])
+        groups = '<nav class="reader-links" aria-label="Biographical groups">' + " ".join(
+            link("notables.html?connection=" + quote(k, safe=""), f"{k} ({n:,})") for k, n in connections.items()
+        ) + "</nav>" if connections else ""
         collections = (
-            '<div class="reader-links">'
+            '<h2>Explore the collections</h2><div class="reader-links">'
             + " ".join(
                 link("library.html?kind=" + quote(k, safe=""), f"{k} ({n:,})") for k, n in by_type.most_common(24)
             )
-            + "</div>"
+            + '</div><h2 id="research-studies">Research studies</h2>'
         )
         self.indexes.add(
             "library",
@@ -496,7 +547,8 @@ class Reader:
             "Notables",
             "People featured in biographical studies or identified in a public claim about their achievements.",
             notables,
-            {"field": "Field", "status": "Status"},
+            {"connection": "Connection", "field": "Field", "status": "Status"},
+            before=groups, years=True,
             empty="No biographies or distinctions have been published yet.",
             after='<p><a href="catalogue.html">Browse everyone in the catalogue →</a></p>',
         )
@@ -937,6 +989,21 @@ class Reader:
         sections.append(("How the record is used", uses))
         self.indexes.article(path, "records", title, "".join(parts), sections)
 
+    @staticmethod
+    def early_guide(entries: list[Entry]) -> str:
+        if not entries:
+            return ""
+        start, end = entries[0].year, entries[-1].year
+        periods = Counter(e.year // 50 * 50 for e in entries)
+        return (
+            '<aside class="early-guide"><h2>Before the branches join</h2>'
+            f'<p>These entries span {start}–{end}. Similar names can belong to different people. '
+            'A mention establishes a name in a record, and may leave the family connection open.</p>'
+            '<p class="reader-links">' + " ".join(
+                link(f"early-records.html?from={y}&to={y + 49}", f"{y}–{y + 49} ({n:,})") for y, n in sorted(periods.items())
+            ) + '</p><a href="events.html">Include undated mentions →</a></aside>'
+        )
+
     def records(self, records_index: dict[str, Any]) -> None:
         """Use the records table's dates and places, including its chronology fallback."""
         from .labels import quality_label
@@ -1029,7 +1096,8 @@ class Reader:
                         title,
                         url,
                         detail,
-                        {"era": period(year), "type": kind, "region": area},
+                        {"era": period(year), "type": kind, "region": area,
+                         "mode": "Record dated" if row.get("record_date") else "Record linked to a dated event"},
                         participants,
                         year,
                         terms=names,
@@ -1073,7 +1141,7 @@ class Reader:
                         entry.title,
                         entry.url,
                         detail,
-                        {"era": period(year), "type": kind, "region": area},
+                        {"era": period(year), "type": kind, "region": area, "mode": "Life event"},
                         links,
                         year,
                         terms=names,
@@ -1164,7 +1232,8 @@ class Reader:
             "Early records",
             "Explore dated entries from the earliest mention forward. Narrow by century, place or type. Undated entries remain in the events index.",
             early,
-            {"era": "Period", "type": "Type", "region": "Country or region"},
+            {"era": "Period", "type": "Type", "region": "Country or region", "mode": "Evidence"},
+            before=self.early_guide(early),
             years=True,
         )
         tools = (

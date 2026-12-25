@@ -11,6 +11,7 @@
   const controls = node('form', '', 'reader-filters');
   controls.setAttribute('role', 'search');
   controls.setAttribute('aria-label', 'Filter this collection');
+  const view=box.dataset.directory;
   const fields = new Map();
   function add(key, label, input) {
     input.name = key;
@@ -39,7 +40,9 @@
     const input = add('minimum', 'Minimum estimate (%)', node('input'));
     input.type = 'number'; input.min = '1'; input.max = '99';
   }
-  add('order', 'Order', select([['', 'Collection order'], ['title', 'A–Z'], ['reverse', 'Z–A'],
+  const orderLabel=view==='notables'?'Featured biographies':view==='library'?'Featured studies':'Collection order';
+  if (view==='library') add('display','Show',select([['','Collections'],['list','List']]));
+  add('order', 'Order', select([['', orderLabel], ['title', 'A–Z'], ['reverse', 'Z–A'],
     ...(scored ? [['estimate', 'Highest estimate']] : []),
     ...(data.years ? [['year', 'Earliest first'], ['newest', 'Latest first']] : [])]));
   if (data.review) add('draft', 'Local decision', select([
@@ -55,6 +58,14 @@
   const nav = pager('Result pages', next => {page = next; render(true); summary.focus();});
   summary.tabIndex = -1;
   const params = new URLSearchParams(location.search);
+  if (view==='early-records'&&/^\d{1,4}-\d{1,4}$/.test(params.get('era'))) {
+    const [first,last]=params.get('era').split('-');
+    if (!params.has('from')&&+first) params.set('from',first);
+    if (!params.has('to')) params.set('to',last);
+    params.delete('era');
+  }
+  if (view==='library'&&params.has('category')&&!params.has('kind')) params.set('kind',params.get('category'));
+  if (params.get('sort')==='name'&&!params.has('order')) params.set('order','title');
   for (const [key, input] of fields) {
     if (params.has(key)) input.value = params.get(key);
     if (input.tagName === 'SELECT' && input.selectedIndex < 0) input.selectedIndex = 0;
@@ -185,11 +196,12 @@
     close.focus();
     viewer.scrollIntoView({block: 'start'});
   }
-  function item(row) {
+  function item(row,level=2) {
     const li = node('li');
-    const tags = [row.year, ...Object.values(row.tags || {})].filter(Boolean);
+    const year=view==='notables'&&row.year?'Born '+row.year:row.year;
+    const tags = [year, ...Object.values(row.tags || {})].filter(Boolean);
     if (tags.length) li.append(node('p', tags.join(' · '), 'eyebrow'));
-    const title = node('h2');
+    const title = node('h'+level);
     title.append(anchor(row.url, row.title));
     li.append(title);
     if (row.detail) li.append(node('p', row.detail));
@@ -236,11 +248,30 @@
     page = Math.min(page, Math.max(0, count - 1));
     const batch = found.slice(page * data.size, (page + 1) * data.size);
     viewer?.replaceChildren();
-    results.replaceChildren(...batch.map(item));
+    results.classList.toggle('study-cards',view==='library'&&query.display!=='list');
+    const group=view==='notables'?'connection':view==='early-records'?'era':view==='library'&&query.display!=='list'?'kind':'';
+    if (group&&!query.order) {
+      const parts=new Map();
+      for (const entry of batch) {
+        const label=entry.tags?.[group]||'';
+        if (!parts.has(label)) parts.set(label,[]);
+        parts.get(label).push(entry);
+      }
+      results.replaceChildren(...[...parts].flatMap(([label,entries])=>{
+        if (!label) return entries.map(item);
+        const chunk=node('li',null,'directory-section');
+        const heading=node('h2',label);
+        const list=node('ol',null,'reader-list');list.setAttribute('role','list');
+        list.append(...entries.map(e=>item(e,3)));
+        chunk.append(heading,list);
+        return [chunk];
+      }));
+    } else results.replaceChildren(...batch.map(entry=>item(entry)));
     summary.textContent = found.length ? `${found.length.toLocaleString()} of ${rows.length.toLocaleString()} entries` :
       query.from && query.to && +query.from > +query.to ? 'The start year is later than the end year.' : 'No entries match these filters.';
     nav.update(page, count);
-    if (save) saveQuery({...query, page: page ? page + 1 : ''});
+    if (save) saveQuery({...query, ...(view==='library'?{category:''}:{}),
+      ...(['library','notables'].includes(view)?{sort:''}:{}), page: page ? page + 1 : ''});
   }
   controls.addEventListener('submit', e => e.preventDefault());
   fields.forEach(input => input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {

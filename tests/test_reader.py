@@ -20,6 +20,7 @@ from genealogy.models import (
     AccessLevel as A,
     Citation,
     Claim,
+    ClaimStatus,
     Evidence,
     LivingStatus as L,
     Name,
@@ -103,6 +104,26 @@ class ReaderTests(unittest.TestCase):
             self.assertIn(person["url"], self.paths)
         self.assertIn("browse/person-index-2.html", self.paths["person-index.html"].read_text())
         self.assertIn("catalogue.html?region=", html)
+
+    def test_notables_group_public_biographies_and_label_partner_connections(self):
+        case = ResearchCase("fictional-biographies", "Fictional biographies")
+        for pid, name, surname in (("a", "Ada Alder", "Alder"), ("b", "Bram Bell", "Bell"), ("c", "Cara Bell", "Bell")):
+            case.add(Person(pid, names=[Name(name, surname=surname)], living=L.DECEASED, sensitivity=A.PUBLIC))
+        case.add(Relationship("sp", "a", "b", "spouse", sensitivity=A.PUBLIC))
+        for pid in ("a", "b"):
+            case.add(Claim("q-" + pid, pid, "distinction", "Published a book", sensitivity=A.PUBLIC))
+        case.add(Claim("extra", "a", "notability", "Illustrated the text", sensitivity=A.PUBLIC))
+        case.add(Claim("field", "a", "notability_field", "Arts", status=ClaimStatus.SUPPORTED, sensitivity=A.PUBLIC))
+        case.add(Claim("private", "a", "notable", "Not for publication", sensitivity=A.PRIVATE))
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(name="Fictional biographies", names={"surname": "Alder"}), Path(tmp))
+            directory = script(paths["data/notables-directory.js"])
+        a, b = directory["rows"]
+        self.assertEqual("Alder surname bearers", a["tags"]["connection"])
+        self.assertEqual("Partner connections", b["tags"]["connection"])
+        self.assertEqual("Arts", a["tags"]["field"])
+        self.assertIn("Illustrated the text", a["detail"])
+        self.assertNotIn("Not for publication", str(directory))
 
     def test_source_links_in_the_biography_use_record_dates_and_preserve_the_citation(self):
         profile = next(path for key, path in self.paths.items()
