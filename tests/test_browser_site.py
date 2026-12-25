@@ -734,6 +734,29 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertEqual('Ada Fable', self.page.locator('h1').inner_text())
 
 
+    def test_publications_change_the_same_people_and_export_selected_thresholds(self):
+        from test_progress_page import C, build, case, finding
+        out = self.root / 'cohort-history'
+        build(out)
+        build(out, case([finding('f9', '2026-10-02', [('gwen-finn', 'unknown', 'probable')])], C.PROBABLE))
+        page = self.page
+        page.goto(urljoin(self.base, '../cohort-history/findings.html#catalogue-history'))
+        chart = page.locator('#catalogue-history')
+        chart.locator('svg').wait_for()
+        chart.locator('.history-totals summary').click()
+        cells = chart.locator('tbody tr').last.locator('td')
+        self.assertEqual(['9', '4', '2'], cells.all_text_contents())
+        chart.locator('[name=level0]').check()
+        self.assertEqual(['9', '5', '4', '2'], cells.all_text_contents())
+        with page.expect_download() as event:
+            chart.get_by_role('button', name='Download history').click()
+        history = json.loads(event.value.path().read_text())['publications']
+        self.assertEqual([3, 4], [r['values']['Probable or stronger'] for r in history])
+        chart.locator('[name=historyMetric]').select_option('largest')
+        page.reload()
+        self.assertEqual('largest', chart.locator('[name=historyMetric]').input_value())
+        self.assertTrue(chart.locator('[name=level0]').is_checked())
+
     @unittest.skipUnless(os.environ.get('GENEALOGY_AXE_PATH'), 'set GENEALOGY_AXE_PATH to an axe-core axe.min.js')
     def test_progress_page_and_its_history_chart_pass_axe(self):
         from test_progress_page import C, build, case, finding

@@ -13,7 +13,7 @@ import unicodedata
 from urllib.parse import quote, urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
-from . import cohorts, directories, editorial, exports, public_index, routes as web_routes
+from . import cohorts, directories, editorial, exports, progress, public_index, routes as web_routes
 from .reader import Reader, document_target
 from . import shell
 from . import haplogroups
@@ -135,7 +135,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "references.js")
-ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "branches.js", "route.js", "cohorts.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "branches.js", "route.js", "cohorts.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -2728,7 +2728,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
            '<ul class="record-list progress-recent">' + "".join(recent) + "</ul>" if recent else '<p class="empty-state">No public finding has recorded a change of grade yet.</p>')
         + ('<h2 id="history">Over time</h2><p>A snapshot of these counts is kept for each date of the newest finding, up to the latest 60; '
             'they are also in <a href="data/progress-history.json">data/progress-history.json</a>.</p>' + progress_chart(history) if history else ""))
-    progress_history = json.dumps({"snapshots": history}, indent=2, sort_keys=True) + "\n" if history else None
+    cohort_edges = cohorts.parent_edges(cohort_rows, parent_links, config.grades, rejected)
+    networks = progress.series(cohort_rows, cohort_edges, [s["date"] for s in history],
+                               dated[0]["recorded_on"] if dated else None, loaded.get("cohorts"))
+    progress_history = json.dumps({"snapshots": history, "cohorts": networks},
+                                  separators=(",", ":"), sort_keys=True) + "\n" if history else None
     def duplicate_pages() -> str:
         """Possible duplicates: pairs listed as leads to check, never as a merge suggestion."""
         born: dict[str, int | None] = {}
@@ -3885,8 +3889,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     pages["changes.html"] = change_log()
     reader_files: dict[str, str] = {}
     if cohort_rows:
-        reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, parent_links, config.grades, dated, record_routes, rejected)
-        pages["findings.html"] = pages["findings.html"].replace("</h1>", '</h1><div id="research-progress" data-cohorts="findings"></div>', 1)
+        reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, cohort_edges, dated, record_routes, history, networks)
+        pages["findings.html"] = "".join([log[0], '<div id="research-progress" data-cohorts="findings"></div>', *log[1:]])
     reader = Reader(project, config, routes, record_routes, readable, place_region_of,
                     directories.Directories(pages, extra_titles, reader_files))
     reader.finding_indexes(finding_groups, newest_finding)
@@ -3970,7 +3974,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if view in {"record-map", "advanced-map"}:
             data_script += '<script defer src="data/record-places.js"></script><script defer src="assets/geography.js"></script>'
         if has_cohorts:
-            data_script += '<script defer src="data/cohorts.js"></script><script defer src="assets/cohorts.js"></script>'
+            data_script += '<script defer src="data/cohorts.js"></script>'
+            if path != "statistics.html":
+                data_script += '<script defer src="assets/coverage-history.js"></script>'
+            data_script += '<script defer src="assets/cohorts.js"></script>'
         if path == "records.html":
             data_script += '<script defer src="data/record-facets.js"></script>'
         if path in {"sources.html", "records.html"} and "data-references=" in content:

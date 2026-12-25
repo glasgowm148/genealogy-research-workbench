@@ -26,13 +26,17 @@
     return el;
   }
   function listen(draw) {
-    const reset = node('button', 'Reset');
+    const reset = node('button', host.dataset.cohorts === 'findings' ? 'Clear progress filters' : 'Reset');
     reset.type = 'reset';
     controls.append(reset);
     controls.onsubmit = e => e.preventDefault();
     const refresh = () => {
       draw();
-      saveQuery(Object.fromEntries([...fields].map(([k,el]) => [k, el.value])));
+      const values = Object.fromEntries([...fields].map(([k,el]) => [k, el.value]));
+      // An empty cutoff means all birth dates. Record that explicit choice
+      // even on the findings page, where the initial cohort can be 1850.
+      if (host.dataset.cohorts === 'findings' && !values.cutoff) values.cutoff = 'all';
+      saveQuery(values);
     };
     controls.oninput = refresh;
     controls.onreset = e => {
@@ -165,9 +169,13 @@
       tools.append(b); buttons.push([d,b]);
     }
     filter(!newest || params.get('days') === 'all' ? 0 : params.get('days') === '30' ? 30 : 14);
-    const heading = node('h3','What changed each day');
-    heading.id = 'progress-history';
-    target.append(heading,tools,count,list,more);
+    const daily = node('details',null,'progress-section');
+    daily.id = 'progress-history'; daily.open = true;
+    const entries = node('details',null,'daily-entries');
+    entries.id = 'research-history-table';
+    entries.append(node('summary','Findings by date'),list,more);
+    daily.append(node('summary','What changed each day'),tools,count,entries);
+    target.append(daily);
   }
 
 
@@ -178,14 +186,21 @@
       const lo = years.reduce((a,b)=>Math.min(a,b)), hi = years.reduce((a,b)=>Math.max(a,b));
       for (let through = Math.ceil(lo/50)*50; through < hi + 50; through+=50) cutoffs.push([through, 'Born through '+through]);
     }
+    const compact = host.dataset.cohorts === 'findings';
+    if (!params.has('confidence') && params.has('view')) {
+      params.set('confidence', {working:'0', supported:'2', confident:'3'}[params.get('view')] || '0');
+    }
     const era = input('cutoff','Birth dates',[['','All dates'], ...cutoffs]);
     const role = input('parent','Line',[['all','All parents'],['father','Fathers'],['mother','Mothers']]);
+    if (compact && !params.has('parent') && data.links.some(e => e[2] === 'father')) role.value = 'father';
+    if (compact && !params.has('cutoff') && cutoffs.some(([n]) => n === 1850)) era.value = '1850';
     const threshold = input('confidence','Count links',[['0','All working links'],['2','Probable or stronger'],['3','Documented only']]);
     const indicators = node('dl', null, 'cohort-metrics');
     const filters = node('div', '', 'reader-filters');
     const focus = input('priority','Priorities',[['','Missing and uncertain'],['absent','No recorded parent'],['uncertain','Named below documented'],['heads','Unattached family heads']]);
-    const order = input('rank','Order',[['','Largest descendant branch'],['pairs','Potential gain in documented pairs'],['early','Earliest dated people'],['alpha','Name']]);
+    const order = input('rank','Rank priorities by',[['','Largest descendant branch'],['pairs','Potential gain in documented pairs'],['early','Earliest dated people'],['alpha','Name']]);
     const search = input('personQuery','Name or profile ID');
+    const early = input('early','Early connections',[['','All eligible dates'],['1','Children dated by 1650']]);
     const priorities = node('ol', '', 'reader-list cohort-priorities');
     const notes = node('p','Counts use the selected birth dates. A cutoff excludes undated people and links to people outside that group. Father and mother filters use the role on a link or the recorded sex of the parent. Links of unspecified role appear under All parents. Disproved links are excluded.','note');
     const method = node('details');
@@ -277,14 +292,15 @@
         focus.value = kind;
         order.value = rank;
         search.value = '';
+        early.value = '';
         controls.dispatchEvent(new Event('input'));
+        question.open = true;
         focus.focus();
       };
       shortcuts.append(b);
     }
 
-    function append() {
-      for (const {i,parent,label,n,gain} of rows.slice(offset,offset+20)) {
+    function priorityRow({i,parent,label,n,gain}) {
         const li = node('li'), title = node('h4');
         title.append(profile(i));
         const detail = node('p', label);
@@ -295,12 +311,64 @@
         }
         li.append(title,detail,node('p',fmt(n)+' descendant'+(n===1?'':'s')+
           (gain == null ? '' : ' · '+fmt(gain)+' potential new documented pairs'),'meta'));
-        priorities.append(li);
-      }
+        return li;
+    }
+    function append() {
+      priorities.append(...rows.slice(offset,offset+20).map(priorityRow));
       offset += 20;
       more.hidden = offset>=rows.length;
     }
     more.onclick = append;
+
+    // These lists have independent filters but use the same links and dates.
+    function additional(id, title, heads) {
+      const section = node('details',null,'progress-section');
+      section.id = id;
+      const bar = node('div', null, 'reader-filters');
+      const query = node('input'); query.type = 'search'; query.name = heads ? 'headSearch' : 'joinSearch';
+      query.value = params.get(query.name) || '';
+      const before = node('input'); before.type = 'checkbox';
+      before.name = heads ? 'earlyHeads' : 'earlyJoins';
+      before.checked = params.get(before.name) === '1';
+      const label = field('Dated by 1650', before);
+      label.prepend(before);
+      bar.append(field(heads ? 'Find a family' : 'Find an early connection',query), label);
+      const matches = node('p',null,'reader-count'); matches.setAttribute('role','status');
+      const list = node('ol',null,'reader-list cohort-priorities');
+      const next = node('button',heads ? 'More family heads' : 'More early connections');
+      section.append(node('summary',title),bar,matches,list,next);
+      let found = [], shown = 0;
+      function batch() {
+        list.append(...found.slice(shown,shown+20).map(priorityRow));
+        shown += 20;
+        next.hidden = shown >= found.length;
+      }
+      function update() {
+        if (!section.open || !groups) return;
+        const term = fold(query.value.trim());
+        found = groups.candidates.filter(({i,parent,n}) => {
+          const p = people[i], other = people[parent];
+          return (heads ? parent == null && n : parent != null && p.year) &&
+            (!before.checked || (p.year && p.year<=1650)) &&
+            fold([p.id,p.name,p.external,other?.name,other?.id,other?.external].join(' ')).includes(term);
+        });
+        found.sort((a,b) => (heads ? b.n-a.n : people[a.i].year-people[b.i].year)
+          || people[a.i].name.localeCompare(people[b.i].name));
+        shown = 0; list.replaceChildren();
+        matches.textContent = fmt(found.length) + (heads ? ' unattached heads with descendants' : ' dated links below documented');
+        batch();
+      }
+      next.onclick = batch;
+      bar.oninput = () => {
+        saveQuery({[query.name]:query.value, [before.name]:before.checked ? '1' : ''});
+        update();
+      };
+      section.ontoggle = update;
+      section.open = Boolean(query.value || before.checked);
+      return {section, update};
+    }
+    const earliest = additional('early-connections','Earliest connections to investigate',false);
+    const heads = additional('family-heads','Unattached family heads',true);
     function draw() {
       const key = [era.value,role.value].join('/');
       if (!groups || groups.key !== key) {
@@ -337,7 +405,8 @@
       }));
       const term = fold(search.value.trim());
       const matches = i => i != null && fold([people[i].name, people[i].id, people[i].external].join(' ')).includes(term);
-      rows = candidates.filter(r => (!term || matches(r.i) || matches(r.parent)) &&
+      rows = candidates.filter(r => (!early.value || (people[r.i].year && people[r.i].year <= 1650)) &&
+        (!term || matches(r.i) || matches(r.parent)) &&
         (!focus.value || (focus.value==='heads' ? r.parent==null && r.n : focus.value==='absent' ? r.parent==null : r.parent!=null)));
       rows.sort((a,b) => {
         const diff = order.value==='pairs' ? (b.gain??-1)-(a.gain??-1) :
@@ -350,12 +419,23 @@
       offset = 0;
       append();
       compareGroups();
+      refreshHistory();
+      earliest.update(); heads.update();
     }
-    const heading = node('h3','Cohort and connection coverage');
-    heading.id = 'key-measures';
-    target.append(heading, controls, summary, indicators, compare, publication, method, shortcuts,
-      node('h3','Which missing or uncertain links would help most?'), filters, result, priorities, more);
-    for (const el of [focus, order, search]) filters.append(el.parentElement);
+    const section = (id, title, open, ...children) => {
+      const details = node('details',null,'progress-section');
+      details.id = id; details.open = open;
+      details.append(node('summary',title),...children);
+      return details;
+    };
+    const heading = section('key-measures','Key measures',true,controls,summary,indicators);
+    const question = section('uncertain-connections','Which missing or uncertain links would help most?',
+      ['priority','rank','early','personQuery'].some(k => params.has(k)),filters,result,priorities,more);
+    const explore = section('explore','Explore further',true,shortcuts,publication);
+    method.id = 'method';
+    target.append(heading, explore, question, earliest.section, heads.section, compare, method);
+    const refreshHistory = window.GenealogyHistory(target, era, role);
+    for (const el of [focus, order, early, search]) filters.append(el.parentElement);
     filters.oninput = () => controls.dispatchEvent(new Event('input'));
     listen(draw);
   }
@@ -366,25 +446,31 @@
     const target = node(compact ? 'details' : 'section', null, 'cohort-panel');
     target.append(node(compact ? 'summary' : 'h2', compact ? 'Research progress' : 'Explore research progress'));
     host.append(target);
-    let loaded = false;
-    const init = () => {
-      if (loaded) return;
-      loaded = true;
-      changeLog(target);
-      progress(target);
-      target.append(anchor(compact ? 'progress.html' : 'findings.html', compact ? 'See all progress measures →' : 'Open the full findings log →'));
-    };
-    if (compact) target.addEventListener('toggle',init,{once:true});
-    else init();
+    changeLog(target);
+    progress(target);
+    target.append(anchor(compact ? 'progress.html' : 'findings.html', compact ? 'See all progress measures →' : 'Open the full findings log →'));
+    if (compact) target.open = true;
     const follow = () => {
       const section = location.hash.slice(1);
-      const linked = ['research-progress','cohort-tracking','key-measures','progress-history'].includes(section);
-      const configured = ['cutoff','rank','confidence','priority','parent','personQuery','days'].some(k => params.has(k));
+      const alias = {connectivity:'key-measures', 'history-title':'progress-history',
+                     'early-connections-title':'early-connections','family-heads-title':'family-heads',
+                     'cohorts-title':'cohort-tracking'};
+      const id = Object.hasOwn(alias,section) ? alias[section] : section;
+      const linked = ['research-progress','cohort-tracking','key-measures','progress-history','catalogue-history',
+                      'uncertain-connections','early-connections','family-heads','research-history-table',
+                      'method','explore'].includes(id);
+      const configured = ['cutoff','rank','confidence','priority','parent','personQuery','days','early'].some(k => params.has(k));
       if (!linked && !configured) return;
       if (compact) target.open = true;
-      init();
-      if (section === 'cohort-tracking') target.querySelector('.cohort-baseline').open = true;
-      if (linked) document.getElementById(section)?.scrollIntoView({block:'start'});
+      if (id === 'research-history-table') {
+        const daily = document.getElementById('progress-history');
+        if (daily) daily.open = true;
+      }
+      if (linked) {
+        const destination = document.getElementById(id);
+        if (destination?.tagName === 'DETAILS') destination.open = true;
+        destination?.scrollIntoView({block:'start'});
+      }
     };
     follow();
     window.addEventListener('hashchange',follow);

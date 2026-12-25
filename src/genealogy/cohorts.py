@@ -14,17 +14,15 @@ def sex_label(value: str | None) -> str:
     )
 
 
-def index(
+def parent_edges(
     rows: list[list],
     links: list[dict],
     grades: dict,
-    findings: list[dict],
-    urls: dict[str, str],
     rejected: Callable[[dict[str, Any]], bool],
-) -> str:
+) -> list[list]:
     """Refer to a person by row number within this file. No private ids or inferred dates."""
     position = {row[0]: i for i, row in enumerate(rows)}
-    edges, log = [], []
+    edges = []
     for link in links:
         if rejected(link):
             continue
@@ -37,7 +35,14 @@ def index(
         grade = grades.get(link.get("grade"), {}).get("confidence") or link.get("confidence")
         score = {"documented": 3, "probable": 2, "possible": 1}.get(grade, 0)
         edges.append([child, parent, role, score, relationship_label(link, grades)])
+    return edges
+
+
+def index(rows, edges, findings, urls, history, networks) -> str:
+    log = []
     for finding in findings:
         date = finding["recorded_on"]
         log.append([date, short(finding["conclusion"], 130), urls[finding["id"]], len(finding.get("changes", []))])
-    return "window.GENEALOGY_COHORTS=" + script_data({"people": rows, "links": edges, "findings": log}) + ";\n"
+    data = {"people": rows, "links": edges, "findings": log, "history": history,
+            "networks": {k: v for k, v in networks.items() if k != "current"}}
+    return "window.GENEALOGY_COHORTS=" + script_data(data) + ";\n"

@@ -675,3 +675,24 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
  .research-table td,.research-table td:last-child {display:block;padding:10px 0;width:100%}
  .research-table td:before {content:attr(data-label);display:block;color:var(--muted);font-weight:600;font-size:12px}
 }
+
+[data-cohorts=findings]>.cohort-panel {background:transparent;border:0;padding:0;margin:0 0 36px}
+[data-cohorts=findings]>.cohort-panel>summary {font-size:clamp(1.2rem,2.5vw,1.65rem);padding-block:18px;border-block:1px solid var(--line)}
+.publication-history {border-top:1px solid var(--line);margin-top:18px;padding:18px 0}
+.publication-history>summary {font:normal 21px/1.3 var(--serif)}
+.publication-history .reader-filters label:has(input[type=checkbox]) {flex-direction:row;gap:6px;align-items:center;cursor:pointer;min-height:42px}
+.publication-history .reader-filters input[type=checkbox] {appearance:auto;min-height:0;width:16px;height:16px;accent-color:var(--forest)}
+.history-plot svg {width:100%;display:block;max-width:760px;background:var(--surface);font:14px sans-serif;fill:var(--ink)}
+.history-totals {margin:12px 0 18px}
+.history-totals .table-wrap {overflow-x:auto}
+.history-totals table {font-size:14px;width:100%;font-variant-numeric:tabular-nums}
+.history-totals caption {text-align:left;font-weight:600;padding:10px 0}
+.history-totals :is(th,td) {padding:8px;border-bottom:1px solid var(--line);text-align:right}
+.history-totals tr>:first-child {text-align:left;white-space:nowrap}
+
+
+.cohort-panel>.progress-section {padding:16px 0;border-bottom:1px solid var(--line)}
+.progress-section>summary {font:400 clamp(19px,1.85vw,24px)/1.28 var(--serif);color:var(--ink)}
+.progress-section[open]>summary {margin-bottom:14px}
+.progress-section .reader-filters label:has(input[type=checkbox]) {flex-direction:row;align-items:center;gap:8px;min-height:42px}
+.progress-section .reader-filters input[type=checkbox] {width:16px;min-height:0;height:16px;accent-color:var(--forest)}
