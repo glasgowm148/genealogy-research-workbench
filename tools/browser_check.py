@@ -193,7 +193,14 @@ def main(argv=None):
     parser.add_argument('tests', nargs='*', help='Optional unittest names (defaults to all browser tests)')
     parser.add_argument('--resume', action='store_true', help='Continue unfinished tests from the previous receipt')
     parser.add_argument('--receipt', type=Path, default=ROOT / 'output' / 'browser-validation.json')
+    parser.add_argument('--compare', type=Path, nargs=3, metavar=('REFERENCE', 'SITE', 'REPORT'),
+                        help='Measure two local public readers at desktop and phone widths after browser tests')
+    parser.add_argument('--comparison-only', action='store_true', help='Only run the --compare page checks')
     args = parser.parse_args(argv)
+    if args.comparison_only and (args.tests or not args.compare):
+        parser.error('--comparison-only needs --compare and no test names')
+    if args.compare and args.compare[-1].resolve() == args.receipt.resolve():
+        parser.error('Use separate paths for comparison and browser receipts')
     if not os.environ.get('GENEALOGY_BROWSER_WORKER'):
         return supervise(args)
     sys.path.insert(0, str(ROOT / 'tests'))
@@ -203,8 +210,17 @@ def main(argv=None):
     axe_source = Path(axe_path).read_text(encoding='utf-8') if axe_path else None
     owner = BrowserOwner(sync_playwright, axe_source)
     loader = unittest.TestLoader()
-    suite = (loader.loadTestsFromNames(args.tests) if args.tests else
-             loader.discover(str(ROOT / 'tests'), pattern='test_browser*.py'))
+    if args.comparison_only:
+        suite = unittest.TestSuite()
+    elif args.tests:
+        suite = loader.loadTestsFromNames(args.tests)
+    else:
+        suite = loader.discover(str(ROOT / 'tests'), pattern='test_browser*.py')
+    if args.compare:
+        sys.path.insert(0, str(ROOT))
+        from tools.compare_rendered import comparison_suite
+        progress('fixture setup public page pairs')
+        suite = unittest.TestSuite([suite, comparison_suite(owner, args.compare, args.resume)])
     tests = list(flatten(suite))
     selected_test_ids = [test.id() for test in tests]
     previous = json.loads(args.receipt.read_text()) if args.resume and args.receipt.exists() else {}
@@ -269,6 +285,10 @@ def supervise(args):
                    '--receipt', str(args.receipt.resolve())]
         if getattr(args, 'resume', False):
             command.append('--resume')
+        if getattr(args, 'compare', None):
+            command.extend(['--compare', *(str(path.resolve()) for path in args.compare)])
+            if args.comparison_only:
+                command.append('--comparison-only')
         process = subprocess.Popen(command, env=env, start_new_session=os.name != 'nt')
         try:
             while process.poll() is None:

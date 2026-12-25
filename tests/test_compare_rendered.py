@@ -1,0 +1,68 @@
+"""Local rendered comparisons stay within the browser runner's single working tab."""
+from pathlib import Path
+import json
+import tempfile
+import unittest
+from unittest.mock import Mock
+
+from tools.compare_rendered import comparison_suite, local_file, page_url, sample_pairs
+
+
+class RenderedTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.old, self.new = self.root / "old", self.root / "new"
+        for root in (self.old, self.new):
+            (root / "people").mkdir(parents=True)
+            (root / "index.html").write_text("<h1>Public home</h1>")
+        (self.new / "data").mkdir()
+        (self.new / "data/entry-points.json").write_text('{"people/":"catalogue.html"}')
+        (self.old / "people/index.html").write_text("<h1>Directory</h1>")
+        (self.new / "catalogue.html").write_text("<h1>Directory</h1>")
+        for key in ("B", "A"):
+            (self.old / f"people/Invented-{key}.html").write_text("<h1>Person</h1>")
+            (self.new / f"people/p-{key}.html").write_text("<h1>Person</h1>")
+
+    def test_only_local_public_files_may_be_served(self):
+        roots = {"reference.invalid": self.old}
+        self.assertEqual(self.old / "people/index.html", local_file(roots, "https://reference.invalid/people/?page=1"))
+        self.assertEqual("https://reader.invalid/", page_url("reader.invalid", "index.html"))
+        self.assertEqual("https://reader.invalid/an%20index.html", page_url("reader.invalid", "an index.html"))
+        (self.old / ".hidden").write_text("withhold")
+        (self.old / "escape").symlink_to(self.new, target_is_directory=True)
+        for url in ("https://remote.invalid/", "file:///index.html", "https://reference.invalid/escape/",
+                    "https://reference.invalid/%2e%2E/new/", "https://reference.invalid/.hidden",
+                    "https://reference.invalid/%00", "https://reference.invalid@another.invalid/"):
+            self.assertIsNone(local_file(roots, url))
+
+    def test_deterministic_public_samples_and_no_record_paths_in_report(self):
+        self.assertEqual([("/", "index.html", "index.html"), ("People", "people/Invented-A.html", "people/p-A.html"),
+                          ("people/", "people/index.html", "catalogue.html")],
+                         list(sample_pairs(self.old, self.new)))
+        owner, output = Mock(), self.root / "report.json"
+        lease = owner.start.return_value.chromium.launch.return_value
+        context = lease.new_context.return_value
+        page = context.new_page.return_value
+        page.evaluate.return_value = {"overflow": 0}
+
+        def visit(url, **kwargs):
+            page.url = url
+            return Mock(ok=True)
+
+        page.goto.side_effect = visit
+        suite = comparison_suite(owner, [self.old, self.new, output])
+        self.assertEqual(6, len({test.id() for test in suite}))
+        result = unittest.TestResult()
+        suite.run(result)
+        self.assertTrue(result.wasSuccessful(), result.errors + result.failures)
+        context.new_page.assert_called_once()
+        self.assertEqual(12, page.goto.call_count)
+        self.assertEqual({"390", "1440"}, set(json.loads(output.read_text())["People"]))
+        self.assertNotIn("Invented", output.read_text())
+        lease.close.assert_called_once()
+
+    def test_rejects_a_report_in_either_public_reader(self):
+        with self.assertRaisesRegex(ValueError, "outside"):
+            comparison_suite(Mock(), [self.old, self.new, self.new / "report.json"])
