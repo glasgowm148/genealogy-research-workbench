@@ -233,6 +233,19 @@ class Citation(Record):
     # stated.
     quality: str | None = None
     information: str | None = None
+    # Optional information about the individual record within the source.
+    # Its date and location can differ from the life event it describes.
+    record_title: str | None = None
+    record_date: str | None = None
+    place_id: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        # Preserve import fingerprints for citations that predate these optional fields.
+        data = Record.to_dict(self)
+        for name in ("record_title", "record_date", "place_id"):
+            if data[name] is None:
+                del data[name]
+        return data
 
 
 @dataclass(slots=True)
@@ -250,6 +263,8 @@ class Claim(Record):
 
 @dataclass(slots=True)
 class Evidence(Record):
+    """An assessment of a citation for an ordinary claim or a relationship claim."""
+
     claim_id: str
     citation_id: str
     assessment: str

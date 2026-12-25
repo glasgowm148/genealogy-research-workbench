@@ -51,7 +51,7 @@ ITEM_TEXT = {"Finding": ("conclusion", "limitations"), "ResearchQuestion": ("que
              "Study": ("title", "summary", "rationale", "body", "conclusion", "limitations"),
              "Source": ("title", "author", "publication", "url")}
 FACT_TEXT = {"Relationship": ("rationale",), "Claim": ("rationale", "value"), "Evidence": ("assessment", "limitation"),
-             "Person": ("notes",), "Event": ("description",), "Citation": ("abstract", "transcription")}
+             "Person": ("notes",), "Event": ("description",), "Citation": ("abstract", "quotation", "transcription", "record_title", "record_date")}
 WORD = re.compile(r"[\w-]+")
 
 
@@ -218,7 +218,8 @@ def public_case(project: Project, *, build_year: int | None = None,
         ids = [ExternalIdentifier(system=x["system"], value=x["value"], url=_safe_url(x["url"]), verified=bool(x["verified"]))
                for x in external.get(row["id"], [])
                if x["status"] == "current" and (everything or x["system"] in public_systems)]
-        former = [x["value"] for x in external.get(row["id"], []) if x["status"] in ("former", "redirect")]
+        former = [x["value"] for x in external.get(row["id"], []) if x["status"] in ("former", "redirect")
+                  and (everything or x["system"] in public_systems)]
         people[row["id"]] = Person(id=row["id"], names=names or [Name(value=row["label"] or "Unnamed person")],
                                    external_ids=ids, living=LivingStatus(row["living"]) if everything else LivingStatus.DECEASED, notes=row["summary"],
                                    sensitivity=sens(row), former_ids=former)
@@ -248,11 +249,14 @@ def public_case(project: Project, *, build_year: int | None = None,
 
     records = {row["id"]: row for row in store.all("SELECT * FROM record ORDER BY id")}
     transcriptions: dict[str, str] = {}
-    for row in store.all("SELECT t.record_id, t.access, r.text, r.status FROM transcription t JOIN transcription_revision r "
+    quotations: dict[str, str] = {}
+    for row in store.all("SELECT t.record_id, t.access, r.text, r.status, r.uncertainty FROM transcription t JOIN transcription_revision r "
                          "ON r.transcription_id=t.id AND r.revision=t.current_revision ORDER BY t.id"):
         if pub(row) and (row["status"] == "current" or everything) and row["text"]:
-            transcriptions.setdefault(row["record_id"], row["text"])
+            readings = quotations if row["uncertainty"] == "verbatim quotation" else transcriptions
+            readings.setdefault(row["record_id"], row["text"])
     copies = {row["id"]: row for row in store.all("SELECT * FROM source_copy")}
+    copy_references: dict[str, list[str]] = {}
     citations: dict[str, Citation] = {}
     for row in store.all("SELECT * FROM citation ORDER BY id"):
         record = records.get(row["record_id"]) if row["record_id"] else None
@@ -262,13 +266,21 @@ def public_case(project: Project, *, build_year: int | None = None,
         source_row = store.get("source", row["source_id"])
         copy = copies.get(row["copy_id"]) if row["copy_id"] else None
         quality = source_row["originality"] if source_row["originality"] in ("original", "derivative", "authored") else None
+        if copy and pub(copy) and copy["asset_id"] and copy["source_id"] == row["source_id"]:
+            copy_references.setdefault(copy["asset_id"], []).append(row["id"])
         if copy and copy["form"] in ("transcript_site", "index", "abstract"):
             quality = "derivative"
         if record and _extra(record).get("citation_quality") in ("original", "derivative", "authored"):
             quality = _extra(record)["citation_quality"]
+        title = record["title"] if record else None
+        if title == " — ".join(filter(None, [source_row["title"], row["locator"]])):
+            title = None  # an importer-generated title simply repeats the citation
         citations[row["id"]] = Citation(
             id=row["id"], source_id=row["source_id"], locator=row["locator"] or (record["locator"] if record else None),
-            abstract=record["summary"] if record else None,
+            abstract=record["summary"] if record else None, record_title=title,
+            record_date=(record["date_original"] or _iso(record["date_start"])) if record else None,
+            place_id=record["place_id"] if record and record["place_id"] in places else None,
+            quotation=quotations.get(row["record_id"]) if row["record_id"] else None,
             transcription=transcriptions.get(row["record_id"]) if row["record_id"] else None,
             accessed_on=row["accessed_on"], sensitivity=sens(row), quality=quality,
             information=(record["information"] if record and record["information"] in ("primary", "secondary", "undetermined") else None))
@@ -281,6 +293,7 @@ def public_case(project: Project, *, build_year: int | None = None,
 
     # ------------------------------------------------------------ events
     event_ids: dict[str, list[str]] = {}
+    events = []
     for row in store.all("SELECT * FROM event ORDER BY id"):
         roles = store.all("SELECT person_id, role FROM event_participant WHERE event_id=? ORDER BY sort_order, person_id", (row["id"],))
         participants = list(dict.fromkeys(p["person_id"] for p in roles))
@@ -295,15 +308,16 @@ def public_case(project: Project, *, build_year: int | None = None,
         description = row["description"]
         if not place_id and row["place_wording"]:
             description = f"{row['place_wording']}" + (f". {description}" if description else "")
-        case.add(Event(id=row["id"], kind=row["kind"], date=_iso(row["date_start"]) or row["date_original"],
+        events.append(Event(id=row["id"], kind=row["kind"], date=_iso(row["date_start"]) or row["date_original"],
                        date_precision=_extra(row).get("date_precision") or DATE_PRECISION.get(row["date_kind"], "unknown"),
                        place_id=place_id, participant_ids=participants, description=description, sensitivity=sens(row),
                        external_ids=[ExternalIdentifier(system=x["system"], value=x["value"], url=x["url"])
-                                     for x in external.get(row["id"], [])]))
+                                     for x in external.get(row["id"], []) if everything or x["system"] in public_systems]))
         for item in roles:
             if item["role"] == "principal":
                 event_ids.setdefault(item["person_id"], []).append(row["id"])
-    public_event_ids = {event.id for event in case.records("Event")}
+    case.add_many(events)
+    public_event_ids = {event.id for event in events}
     for person_id, person in people.items():
         person.event_ids = event_ids.get(person_id, [])
 
@@ -354,6 +368,7 @@ def public_case(project: Project, *, build_year: int | None = None,
         return list(dict.fromkeys(cited))
 
     public_claims: set[str] = set()
+    assertions = []
     for row in store.all("SELECT * FROM claim ORDER BY id"):
         if not pub(row) or withheld_status(row):
             withhold(row, "claim", "claim not public or withheld")
@@ -365,7 +380,7 @@ def public_case(project: Project, *, build_year: int | None = None,
                 withhold(row, "claim", "relationship concerns a withheld person")
                 continue
             estimate = revision.get("estimate_percent") if revision else None
-            case.add(Relationship(
+            assertions.append(Relationship(
                 id=row["id"], subject_id=row["subject_person_id"], object_id=row["object_person_id"],
                 kind=row["predicate"], confidence=confidence, claim_ids=[],
                 sensitivity=sens(row), pedigree=None if row["relation_type"] in (None, "unknown") else row["relation_type"],
@@ -380,7 +395,7 @@ def public_case(project: Project, *, build_year: int | None = None,
                 continue
             status = ClaimStatus.REJECTED if confidence is Confidence.DISPROVED else (
                 ClaimStatus.SUPPORTED if confidence in (Confidence.DOCUMENTED, Confidence.PROBABLE) else ClaimStatus.ASSERTED)
-            case.add(Claim(id=row["id"], subject_id=subject, predicate=row["predicate"],
+            assertions.append(Claim(id=row["id"], subject_id=subject, predicate=row["predicate"],
                            value=row["value_text"] or row["proposition"], citation_ids=evidence_citations(row["id"]),
                            status=status, confidence=confidence,
                            rationale=revision.get("reasoning") if revision else None, sensitivity=sens(row), grade=grade))
@@ -389,22 +404,42 @@ def public_case(project: Project, *, build_year: int | None = None,
             withhold(row, "claim", "identity claims are research material, not published facts")
     for row in store.all("SELECT * FROM person WHERE sex IS NOT NULL AND sex <> 'unknown' ORDER BY id"):
         if row["id"] in people:
-            case.add(Claim(id=f"{row['id']}--sex", subject_id=row["id"], predicate="sex", value=row["sex"],
+            assertions.append(Claim(id=f"{row['id']}--sex", subject_id=row["id"], predicate="sex", value=row["sex"],
                            status=ClaimStatus.ASSERTED, sensitivity=sens(row)))
+    # Imported supporting claims and direct assessments have different meanings.
+    # Keep their public links intact without manufacturing a second claim.
+    relationships = {r.id: r for r in assertions if isinstance(r, Relationship)}
+    for row in store.all("SELECT from_id, to_id FROM link WHERE role='supporting_claim' ORDER BY from_id, sort_order, to_id"):
+        if row["from_id"] in relationships and row["to_id"] in public_claims and row["to_id"] not in relationships:
+            relationships[row["from_id"]].claim_ids.append(row["to_id"])
+    case.add_many(assertions)
     public_evidence: set[str] = set()
+    assessments = []
     for row in store.all("SELECT * FROM claim_evidence ORDER BY id"):
         extra = _extra(row)
+        if not everything and extra.get("access", "public") != "public":
+            withhold(row, "evidence", "assessment not public")
+            continue
+        if row["mention_id"] and not everything:
+            # An identity assertion about a mention is not a published identity.
+            withhold(row, "evidence", "assessment names a record mention")
+            continue
+        if row["record_id"] and (row["record_id"] not in records or not pub(records[row["record_id"]])):
+            withhold(row, "evidence", "assessment names a withheld record")
+            continue
+        if row["stance"] == "context":
+            # Context has no direction. Do not present it as corroboration or opposition.
+            continue
         if row["claim_id"] in public_claims and row["citation_id"] in citations and not extra.get("cited_by_claim"):
             claim_row = store.get("claim", row["claim_id"])
-            if claim_row["kind"] == "relationship":
-                continue
             grade = extra.get("grade") if extra.get("grade") in grades else None
             confidence = Confidence(grades[grade]["confidence"]) if grade else Confidence(extra.get("confidence", "unknown"))
-            case.add(Evidence(id=row["id"], claim_id=row["claim_id"], citation_id=row["citation_id"],
+            assessments.append(Evidence(id=row["id"], claim_id=row["claim_id"], citation_id=row["citation_id"],
                               assessment=row["interpretation"] or "Cited for this claim.",
                               supports=row["stance"] != "opposes", sensitivity=sens(claim_row),
                               limitation=row["limitation"], confidence=confidence, grade=grade))
             public_evidence.add(row["id"])
+    case.add_many(assessments)
 
     # ------------------------------------------------------------ research items
     def related(entity_id: str, role: str | None = None) -> list[str]:
@@ -414,7 +449,7 @@ def public_case(project: Project, *, build_year: int | None = None,
             rows = store.all("SELECT to_id FROM link WHERE from_id=? ORDER BY sort_order, to_id", (entity_id,))
         return [row["to_id"] for row in rows]
 
-    visible = set(people) | set(places) | set(sources) | set(citations) | public_claims | public_evidence | set(haplogroups)
+    visible = set(people) | set(places) | set(sources) | set(citations) | public_claims | public_evidence | set(haplogroups) | public_event_ids
 
     def confidence_of(row: dict[str, Any]) -> tuple[Confidence, str | None]:
         extra = _extra(row)
@@ -433,11 +468,12 @@ def public_case(project: Project, *, build_year: int | None = None,
             return False
         return True
 
+    research = []
     for row in store.all("SELECT * FROM hypothesis ORDER BY id"):
         links = related(row["id"])
         if allowed(row, "hypothesis", links):
             confidence, grade = confidence_of(row)
-            case.add(Hypothesis(id=row["id"], statement=row["statement"], related_ids=related(row["id"], "related"),
+            research.append(Hypothesis(id=row["id"], statement=row["statement"], related_ids=related(row["id"], "related"),
                                 evidence_ids=related(row["id"], "evidence"), status=row["status"],
                                 confidence=confidence, grade=grade, sensitivity=sens(row),
                                 supports=[s for s in (row["supports"] or "").split("\n") if s.strip()],
@@ -450,7 +486,7 @@ def public_case(project: Project, *, build_year: int | None = None,
         confidence, _ = confidence_of(row)
         extra = _extra(row)
         status = row["status_original"] or row["status"]
-        case.add(Finding(id=row["id"], conclusion=row["statement"], related_ids=related(row["id"], "related"),
+        research.append(Finding(id=row["id"], conclusion=row["statement"], related_ids=related(row["id"], "related"),
                          evidence_ids=related(row["id"], "evidence"), status=status,
                          confidence=confidence, recorded_on=_iso(row["recorded_on"]),
                          limitations=row["limitations"] or row["qualification"], kind=row["kind"],
@@ -460,7 +496,7 @@ def public_case(project: Project, *, build_year: int | None = None,
     for row in store.all("SELECT * FROM question ORDER BY id"):
         links = related(row["id"])
         if allowed(row, "question", links):
-            case.add(ResearchQuestion(id=row["id"], question=row["question"], related_ids=links,
+            research.append(ResearchQuestion(id=row["id"], question=row["question"], related_ids=links,
                                       priority=row["priority"], status=row["status_original"] or row["status"],
                                       resolves=row["resolves"],
                                       next_record=row["next_action"], sensitivity=sens(row)))
@@ -469,7 +505,7 @@ def public_case(project: Project, *, build_year: int | None = None,
         links = related(row["id"])
         if allowed(row, "search", links):
             scope = f"{row['repository']}: {row['scope']}" if row["repository"] else row["scope"]
-            case.add(Search(id=row["id"], search=scope, result=row["result"],
+            research.append(Search(id=row["id"], search=scope, result=row["result"],
                             related_ids=[rid for rid in links if rid not in citations],
                             searched_on=_iso(row["searched_on"]), limitation=row["limitation"],
                             citation_ids=[rid for rid in links if rid in citations], sensitivity=sens(row)))
@@ -487,11 +523,13 @@ def public_case(project: Project, *, build_year: int | None = None,
                 groups.append({**extra, "id": original, "title": group["title"], "member_ids": members,
                                "note": group["note"]})
         extra = _extra(row)
-        case.add(Study(id=row["id"], title=row["title"], summary=row["summary"], rationale=row["rationale"],
+        research.append(Study(id=row["id"], title=row["title"], summary=row["summary"], rationale=row["rationale"],
                        body=row["body"], conclusion=row["conclusion"], related_ids=links, status=row["status"],
                        updated_on=_iso(row["updated_on"]), sensitivity=sens(row), groups=groups, kind=row["kind"],
                        limitations=row["limitations"], links=extra.get("links", []),
                        next_records=extra.get("next_records", [])))
+
+    case.add_many(research)
 
     # ------------------------------------------------------------ files
     from .assets import asset_file, sha256_file
@@ -505,7 +543,11 @@ def public_case(project: Project, *, build_year: int | None = None,
         if sha256_file(path) != approval["sha256"]:
             omissions.add(approval["id"], "approval", "file bytes changed since approval")
             continue
-        omissions.published_assets.append({"target": approval["target"], "path": str(path), "sha256": approval["sha256"]})
+        # An exact-file approval publishes the bytes. A citation may identify
+        # them only via a separately public copy from that citation's source.
+        linked = sorted({cid for asset in assets for cid in copy_references.get(asset["id"], [])})
+        omissions.published_assets.append({"target": approval["target"], "path": str(path), "sha256": approval["sha256"],
+                                           "citations": linked})
     for asset in store.all("SELECT * FROM asset WHERE access <> 'public' AND sha256 NOT IN (SELECT sha256 FROM "
                            "approval WHERE kind='exact_file' AND status='active') ORDER BY id"):
         omissions.withheld_terms.add(asset["sha256"])
@@ -558,7 +600,8 @@ def _remove_indirect_references(case: ResearchCase, omissions: Omissions) -> Non
         for record in case.records(kind):
             for name, text in _texts(record, fields):
                 if name != "value" and find(text):
-                    setattr(record, name, None)
+                    # The assessment is required even when its prose is withheld.
+                    setattr(record, name, "Assessment withheld." if name == "assessment" else None)
                     omissions.add(record.id, kind.lower(), f"{name} withheld: it names a withheld person or record")
     case.question_ids = [rid for rid in case.question_ids if rid in {r.id for r in case.records("ResearchQuestion")}]
     case.finding_ids = [rid for rid in case.finding_ids if rid in {r.id for r in case.records("Finding")}]

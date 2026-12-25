@@ -204,11 +204,14 @@ class RecordLoader:
 
     def _Citation(self, record: Citation) -> None:
         record_id = None
-        if record.abstract or record.quotation or record.transcription or record.quality or record.information:
+        if (record.abstract or record.quotation or record.transcription or record.quality or record.information
+                or record.record_title or record.record_date or record.place_id):
             source = self.store.get("source", self.id_for(record.source_id))
             record_id = self.research.add_record(
                 self.tx, id=stable_id("rec", self.id_for(record.id)),
-                title=" — ".join(filter(None, [source["title"] if source else None, record.locator])) or record.id,
+                title=record.record_title or " — ".join(filter(None, [source["title"] if source else None, record.locator])) or record.id,
+                date_original=record.record_date, date_start=_iso(record.record_date),
+                place_id=self.id_for(record.place_id) if record.place_id else None,
                 source_id=self.id_for(record.source_id), locator=record.locator, summary=record.abstract,
                 information=record.information, access=self._access(record),
                 extra={"citation_quality": record.quality} if record.quality else None)
@@ -281,7 +284,7 @@ class RecordLoader:
             proposition=f"{predicate}: {record.value}", value_text=record.value,
             subject_person_id=subject if subject_type == "person" else None, origin=self.origin,
             access=self._access(record), extra=None if subject_type == "person" else {"subject_id": subject})
-        if subject_type == "person" and predicate == "sex" and record.value:
+        if subject_type == "person" and predicate == "sex" and record.value and self._access(record) == "public":
             value = {"m": "male", "male": "male", "f": "female", "female": "female", "u": "unknown"}.get(
                 record.value.strip().casefold())
             if value:
@@ -299,7 +302,7 @@ class RecordLoader:
             citation_id=self.id_for(record.citation_id), stance="supports" if record.supports else "opposes",
             interpretation=record.assessment, limitation=record.limitation,
             extra={key: value for key, value in {"confidence": getattr(record.confidence, "value", record.confidence),
-                                                  "grade": record.grade}.items() if value not in (None, "unknown")} or None)
+                                                  "grade": record.grade, "access": self._access(record)}.items() if value not in (None, "unknown")} or None)
 
     def _links(self, record: Record, *groups: tuple[str, Iterable[str]]) -> list[tuple[str, str]]:
         links: list[tuple[str, str]] = []

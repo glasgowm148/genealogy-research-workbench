@@ -1,0 +1,392 @@
+/* Calculations run only on the reader's public, site-relative data. */
+(() => {
+  'use strict';
+  const host = document.querySelector('[data-cohorts]'), data = window.GENEALOGY_COHORTS;
+  if (!host || !data?.people?.length) return;
+  const {descendants, network} = window.GenealogyGraph;
+  const {node, field, select, anchor, saveQuery, fold, pager} = window.GenealogyReader;
+  const people = data.people.map(([id,name,url,year,given,surname,sex,birth,death,external],i) =>
+    ({id,name,url,year,given,surname,sex,birth,death,external,i}));
+  const fmt = n => n.toLocaleString();
+  const dated = p => p.name + (p.year ? ' · ' + p.year : '');
+  const profile = i => anchor(people[i].url, dated(people[i]));
+  const options = key => [...new Set(people.map(p => p[key]).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b)).map(v => [v,v]);
+  const params = new URLSearchParams(location.search);
+  const controls = node('form', '', 'reader-filters');
+  const fields = new Map();
+  function input(key, label, choices) {
+    const el = choices ? select(choices) : node('input');
+    if (!choices) el.type = 'search';
+    el.name = key;
+    const old = params.get(key);
+    if (old && (!choices || choices.some(([v]) => String(v) === old))) el.value = old;
+    fields.set(key, el);
+    controls.append(field(label, el));
+    return el;
+  }
+  function listen(draw) {
+    const reset = node('button', 'Reset');
+    reset.type = 'reset';
+    controls.append(reset);
+    controls.onsubmit = e => e.preventDefault();
+    const refresh = () => {
+      draw();
+      saveQuery(Object.fromEntries([...fields].map(([k,el]) => [k, el.value])));
+    };
+    controls.oninput = refresh;
+    controls.onreset = e => {
+      e.preventDefault();
+      for (const el of fields.values()) {
+        if (el.tagName === 'SELECT') el.selectedIndex = 0;
+        else el.value = '';
+      }
+      refresh();
+    };
+    draw();
+  }
+  const summary = node('p', null, 'reader-count');
+  summary.setAttribute('role','status');
+
+  function statistics() {
+    const century = p => p.year ? String(Math.floor(p.year / 100) * 100) + 's' : 'Undated';
+    const periods = [...new Set(people.map(century))].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+    const measures = [['given','First names'],['surname','Surnames'],['period','Birth centuries'],
+      ['birth','Birth regions'],['death','Death regions'],['move','From birth to death']];
+    const metric = input('measure','Explore',measures);
+    const era = input('century','Birth century',[['','All centuries'],...periods.map(v => [v,v])]);
+    const sex = input('sex','Recorded sex',[['','All'], ...options('sex'),['-','Unrecorded']]);
+    const surname = input('surname','Surname',[['','All surnames'], ...options('surname')]);
+    const region = input('region','Born in',[['','All regions'], ...options('birth')]);
+    const order = input('order','Order',[['','Most frequent'],['abc','A–Z']]);
+    const bars = node('ol', '', 'cohort-bars'), selected = node('div', '', 'cohort-selected');
+    const heading = node('h3'), entries = node('ul', '', 'cohort-people');
+    selected.append(heading, entries);
+    let matched = [], groups = [], groupPage = 0;
+    const names = pager('People in this group', showPeople);
+    const pages = pager('Statistics groups', showGroups);
+    selected.append(names.element);
+    function showPeople(page) {
+      entries.replaceChildren(...matched.slice(page * 20, page * 20 + 20).map(p => {
+        const li = node('li');
+        li.append(profile(p.i));
+        return li;
+      }));
+      names.update(page, Math.ceil(matched.length / 20));
+    }
+    function showGroups(page) {
+      groupPage = page;
+      selected.hidden = true;
+      const max = groups.reduce((highest, [,rows]) => Math.max(highest, rows.length), 1);
+      bars.replaceChildren(...groups.slice(page*12, page*12+12).map(([key,rows]) => {
+        const li = node('li'), b = node('button');
+        const track = node('span', '', 'cohort-track'), fill = node('span');
+        fill.style.width = (100 * rows.length / max) + '%';
+        track.append(fill);
+        b.setAttribute('aria-pressed','false');
+        b.append(node('span',key), track, node('strong',fmt(rows.length)));
+        b.onclick = () => {
+          const expand = b.getAttribute('aria-pressed') === 'false';
+          bars.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', 'false'));
+          selected.hidden = !expand;
+          if (!expand) return;
+          b.setAttribute('aria-pressed','true');
+          heading.textContent = key + ' · ' + fmt(rows.length);
+          matched = [...rows].sort((a,b) => a.name.localeCompare(b.name));
+          showPeople(0);
+          selected.scrollIntoView({block:'nearest'});
+        };
+        li.append(b);
+        return li;
+      }));
+      pages.update(groupPage, Math.ceil(groups.length/12));
+    }
+    host.classList.add('cohort-panel');
+    host.append(node('p','Statistics explorer','eyebrow'), node('h2','First names, places and dates'),
+      node('p','Select a bar to see the people behind it. Births include baptisms where birth information is missing. Deaths include burials.'),
+      controls, summary, bars, pages.element, selected);
+    listen(() => {
+      const buckets = new Map();
+      let total = 0, counted = 0;
+      for (const p of people) {
+        if ((era.value && century(p) !== era.value) || (sex.value && (p.sex || '-') !== sex.value) ||
+            (surname.value && p.surname !== surname.value) || (region.value && p.birth !== region.value)) continue;
+        total++;
+        const key = metric.value === 'move' ? p.birth && p.death && (p.birth + ' → ' + p.death) :
+          metric.value === 'period' ? century(p) : p[metric.value];
+        if (!key) continue;
+        counted++;
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push(p);
+      }
+      groups = [...buckets].sort(([a,x],[b,y]) => (!order.value && y.length-x.length) || a.localeCompare(b,undefined,{numeric:true}));
+      summary.textContent = fmt(counted) + ' of ' + fmt(total) + ' selected people represented · ' + fmt(groups.length) + ' groups';
+      showGroups(0);
+    });
+  }
+  function changeLog(target) {
+    if (!data.findings.length) return;
+    const days = new Map();
+    for (const [date,title,url,changes] of data.findings) {
+      if (!days.has(date)) days.set(date,[]);
+      days.get(date).push({title,url,changes});
+    }
+    const tools = node('div', '', 'reader-filters'), list = node('ol', '', 'cohort-log');
+    const buttons = [], newest = [...days.keys()].find(d => /^\d{4}-\d\d-\d\d$/.test(d));
+    const count = node('p', '', 'reader-count');
+    count.setAttribute('role','status');
+    const more = node('button', 'Show 20 more dates');
+    let dates = [], n = 0;
+    function show() {
+      for (const [date,items] of dates.slice(n,n+20)) {
+        const li = node('li'), details = node('details');
+        const changes = items.reduce((a,b) => a+b.changes, 0);
+        details.append(node('summary', `${date} · ${items.length} finding${items.length===1?'':'s'} · ${changes} assessment change${changes===1?'':'s'}`));
+        for (const item of items) details.append(anchor(item.url, item.title));
+        li.append(details); list.append(li);
+      }
+      n += 20;
+      more.hidden = dates.length <= n;
+    }
+    more.onclick = show;
+    function filter(d, save = false) {
+      if (save) saveQuery({days:d || 'all'});
+      list.replaceChildren(); n = 0;
+      buttons.forEach(([limit,button]) => button.setAttribute('aria-pressed', String(limit===d)));
+      dates = [...days].filter(([date]) => !d || (/^\d{4}-\d\d-\d\d$/.test(date) &&
+        Date.parse(newest)-Date.parse(date) < d * 86400000));
+      count.textContent = fmt(dates.reduce((sum, [,items]) => sum + items.length, 0)) + ' dated findings' +
+        (d ? ' · through ' + newest + ' · partial dates excluded' : ' · all recorded dates');
+      show();
+    }
+    for (const d of newest ? [14,30,0] : [0]) {
+      const b = node('button', d ? d + ' days' : 'All dates');
+      b.onclick = () => filter(d, true);
+      tools.append(b); buttons.push([d,b]);
+    }
+    filter(!newest || params.get('days') === 'all' ? 0 : params.get('days') === '30' ? 30 : 14);
+    const heading = node('h3','What changed each day');
+    heading.id = 'progress-history';
+    target.append(heading,tools,count,list,more);
+  }
+
+
+  function progress(target) {
+    const years = people.map(p => p.year).filter(Boolean);
+    const cutoffs = [];
+    if (years.length) {
+      const lo = years.reduce((a,b)=>Math.min(a,b)), hi = years.reduce((a,b)=>Math.max(a,b));
+      for (let through = Math.ceil(lo/50)*50; through < hi + 50; through+=50) cutoffs.push([through, 'Born through '+through]);
+    }
+    const era = input('cutoff','Birth dates',[['','All dates'], ...cutoffs]);
+    const role = input('parent','Line',[['all','All parents'],['father','Fathers'],['mother','Mothers']]);
+    const threshold = input('confidence','Count links',[['0','All working links'],['2','Probable or stronger'],['3','Documented only']]);
+    const indicators = node('dl', null, 'cohort-metrics');
+    const filters = node('div', '', 'reader-filters');
+    const focus = input('priority','Priorities',[['','Missing and uncertain'],['absent','No recorded parent'],['uncertain','Named below documented'],['heads','Unattached family heads']]);
+    const order = input('rank','Order',[['','Largest descendant branch'],['pairs','Potential gain in documented pairs'],['early','Earliest dated people'],['alpha','Name']]);
+    const search = input('personQuery','Name or profile ID');
+    const priorities = node('ol', '', 'reader-list cohort-priorities');
+    const notes = node('p','Counts use the selected birth dates. A cutoff excludes undated people and links to people outside that group. Father and mother filters use the role on a link or the recorded sex of the parent. Links of unspecified role appear under All parents. Disproved links are excluded.','note');
+    const method = node('details');
+    method.append(node('summary','How the priorities are calculated'),notes,
+      node('p','The threshold affects the group totals. Priorities always inspect the working links. Descendant counts include each reachable child once. For a named candidate, the potential gain counts the pairs of people who would become connected if this one link were documented. A large number is a research priority, never proof. Where several parents are recorded, each candidate is listed separately.'));
+    const result = node('p', '', 'reader-count');
+    result.setAttribute('role','status');
+    const more = node('button','Show 20 more');
+    more.type = 'button';
+    let rows = [], offset = 0, groups;
+    const thresholds = [[0,'Working links'],[2,'Probable or stronger'],[3,'Documented only']];
+    const compare = node('details', null, 'cohort-baseline');
+    compare.id = 'cohort-tracking';
+    const tables = node('div');
+    const download = node('button','Export comparison');
+    download.type = 'button';
+    compare.append(node('summary','Compare thresholds and birth dates'),
+      node('p','The first table holds the people fixed while the evidence threshold changes. The second keeps the threshold fixed as later births enter the group. These are different views of the current research.'),
+      tables,download);
+    const publication = node('p', null, 'meta');
+    publication.append(anchor('progress.html#parent-links','Published coverage'));
+    if (data.findings.length) publication.append(' · ',anchor('progress.html#history','Available snapshots'));
+    const totals = (group, members, result) => ({
+      group, people:members.length, withParent:result.covered, joined:result.joined,
+      largestGroup:result.largest, connectedPairs:result.pairs
+    });
+    function table(caption, rows, selected, pick) {
+      const box = node('div',null,'table-wrap');
+      const table = node('table');
+      table.append(node('caption', caption));
+      const head = table.createTHead().insertRow();
+      for (const label of ['Group','People','With a parent','Joined','Largest group','Connected pairs']) {
+        const th = node('th',label);
+        th.scope = 'col'; head.append(th);
+      }
+      const body = table.createTBody();
+      for (const [i,row] of rows.entries()) {
+        const tr = body.insertRow();
+        const cell = node('th');
+        cell.scope = 'row';
+        const choose = node('button',row.group);
+        choose.type = 'button';
+        choose.setAttribute('aria-pressed',String(selected===i));
+        choose.onclick = () => pick(i);
+        cell.append(choose); tr.append(cell);
+        for (const n of Object.values(row).slice(1)) tr.insertCell().textContent = fmt(n);
+      }
+      box.append(table);
+      return box;
+    }
+    const byBirth = [['','All dates'], ...cutoffs];
+    let lastComparison = '';
+    function compareGroups() {
+      if (!compare.open || !groups) return;
+      const key = groups.key + '/' + threshold.value;
+      if (key === lastComparison) return;
+      lastComparison = key;
+      const {members,links,networks} = groups;
+      const levels = thresholds.map(([score,label]) => {
+        if (!networks.has(score)) networks.set(score, network(members, links, score));
+        return totals(label, members, networks.get(score));
+      });
+      const eligible = data.links.filter(([, ,r]) => role.value==='all' || role.value===r);
+      const dates = byBirth.map(([cutoff,label]) => {
+        const group = cutoff ? people.filter(p => p.year && p.year<=cutoff) : people;
+        const ids = new Set(group.map(p => p.i));
+        const edges = eligible.filter(([c,p]) => ids.has(c) && ids.has(p));
+        return totals(label, group, network(group, edges, +threshold.value));
+      });
+      const pick = (field, index) => {
+        field.selectedIndex = index;
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+        field.focus();
+      };
+      tables.replaceChildren(table('Same people at each threshold',levels,threshold.selectedIndex, i=>pick(threshold,i)));
+      if (dates.length > 1) tables.append(table('Same threshold at each cutoff',dates,era.selectedIndex, i=>pick(era,i)));
+      const settings = {parent:role.value, cutoff:era.value || null, confidence:threshold.selectedOptions[0].textContent};
+      download.onclick = () => window.GenealogyReader.download('connection-coverage.json',
+        JSON.stringify({settings,levels,dates},null,2)+'\n');
+    }
+    compare.ontoggle = compareGroups;
+    const shortcuts = node('div',null,'cohort-shortcuts');
+    for (const [title,kind,rank] of [['Missing fathers','absent',''],['Earliest uncertain links','uncertain','early'],
+                                     ['Unattached family heads','heads','early']]) {
+      const b = node('button',title);
+      b.type = 'button';
+      b.onclick = () => {
+        role.value = kind==='absent' ? 'father' : 'all';
+        focus.value = kind;
+        order.value = rank;
+        search.value = '';
+        controls.dispatchEvent(new Event('input'));
+        focus.focus();
+      };
+      shortcuts.append(b);
+    }
+
+    function append() {
+      for (const {i,parent,label,n,gain} of rows.slice(offset,offset+20)) {
+        const li = node('li'), title = node('h4');
+        title.append(profile(i));
+        const detail = node('p', label);
+        if (parent != null) {
+          detail.prepend(profile(parent),' · ');
+          const query = new URLSearchParams({a:people[i].id,b:people[parent].id});
+          detail.append(' · ', anchor('compare.html?'+query,'Compare evidence'));
+        }
+        li.append(title,detail,node('p',fmt(n)+' descendant'+(n===1?'':'s')+
+          (gain == null ? '' : ' · '+fmt(gain)+' potential new documented pairs'),'meta'));
+        priorities.append(li);
+      }
+      offset += 20;
+      more.hidden = offset>=rows.length;
+    }
+    more.onclick = append;
+    function draw() {
+      const key = [era.value,role.value].join('/');
+      if (!groups || groups.key !== key) {
+        const members = people.filter(p => !era.value || (p.year && p.year<=+era.value));
+        const ids = new Set(members.map(p=>p.i));
+        const links = data.links.filter(([c,p,r]) => ids.has(c) && ids.has(p) && (role.value==='all'||role.value===r));
+        const descendantsOf = descendants(links), firm = network(members,links,3);
+        const byChild = new Map();
+        for (const edge of links) {
+          if (!byChild.has(edge[0])) byChild.set(edge[0],[]);
+          byChild.get(edge[0]).push(edge);
+        }
+        const candidates = [];
+        const missing = {all:'No recorded parent',father:'No recorded father',mother:'No recorded mother'}[role.value];
+        for (const p of members) {
+          const parents = byChild.get(p.i) || [];
+          if (!parents.length) candidates.push({i:p.i, label:missing, n:descendantsOf(p.i)});
+          for (const [,parent,,score,label] of parents) {
+            if (score<3) candidates.push({i:p.i, parent, label, n:descendantsOf(p.i), gain:firm.gain(p.i,parent)});
+          }
+        }
+        groups = {key, members, links, candidates, networks:new Map([[3,firm]])};
+      }
+      const {members,links,candidates,networks} = groups;
+      const t = +threshold.value;
+      if (!networks.has(t)) networks.set(t,network(members,links,t));
+      const stats = networks.get(t);
+      summary.textContent = fmt(members.length)+' of '+fmt(people.length)+' people in this group';
+      indicators.replaceChildren(...[['With a parent link',stats.covered],['Joined to relatives',stats.joined],['Largest group',stats.largest],
+        ['Groups including singletons',stats.components],['Connected pairs',stats.pairs]].map(([title,n]) => {
+        const item = node('div');
+        item.append(node('dt',title),node('dd',fmt(n)));
+        return item;
+      }));
+      const term = fold(search.value.trim());
+      const matches = i => i != null && fold([people[i].name, people[i].id, people[i].external].join(' ')).includes(term);
+      rows = candidates.filter(r => (!term || matches(r.i) || matches(r.parent)) &&
+        (!focus.value || (focus.value==='heads' ? r.parent==null && r.n : focus.value==='absent' ? r.parent==null : r.parent!=null)));
+      rows.sort((a,b) => {
+        const diff = order.value==='pairs' ? (b.gain??-1)-(a.gain??-1) :
+          order.value==='early' ? (people[a.i].year||Infinity)-(people[b.i].year||Infinity) :
+          order.value==='alpha' ? 0 : b.n-a.n;
+        return diff || people[a.i].name.localeCompare(people[b.i].name);
+      });
+      result.textContent = rows.length ? fmt(rows.length)+' lines to investigate' : 'No priorities match these filters.';
+      priorities.replaceChildren();
+      offset = 0;
+      append();
+      compareGroups();
+    }
+    const heading = node('h3','Cohort and connection coverage');
+    heading.id = 'key-measures';
+    target.append(heading, controls, summary, indicators, compare, publication, method, shortcuts,
+      node('h3','Which missing or uncertain links would help most?'), filters, result, priorities, more);
+    for (const el of [focus, order, search]) filters.append(el.parentElement);
+    filters.oninput = () => controls.dispatchEvent(new Event('input'));
+    listen(draw);
+  }
+  if (host.dataset.cohorts === 'statistics') {
+    statistics();
+  } else {
+    const compact = host.dataset.cohorts === 'findings';
+    const target = node(compact ? 'details' : 'section', null, 'cohort-panel');
+    target.append(node(compact ? 'summary' : 'h2', compact ? 'Research progress' : 'Explore research progress'));
+    host.append(target);
+    let loaded = false;
+    const init = () => {
+      if (loaded) return;
+      loaded = true;
+      changeLog(target);
+      progress(target);
+      target.append(anchor(compact ? 'progress.html' : 'findings.html', compact ? 'See all progress measures →' : 'Open the full findings log →'));
+    };
+    if (compact) target.addEventListener('toggle',init,{once:true});
+    else init();
+    const follow = () => {
+      const section = location.hash.slice(1);
+      const linked = ['research-progress','cohort-tracking','key-measures','progress-history'].includes(section);
+      const configured = ['cutoff','rank','confidence','priority','parent','personQuery','days'].some(k => params.has(k));
+      if (!linked && !configured) return;
+      if (compact) target.open = true;
+      init();
+      if (section === 'cohort-tracking') target.querySelector('.cohort-baseline').open = true;
+      if (linked) document.getElementById(section)?.scrollIntoView({block:'start'});
+    };
+    follow();
+    window.addEventListener('hashchange',follow);
+  }
+})();

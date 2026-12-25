@@ -120,14 +120,16 @@ class CatalogueViewsSidebarTests(unittest.TestCase):
         self.assertEqual([("", "catalogue.html", "People catalogue", "page"),
                           ("nav-view", "catalogue.html?no_external=1", "No WikiTree link", None),
                           ("nav-view", "catalogue.html?surname=Fable&amp;year_to=1800", "Fable &amp; kin &lt;early&gt;", None)], items[:3])
-        self.assertEqual("branches.html", items[3][1])
+        self.assertEqual("early-records.html", items[3][1])
         self.assertIn('data-catalogue-view="surname=Fable&amp;year_to=1800"', self.views["catalogue.html"])
         self.assertNotIn("<early>", self.views["catalogue.html"])
 
     def test_views_are_listed_wherever_the_people_section_is_open(self):
         dossier = next(text for path, text in self.views.items() if path.startswith("people/p-"))
         self.assertIn(("nav-view", "../catalogue.html?no_external=1", "No WikiTree link", None), people_section(dossier))
-        self.assertIn(("nav-view", "catalogue.html?no_external=1", "No WikiTree link", None), people_section(self.views["branches.html"]))
+        self.assertIn(("nav-view", "catalogue.html?no_external=1", "No WikiTree link", None), people_section(self.views["early-records.html"]))
+        self.assertEqual([], people_section(self.views["branches.html"]))
+        self.assertIn('data-group="places" href="places.html"', self.views["branches.html"])
         # Another section's page keeps People folded to its one link.
         self.assertEqual([], people_section(self.views["index.html"]))
         self.assertNotIn("data-catalogue-view", self.views["index.html"])
@@ -135,7 +137,7 @@ class CatalogueViewsSidebarTests(unittest.TestCase):
     def test_without_views_the_sidebar_is_unchanged(self):
         self.assertNotIn("nav-view", self.plain)
         self.assertNotIn("data-catalogue-view", self.plain)
-        self.assertEqual(self.plain, self.views["catalogue.html"].replace(re.search(r'<li class="nav-view">.*</li>(?=<li><a data-view="branches")', self.views["catalogue.html"])[0], ""))
+        self.assertEqual(self.plain, re.sub(r'<li class="nav-view">.*?</li>', '', self.views["catalogue.html"]))
 
     def test_withheld_records_stay_out(self):
         for path, text in self.views.items():

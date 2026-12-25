@@ -791,6 +791,83 @@ class BrowserSiteTests(unittest.TestCase):
     def search_links(self):
         return self.page.locator('.site-search-results a')
 
+    def test_reader_mobile_sections_search_and_notebook(self):
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 850})
+        page.goto(self.base + 'index.html')
+        page.locator('#menu-toggle').click()
+        menu = page.locator('[aria-controls=nav-records]')
+        menu.focus()
+        menu.press('ArrowDown')
+        self.assertEqual('true', menu.get_attribute('aria-expanded'))
+        self.assertTrue(page.locator('#nav-records a').first.evaluate('link => link === document.activeElement'))
+        page.locator('#nav-records a[href="source-copies.html"]').click()
+        page.locator('[data-directory=source-copies]').wait_for()
+        self.assertEqual('false', page.locator('#menu-toggle').get_attribute('aria-expanded'))
+        page.set_viewport_size({'width': 1440, 'height': 940})
+        box = self.search_box()
+        box.fill('person:01')
+        page.locator('.site-search-group a').first.wait_for()
+        box.press('Enter')
+        page.locator('body[data-person-id="person:01"]').wait_for()
+        page.locator('[data-bookmark-person]').click()
+        page.goto(self.base + 'tree.html#view=atlas&person=person%3A01')
+        saved = page.locator('[data-notebook-id="person:01"]')
+        saved.wait_for()
+        self.assertEqual('true', saved.get_attribute('aria-pressed'))
+        saved.click()
+        self.assertEqual('false', saved.get_attribute('aria-pressed'))
+
+    def test_map_person_filters_share_one_participant_and_export_the_matching_table(self):
+        import csv
+
+        page = self.page
+        page.goto(self.base + 'advanced-map.html?first=Ada&spouse=Bram&group=person')
+        rows = page.locator('.journey-table tbody tr')
+        rows.first.wait_for()
+        self.assertEqual(1, rows.count())
+        self.assertIn('Ada Alder', rows.first.inner_text())
+        export = page.get_by_role('button', name='Download table CSV')
+        with page.expect_download() as event:
+            export.click()
+        download = event.value
+        self.assertEqual('mapped-person.csv', download.suggested_filename)
+        with download.path().open(encoding='utf-8', newline='') as stream:
+            self.assertEqual(['person:01'], [row['id'] for row in csv.DictReader(stream)])
+        page.locator('.geo-refine [name=spouse]').fill('Ada')
+        self.assertEqual(0, rows.count())  # Ada and Bram share the event, only Bram has Ada as partner.
+        self.assertTrue(export.is_disabled())
+        page.locator('.geography-filters [type=reset]').click()
+        self.assertFalse(urlsplit(page.url).query)
+        page.locator('.geo-refine [name=dateMode]').select_option('only')
+        self.assertTrue(page.locator('.geography-filters [name=from]').is_disabled())
+
+    def test_reader_compare_places_and_stage_review(self):
+        page = self.page
+        page.goto(self.base + 'branch-comparison.html?a=person%3A01&b=person%3A03')
+        page.locator('.branch-result a[href^="advanced-map"]').click()
+        page.locator('.journey-table tbody tr').first.wait_for()
+        self.assertEqual('person:01', page.locator('[name=person]').input_value())
+        page.locator('[name=group]').select_option('region')
+        self.assertIn('group=region', page.url)
+        page.locator('[name=from]').fill('9999')
+        self.assertEqual(0, page.locator('.journey-table tbody tr').count())
+        page.locator('.geography-filters [type=reset]').click()
+        page.locator('.journey-table tbody tr').first.wait_for()
+        page.goto(self.base + 'review.html')
+        editor = page.locator('.review-editor').first
+        editor.locator('summary').click()
+        editor.locator('[name=summary]').fill('Check the parish entry')
+        editor.locator('[name=source]').fill('Fictional book, folio 8')
+        editor.locator('[name=confidence]').select_option('Possible')
+        editor.get_by_role('button', name='Stage decision').click()
+        page.reload()
+        self.assertIn('1 staged decision', page.locator('.review-actions').inner_text())
+        editor.locator('summary').click()
+        self.assertEqual('Fictional book, folio 8', editor.locator('[name=source]').input_value())
+        editor.get_by_role('button', name='Remove decision').click()
+        self.assertTrue(page.locator('.review-actions button').is_disabled())
+
     def test_site_search_finds_a_study_and_a_place_by_keyboard(self):
         self.page.goto(self.base + 'index.html')
         # Loaded on first use, not with the page.

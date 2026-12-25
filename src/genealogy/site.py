@@ -13,7 +13,8 @@ import unicodedata
 from urllib.parse import quote, urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
-from . import exports
+from . import cohorts, directories, exports, public_index, routes as web_routes
+from .reader import Reader, document_target
 from . import shell
 from . import haplogroups
 from .case import ResearchCase
@@ -26,9 +27,9 @@ from .labels import (assessment_label, child_role, confidence_label, grade_label
                      status_anchor, status_label)
 from .maps import geojson
 from .home import SUN_SLICES, file_size, rings as sun_rings, sun_svg, sun_tree  # the home page's tree preview
-from .home import priority_map  # the home page's Priority studies map
+from .home import canopy, priority_map  # the home page's Priority studies map
 from .config import home_settings  # [home]: the featured question, studies and resources
-from .labels import CLAIM_STATUS, guide_basis  # the evidence guide's basis and example lines
+from .labels import CLAIM_STATUS, OUTSTANDING, guide_basis  # the evidence guide's basis and example lines
 from .labels import plural  # one rule for every printed count
 from .labels import BADGE_GLYPHS, assessment_anchor, badge_family  # one badge system
 from .labels import RESEARCH_MEANINGS  # the findings legend
@@ -91,14 +92,19 @@ ROUTES = {
     "about-data.html": ("about-data", "About the data"),
     "changes.html": ("changes", "Change log"),
 }
+ROUTES.update(directories.ROUTES)
 # Pages built only when the project configures them; still owned when switched
 # off, so a rebuild removes them.
-OPTIONAL_ROUTES = {"corrections.html": ("corrections", "Corrections")}
+OPTIONAL_ROUTES = {**directories.DNA_ROUTES, **directories.FINDING_ROUTES, "corrections.html": ("corrections", "Corrections")}
+OPTIONAL_ROUTES["documents.html"] = ("documents", "Document viewer")
 OPTIONAL_ROUTES["duplicates.html"] = ("duplicates", "Possible duplicates")  # [research] duplicates = true
 OPTIONAL_ROUTES["dna.html"] = ("dna", "DNA")  # built when the case has public Haplogroup records; titled by [site] dna_heading
 DATA_FILES = {"data/site.json", "data/site.csv", "data/places.geojson", "data/routes.json", "data/site-data.js",
               "data/public-tree.ged", "sitemap.xml", "findings.xml", "data/redirects.json", "_redirects"}
-DATA_FILES.add("data/dna-branches.csv")
+DATA_FILES.update(public_index.DISCOVERY)
+DATA_FILES.update({"data/dna-branches.csv", "data/navigation.js", "data/chunks.json", "data/entry-points.json", "data/search-records.js",
+                   "data/record-facets.js", "data/record-places.js", "data/branch-model.js", "data/cohorts.js"})
+DATA_FILES.update(f"data/{route[:-5]}-directory.js" for route in directories.DIRECTORY_ROUTES)
 DATA_FILES.add("data/progress-history.json")  # kept between builds: the progress page appends to it
 # The counts a progress snapshot keeps; a previous build's file is read back only for these.
 PROGRESS_COUNTS = ("people", "with_assessed_parent", "parent_links", "assessed_parent_links", "connected_groups", "family_heads",
@@ -125,12 +131,11 @@ BROWSER_FIELDS = {
 # Added per person by the build: the catalogue's recorded sex and external id, and the facets its
 # Evidence and tree menus filter on (studies naming them, cited record types and qualities, pending changes).
 BROWSER_FIELDS["people"] += ("sex", "external_id", "study_ids", "record_types", "qualities", "changes")
-OUTSTANDING = ("open", "draft")  # research statuses the notebook lists first as work still to do
 BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approximate"}
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The tree page's reading room (the Branch cards view), loaded by tree.html alone; the tree page adds its script tag.
 ASSETS += ("reading_room.js",)
-ASSETS += ("atlas.js",)  # the tree page's atlas view, loaded on that page only
+ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "branches.js", "route.js", "cohorts.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -219,7 +224,10 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_ur
 
 
 def _owned(name: str) -> bool:
-    return (name in ROUTES or name in OPTIONAL_ROUTES or name in DATA_FILES or name in {f"assets/{asset}" for asset in ASSETS}
+    return (web_routes.owned(name) or name in ROUTES or name in OPTIONAL_ROUTES or name in DATA_FILES or name in {f"assets/{asset}" for asset in ASSETS}
+            or bool(re.fullmatch(r"(?:data/dossiers/p-[0-9a-f]{64}\.json|(?:references/r|branches/g|sources/c)-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
+            or bool(re.fullmatch(r"data/chunks/(?:(?:people|records|families)-index|people|names|events|places|relationships|sources|citations|claims|evidence|hypotheses|questions|findings|studies|searches|haplogroups)-[1-9][0-9]*\.json", name))
+            or any(re.fullmatch(rf"browse/{route[:-5]}-[1-9][0-9]*\.html", name) for route in directories.DIRECTORY_ROUTES)
             or bool(re.fullmatch(r"(?:people/p|studies/s|places/pl)-[0-9a-f]{64}\.html|(?:findings|catalogue|sources|studies)/page-[1-9][0-9]*\.html"
                                  r"|duplicates/page-[1-9][0-9]*\.html"
                                  r"|(?:records|research-log)/page-[1-9][0-9]*\.html"
@@ -249,7 +257,9 @@ def _base_url(config: ProjectConfig) -> str | None:
     return url.rstrip("/") + "/"
 
 
-def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> dict[str, Path]:
+def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, directory_urls: bool = False,
+               published_files: dict[str, tuple[str, ...]] | None = None,
+               build_date: str | None = None) -> dict[str, Path]:
     """Build portable HTML and data, removing only previously generated stale pages.
 
     The public export gate decides all record eligibility. The original case is
@@ -259,9 +269,13 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
     base_url = _base_url(config)
     contact = site_contact(config.raw.get("site", {}))
     routes = {**ROUTES, **({"corrections.html": OPTIONAL_ROUTES["corrections.html"]} if contact.keys() & {"email", "url"} else {})}
+    published_files = {p: ids for p, ids in (published_files or {}).items() if document_target(p)}
+    if published_files:
+        routes["documents.html"] = OPTIONAL_ROUTES["documents.html"]
     if config.boolean("research", "duplicates", False):
         routes["duplicates.html"] = OPTIONAL_ROUTES["duplicates.html"]
     if project.get("haplogroups"):
+        routes.update(directories.DNA_ROUTES)
         routes["dna.html"] = (OPTIONAL_ROUTES["dna.html"][0], config.dna_heading)
     directory = Path(directory)
     people = {p["id"]: p for p in project["people"]}
@@ -338,6 +352,16 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         for cid in dict.fromkeys(row.get("claim_ids", [])):
             relationships_by_claim[cid].append(row)
     relationships_by_id = {r["id"]: r for r in project["relationships"]}
+    # Direct assessments and links through a separate claim both lead to
+    # the original relationship. Preserve the distinction in the displayed evidence.
+    links_by_citation: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    for row in project["evidence"]:
+        if (rel := relationships_by_id.get(row["claim_id"])):
+            links_by_citation[row["citation_id"]][rel["id"]] = rel
+    for cid, cited_claims in claims_by_citation.items():
+        for claim_id in cited_claims:
+            for rel in relationships_by_claim[claim_id]:
+                links_by_citation[cid][rel["id"]] = rel
     events_by_id = {e["id"]: e for e in project["events"]}
     studies_by_subject: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in studies.values():
@@ -418,11 +442,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
     # On a large site a relationship or claim lives on its subject's page,
     # where it is already shown with the same anchor.
     home_of = {}
-    if compact_relationships:
+    if compact_relationships or directory_urls:
         home_of.update({r["id"]: people_urls[r["subject_id"]] for r in project["relationships"] if r["subject_id"] in people_urls})
     if compact_claims:
         home_of.update({c["id"]: people_urls[c["subject_id"]] for c in project["claims"] if c["subject_id"] in people_urls})
         home_of.update({e["id"]: home_of[e["claim_id"]] for e in project["evidence"] if e["claim_id"] in home_of})
+    for row in project["evidence"]:
+        if (rel := relationships_by_id.get(row["claim_id"])):
+            home_of[row["id"]] = people_urls[rel["subject_id"]]
     record_routes: dict[str, str] = {}
     for collection, rows in project.items():
         if not isinstance(rows, list):
@@ -629,15 +656,24 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         # The shortest class list: a source page lists a hundred citations.
         return " · ".join(badge(words, anchor, prefix, f' data-{name}="{_text(row[name])}"', base="badge") for name, anchor, words in quality_parts(row))
 
-    def citation(row: dict[str, Any], prefix: str = "", *, canonical: bool = False) -> str:
-        src = sources.get(row["source_id"], {})
-        parts = [ref(row["source_id"], prefix, src.get("title", row["source_id"]))]
+    reference_pages = {cid: "references/" + _anchor(cid) + ".html" for cid in citations}
+
+    def read_reference(cid: str, prefix: str) -> str:
+        return f'<a class="read-record" href="{prefix}{reference_pages[cid]}">Read record</a>'
+
+    def citation(row: dict[str, Any], prefix: str) -> str:
+        """A short entry under its source heading, linking to the complete reading."""
+        parts = []
         if quality_parts(row):
             parts.append(f'<p class="record-quality">{record_quality(row, prefix)}</p>')
         for key in ("locator", "abstract", "quotation", "transcription", "accessed_on"):
             if row.get(key):
-                parts.append(f'<p><strong>{_text(key.replace("_", " ").capitalize())}:</strong> {when(row[key]) if key == "accessed_on" else _text(row[key])}</p>')
-        return ('<article id="' + _anchor(row["id"]) + '">' if canonical else "<article>") + "".join(parts) + "</article>"
+                value = row[key]
+                if key in ("transcription", "quotation", "abstract", "locator") and len(value) > 1200:
+                    value = directories.short(value, 400)
+                parts.append(f'<p><strong>{_text(key.replace("_", " ").capitalize())}:</strong> {when(value) if key == "accessed_on" else _text(value)}</p>')
+        parts.append(read_reference(row["id"], prefix))
+        return f'<article id="{_anchor(row["id"])}">' + "".join(parts) + "</article>"
 
     def record_link(cid: str, prefix: str = "") -> str:
         """A citation as its source title and locator, linked to the citation."""
@@ -745,13 +781,18 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         named = str(row["kind"]).casefold() in PARENT_KINDS or "half" in str(row.get("pedigree") or "").casefold()
         role = f' <span class="meta">({_text(row["pedigree"])})</span>' if row.get("pedigree") and not named else ""
         words, a, b = relation_words(row)
-        return f'<li id="{_anchor(row["id"])}">{_text(words).replace("{a}", ref(a, prefix)).replace("{b}", ref(b, prefix))}{role}{metadata(row, prefix, relationship=True)}{change_notes(row["id"], prefix)}' + ("<p>Claims: " + ", ".join(ref(cid, prefix) for cid in row["claim_ids"]) + "</p>" if row.get("claim_ids") else "") + "</li>"
+        direct = assessment_table(row, prefix) if evidence_by_claim.get(row["id"]) else ""
+        return f'<li id="{_anchor(row["id"])}">{_text(words).replace("{a}", ref(a, prefix)).replace("{b}", ref(b, prefix))}{role}{metadata(row, prefix, relationship=True)}{change_notes(row["id"], prefix)}' + ("<p>Claims: " + ", ".join(ref(cid, prefix) for cid in row["claim_ids"]) + "</p>" if row.get("claim_ids") else "") + direct + "</li>"
 
     def claim(row: dict[str, Any], prefix: str = "") -> str:
-        supporting = evidence_by_claim[row["id"]]
         parts = [f'<article class="record-card card" id="{_anchor(row["id"])}"><h3>{_text(row["predicate"])}: {_text(row["value"])}</h3>{metadata(row, prefix)}{change_notes(row["id"], prefix)}', f'<p>Subject: {ref(row["subject_id"], prefix)}</p>']
         if row.get("rationale"):
             parts.append(f'<p>{_text(row["rationale"])}</p>')
+        parts.append(assessment_table(row, prefix))
+        return "".join(parts) + "</article>"
+
+    def assessment_table(row: dict[str, Any], prefix: str) -> str:
+        supporting = evidence_by_claim[row["id"]]
         # One row per assessment, in the claim's citation order; a cited record
         # nobody has assessed yet still gets a row, so the gap is visible.
         cited = [cid for cid in row.get("citation_ids", []) if cid in citations]
@@ -772,10 +813,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
             limit = _text(e["limitation"]) if e and e.get("limitation") else "—"
             rows.append((f'<tr id="{_anchor(e["id"])}">' if e else "<tr>") + f'<td data-label="Record">{record}</td><td data-label="What it says">{says}</td>'
                         f'<td data-label="Assessment">{assessed}</td><td data-label="Limitation">{limit}</td></tr>')
-        parts.append('<div class="table-wrap"><table class="evidence-table"><caption>Records and assessments</caption><thead><tr><th scope="col">Record</th>'
+        return ('<div class="table-wrap"><table class="evidence-table"><caption>Records and assessments</caption><thead><tr><th scope="col">Record</th>'
                      '<th scope="col">What it says</th><th scope="col">Assessment</th><th scope="col">Limitation</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>"
                      if rows else '<p class="empty-state">No public records cited.</p>')
-        return "".join(parts) + "</article>"
 
     def link_reason(row: dict[str, Any], prefix: str) -> str:
         """Why a family link is shown: its own rationale, else its first linked
@@ -785,7 +825,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         cited = list(dict.fromkeys(cid for c in linked for cid in [*c.get("citation_ids", []), *(e["citation_id"] for e in evidence_by_claim[c["id"]])]
                                    if cid in citations))
         more = len(cited) - 5
-        return ((f'<p class="meta link-reason"><strong>Reason:</strong> {_text(reason)}</p>' if reason else "")
+        direct = evidence_by_claim.get(row["id"], [])
+        assessment_link = (f'<p class="meta"><a href="#{_anchor(row["id"])}">Read the evidence for this link ({len(direct)})</a></p>'
+                           if direct else "")
+        return (assessment_link + (f'<p class="meta link-reason"><strong>Reason:</strong> {_text(reason)}</p>' if reason else "")
                 + (f'<p class="meta link-records">Supporting records: ' + ", ".join(record_link(cid, prefix) for cid in cited[:5])
                    + (f" and {more:,} more" if more > 0 else "") + "</p>" if cited else "")
                 + (f'<details class="link-records-more"><summary>Show {more:,} additional supporting records</summary>'
@@ -985,6 +1028,28 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
     pages: dict[str, str] = {}
     # Pages other than the fixed routes: (view, title).
     extra_titles: dict[str, tuple[str, str]] = {}
+    # A single large register can have thousands of entries even in a project
+    # with only a few sources. Assign their page addresses before rendering
+    # any of the pages that link to a citation.
+    citation_lists = {}
+    for sid, entries in citations_by_source.items():
+        if len(entries) <= (4 if compact_sources else 20):
+            continue
+        batches = directories.citation_pages(
+            "sources/c-" + _key(sid), ((c["id"], citation(c, "../")) for c in entries))
+        citation_lists[sid] = batches[0][0]
+        title = sources[sid]["title"]
+        for n, (path, items) in enumerate(batches):
+            for cid, _ in items:
+                record_routes[cid] = path + "#" + _anchor(cid)
+            prev = directories.link("../" + batches[n-1][0], "← Previous") if n else ""
+            more = directories.link("../" + batches[n+1][0], "Next →") if n+1 < len(batches) else ""
+            nav = (f'<nav class="reader-pager" aria-label="Citations">{prev}'
+                   f'<span>Page {n+1} of {len(batches)}</span>{more}</nav>') if prev or more else ""
+            pages[path] = (directories.header("Citations", title, f"{len(entries):,} records in this source")
+                           + f'<p>{ref(sid, "../", "Back to source")} · <a href="../records.html">Search records</a></p>'
+                           + nav + empty(["<li>" + body + "</li>" for _, body in items]) + nav)
+            extra_titles[path] = ("sources", f"Citations for {title}, page {n + 1}")
     # The home page is written once the family heads are known: home_page(), below.
     catalogue_search = '<h1>People catalogue</h1><label>Search people <input type="search" data-search placeholder="Name, ID or event"></label><p id="site-status" role="status"></p>'
     if compact_people:
@@ -1146,6 +1211,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
             found.update((f["id"], f) for f in findings_by_citation[c["id"]])
         who: dict[str, dict[str, None]] = defaultdict(dict)
         links: dict[str, dict[str, Any]] = {}
+        for c in citations_by_source[sid]:
+            links.update(links_by_citation[c["id"]])
         for row in claimed.values():
             if row.get("predicate") == "sex":  # never listed as a claim on the site either
                 continue
@@ -1183,9 +1250,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         if links:
             uses.append("<dt>Family links</dt><dd>" + capped([f'<li>{ref(r["id"], prefix, relation_text(r))}</li>' for r in links], "family links") + "</dd>")
         sub = f"h{level + 1}"
+        entries = citations_by_source[src["id"]]
+        if path := citation_lists.get(src["id"]):
+            reading = f'<p><a href="{prefix}{path}">Browse all {len(entries):,} citations</a></p>'
+        else:
+            reading = empty(["<li>" + citation(c, prefix) + "</li>" for c in entries])
         return (f'<article class="record-card card" data-source-id="{_text(src["id"])}" id="{_anchor(src["id"])}"><h{level}>{_text(src["title"])}</h{level}>{fields}' + (f'<p><a href="{_text(link)}" rel="noreferrer">Open original source</a></p>' if link else "")
                 + (f'<{sub}>Cited for</{sub}><dl class="cited-for">' + "".join(uses) + "</dl>" if uses else "")
-                + f'<{sub}>Citations</{sub}>' + empty(["<li>" + citation(c, prefix, canonical=True) + "</li>" for c in citations_by_source[src["id"]]]) + '</article>')
+                + f'<{sub}>Citations</{sub}>' + reading + '</article>')
 
     # Sources by record type, as recorded in ``source_type``. Types written in
     # different styles ("Parish register", "parish-register") are one type, and
@@ -1209,11 +1281,12 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
     type_pages = {slug: [f"sources/type-{slug}.html" if n == 0 else f"sources/type-{slug}--{n + 1}.html"
                          for n in range(-(-len(by_type[slug]) // SOURCES_PER_PAGE))] for slug in type_order} if compact_sources else {}
     grouped = compact_sources or len(by_type) > 1 or any(slug in type_wording for slug in by_type)
-    type_rows = []
+    type_rows, source_sections = [], {}
     for slug in type_order:
         members = by_type[slug]
         cited_people = {pid for sid in members for pid in support[sid][0]}
         target = type_pages[slug][0] if compact_sources else f"#type-{slug}"
+        source_sections[slug] = target if compact_sources else "sources.html" + (target if grouped else "")
         type_rows.append(f'<tr><td><a href="{target}">{_text(type_label(slug))}</a></td><td>{len(members):,}</td>'
                          f'<td>{sum(len(citations_by_source[sid]) for sid in members):,}</td><td>{len(cited_people):,}</td></tr>')
     type_table = ('<h2>By record type</h2><p class="meta">Grouped by each source\'s recorded type. People cited: public people with a claim resting on the type\'s citations.</p>'
@@ -1235,7 +1308,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
             pages[source_page_url(n)] = (f'<h1>Sources and citations, page {n} of {len(chunks)}</h1><p>{len(sources):,} sources in title order. '
                                          '<a href="../sources.html">Search the sources</a>.</p>' + "".join(source_card(sources[sid], "../") for sid in chunk) + source_page_nav("../", n))
             extra_titles[source_page_url(n)] = ("sources", f"Sources, page {n}")
-        # Each record type has pages of its own, in title order, 100 sources to a page.
+        # Each record type has pages of its own, in title order.
         for slug, urls in type_pages.items():
             label = type_label(slug)
             for n, url in enumerate(urls):
@@ -1245,11 +1318,13 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                 page_note = f", page {n + 1} of {len(urls)}" if len(urls) > 1 else ""
                 pages[url] = (f'<h1>Sources: {_text(label)}</h1>' + type_note(slug)
                               + f'<p>{len(by_type[slug]):,} source{"" if len(by_type[slug]) == 1 else "s"} of this type{page_note}, in title order. <a href="../sources.html">All sources and record types</a>.</p>'
+                              + f'<p><a href="../records.html?type={slug}">Search records of this type</a></p>'
                               + nav + "".join(source_card(sources[sid], "../") for sid in chunk) + nav)
                 extra_titles[url] = ("sources", f"Sources: {label}" + (f", page {n + 1}" if n else ""))
     elif grouped:
         pages["sources.html"] = sources_intro + '<div data-sources>' + "".join(
             f'<section class="source-type" id="type-{slug}" data-source-type="{_text(slug)}"><h2>{_text(type_label(slug))}</h2>' + type_note(slug)
+            + f'<p><a href="records.html?type={slug}">Search records of this type</a></p>'
             + "".join(source_card(sources[sid], level=3) for sid in by_type[slug]) + '</section>' for slug in type_order) + '</div>'
     else:
         pages["sources.html"] = sources_intro + '<div data-sources>' + ("".join(source_card(src) for src in sources.values()) or '<p class="empty-state">No public sources recorded.</p>') + '</div>'
@@ -1361,106 +1436,6 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                               + findings_section() + claims_section())
     # Compare and connections: one GET form per page (?a=&b=, as a dossier's explore links write them), so the
     # menus still name both people without JavaScript; the script draws the result and adds swap and type-to-find.
-    def uncertain_link(row: dict[str, Any]) -> bool:
-        """A link the connections search leaves out until "Include uncertain relationships" is ticked (site.js agrees)."""
-        return row.get("confidence") == "possible" or bool(re.search(r"uncertain|challenged|disputed|proposed|doubt", str(row.get("tree_status") or ""), re.I))
-
-    def connection_presets() -> list[tuple[str, str, str]]:
-        """Up to three pairs joined by the longest recorded paths, found with the page's default settings.
-        Two breadth-first sweeps per family group find its longest path without trying every pair."""
-        adjacent: dict[str, list[str]] = defaultdict(list)
-        for r in project["relationships"]:
-            a, b = r["subject_id"], r["object_id"]
-            if a != b and a in people and b in people and r.get("confidence") != "disproved" and not uncertain_link(r):
-                adjacent[a].append(b)
-                adjacent[b].append(a)
-        def sweep(start: str) -> dict[str, int]:
-            seen, queue = {start: 0}, [start]
-            for pid in queue:
-                for other in adjacent[pid]:
-                    if other not in seen:
-                        seen[other] = seen[pid] + 1
-                        queue.append(other)
-            return seen
-        groups, placed = [], set()
-        for pid in sorted(adjacent):
-            if pid not in placed:
-                group = sweep(pid)
-                placed.update(group)
-                groups.append(group)
-        groups.sort(key=lambda g: (-len(g), min(g)))
-        farthest = lambda d: sorted(d, key=lambda k: (-d[k], k))
-        candidates: list[tuple[str, str, int]] = []
-        for group in groups[:3]:
-            for start in farthest(group)[:2]:  # each end of a group's longest path, and the next farthest person
-                reach = sweep(start)
-                candidates += [(start, end, reach[end]) for end in farthest(reach)[:6] if reach[end] > 0]
-        candidates.sort(key=lambda t: (-t[2], t[0], t[1]))
-        pairs: list[tuple[str, str, int]] = []
-        for fresh in (True, False):  # pairs with no person in common first, so the three questions differ
-            for a, b, n in candidates:
-                if len(pairs) < 3 and not any({a, b} == {x, y} for x, y, _ in pairs) and not (fresh and {a, b} & {pid for x, y, _ in pairs for pid in (x, y)}):
-                    pairs.append((a, b, n))
-        return [(a, b, f"{n} step{'s' if n != 1 else ''}") for a, b, n in pairs]
-
-    def compare_presets() -> list[tuple[str, str, str]]:
-        """Up to three pairs sharing a surname, a shared full name first: the comparisons a researcher makes most."""
-        by_surname: dict[str, list[str]] = defaultdict(list)
-        for pid in people:
-            if canonical_surname(pid):
-                by_surname[canonical_surname(pid)].append(pid)
-        ordered = sorted(by_surname.items(), key=lambda kv: (-len(kv[1]), kv[0]))
-        pairs: list[tuple[str, str, str]] = []
-        used: set[str] = set()
-        covered: set[str] = set()
-        def take(a: str, b: str, note: str, group: str) -> None:
-            if len(pairs) < 3 and not {a, b} & used:
-                pairs.append((a, b, note))
-                used.update((a, b))
-                covered.add(group)
-        for group_name, ids in ordered:  # a full name recorded twice is the likeliest duplicate
-            named: dict[str, list[str]] = defaultdict(list)
-            for pid in ids:
-                named[person_name(pid).casefold()].append(pid)
-            twin = next((v for v in named.values() if len(v) > 1), None)
-            if twin:
-                take(twin[0], twin[1], f"both named {person_name(twin[0])}", group_name)
-        for spread in (True, False):  # one pair per surname first, then more from the largest groups
-            for group_name, ids in ordered:
-                free = [pid for pid in ids if pid not in used]
-                for i in range(0, len(free) - 1, 2):
-                    if spread and group_name in covered:
-                        break
-                    take(free[i], free[i + 1], f"both {group_name}", group_name)
-        return pairs[:3]
-
-    def tool_page(route: str, heading: str, hook: str, eyebrow: str, intro: str, submit: str, presets: list[tuple[str, str, str]], extra: str = "") -> str:
-        known = "".join(f'<li><a href="{route}?a={_text(quote(a, safe=""))}&amp;b={_text(quote(b, safe=""))}">{_text(person_name(a))} and {_text(person_name(b))}</a> <span class="meta">· {_text(note)}</span></li>'
-                        for a, b, note in presets)
-        return (f'<p class="eyebrow">{eyebrow}</p><h1>{heading}</h1><p class="tool-intro">{intro}</p>'
-                f'<form class="person-form" method="get" action="{route}" data-person-form><div class="person-form-pair">'
-                f'<label>First person <select name="a" data-{hook}-a>{options}</select></label>'
-                '<button type="button" class="person-swap" data-person-swap hidden aria-label="Swap the two people" title="Swap the two people">⇄</button>'
-                f'<label>Second person <select name="b" data-{hook}-b>{options}</select></label>'
-                f'<button type="submit" class="button">{submit}</button></div>{extra}</form>'
-                f'<noscript><p class="note">The result is drawn in the browser and needs JavaScript; every person&#39;s own page lists the same details.</p></noscript>'
-                f'<div id="{hook}-result" role="status"></div>'
-                + (f'<h2>Start with a known question</h2><ul class="preset-pairs">{known}</ul>' if known else "")
-                + '<p class="tool-browse"><a href="catalogue.html">Browse the name index →</a></p>')
-
-    pages["compare.html"] = tool_page(
-        "compare.html", "Compare people", "compare", "Test a possible connection",
-        "Compare two people&#39;s recorded dates, names, places, relatives and claims side by side. Details they share are leads, not proof that they are one person or related.",
-        "Compare", compare_presets())
-    pages["connections.html"] = tool_page(
-        "connections.html", "Find a connection", "connection", "Follow the links",
-        "Choose two people to see the shortest route between them through recorded family links, the kind of relationship at each step and the evidence behind it.",
-        "Find the connection →", connection_presets(),
-        '<div class="person-form-options"><label>Evidence threshold <select name="evidence" data-connection-evidence>'
-        '<option value="any">Any recorded link, including unassessed</option><option value="probable">Probable and above</option><option value="documented">Documented only</option></select></label>'
-        '<label class="check"><input type="checkbox" name="partners" value="1" checked data-connection-partners> Allow connections through partnership</label>'
-        '<label class="check"><input type="checkbox" name="uncertain" value="1" data-connection-uncertain> Include uncertain relationships</label></div>'
-        '<p class="hint">A route follows recorded links; it is not a claim that the whole path is proved. Disproved links are never used, and possible links or links the source tree marks uncertain are left out until you include them.</p>')
     def record_label(rid: str) -> str:
         text = readable(rid)
         return text if len(text) <= 90 else text[:87].rstrip() + "…"
@@ -1785,19 +1760,22 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
     # Latest findings: the dated discovery log; the research page keeps the full account.
     months = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 
-    def finding_places(row: dict[str, Any]) -> list[str]:
-        """The places a finding is about: named directly, or the place of an event it names."""
-        named = [rid for rid in row.get("related_ids", []) if rid in places]
-        named += [events_by_id[rid]["place_id"] for rid in row.get("related_ids", []) if rid in events_by_id and events_by_id[rid].get("place_id") in places]
-        return list(dict.fromkeys(named))
-
-    def finding_studies(row: dict[str, Any]) -> list[str]:
-        """The studies a finding counts under: one that links it, or concerns a person or place it is about."""
-        return list(dict.fromkeys(s["id"] for rid in [row["id"], *row.get("related_ids", []), *finding_places(row)] for s in studies_by_subject.get(rid, [])))
+    # Use one set of public associations for the table, filters, directories and downloads.
+    finding_subjects: dict[str, dict[str, list[str]]] = {}
+    for row in project["findings"]:
+        linked = row.get("related_ids", [])
+        locations = [rid for rid in linked if rid in places]
+        locations += [events_by_id[rid]["place_id"] for rid in linked
+                      if rid in events_by_id and events_by_id[rid].get("place_id") in places]
+        locations = list(dict.fromkeys(locations))
+        named = [rid for rid in linked if rid in studies]
+        named += [s["id"] for rid in [row["id"], *linked, *locations] for s in studies_by_subject.get(rid, [])]
+        finding_subjects[row["id"]] = {"study": list(dict.fromkeys(named)), "place": locations}
 
     def finding_item(row: dict[str, Any], prefix: str = "") -> str:
         """One row of the findings table; below 640px its cells stack into a card, each with its column's name."""
         # data-ref-id names a linked record, so an archive page (without the shared data) can label its filters.
+        groups = finding_subjects[row["id"]]
         tagged = lambda rid, link: f'<span data-ref-id="{_text(rid)}">{link}</span>'
         related = [rid for rid in row.get("related_ids", []) if rid in record_routes]
         named = [rid for rid in related if rid in people]
@@ -1811,7 +1789,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         listed = lambda ids: _text(json.dumps(ids, ensure_ascii=False, separators=(",", ":")))
         return (f'<tr class="finding-entry" id="{_anchor(row["id"])}" data-finding-id="{_text(row["id"])}" data-recorded-on="{_text(row.get("recorded_on") or "")}"'
                 f' data-kind="{_text(row.get("kind") or "")}" data-status="{_text(row.get("status") or "")}" data-people="{listed(named)}"'
-                f' data-studies="{listed(finding_studies(row))}" data-places="{listed(finding_places(row))}">'
+                f' data-studies="{listed(groups["study"])}" data-places="{listed(groups["place"])}">'
                 + f'<td data-label="Date">{when(row.get("recorded_on"), missing="Undated")}</td>'
                 + f'<td data-label="Finding"><p class="finding-conclusion"><a href="{prefix}{record_routes[row["id"]]}">{_text(row["conclusion"])}</a></p>'
                 # Limits and changes chips; the records it cites have their own column.
@@ -1853,7 +1831,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
     def findings_table(body: str, total: int, index: bool = False) -> str:
         """The log as a 5-column table. data-total and data-index tell the filters when the page holds only some findings."""
         heads = "".join(f'<th scope="col">{name}</th>' for name in ("Date", "Finding", "People", "Records", "Status and kind"))
-        return (f'<div class="table-wrap findings-log" data-findings data-total="{total}"' + (' data-index="data/findings-index.js"' if index else "")
+        return (f'<div class="table-wrap findings-log" id="lf-feed-title" data-findings data-total="{total}"' + (' data-index="data/findings-index.js"' if index else "")
                 + f'><table class="evidence-table findings-table"><caption class="sr-only">Findings, newest first</caption><thead><tr>{heads}</tr></thead>{body}</table></div>')
 
     def findings_legend(prefix: str = "") -> str:
@@ -1878,16 +1856,22 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
 
     # Findings by study and by place: counts, each linking to the log filtered to it.
     finding_groups: dict[str, Counter[str]] = {"study": Counter(), "place": Counter()}
-    for row in project["findings"]:
-        finding_groups["study"].update(finding_studies(row))
-        finding_groups["place"].update(finding_places(row))
+    newest_finding: dict[str, dict[str, Any]] = {}
+    for row in (*dated, *undated):
+        for key, subjects in finding_subjects[row["id"]].items():
+            finding_groups[key].update(subjects)
+            for subject in subjects:
+                newest_finding.setdefault(subject, row)
 
     def findings_groups(key: str, heading: str, label: Any) -> str:
         counts = finding_groups[key]
         if not counts:
             return ""
+        target = f"findings-by-{key}.html"
+        routes[target] = directories.FINDING_ROUTES[target]
         top = sorted(counts.items(), key=lambda item: (-item[1], label(item[0]).casefold(), item[0]))[:FINDING_GROUPS]
-        more = f'<p class="meta">The {len(top)} with the most findings, of {len(counts):,}. Filter the log above to reach any of them.</p>' if len(counts) > len(top) else ""
+        caption = f"Showing the {len(top)} most frequent of {len(counts):,}. " if len(counts) > len(top) else ""
+        more = f'<p class="meta">{caption}<a href="{target}">Browse all by {key}</a></p>'
         return (f'<section class="findings-groups" aria-labelledby="by-{key}"><h2 id="by-{key}">{heading}</h2><ul class="findings-group-list">'
                 + "".join(f'<li><a href="findings.html?{key}={quote(rid, safe="")}">{_text(label(rid))}</a> <span class="meta">{n:,} finding{"" if n == 1 else "s"}</span></li>' for rid, n in top)
                 + f'</ul>{more}</section>')
@@ -1995,7 +1979,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
             pid = parent_of[pid]
         return pid
     for row in project["relationships"]:
-        if row.get("confidence") != "disproved" and row["subject_id"] in people and row["object_id"] in people:
+        if not rejected(row) and row["subject_id"] in people and row["object_id"] in people:
             a, b = find(row["subject_id"]), find(row["object_id"])
             if a != b:
                 parent_of[b] = a
@@ -2221,6 +2205,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                 here.setdefault(e["place_id"], []).append(str(e["kind"]))
         cited: Counter[str] = Counter(citations[cid]["source_id"] for c in personal_claims
                                       for cid in dict.fromkeys([*c.get("citation_ids", []), *(e["citation_id"] for e in evidence_by_claim[c["id"]])]) if cid in citations)
+        cited.update(citations[e["citation_id"]]["source_id"] for rel in relationships_by_person[pid]
+                     for e in evidence_by_claim[rel["id"]] if e["citation_id"] in citations)
         all_parents, _, all_children = kin(pid)
         relatives = lambda ids: [ref(r, prefix) + (f' <span class="meta">{_text(lifespan(r))}</span>' if lifespan(r) else "") for r in dict.fromkeys(ids) if r in people]
         groups = [
@@ -2345,7 +2331,6 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         jumps.append(("connected", "Connected pages", linked_pages))
         updates = pending_updates_section(pid, person)
         jumps.insert([key for key, _, _ in jumps].index("relationships"), ("updates", f'Pending {config.tree_name or "tree"} updates', updates))
-        explore = [(f"tree.html?person={quote(pid)}", "Family tree"), (f"connections.html?a={quote(pid)}", "Find a connection"), (f"compare.html?a={quote(pid)}", "Compare")]
         explore = [(f"tree.html#view=branches&person={quote(pid)}", "Family tree"), (f"connections.html?a={quote(pid)}", "Find a connection"), (f"compare.html?a={quote(pid)}", "Compare")]
         explore.insert(1, (f"tree.html#view=atlas&person={quote(pid)}", "Atlas"))  # the whole-tree atlas, this person selected
         if canonical_surname(pid):
@@ -2466,6 +2451,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                                          if studies_by_subject.get(pid) else '<p class="empty-state">No public studies mention this place.</p>')
         pages[url] = content
         extra_titles[url] = ("map", str(p["name"]))
+    cohort_rows = []
+
     def statistics() -> str:
         """Counts of the public projection only: a withheld person or record is never counted, so a table
         describes what is published. A table with nothing to count is left out."""
@@ -2509,6 +2496,13 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                 text = text.rstrip()[:-len(n["surname"])]
             word = next(iter(text.split()), "")
             return word if any(c.isalpha() for c in word) else ""
+        for pid, person in people.items():
+            born = birth_region[pid]
+            died = death_region[pid]
+            external = " ".join(i["value"] for i in person.get("external_ids", []) if i.get("value"))
+            cohort_rows.append([pid, person_name(pid), people_urls[pid], year_of((births[pid] or {}).get("date")),
+                                forename(pid), canonical_surname(pid), cohorts.sex_label(sex.get(pid)),
+                                "" if born == UNPLACED_REGION else born, "" if died == UNPLACED_REGION else died, external])
         given = Counter(name for pid in people if (name := forename(pid)))
         surnames = Counter(name for pid in people if (name := canonical_surname(pid)))
         families = Counter({pid: n for pid in people if (n := len({r["subject_id"] for r in children_of[pid] if not rejected(r)}))})
@@ -2525,7 +2519,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
             kind_label.setdefault(key, str(row["kind"])[:1].upper() + str(row["kind"])[1:])
         # Assessed: any family link with a grade or a stated confidence; an unassessed tree link is not.
         assessed = sum(1 for row in project["relationships"] if grade_label(row, config.grades) or str(row.get("confidence") or "unknown") != "unknown")
-        questions = sum(1 for q in project["questions"] if str(q.get("status") or "open").casefold() == "open")
+        questions = sum(1 for q in project["questions"] if str(q.get("status") or "open").casefold() in OUTSTANDING)
         people_tables = "".join((
             table("birth-centuries", "Births by century", ("Century", "People"),
                   [((f"{c}–{c + 99}",), n) for c, n in sorted(centuries.items())],
@@ -2564,6 +2558,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                 f'{len(people):,} {"person" if len(people) == 1 else "people"}, {len(project["events"]):,} events and {len(project["places"]):,} places. '
                 'People and records withheld for privacy are not counted, so these figures describe what is published, not everyone researched.</p>'
                 + panel
+                + '<div data-cohorts="statistics"></div>'
                 + ('<h2 id="patterns">Names, families, places and events</h2><p>Surnames, parents, places and regions link to the people or place they count.</p>'
                    f'<div class="chart-grid">{people_tables}</div>' if people_tables else '<p class="empty-state">No public people are available.</p>')
                 + '<p class="see-also">How far the research has got, from assessed family links to connected groups and open questions, is on '
@@ -2629,7 +2624,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
     by_assessment = Counter(assessed_as(r) for r in parent_links)
     group_links: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in project["relationships"]:  # the links that join the connected groups on the branches page
-        if row.get("confidence") != "disproved" and row["subject_id"] in people and row["object_id"] in people:
+        if not rejected(row) and row["subject_id"] in people and row["object_id"] in people:
             group_links[find(row["subject_id"])].append(row)
     group_rows, weakest = [], Counter()
     for number, members in enumerate(connected, 1):
@@ -2656,7 +2651,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
     heads = sorted(((descendants(pid), pid) for pid in people if pid not in has_parent and pid in children_by_parent),
                    key=lambda item: (-item[0], person_name(item[1]).casefold(), item[1]))
     alone = sum(1 for pid in people if pid not in has_parent and pid not in children_by_parent)
-    open_questions = sum(1 for q in project["questions"] if str(q.get("status") or "open").casefold() == "open")
+    open_questions = sum(1 for q in project["questions"] if str(q.get("status") or "open").casefold() in OUTSTANDING)
     draft_findings = sum(1 for f in project["findings"] if str(f.get("status") or "draft").casefold() == "draft")
     if dated:
         # Dated by the newest finding, never the clock: a rebuild of the same
@@ -2679,6 +2674,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         + stat(f"{open_questions:,}", "open questions") + stat(f"{draft_findings:,}", "draft findings") + "</div>"
         + f'<p>{len(with_assessed_parent):,} of {len(people):,} people have at least one parent link that has been assessed, whatever the outcome; '
         'an unassessed tree link does not count. <a href="research.html">Open questions and draft findings</a> are on the research page.</p>'
+        + '<div id="research-progress" data-cohorts="progress"></div>'
         + '<h2 id="parent-links">Parent links by grade</h2>'
         + (progress_table("Parent links by grade, strongest first", ("Grade", "Links", "Share"),
                           [f'<tr><th scope="row">{assessed_words(k)}</th><td>{by_assessment[k]:,}</td><td>{percent(by_assessment[k], len(parent_links))}</td></tr>'
@@ -2788,7 +2784,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
             return path in pages and (not anchor or anchor in anchors[path])
 
         source_labels = {slug: type_label(slug) for slug in by_type if slug != "unknown"}  # "Unknown" says nothing
-        rows: list[tuple[str, Any, str, Any]] = [(pid, person_name(pid), "person", lifespan(pid)) for pid in people]
+        rows: list[tuple[str, Any, str, Any]] = [
+            (pid, person_name(pid), "person", " · ".join(s for s in [lifespan(pid),
+                *(i["value"] for i in person.get("external_ids", []))] if s)) for pid, person in people.items()]
         # A place's name as recorded already ends with its region ("Town, County, Country"),
         # so it has no line of its own; the script shows the jurisdictions under the town.
         rows += [(p["id"], p["name"], "place", "") for p in project["places"]]
@@ -2833,6 +2831,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         sun_url = f'tree.html?person={quote(pid)}&amp;view=sun'
         return ('<figure class="home-preview"><div class="home-preview-head"><span>The family tree · '
                 f'{len(people):,} {"person" if len(people) == 1 else "people"}</span><a href="tree.html">Open the tree →</a></div>'
+                '<!--home:canopy-->'
                 f'<a class="home-sun-link" href="{sun_url}" aria-label="Open the family sun for {_text(person_name(pid))} on the tree page">'
                 + sun_svg(drawn, sum(len(ring) for ring in rings)) + '</a>'
                 f'<figcaption>{ref(pid)}' + (f' ({_text(span)})' if span else "") + f' has the most recorded descendants: {listed}'
@@ -2934,6 +2933,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                 'Only branch names, dates and notes are published, never test results.</p>'
                 f'<p class="home-lead-links"><a href="dna.html">Read the {_text(heading)} page →</a></p></section>')
 
+    priority_studies = home_priority()
+
     def home_page() -> str:
         """The home page, written in full here: a hero with a tree preview, questions to start
         from with their counts, how to read the site, then the project's own framing: priority
@@ -2961,16 +2962,29 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         newest = sorted(project["findings"], key=lambda f: (str(f.get("recorded_on") or ""), f["id"]), reverse=True)[:10]
         return ('<div class="home-hero"><div class="home-intro"><p class="eyebrow">An evidence-led family history</p><h1>' + _text(config.name) + '</h1>'
                 + f'<p class="lead">{_text(description or "A public collection of people, records and research.")}</p>'
+                + '<nav class="reader-ways" aria-label="Search and browse">'
+                + f'<a href="catalogue.html"><strong>Find a person</strong><span>Search {len(people):,} public profiles by name, date, place or relative.</span></a>'
+                + '<a href="branches.html"><strong>Browse families by place</strong><span>Explore family groups and the places they shared.</span></a>'
+                + '<a href="records.html"><strong>Search records</strong><span>Look up a name, place or year in the cited records.</span></a></nav>'
                 + '<p class="home-reliability"><strong>How reliable is it?</strong> Every link carries its evidence label: how well the records cited for it support it. '
-                'A link taken from a family tree and not yet checked against a record says so. <a href="evidence.html">How to read the labels →</a></p></div>'
+                'A link taken from a family tree and not yet checked against a record says so. <a href="evidence.html">How to read the labels →</a></p>'
+                + '<p class="reader-way-more"><a href="findings.html">Latest findings</a> · <a href="explore.html">Explore the site</a>'
+                + (f' · <a href="dna.html">{_text(config.dna_heading)}</a>' if dna_branches else "") + '</p></div>'
                 + home_preview() + '</div>'
                 + '<h2>Start with a question</h2><ul class="home-questions" role="list">' + cards + '</ul>'
                 + '<h2>How to read this site</h2><ol class="home-steps" role="list">' + "".join(f'<li>{s}</li>' for s in steps) + '</ol>'
-                + home_priority() + home_question() + home_studies()
+                + priority_studies + home_question() + home_studies()
                 + '<h2>Latest findings</h2>' + empty([f'<li>{ref(f["id"], label=f["conclusion"])}{metadata(f)}</li>' for f in newest])
                 + (f'<p><a href="findings.html">All {len(project["findings"]):,} findings</a></p>' if len(project["findings"]) > 10 else "")
                 + home_leads())
     pages["index.html"] = home_page()
+    pages["branches.html"] = pages["branches.html"].replace("</h1>", '</h1>'
+        '<form action="family-groups.html" role="search" aria-label="Find a family" class="reader-filters">'
+        '<label>Search families<input type="search" name="q" placeholder="A person, family or place"></label>'
+        '<button>Find a family</button></form>'
+        '<p class="reader-links"><a href="family-groups.html">Browse connected families</a> · '
+        '<a href="places.html">Places A–Z</a> · <a href="advanced-map.html">Compare families on the map</a></p>' +
+        priority_studies, 1)
 
     def way_in() -> str:
         """Numbered ways into the site, above the list of every page."""
@@ -3051,7 +3065,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                   + (f'<p class="meta">Counted at the date of the newest public finding or study update, {dated_tag(research_stamp)}, not the date the site was built.</p>'
                      if research_stamp else '<p class="meta">No public finding or study is dated yet, so these counts carry no date.</p>'))
         # The tree draws every link but a disproved one between two public people.
-        in_tree = {pid for r in project["relationships"] if r.get("confidence") != "disproved" and r["subject_id"] != r["object_id"]
+        in_tree = {pid for r in project["relationships"] if not rejected(r) and r["subject_id"] != r["object_id"]
                    and r["subject_id"] in people and r["object_id"] in people for pid in (r["subject_id"], r["object_id"])}
         def mapped(pid: str) -> bool:
             birth = next((e for e in events_by_person[pid] if str(e["kind"]).casefold() == "birth" and e.get("place_id")), None)
@@ -3159,6 +3173,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                 + ('<ol class="change-grid">' + "".join(html for _, _, html in entries) + "</ol>" if entries
                    else '<p class="empty-state">No public finding is dated yet; the change log starts with the first.</p>'))
 
+    record_locations: dict[str, list[str]] = {}
+
     def records_pages() -> dict[str, Any]:
         """records.html: one row per public citation, with the year, people, record type, place and strongest assessment.
 
@@ -3200,11 +3216,19 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                     # A claim about a person's birth, say, supports their birth event.
                     supported.update((e["id"], e) for e in events_by_person.get(subject, []) if kind_of(e["kind"]) == kind_of(claim_row["predicate"]))
                 who.update((pid, None) for pid in subjects & people.keys())
+            for rel in links_by_citation[c["id"]].values():
+                who[rel["subject_id"]] = who[rel["object_id"]] = None
             named = sorted(who, key=lambda pid: (person_name(pid).casefold(), pid))
             dated = sorted(supported.values(), key=lambda e: (date_sort_key(e.get("date")), e["id"]))
             written = RECORD_YEAR.search(str(c.get("locator") or "")) or RECORD_YEAR.search(str(c.get("abstract") or ""))
             year = int(written[1]) if written else next((year_of(e.get("date")) for e in dated if year_of(e.get("date"))), None)
-            place = next((places[e["place_id"]] for e in dated if e.get("place_id") in places), None)
+            year = year_of(c.get("record_date")) or year
+            # The record's own location takes precedence. Associations with
+            # linked life events are a fallback, and several may be relevant.
+            place_ids = ([c["place_id"]] if c.get("place_id") in places else
+                         list(dict.fromkeys(e["place_id"] for e in dated if e.get("place_id") in places)))
+            record_locations[c["id"]] = place_ids
+            place = places[place_ids[0]] if place_ids else None
             assessed = sorted(evidence_by_citation[c["id"]], key=strength)
             rows.append({"c": c, "year": year, "people": named, "place": place, "best": assessed[0] if assessed else None,
                          "type": _slug(str(sources[c["source_id"]].get("source_type") or "")) or "unknown"})
@@ -3226,6 +3250,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
             else:
                 evidence = '<span class="meta">Not yet assessed</span>'
             details = record_link(c["id"], prefix) + (f'<p class="records-abstract">{_text(clip(c["abstract"]))}</p>' if c.get("abstract") else "")
+            if c.get("record_title"):
+                details += f'<p>{_text(c["record_title"])}</p>'
+            details += read_reference(c["id"], prefix)
             return (f'<tr><td data-label="Year">{r["year"] or "Undated"}</td><td data-label="People">{who or "—"}</td>'
                     f'<td data-label="Record type">{_text(type_label(r["type"]))}</td>'
                     f'<td data-label="Place">{ref(r["place"]["id"], prefix, r["place"]["name"]) if r["place"] else "—"}</td>'
@@ -3252,7 +3279,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                    + number("year_from", "From year") + number("year_to", "To year")
                    + '<label>Evidence <select name="evidence"><option value="">Assessed or not</option><option value="assessed">Assessed</option>'
                    '<option value="unassessed">Not yet assessed</option></select></label></div>'
-                   '<div class="records-filters-foot"><p class="meta">A year is the one written in the locator or abstract, else the earliest event the record\'s claims concern; the place is that event\'s.</p>'
+                   '<div class="records-filters-foot"><p class="meta">Record dates and places take precedence. Missing years use the locator, abstract or a linked event. Missing places use linked events.</p>'
                    '<button type="button" data-records-clear>Clear filters</button></div></form>'
                    '<div class="records-bar" data-records-bar hidden><p class="result-count" role="status" data-records-count></p>'
                    '<label>Sort by <select name="sort" data-records-sort><option value="year">Oldest first</option><option value="year-desc">Newest first</option>'
@@ -3301,6 +3328,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
             if r["best"]:
                 out["e"] = [*badge(r["best"]), *([] if r["best"].get("supports", True) else [1])]
             out["s"] = sources[c["source_id"]]["title"]
+            if c.get("record_title"):
+                out["title"] = c["record_title"]
             out["u"] = record_routes[c["id"]]
             out.update({key: value for key, value in (("c", c.get("locator")), ("a", clip(c.get("abstract")))) if value})
             return out
@@ -3314,7 +3343,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
             badge = re.search(r'href="evidence\.html#([^"]*)"[^>]*>(?:<span[^>]*>[^<]*</span>)?([^<]*)</a>', metadata(f))
             entry = {"i": f["id"], "d": f.get("recorded_on"), "c": f["conclusion"], "x": f.get("limitations"), "k": f.get("kind"), "s": f.get("status"),
                      "a": unescape(badge[1]) if badge else None, "b": unescape(badge[2]) if badge else None, "u": record_routes[f["id"]],
-                     "p": [rid for rid in f.get("related_ids", []) if rid in people and rid in record_routes], "t": finding_studies(f), "g": finding_places(f)}
+                     "p": [rid for rid in f.get("related_ids", []) if rid in people and rid in record_routes], "t": finding_subjects[f["id"]]["study"], "g": finding_subjects[f["id"]]["place"]}
             entries.append({key: value for key, value in entry.items() if value not in (None, "", [])})
         return entries
 
@@ -3330,7 +3359,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         adjacent: dict[str, list[str]] = defaultdict(list)
         for r in project["relationships"]:
             a, b = r["subject_id"], r["object_id"]
-            if a != b and a in people and b in people and r.get("confidence") != "disproved" and not uncertain_link(r):
+            if a != b and a in people and b in people and not rejected(r) and not uncertain_link(r):
                 adjacent[a].append(b)
                 adjacent[b].append(a)
         def sweep(start: str) -> dict[str, int]:
@@ -3689,7 +3718,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         children are listed under the partner. Returns each group's title, roots and size, the children under each
         person and the partners beside each person."""
         born = lambda pid: (date_sort_key(next((e.get("date") for e in events_by_person[pid] if e["kind"] == "birth"), None)), person_name(pid), pid)
-        live = lambda r: r.get("confidence") != "disproved" and r["subject_id"] != r["object_id"] and r["subject_id"] in people and r["object_id"] in people
+        live = lambda r: not rejected(r) and r["subject_id"] != r["object_id"] and r["subject_id"] in people and r["object_id"] in people
         primary = {pid: min(links, key=lambda r: (r.get("confidence") not in ("documented", "probable"), born(r["object_id"])))["object_id"]
                    for pid in people if (links := [r for r in parents_of[pid] if live(r)])}
         host: dict[str, str] = {}
@@ -3787,7 +3816,24 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         return '<dl class="tree-metrics">' + "".join(f'<div><dt>{one if n == 1 else many}</dt><dd>{n:,}</dd></div>' for n, one, many in rows) + "</dl>"
 
     atlas_layout = atlas_forest()
-    pages["tree.html"] = pages["tree.html"].replace("<!--tree:families-->", atlas_families(*atlas_layout), 1).replace("<!--tree:metrics-->", tree_metrics(), 1)
+    if heads:
+        birth_regions, birth_years, links = {}, {}, defaultdict(list)
+        for pid in people:
+            ev = events_by_person[pid]
+            vital = [event for kind in ("birth", "baptism", "christening") for event in ev if event["kind"] == kind]
+            first = next((places[e["place_id"]] for e in (*vital, *ev) if e.get("place_id") in places), None)
+            region = place_region_of(first) if first else ""
+            birth_regions[pid] = (first["name"] if region == UNPLACED_REGION else region) or "Location unknown"
+            birth_years[pid] = next((year_of(e["date"]) for e in vital if year_of(e.get("date"))), None)
+            links[pid] = [(r["object_id"], assessed_as(r) in ("documented", "probable"))
+                          for r in parents_of[pid] if not rejected(r)]
+        preview = canopy(*atlas_layout, birth_regions, birth_years, links)
+        pages["index.html"] = pages["index.html"].replace("<!--home:canopy-->", preview, 1)
+    family_list = atlas_families(*atlas_layout)
+    pages["family-list.html"] = ('<h1>Families and their starting points</h1>'
+                                 '<p class="reader-links"><a href="tree.html">Open the family atlas</a> · '
+                                 '<a href="catalogue.html">Find a person</a></p>' + family_list)
+    pages["tree.html"] = pages["tree.html"].replace("<!--tree:families-->", family_list, 1).replace("<!--tree:metrics-->", tree_metrics(), 1)
     downloads = [("data/site.json", "Public research JSON"), ("data/site.csv", "Public research CSV"), ("data/places.geojson", "Place GeoJSON"),
                  ("data/public-tree.ged", "Public tree as GEDCOM 5.5.1"), ("data/routes.json", "Route index JSON")]
     if dna_branches:
@@ -3800,6 +3846,17 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                                                   if compact_studies else empty([f'<li><a href="{study_urls[sid]}">{_text(row["title"])}</a></li>' for sid, row in studies.items()])) if studies else "") + '<h2 id="downloads">Machine-readable data</h2>' + download_table(downloads) + '<p>Downloads contain only the public records shown on this site.</p>' + '<h2 id="people">People</h2>' + browse_people
     pages["about-data.html"] = about_data(downloads)
     pages["changes.html"] = change_log()
+    reader_files: dict[str, str] = {}
+    if cohort_rows:
+        reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, parent_links, config.grades, dated, record_routes, rejected)
+        pages["findings.html"] = pages["findings.html"].replace("</h1>", '</h1><div id="research-progress" data-cohorts="findings"></div>', 1)
+    reader = Reader(project, config, routes, record_routes, readable, place_region_of,
+                    directories.Directories(pages, extra_titles, reader_files))
+    reader.finding_indexes(finding_groups, newest_finding)
+    reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name)
+    reader.build(records_index=records_index, parent_kinds=PARENT_KINDS, download_table=download_table(downloads),
+                 way_in=way_in(), dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
+                 reference_pages=reference_pages, dossiers=directory_urls, record_locations=record_locations)
     shared = browser_data(project, people_urls, {sid: route for sid, route in record_routes.items() if sid in sources} if compact_sources else None,
                           config.grades, study_urls if compact_studies else None, name_variants)
     catalogue_facets(shared)
@@ -3809,6 +3866,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
     # The places filter links every place it draws; the located ones are already listed for the map.
     shared["site"]["place_routes"] = {p["id"]: record_routes[p["id"]] for p in project["places"] if p["id"] not in shared["site"]["place_urls"]}
     outputs: dict[str, str] = {
+        **reader_files,
         "data/site.json": exports.to_json(project), "data/site.csv": exports.to_csv(project),
         "data/places.geojson": json.dumps(geojson(project), ensure_ascii=False, indent=2) + "\n",
         "data/public-tree.ged": exports.to_gedcom(project),
@@ -3840,7 +3898,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
                                + (" Changed: " + "; ".join(f'{changed_label(c["record_id"])}: {shift(c)}' for c in f["changes"]) + "." if f.get("changes") else ""))
                      for f in dated[:50]])
     # The download sizes, now that the files exist.
-    pages["sitemap.html"] = re.sub(r"<!--size:([^>]+)-->", lambda m: file_size(len(outputs[m[1]].encode("utf-8"))) if m[1] in outputs else "", pages["sitemap.html"])
+    for route in ("sitemap.html", "data.html"):
+        pages[route] = re.sub(r"<!--size:([^>]+)-->", lambda m: file_size(len(outputs[m[1]].encode("utf-8"))) if m[1] in outputs else "", pages[route])
     pages["index.html"] = pages["index.html"].replace("<!--home:dna-->", home_dna() if "dna.html" in routes else "")  # once every route is known
     branding = config.raw.get("site", {})
     description = branding.get("description", "A public collection of people, records and research.") if isinstance(branding, dict) else "A public collection of people, records and research."
@@ -3856,12 +3915,28 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
         # Dossiers need only the menu enhancement. Interactive pages share one
         # data script rather than embedding the whole collection in each page.
         # The paged pages of a large site are plain lists and need no data.
-        interactive = "/" not in path and view in {"people", "tree", "timeline", "map", "compare", "connections", "sources", "studies", "findings"}
+        interactive = "/" not in path and view in {"people", "tree", "timeline", "map", "compare", "connections", "sources", "studies", "findings", "record-map", "advanced-map"}
         data_script = f'<script defer src="{prefix}data/site-data.js"></script>' if interactive else ""
+        if f"data/{view}-directory.js" in reader_files and "/" not in path:
+            data_script += f'<script defer src="data/{view}-directory.js"></script><script defer src="assets/directory.js"></script>'
+        has_cohorts = path in {"statistics.html", "progress.html", "findings.html"} and bool(cohort_rows)
+        if view in {"record-map", "advanced-map"} or has_cohorts:
+            data_script += '<script defer src="assets/family-graph.js"></script>'
+        if view in {"record-map", "advanced-map"}:
+            data_script += '<script defer src="data/record-places.js"></script><script defer src="assets/geography.js"></script>'
+        if has_cohorts:
+            data_script += '<script defer src="data/cohorts.js"></script><script defer src="assets/cohorts.js"></script>'
+        if path == "records.html":
+            data_script += '<script defer src="data/record-facets.js"></script>'
+        branch_views = {"tree.html", "branch-comparison.html", "paternal-timeline.html", "dna.html"}
+        if (path in branch_views or path == "advanced-map.html") and dna_branches:
+            data_script += '<script defer src="data/branch-model.js"></script>'
+        if path in branch_views:
+            data_script += '<script defer src="assets/branches.js"></script>'
         payload = {"project": project["project"], "site": {"root": prefix}}
         corrections_link = f' · <a href="{prefix}corrections.html">Corrections</a>' if "corrections.html" in routes else ""
         canonical = f'<link rel="canonical" href="{_text(base_url + quote(path))}">' if base_url else ""
-        outputs[path] = f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{_text(description)}"><title>{_text(title)} — {_text(config.name)}</title>{canonical}<link rel="icon" href="{prefix}assets/favicon.svg"><meta name="theme-color" content="#193f33"><link rel="stylesheet" href="{prefix}assets/site.css">{data_script}<script defer src="{prefix}assets/site.js"></script><noscript><style>.site-sidebar nav{{display:grid!important}}#menu-toggle{{display:none!important}}</style></noscript></head><body data-view="{view}"{person_attribute}><a class="skip-link" href="#main-content">Skip to content</a><div class="site-shell"><aside class="site-sidebar" id="site-sidebar">{shell.brand(prefix, *config.brand, short=bool((config.raw.get("site") or {}).get("brand_name")))}<nav aria-label="Main navigation">{nav}</nav></aside><div class="site-content"><header class="site-header"><button id="menu-toggle" aria-controls="site-sidebar" aria-expanded="false">Menu</button>{shell.breadcrumb(path, prefix, view, title, routes)}{stamp}{search_form(prefix)}</header><main id="main-content">{content}</main><footer class="site-footer"><p>Public research edition · <a href="{prefix}sitemap.html">Site index and downloads</a> · <a href="{prefix}evidence.html">Reading the evidence</a>{corrections_link}</p><p>Missing information is unknown; confidence and status remain attached to recorded claims.</p></footer></div></div><script type="application/json" id="site-data">{_json(payload)}</script></body></html>'
+        outputs[path] = f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{_text(description)}"><title>{_text(title)} — {_text(config.name)}</title>{canonical}<link rel="icon" href="{prefix}assets/favicon.svg"><meta name="theme-color" content="#193f33"><link rel="stylesheet" href="{prefix}assets/site.css"><link rel="stylesheet" href="{prefix}assets/reader.css"><script defer src="{prefix}data/navigation.js"></script><script defer src="{prefix}assets/reader.js"></script>{data_script}<script defer src="{prefix}assets/site.js"></script><noscript><style>.site-sidebar nav{{display:grid!important}}#menu-toggle{{display:none!important}}</style></noscript></head><body data-view="{view}"{person_attribute}><a class="skip-link" href="#main-content">Skip to content</a><div class="site-shell"><aside class="site-sidebar" id="site-sidebar">{shell.brand(prefix, *config.brand, short=bool((config.raw.get("site") or {}).get("brand_name")))}<nav aria-label="Main navigation">{nav}</nav></aside><div class="site-content"><header class="site-header"><button id="menu-toggle" aria-controls="site-sidebar" aria-expanded="false">Menu</button>{shell.breadcrumb(path, prefix, view, title, routes)}{stamp}{search_form(prefix)}</header><main id="main-content">{content}</main><footer class="site-footer"><p>Public research edition · <a href="{prefix}sitemap.html">Site index and downloads</a> · <a href="{prefix}evidence.html">Reading the evidence</a> · <a href="{prefix}privacy.html">Privacy</a>{corrections_link}</p><p>Missing information is unknown; confidence and status remain attached to recorded claims.</p></footer></div></div><script type="application/json" id="site-data">{_json(payload)}</script></body></html>'
     # The atlas draws only on the tree page, and before site.js, which offers it as the first tree view.
     outputs["tree.html"] = outputs["tree.html"].replace('<script defer src="assets/site.js"></script>', '<script defer src="assets/atlas.js"></script><script defer src="assets/site.js"></script>', 1)
     # A moved page is a stub, not a route: it stays out of routes.json and the
@@ -3887,6 +3962,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
             outputs["assets/" + filename] = asset.read_text(encoding="utf-8")
         else:
             raise FileNotFoundError(f"website asset missing: {asset}")
+    if directory_urls:
+        web_routes.directory_routes(outputs, {**routes, **extra_titles}, base_url, source_sections)
+        public_index.discover(outputs, reader, cohort_rows, finding_subjects, base_url, build_date)
     # Validate every destination before writing anything, including symlink escapes.
     destinations = {name: exports.safe_output_path(directory, name) for name in outputs}
     manifest_path = exports.safe_output_path(directory, MANIFEST)
@@ -3900,7 +3978,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path) -> di
     stale = [exports.safe_output_path(directory, name) for name in previous if isinstance(name, str) and _owned(name) and name not in outputs]
     for name, destination in destinations.items():
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(outputs[name], encoding="utf-8")
+        destination.write_text(outputs[name], encoding="utf-8", newline="")
     for destination in stale:
         if destination.is_file():
             destination.unlink()

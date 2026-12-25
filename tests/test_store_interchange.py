@@ -199,7 +199,13 @@ class PublicationAndBuild(unittest.TestCase):
         self.fx.project.settings.asset_roots["evidence"] = "evidence"
         from genealogy.store.assets import sha256_file
         with self.fx.write() as tx:
-            register_asset(self.fx.project, tx, crop, root="evidence", kind="image")
+            asset = register_asset(self.fx.project, tx, crop, root="evidence", kind="image")
+            source = self.ids["source"]
+            for visibility in ("public", "private"):
+                copy = self.fx.research.add_copy(tx, source_id=source, asset_id=asset["id"], form="image",
+                                                 access=visibility)
+                self.fx.research.add_citation(tx, source_id=source, copy_id=copy, locator=visibility + " link",
+                                              access="public")
             register_asset(self.fx.project, tx, full, root="evidence", kind="image")
             self.fx.research.add_approval(tx, kind="exact_file", target="images/will-crop.jpg",
                                           sha256=sha256_file(crop), authority="Owner, in writing, 2026-10-25")
@@ -207,9 +213,27 @@ class PublicationAndBuild(unittest.TestCase):
         build_from_database(self.fx.project, out, build_date="2026-10-25")
         self.assertTrue((out / "images" / "will-crop.jpg").is_file())
         self.assertFalse(any("full-scan" in p.name for p in out.rglob("*")))
+        gallery = (out / "documents.html").read_text()
+        self.assertIn('href="images/will-crop.jpg"', gallery)
+        self.assertNotIn("will-full-scan", gallery)
+        self.assertNotIn(str(crop), gallery)
+        self.assertIn("public link", gallery)
+        self.assertNotIn("private link", gallery)
+        linked = [page.read_text() for page in (out / "references").glob("*.html")
+                  if 'href="../images/will-crop.jpg"' in page.read_text()]
+        self.assertEqual(1, len(linked))
+        self.assertIn("public link", linked[0])
+        enquiries = (out / "source-copies.html").read_text()
+        self.assertIn("private link", enquiries)  # public citation, no public copy link
+        self.assertNotIn("public link", enquiries)
+        self.assertIn('href="documents.html"', (out / "sources.html").read_text())
         crop.write_bytes(b"\xff\xd8 re-cropped, different bytes")
         build_from_database(self.fx.project, out, build_date="2026-10-25")
         self.assertFalse((out / "images" / "will-crop.jpg").exists())
+        self.assertFalse((out / "documents.html").exists())
+        self.assertNotIn("will-crop", (out / "data/search-records.js").read_text())
+        self.assertIn("public link", (out / "source-copies.html").read_text())
+        self.assertFalse(any("will-crop.jpg" in p.read_text() for p in (out / "references").glob("*.html")))
 
     def test_an_old_record_shows_a_person_is_historical_but_a_recent_one_does_not(self) -> None:
         r = self.fx.research

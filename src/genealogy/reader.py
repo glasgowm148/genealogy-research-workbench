@@ -1,0 +1,1433 @@
+"""Reader views derived from the same privacy-filtered records as the catalogue."""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import PurePosixPath
+from typing import Any, Callable
+from urllib.parse import quote
+
+from .shell import ICONS, NAV_GROUPS, NAV_LABELS
+from .config import ProjectConfig, home_settings
+from .dates import display_date, year_of
+from .directories import Directories, Entry, cards, header, link, script_data, short, text
+from .labels import OUTSTANDING, assessment_label, relationship_label, status_label
+
+Row = dict[str, Any]
+
+
+def document_target(target: str) -> bool:
+    """Allow safe relative document links, never an active web page or script."""
+    path = PurePosixPath(target)
+    return (
+        target == path.as_posix()
+        and ":" not in target.split("/")[0]
+        and not path.is_absolute()
+        and ".." not in path.parts
+        and "\\" not in target
+        and not any(ord(c) < 32 for c in target)
+        and path.suffix.lower() in {".jpg", ".jpeg", ".webp", ".png", ".gif", ".avif", ".pdf", ".txt"}
+    )
+
+
+def words(value: Any) -> str:
+    return str(value or "").replace("_", " ").replace("-", " ").strip().capitalize()
+
+
+def opaque(*parts: str) -> str:
+    return sha256("\0".join(parts).encode()).hexdigest()
+
+
+def period(year: int | None) -> str:
+    if not year:
+        return "Undated"
+    return f"{year // 100 * 100}s"
+
+
+def joined(*parts: Any) -> str:
+    return " · ".join(str(v) for v in parts if v)
+
+
+@dataclass
+class Reader:
+    project: Row
+    config: ProjectConfig
+    routes: dict[str, tuple[str, str]]
+    urls: dict[str, str]
+    label: Callable[[str], str]
+    region: Callable[[Row], str]
+    indexes: Directories
+
+    def __post_init__(self):
+        self.pages = self.indexes.pages
+        self.files = self.indexes.files
+        self.people = {r["id"]: r for r in self.project["people"]}
+        self.places = {r["id"]: r for r in self.project["places"]}
+        self.rels = {r["id"]: r for r in self.project["relationships"]}
+        self.events = {r["id"]: r for r in self.project["events"]}
+        self.studies = {r["id"]: r for r in self.project["studies"]}
+        self.sources = {r["id"]: r for r in self.project["sources"]}
+        self.citations = {r["id"]: r for r in self.project["citations"]}
+        self.participants = defaultdict(set)
+        for eid, event in self.events.items():
+            self.participants[eid].update(event.get("participant_ids", []))
+        for pid, person in self.people.items():
+            for eid in person.get("event_ids", []):
+                self.participants[eid].add(pid)
+        self.supported_relations = defaultdict(list)
+        for rel in self.rels.values():
+            for cid in rel.get("claim_ids", []):
+                self.supported_relations[cid].append(rel["id"])
+        self.claims = {row["id"]: row for row in self.project["claims"]}
+        self.claim_citations = {cid: set(c.get("citation_ids", [])) for cid, c in self.claims.items()}
+        self.evidence = {e["id"]: e for e in self.project["evidence"]}
+        self.assessments = defaultdict(list)
+        for evidence in self.project["evidence"]:
+            self.assessments[evidence["citation_id"]].append(evidence)
+            self.claim_citations.setdefault(evidence["claim_id"], set()).add(evidence["citation_id"])
+        self.cited_by = defaultdict(list)
+        for cid, refs in self.claim_citations.items():
+            for rid in sorted(refs):
+                self.cited_by[rid].append(cid)
+        self.findings = defaultdict(list)
+        for finding in self.project["findings"]:
+            cited = [
+                *finding.get("citation_ids", []),
+                *(self.evidence[e]["citation_id"] for e in finding.get("evidence_ids", []) if e in self.evidence),
+            ]
+            for cid in dict.fromkeys(cited):
+                self.findings[cid].append(finding["id"])
+        self.study_people = {
+            sid: list(
+                dict.fromkeys(
+                    [p for p in s.get("related_ids", []) if p in self.people]
+                    + [p for g in s.get("groups", []) for p in g.get("member_ids", []) if p in self.people]
+                )
+            )
+            for sid, s in self.studies.items()
+        }
+        self.search_rows = []
+        self.births = {}
+        self.event_places = defaultdict(set)
+        for eid, event in self.events.items():
+            for pid in self.participants[eid]:
+                if event.get("place_id") in self.places:
+                    self.event_places[pid].add(event["place_id"])
+                if event["kind"].casefold() in ("birth", "baptism", "christening"):
+                    if event["kind"].casefold() == "birth" or pid not in self.births:
+                        self.births[pid] = event
+
+    def links(self, ids, limit=5) -> list[tuple[str, str]]:
+        return [(self.urls[i], short(self.label(i), 78)) for i in dict.fromkeys(ids) if i in self.urls][:limit]
+
+    def subjects(self, subject: str) -> set[str]:
+        if subject in self.rels:
+            r = self.rels[subject]
+            return {r["object_id"], r["subject_id"]}
+        if subject in self.events:
+            return self.participants[subject]
+        return {subject} if subject in self.people else set()
+
+    def research(self, parent_kinds: set[str], grades: dict) -> None:
+        from .cohorts import sex_label
+
+        sex = {
+            c["subject_id"]: sex_label(c.get("value"))
+            for c in self.claims.values()
+            if c["predicate"] == "sex" and c.get("status") != "rejected"
+        }
+        pending, audit, matches, staged = [], [], [], []
+        person_links = defaultdict(list)
+        for rel in self.rels.values():
+            person_links[rel["subject_id"]].append(rel)
+
+        def item(row, kind, title, detail="", links=(), tags=None):
+            rid = row["id"]
+            return Entry(
+                short(title),
+                self.urls[rid],
+                short(detail, 370),
+                {"kind": kind, "status": status_label(row.get("status")), **(tags or {})},
+                self.links(links),
+                year_of(row.get("recorded_on")),
+                opaque(kind, rid),
+                record_id=rid,
+            )
+
+        for row in self.project["questions"]:
+            if str(row.get("status") or "open").casefold() in OUTSTANDING:
+                pending.append(
+                    item(
+                        row,
+                        "Question",
+                        row["question"],
+                        joined(row.get("resolves"), row.get("next_record")),
+                        row.get("related_ids", []),
+                        {"priority": words(row.get("priority"))},
+                    )
+                )
+        for row in self.project["hypotheses"]:
+            if str(row.get("status") or "open").casefold() in OUTSTANDING:
+                pending.append(
+                    item(
+                        row,
+                        "Hypothesis",
+                        row["statement"],
+                        joined(*row.get("supports", [])[:1], *row.get("objections", [])[:1]),
+                        row.get("related_ids", []),
+                    )
+                )
+        for row in self.project["findings"]:
+            if str(row.get("status") or "draft").casefold() in OUTSTANDING:
+                pending.append(
+                    item(
+                        row,
+                        "Amendment" if row.get("changes") else "Finding",
+                        row["conclusion"],
+                        row.get("limitations"),
+                        row.get("related_ids", []),
+                    )
+                )
+            for change in row.get("changes", []):
+                rid = change["record_id"]
+                if rid not in self.rels:
+                    continue
+                before = assessment_label(change["before"], grades) if change.get("before") else "Not recorded"
+                after = assessment_label(change["after"], grades)
+                relation = self.rels[rid]
+                step = f"{before} → {after}"
+                entry = item(
+                    row,
+                    words(relation["kind"]),
+                    self.label(rid),
+                    joined(step, change.get("note"), row["conclusion"]),
+                    [rid, relation["subject_id"], relation["object_id"], *row.get("citation_ids", [])],
+                    {"before": before, "after": after},
+                )
+                entry.key = opaque(row["id"], rid, step)
+                audit.append(entry)
+        for pid, rels in person_links.items():
+            possible = [
+                r
+                for r in rels
+                if r["kind"].casefold() in parent_kinds
+                and r.get("confidence") != "disproved"
+                and grades.get(r.get("grade"), {}).get("confidence") != "disproved"
+            ]
+            for row in possible:
+                grade = grades.get(row.get("grade"), {}).get("confidence") or row["confidence"]
+                if grade == "documented":
+                    continue
+                role = words(row["kind"])
+                if role == "Parent":
+                    role = {"Male": "Father", "Female": "Mother"}.get(sex.get(row["object_id"]), role)
+                title = f"{self.label(pid)} · {self.label(row['object_id'])}"
+                assessment = relationship_label(row, grades)
+                comparison = "compare.html?a=" + quote(pid, safe="") + "&b=" + quote(row["object_id"], safe="")
+                born = self.births.get(pid, {})
+                year = year_of(born.get("date"))
+                location = self.places.get(born.get("place_id"))
+                area = self.region(location) if location else ""
+                places = sorted(self.event_places[pid] | self.event_places[row["object_id"]])
+                percent = f"{row['estimate']}% recorded estimate" if row.get("estimate") else ""
+                entry = Entry(
+                    title,
+                    self.urls[row["id"]],
+                    short(joined(percent, location and location["name"], row.get("rationale"))),
+                    {"role": role, "confidence": words(grade), "area": area, "sex": sex.get(pid, "")},
+                    [*self.links([pid, row["object_id"]]), (comparison, "Compare evidence")],
+                    year=year,
+                    key=opaque("link", row["id"]),
+                    estimate=row.get("estimate"),
+                    terms=" ".join(self.label(p) for p in places),
+                )
+                matches.append(entry)
+                if grade in ("possible", "probable") or row.get("tree_status") or row.get("estimate"):
+                    staged.append(
+                        Entry(
+                            title,
+                            entry.url,
+                            entry.detail,
+                            {"kind": role, "status": assessment},
+                            entry.links,
+                            key=entry.key,
+                            record_id=row["id"],
+                        )
+                    )
+        questions = {row["id"]: row for row in self.project["questions"]}
+        for entry in pending:
+            if entry.record_id not in questions:
+                continue
+            question = questions[entry.record_id]
+            members = [self.people[pid] for pid in question.get("related_ids", []) if pid in self.people]
+            if members:
+                count = sum(bool(p.get("external_ids")) for p in members)
+                entry.tags["profiles"] = (
+                    "All named people linked"
+                    if count == len(members)
+                    else "Some people linked"
+                    if count
+                    else "No external links"
+                )
+            entry.tags["plan"] = (
+                "Next record supplied"
+                if question.get("next_record")
+                else "Evidence needed"
+                if question.get("resolves")
+                else "No plan recorded"
+            )
+        # A proposal is only a local draft. Nothing here writes an assessment or calls a provider.
+        self.pending = pending
+        pending.sort(key=lambda e: (e.tags.get("priority") != "High", -(e.year or 0), e.title.casefold()))
+        audit.sort(key=lambda e: (-(e.year or 0), e.title.casefold()))
+        matches.sort(
+            key=lambda e: (
+                {"Probable": 0, "Possible": 1}.get(e.tags["confidence"], 2),
+                -(e.estimate or 0),
+                e.title.casefold(),
+            )
+        )
+        shortcuts = (
+            '<p class="reader-links">'
+            + " · ".join(
+                link(f"{key}.html", title)
+                for key, title in (
+                    ("queue", "Pending research"),
+                    ("subjects", "Subjects"),
+                    ("candidate-matches", "Parentage"),
+                    ("profile-matches", "Profiles"),
+                    ("relationship-audit", "Changes"),
+                    ("review", "Review decisions"),
+                )
+            )
+            + "</p>"
+        )
+        add = self.indexes.add
+        add(
+            "queue",
+            "Research",
+            "Held and pending research",
+            "Follow active and parked questions, hypotheses, draft findings and changes still to review.",
+            pending,
+            {
+                "kind": "Item type",
+                "priority": "Priority",
+                "status": "Status",
+                "profiles": "External profiles",
+                "plan": "Research plan",
+            },
+            before=shortcuts,
+        )
+        add(
+            "candidate-matches",
+            "People",
+            "Candidate matches",
+            "Recorded parent links that still need checking. Years and recorded sex refer to the child. "
+            "Percentages are the researcher’s own estimates. A lead alone cannot establish parentage.",
+            matches,
+            {"role": "Parent role", "confidence": "Confidence", "area": "Birth region", "sex": "Recorded sex"},
+            before=shortcuts,
+            years=True,
+            empty="There are no unresolved public parent links.",
+        )
+        add(
+            "relationship-audit",
+            "Research",
+            "Relationship changes",
+            "Follow the evidence behind each change. An absent earlier assessment means the previous position was not recorded.",
+            audit,
+            {"kind": "Relationship", "before": "Earlier assessment", "after": "New assessment", "status": "Status"},
+            years=True,
+            before=shortcuts,
+            empty="No public finding records a relationship change.",
+        )
+        review = pending + staged
+        add(
+            "review",
+            "Research",
+            "Review decisions",
+            "Read the original item, record your conclusion and cite the evidence. Drafts stay in this browser. Export them for the researcher to check.",
+            review,
+            {"kind": "Type", "status": "Recorded assessment"},
+            review=True,
+            before=shortcuts,
+        )
+        profiles = []
+        external = defaultdict(list)
+        for pid, person in self.people.items():
+            for identifier in person.get("external_ids", []):
+                external[identifier["system"], identifier["value"]].append(pid)
+        for pid, person in self.people.items():
+            refs = person.get("external_ids", [])
+            conflicts = {other for ref in refs for other in external[ref["system"], ref["value"]] if other != pid}
+            state = "Shared ID" if conflicts else "Linked" if refs else "No external link"
+            profiles.append(
+                Entry(
+                    self.label(pid),
+                    self.urls[pid],
+                    short(joined(*(f"{r['system']} · {r['value']}" for r in refs))),
+                    {"match": state, "merged": "Former IDs" if person.get("former_ids") else "No former IDs"},
+                    self.links(sorted(conflicts)),
+                )
+            )
+        profiles.sort(key=lambda e: (e.tags["match"] != "Shared ID", e.title.casefold()))
+        duplicate_link = (
+            '<p><a href="duplicates.html">Check possible duplicates →</a></p>'
+            if "duplicates.html" in self.routes
+            else ""
+        )
+        add(
+            "profile-matches",
+            "People",
+            "Profile matching audit",
+            "Check external identifiers before linking profiles. Two people sharing an identifier need a closer look.",
+            profiles,
+            {"match": "Match", "merged": "ID history"},
+            before=shortcuts + duplicate_link,
+        )
+        self.pages["research.html"] += "<h2>Research tools</h2>" + shortcuts
+        self.pages["findings.html"] += "<h2>Follow the research</h2>" + shortcuts
+
+    def finding_indexes(self, groups: dict[str, Counter[str]], newest: dict[str, Row]) -> None:
+        """Make the full groups browsable beyond the most frequent subjects on the log."""
+        for key, counts in groups.items():
+            if not counts:
+                continue
+            study = key == "study"
+            entries = []
+            for rid, count in counts.items():
+                row = newest[rid]
+                item = self.studies[rid] if study else self.places[rid]
+                name = item["title"] if study else item["name"]
+                category = words(item.get("kind")) if study else self.region(item)
+                when = row.get("recorded_on") or "Undated"
+                entries.append(
+                    Entry(
+                        short(name),
+                        f"findings.html?{key}={quote(rid, safe='')}",
+                        joined(f"{count:,} finding{'s' if count != 1 else ''}", when, short(row["conclusion"])),
+                        {"group": short(category, 80)},
+                        [(self.urls[rid], f"Open {key}"), (self.urls[row["id"]], "Read finding")],
+                        terms=name if len(name) > 220 else "",
+                    )
+                )
+            entries.sort(key=lambda entry: entry.title.casefold())
+            self.indexes.add(
+                f"findings-by-{key}",
+                "Research",
+                f"Findings by {key}",
+                f"Choose a {key} to filter the full log. Each entry shows its most recent dated finding when available.",
+                entries,
+                {"group": "Study type" if study else "Region"},
+                before='<p><a href="findings.html">All findings</a></p>',
+            )
+
+    def library(self) -> None:
+        studies, notables = [], []
+        by_type = Counter()
+        for sid, study in self.studies.items():
+            kind = words(study.get("kind")) or "Study"
+            by_type[kind] += 1
+            ids = self.study_people[sid]
+            terms = " ".join(self.label(pid) for pid in ids)
+            entry = Entry(
+                study["title"],
+                self.urls[sid],
+                short(study.get("summary") or study.get("rationale")),
+                {"kind": kind, "status": status_label(study.get("status"))},
+                self.links(ids),
+                year_of(study.get("updated_on")),
+                terms=terms,
+            )
+            studies.append(entry)
+            if kind.casefold() in {"notable", "notables", "biography", "biographical study"}:
+                for pid in ids:
+                    notables.append(
+                        Entry(
+                            self.label(pid),
+                            self.urls[pid],
+                            short(study.get("summary") or study["title"]),
+                            {"field": kind},
+                            self.links([sid]),
+                            entry.year,
+                        )
+                    )
+        # A name or an occupation by itself is never a judgement of notability.
+        for claim in self.claims.values():
+            pid = claim["subject_id"]
+            if (
+                pid in self.people
+                and claim["predicate"].casefold() in {"notable", "notability", "distinction"}
+                and claim["status"] != "rejected"
+            ):
+                notables.append(
+                    Entry(
+                        self.label(pid),
+                        self.urls[pid],
+                        short(claim["value"]),
+                        {"field": words(claim["predicate"]), "status": status_label(claim["status"])},
+                        self.links([claim["id"], *sorted(self.claim_citations[claim["id"]])]),
+                    )
+                )
+        studies.sort(key=lambda e: (-(e.year or 0), e.title.casefold()))
+        notables.sort(key=lambda e: e.title.casefold())
+        collections = (
+            '<div class="reader-links">'
+            + " ".join(
+                link("library.html?kind=" + quote(k, safe=""), f"{k} ({n:,})") for k, n in by_type.most_common(24)
+            )
+            + "</div>"
+        )
+        self.indexes.add(
+            "library",
+            "Research",
+            "Study collections",
+            "Choose a collection or search by title, topic or person. Each study sets out its reasoning and limits.",
+            studies,
+            {"kind": "Collection", "status": "Status"},
+            before=collections,
+            years=True,
+        )
+        self.indexes.add(
+            "notables",
+            "People",
+            "Notables",
+            "People featured in biographical studies or identified in a public claim about their achievements.",
+            notables,
+            {"field": "Field", "status": "Status"},
+            empty="No biographies or distinctions have been published yet.",
+            after='<p><a href="catalogue.html">Browse everyone in the catalogue →</a></p>',
+        )
+        self.pages["studies.html"] = (
+            '<p class="reader-links"><a href="library.html">Browse collections and filter studies →</a></p>'
+            + self.pages["studies.html"]
+        )
+
+    def families(self, groups, earliest_of, cohorts, events_by_person, studies_by_subject, group_name) -> None:
+        """Every connected group is readable without canvas or an interactive map."""
+        self.family_index = []
+        years = {p[0]: p[3] for p in cohorts}
+        entries = []
+        for members in groups:
+            root = earliest_of(members)
+            path = "branches/g-" + opaque(root) + ".html"
+            title = group_name(members)
+            places = Counter(
+                e["place_id"] for pid in members for e in events_by_person[pid] if e.get("place_id") in self.places
+            )
+            areas = Counter()
+            for place_id, total in places.items():
+                areas[self.region(self.places[place_id])] += total
+            studies = list(dict.fromkeys(s["id"] for pid in members for s in studies_by_subject.get(pid, [])))
+            dates = sorted(years[p] for p in members if years[p])
+            span = "–".join(str(y) for y in dict.fromkeys(dates[:1] + dates[-1:]))
+            area = areas.most_common(1)[0][0] if areas else ""
+            detail = joined(span, *(self.label(p) for p, _ in places.most_common(3)))
+            self.family_index.append(
+                {
+                    "id": opaque(root),
+                    "title": title,
+                    "url": path,
+                    "people": sorted(members),
+                    "region": area,
+                    "places": sorted(places),
+                    "studies": sorted(studies),
+                }
+            )
+            tree = "tree.html#view=branches&person=" + quote(root, safe="")
+            entries.append(
+                Entry(
+                    title,
+                    path,
+                    short(detail),
+                    {"area": area, "period": period(dates[0] if dates else None)},
+                    [(tree, "Explore the tree"), *self.links(studies, 2)],
+                    terms=" ".join(
+                        [
+                            *(self.label(p) for p in members),
+                            *(self.label(pl) for pl in places),
+                            *(i["value"] for p in members for i in self.people[p].get("external_ids", [])),
+                        ]
+                    ),
+                )
+            )
+            self.search_rows.append({"t": title, "k": "page", "u": path, "s": short(detail, 85)})
+            lead = (
+                header(
+                    "Connected families",
+                    title,
+                    "Recorded links connect these people. The earliest dated person gives the group its name. "
+                    "Open each profile to check the evidence and any competing relationships.",
+                )
+                + '<p class="reader-links">'
+                + link("../" + tree, "Explore this family tree")
+                + ' · <a href="../family-groups.html">All connected families</a></p>'
+            )
+            ordered = sorted(members, key=lambda p: (years[p] or 10000, self.label(p).casefold(), p))
+
+            def listing(ids):
+                return [
+                    '<ul class="family-members">'
+                    + "".join(
+                        "<li>"
+                        + link("../" + self.urls[pid], self.label(pid))
+                        + (f' <span class="meta">{years[pid]}</span>' if years.get(pid) else "")
+                        + "</li>"
+                        for pid in ids[start : start + 24]
+                    )
+                    + "</ul>"
+                    for start in range(0, len(ids), 24)
+                ]
+
+            self.indexes.article(
+                path,
+                "family-groups",
+                title,
+                lead,
+                [
+                    ("Linked studies", listing(studies)),
+                    ("People in the group", listing(ordered)),
+                    ("Recorded places", listing([p for p, _ in places.most_common()])),
+                ],
+            )
+        self.indexes.add(
+            "family-groups",
+            "Families & places",
+            "Connected families",
+            "Search all members, places and external profile identifiers. Families with the most people appear first.",
+            entries,
+            {"area": "Most recorded region", "period": "Earliest birth"},
+            before='<p class="reader-links"><a href="branches.html">Surnames and regions</a> · '
+            '<a href="family-list.html">Readable family list</a></p>',
+        )
+
+    def profiles(self, *, dossiers: bool) -> None:
+        """Index public subjects once, including events attended and research on a family link."""
+        self.dossier_paths = {}
+        related = defaultdict(lambda: defaultdict(list))
+        for event_id, participants in self.participants.items():
+            for pid in sorted(participants):
+                related[pid]["events"].append(event_id)
+        for rid in self.rels:
+            for pid in self.subjects(rid):
+                related[pid]["relationships"].append(rid)
+        for cid, row in self.claims.items():
+            if row["predicate"] != "sex":
+                for pid in self.subjects(row["subject_id"]):
+                    related[pid]["claims"].append(cid)
+        for sid, members in self.study_people.items():
+            for pid in members:
+                related[pid]["studies"].append(sid)
+        for kind in ("questions", "hypotheses", "findings", "searches"):
+            for row in self.project[kind]:
+                subjects = list(row.get("related_ids", [])) + [c["record_id"] for c in row.get("changes", [])]
+                for pid in {p for rid in subjects for p in self.subjects(rid)}:
+                    related[pid][kind].append(row["id"])
+        for cid, ids in self.record_people.items():
+            for pid in ids:
+                related[pid]["citations"].append(cid)
+        rows = []
+        for pid, person in self.people.items():
+            groups = related[pid]
+            person_url = self.urls[pid]
+            if dossiers:
+                path = "data/dossiers/" + person_url.split("/")[1].removesuffix(".html") + ".json"
+                self.dossier_paths[pid] = path
+                self.files[path] = (
+                    script_data(
+                        {
+                            "person": person,
+                            "url": person_url,
+                            "references": {
+                                kind: [{"id": rid, "url": self.references.get(rid, self.urls[rid])} for rid in ids]
+                                for kind, ids in groups.items()
+                            },
+                        }
+                    )
+                    + "\n"
+                )
+                self.pages[person_url] += (
+                    f'<p class="dossier-data"><a download href="../{path}">Download this public profile (JSON)</a></p>'
+                )
+            refs = [
+                r
+                for kind in ("questions", "hypotheses", "findings", "studies", "searches")
+                for r in groups.get(kind, [])
+            ]
+            if not refs:
+                continue
+            detail = joined(
+                *(
+                    f"{words(k)} {len(groups[k]):,}"
+                    for k in ("questions", "hypotheses", "findings", "studies", "searches", "citations")
+                    if groups.get(k)
+                )
+            )
+            external = " ".join(r["value"] for r in person.get("external_ids", []))
+            status = (
+                "Questions" if groups.get("questions") else "Findings" if groups.get("findings") else "Other research"
+            )
+            rows.append(
+                Entry(
+                    self.label(pid),
+                    person_url,
+                    detail,
+                    {"focus": status, "profile": "Linked" if external else "No external link"},
+                    self.links(refs),
+                    terms=joined(external, *(short(self.label(r), 80) for r in refs[:12])),
+                )
+            )
+        rows.sort(key=lambda entry: entry.title.casefold())
+        self.indexes.add(
+            "subjects",
+            "Research",
+            "Research subjects",
+            "Follow a person from the research log to the questions, findings and studies that name them.",
+            rows,
+            {"focus": "Research", "profile": "External profile"},
+            before='<p class="reader-links"><a href="profile-matches.html">Profile matching audit</a> · '
+            '<a href="queue.html">Held and pending research</a></p>',
+        )
+        if dossiers:
+            from .public_index import INDEX_FILES
+
+            self.pages["data.html"] += (
+                '<h2>Research indexes</h2><p>Start with the <a href="data/manifest.json">data manifest</a> for '
+                "collection sizes, dates, smaller files and checksums. Each person links to a public dossier.</p>"
+                '<ul class="reader-index">'
+                + "".join(
+                    f"<li>{link(path, scope + ' · ' + path.split('.')[-1].upper())}</li>"
+                    for path, scope in INDEX_FILES.items()
+                )
+                + "</ul>"
+            )
+            self.pages["status.html"] += '<p><a href="health.json">Download the checks for this edition (JSON)</a></p>'
+        if dossiers and self.people:
+            self.pages["data.html"] += (
+                '<h2>Individual profiles</h2><p>Each <a href="catalogue.html">person’s page</a> '
+                "offers a JSON file with the profile and links to related records.</p>"
+            )
+
+    def record_page(self, cid: str, kind: str, quality: str, year: int | None, place: Row | None) -> None:
+        """One stable reading address for a citation and the assessments that use it."""
+        row = self.citations[cid]
+        source = self.sources[row["source_id"]]
+        path = self.references[cid]
+        title = row.get("record_title") or self.label(cid)
+
+        def ref(rid: str, label: str = "") -> str:
+            return link("../" + self.urls[rid], label or self.label(rid))
+
+        parts = [
+            header("Record reading", title, joined(year, kind, quality)),
+            '<p class="reader-links">'
+            + ref(row["source_id"], "Source details")
+            + " · "
+            + ref(cid, "Citation in context")
+            + ' · <a href="../records.html">Search all records</a></p>',
+        ]
+        facts = [
+            ("Source", source.get("title")),
+            ("Author", source.get("author")),
+            ("Publication", source.get("publication")),
+            ("Repository", source.get("repository")),
+            ("Locator", row.get("locator")),
+            ("Record date", row.get("record_date")),
+            ("Recorded place", place and place["name"] if row.get("place_id") else None),
+            ("Accessed", row.get("accessed_on")),
+        ]
+        parts.append(
+            '<dl class="reference-facts">'
+            + "".join(f"<dt>{label}</dt><dd>{text(value)}</dd>" for label, value in facts if value)
+            + "</dl>"
+        )
+        sections = []
+        if self.copies[cid]:
+            sections.append(
+                (
+                    "Published copies",
+                    ["<p>" + link("../" + url, filename) + "</p>" for url, filename in self.copies[cid]],
+                )
+            )
+        else:
+            parts.append('<p class="meta"><a href="../source-copies.html">Plan a source enquiry</a></p>')
+        for key, heading in (("abstract", "Abstract"), ("quotation", "Quotation"), ("transcription", "Transcription")):
+            if body := row.get(key):
+                sections.append(
+                    (
+                        heading,
+                        [
+                            f'<div class="reference-reading">{text(body[i : i + 6500])}</div>'
+                            for i in range(0, len(body), 6500)
+                        ],
+                    )
+                )
+        ids = self.record_people[cid]
+        locations = self.record_locations[cid]
+        related = ids + locations
+        sections.append(
+            (
+                "Linked people and places",
+                [
+                    "<p>" + " · ".join(ref(rid) for rid in related[start : start + 20]) + "</p>"
+                    for start in range(0, len(related), 20)
+                ],
+            )
+        )
+        uses = []
+        assessed = defaultdict(list)
+        for e in self.assessments.get(cid, ()):
+            assessed[e["claim_id"]].append(e)
+        for rid in self.cited_by[cid]:
+            # Recorded sex appears on the profile, not as a claim card.
+            claim = self.claims.get(rid, {})
+            target = claim["subject_id"] if claim.get("predicate") == "sex" else rid
+            part = ['<article class="reference-assessment"><h3>' + ref(target, self.label(rid)) + "</h3>"]
+            for e in assessed[rid]:
+                stance = "Supports" if e["supports"] else "Challenges"
+                part.append(f"<p><strong>{stance}</strong> · {text(e['assessment'])}</p>")
+                if e.get("limitation"):
+                    part.append(f'<p class="note">Limitation · {text(e["limitation"])}</p>')
+            if not assessed[rid]:
+                part.append('<p class="meta">Cited without a separate evidence assessment.</p>')
+            part.extend("<p>" + ref(r) + "</p>" for r in self.supported_relations[rid])
+            uses.append("".join(part) + "</article>")
+        uses.extend("<p>" + ref(fid) + "</p>" for fid in self.findings[cid])
+        if not uses:
+            uses.append('<p class="meta">No public claim or finding cites this record yet.</p>')
+        sections.append(("How the record is used", uses))
+        self.indexes.article(path, "records", title, "".join(parts), sections)
+
+    def records(self, records_index: dict[str, Any]) -> None:
+        """Use the records table's dates and places, including its chronology fallback."""
+        from .labels import quality_label
+
+        indexed = {r["u"]: r for r in records_index["rows"]}
+        by_source = defaultdict(list)
+        locations = {self.urls[pid]: p for pid, p in self.places.items()}
+        transcripts, early, events, enquiries = [], [], [], []
+        record_facets = {}
+        locations_index = []
+        for cid, row in self.citations.items():
+            source = self.sources[row["source_id"]]
+            by_source[row["source_id"]].append(cid)
+            url = self.urls[cid]
+            record = indexed.get(url, {})
+            place = locations.get(record.get("l", ["", ""])[1])
+            area = self.region(place) if place else ""
+            year = record.get("y")
+            kind = words(source.get("source_type")) or "Other"
+            quality = quality_label(row)
+            title = short(joined(row.get("record_title"), self.label(cid)), 180)
+            people = set()
+            for claim_id in self.cited_by[cid]:
+                subject = self.claims[claim_id]["subject_id"] if claim_id in self.claims else claim_id
+                people.update(self.subjects(subject))
+                for rid in self.supported_relations[claim_id]:
+                    people.update(self.subjects(rid))
+            for fid in self.findings[cid]:
+                people.update(self.finding_people.get(fid, ()))
+            name_ids = sorted(people, key=lambda p: (self.label(p).casefold(), p))
+            names = " ".join(self.label(p) for p in name_ids)
+            participants = self.links(name_ids)
+            detail = joined(quality, place and place["name"], short(row.get("abstract")))
+            tag = "Cited in research" if self.findings[cid] or self.cited_by[cid] else "Unattached"
+            self.record_people[cid] = name_ids
+            record_facets[url] = [area, words(row.get("quality")), tag, name_ids, self.references[cid]]
+            self.record_page(cid, kind, quality, year, place)
+            url = self.references[cid]
+            self.search_rows.append(
+                {
+                    "t": title,
+                    "k": "record",
+                    "s": short(joined(year, kind, area), 64),
+                    "u": url,
+                    "q": joined(names, place and place["name"]),
+                }
+            )
+            if not self.copies[cid]:
+                route = (
+                    "Online catalogue"
+                    if source.get("url")
+                    else "Archive enquiry"
+                    if source.get("repository")
+                    else "Locate a collection"
+                )
+                detail_copy = joined(source.get("title"), row.get("locator"), source.get("access_note"))
+                enquiries.append(
+                    Entry(
+                        title,
+                        url,
+                        short(detail_copy, 330),
+                        {
+                            "route": route,
+                            "type": kind,
+                            "repository": source.get("repository") or "",
+                            "reading": "Transcribed" if row.get("transcription") else "No transcription",
+                        },
+                        [(self.urls[row["source_id"]], "Source details"), *participants[:3]],
+                        year,
+                        terms=joined(names, place and place["name"]),
+                    )
+                )
+            for place_id in self.record_locations[cid]:
+                locations_index.append({"p": place_id, "y": year, "t": title, "u": url, "k": kind, "ids": name_ids})
+            if row.get("transcription"):
+                transcripts.append(
+                    Entry(
+                        title,
+                        url,
+                        short(row["transcription"], 280),
+                        {"type": kind, "repository": source.get("repository") or ""},
+                        participants,
+                        year,
+                        terms=names,
+                    )
+                )
+            if year:
+                early.append(
+                    Entry(
+                        title,
+                        url,
+                        detail,
+                        {"era": period(year), "type": kind, "region": area},
+                        participants,
+                        year,
+                        terms=names,
+                    )
+                )
+            events.append(
+                Entry(
+                    title,
+                    url,
+                    detail,
+                    {"mode": "Record mentions", "type": kind, "region": area},
+                    participants,
+                    year,
+                    terms=names,
+                )
+            )
+        self.files["data/record-facets.js"] = "window.GENEALOGY_RECORD_FACETS=" + script_data(record_facets) + ";\n"
+        self.files["data/record-places.js"] = "window.GENEALOGY_RECORD_PLACES=" + script_data(locations_index) + ";\n"
+        for eid, row in self.events.items():
+            place = self.places.get(row.get("place_id"))
+            area = self.region(place) if place else ""
+            year = year_of(row.get("date"))
+            kind = words(row["kind"])
+            who = sorted(self.participants[eid] & self.people.keys(), key=lambda p: (self.label(p).casefold(), p))
+            names = " ".join(self.label(p) for p in who)
+            links = self.links(([place["id"]] if place else []) + who)
+            detail = short(joined(display_date(row.get("date"), row.get("date_precision")), row.get("description")))
+            entry = Entry(
+                short(self.label(eid), 170),
+                self.urls[eid],
+                detail,
+                {"mode": "Life events", "type": kind, "region": area},
+                links,
+                year,
+                terms=names,
+            )
+            events.append(entry)
+            if year:
+                early.append(
+                    Entry(
+                        entry.title,
+                        entry.url,
+                        detail,
+                        {"era": period(year), "type": kind, "region": area},
+                        links,
+                        year,
+                        terms=names,
+                    )
+                )
+        for rid, row in self.rels.items():
+            year = year_of(row.get("start_date"))
+            events.append(
+                Entry(
+                    short(self.label(rid)),
+                    self.urls[rid],
+                    short(joined(relationship_label(row, self.config.grades), row.get("rationale"))),
+                    {"mode": "Family evidence", "type": words(row["kind"])},
+                    self.links([row["subject_id"], row["object_id"]]),
+                    year,
+                )
+            )
+        events.sort(key=lambda e: (e.year is None, e.year, e.title.casefold()))
+        early.sort(key=lambda e: (e.year, e.title.casefold()))
+        sources = []
+        for sid, source in self.sources.items():
+            cited = by_source[sid]
+            locators = " ".join(str(self.citations[r].get("locator") or "") for r in cited)
+            sources.append(
+                Entry(
+                    source["title"],
+                    self.urls[sid],
+                    short(
+                        joined(
+                            source.get("author"),
+                            source.get("publication"),
+                            f"{len(cited):,} cited record{'s' if len(cited) != 1 else ''}",
+                        )
+                    ),
+                    {
+                        "type": words(source.get("source_type")),
+                        "repository": source.get("repository") or "",
+                        "use": "Cited" if cited else "No citations",
+                    },
+                    self.links(cited, 3),
+                    terms=locators,
+                )
+            )
+        sources.sort(key=lambda e: e.title.casefold())
+        add = self.indexes.add
+        enquiries.sort(key=lambda r: (r.tags["repository"].casefold(), r.title.casefold()))
+        add(
+            "source-copies",
+            "Records & sources",
+            "Source copies to obtain",
+            "These citations have no published copy linked here. A copy may exist elsewhere. Check the source and "
+            "access conditions before ordering. Filter by repository to plan an archive visit.",
+            enquiries,
+            {"route": "Where to start", "type": "Record type", "repository": "Repository", "reading": "Transcription"},
+            years=True,
+            empty="There are no published citations without a linked copy.",
+        )
+        add(
+            "collections",
+            "Records & sources",
+            "Source collections",
+            "Search the bibliography and citation locators, or choose a repository and record type.",
+            sources,
+            {"type": "Record type", "repository": "Repository", "use": "Citation status"},
+        )
+        add(
+            "transcriptions",
+            "Records & sources",
+            "Transcriptions",
+            "Open a source to read its full public transcription alongside the citation and evidence.",
+            transcripts,
+            {"type": "Record type", "repository": "Repository"},
+            years=True,
+            empty="No approved transcriptions have been published.",
+        )
+        add(
+            "events",
+            "Records & sources",
+            "Lives, mentions and family evidence",
+            "A name in a record may be a witness or relative. Check each citation before treating a mention as a life event.",
+            events,
+            {"mode": "Show", "type": "Type", "region": "Country or region"},
+            years=True,
+        )
+        add(
+            "early-records",
+            "People",
+            "Early records",
+            "Explore dated entries from the earliest mention forward. Narrow by century, place or type. Undated entries remain in the events index.",
+            early,
+            {"era": "Period", "type": "Type", "region": "Country or region"},
+            years=True,
+        )
+        tools = (
+            '<p class="reader-links"><a href="collections.html">Source collections</a> · '
+            '<a href="source-copies.html">Source copies to obtain</a> · '
+            '<a href="transcriptions.html">Transcriptions</a> · <a href="events.html">All mentions</a> · '
+            '<a href="map.html">Records on the map</a></p>'
+        )
+        for path in ("records.html", "sources.html", "timeline.html"):
+            self.pages[path] = tools + self.pages[path]
+
+    def about(self, download_table: str, way_in: str) -> None:
+        overview = [
+            (href, self.routes[href][1], desc)
+            for href, desc in (
+                ("catalogue.html", "Search by name, place, date or relative."),
+                ("branches.html", "Follow a family or a locality through the records."),
+                ("map.html", "See where events and sources overlap."),
+                ("evidence.html", "Learn how to read dates, confidence and sources."),
+                ("library.html", "Read the reasoning behind a conclusion."),
+                ("queue.html", "Find unresolved questions and the next records to check."),
+            )
+        ]
+        self.pages["explore.html"] = (
+            header("Explore", "Choose a way into the family", self.config.name)
+            + way_in
+            + "<h2>Investigate a question</h2>"
+            + cards(overview[2:])
+        )
+        contact = (
+            '<p><a href="corrections.html">Suggest a correction or send evidence →</a></p>'
+            if "corrections.html" in self.routes
+            else ""
+        )
+        self.pages["about.html"] = (
+            header(
+                "About the research",
+                self.config.name,
+                self.config.raw.get("site", {}).get("description")
+                or "A public collection of family history and the evidence behind it.",
+            )
+            + "<h2>Where should I start?</h2>"
+            + cards(overview)
+            + "<h2>How is the research checked?</h2><p>A source identifies a work or collection. A citation locates a record within it. "
+            "Read the claim and its evidence together. An imported family link can remain unassessed even when an adjacent link is documented.</p>"
+            '<p>See <a href="about-data.html">what the data covers</a>, the <a href="status.html">catalogue status</a> and '
+            '<a href="privacy.html">publication policy</a>.</p>' + contact
+        )
+        self.pages["privacy.html"] = (
+            header(
+                "About",
+                "Privacy and publication",
+                "This edition contains only the records released for public reading.",
+            )
+            + "<h2>Public records</h2><p>Living people, restricted material and raw genetic data are excluded. "
+            "Some relatives, records and links may be absent. A missing entry cannot establish that a person or event never existed.</p>"
+            "<h2>Saved research</h2><p>The notebook, display preferences and staged decisions use storage in your browser. "
+            "Remove entries there or clear this site's browser data to forget them. Downloaded copies stay on your device.</p>"
+            "<h2>External links</h2><p>Opening a link to another archive takes you to that provider. Its privacy and access rules apply. "
+            "The reader does not send edits to external trees.</p>" + contact
+        )
+        resource_links = [
+            (r["url"], r["title"], r.get("description", ""))
+            for r in home_settings(self.config.raw.get("home", {}))["resources"]
+        ]
+        self.pages["resources.html"] = (
+            header("About", "Resources", "Follow the sources, check an interpretation or contribute a correction.")
+            + ("<h2>Project resources</h2>" + cards(resource_links) if resource_links else "")
+            + "<h2>Start with the records</h2>"
+            + cards(
+                [
+                    ("collections.html", "Source collections", "Find the archive and the exact reference."),
+                    ("transcriptions.html", "Transcriptions", "Read the published text in context."),
+                    ("data.html", "Research data", "Download the public tree, citations and evidence."),
+                ]
+            )
+            + contact
+        )
+        cited = {c["source_id"] for c in self.citations.values()}
+        counts = [
+            (len(self.people), "Public people", "catalogue.html"),
+            (len(self.rels), "Recorded relationships", "tree.html"),
+            (len(self.events), "Life events", "timeline.html"),
+            (len(self.sources), "Bibliography entries", "collections.html"),
+            (len(cited), "Sources with citations", "sources.html"),
+            (len(self.citations), "Cited records", "records.html"),
+            (sum(bool(rows) for rows in self.assessments.values()), "Citations with assessments", "evidence.html"),
+            (len(self.studies), "Studies", "library.html"),
+        ]
+        self.pages["status.html"] = (
+            header(
+                "About the data",
+                "Catalogue status",
+                "Each total covers this public edition. A citation can support more than one claim.",
+            )
+            + '<dl class="reader-totals">'
+            + "".join(f"<div><dt>{link(url, title)}</dt><dd>{n:,}</dd></div>" for n, title, url in counts)
+            + "</dl><h2>What these figures leave open</h2><p>Record counts measure coverage. Only the assessment of each claim "
+            'explains what the records establish. <a href="progress.html">Check research progress</a> or '
+            '<a href="changes.html">read the change log</a>.</p>'
+        )
+        self.pages["data.html"] = (
+            header(
+                "About the data",
+                "Research data and downloads",
+                "Use the full collection for analysis or download smaller files for a single kind of record.",
+            )
+            + "<h2>Complete downloads</h2>"
+            + download_table
+            + self.chunks()
+            + "<h2>Follow the evidence</h2><p>Match <code>subject_id</code> to a public record. Follow a claim’s "
+            "<code>citation_ids</code> and the evidence rows with that <code>claim_id</code>. Each citation links to a source "
+            "by <code>source_id</code>. A contrary assessment is retained with <code>supports</code> set to false.</p>"
+        )
+
+    def chunks(self) -> str:
+        manifest, rows = {}, []
+        for key, records in sorted(self.project.items()):
+            if not isinstance(records, list) or not records:
+                continue
+            urls = []
+            for start in range(0, len(records), 250):
+                url = f"data/chunks/{key}-{start // 250 + 1}.json"
+                self.files[url] = script_data(records[start : start + 250]) + "\n"
+                urls.append(url)
+            manifest[key] = {"count": len(records), "files": urls}
+            links = [
+                link(url, f"{i * 250 + 1:,}–{min((i + 1) * 250, len(records)):,}") for i, url in enumerate(urls[:50])
+            ]
+            rows.append(
+                f"<li><strong>{text(words(key))}</strong> · {len(records):,}<p>{' · '.join(links)}"
+                + (" · See manifest for all files" if len(urls) > 50 else "")
+                + "</p></li>"
+            )
+        self.files["data/chunks.json"] = script_data(manifest) + "\n"
+        return (
+            "<h2>Browse smaller JSON files</h2><p>Each file contains up to 250 rows. "
+            '<a href="data/chunks.json">Download the file manifest</a>.</p><ul class="reader-chunks">'
+            + "".join(rows)
+            + "</ul>"
+        )
+
+    def documents(self, published_files: dict[str, tuple[str, ...]]) -> None:
+        """Index public targets only. No asset rows, private filenames or approval notes."""
+        entries = []
+        for target in sorted(set(published_files), key=lambda x: (x.casefold(), x)):
+            path = PurePosixPath(target)
+            ext = path.suffix.lower()[1:]
+            title = path.stem.replace("_", " ").replace("-", " ").strip() or path.name
+            href = quote(str(path), safe="/")
+            kind = {"pdf": "Document", "txt": "Text"}.get(ext, "Image")
+            ids = [cid for cid in published_files[target] if cid in self.references]
+            cited = [(self.references[cid], short(self.label(cid), 90)) for cid in ids[:5]]
+            terms = " ".join(self.label(cid) for cid in ids)
+            entries.append(Entry(title, href, path.name, {"kind": kind, "format": ext.upper()}, cited, terms=terms))
+            self.search_rows.append({"t": title, "u": href, "s": "Published " + kind.lower(), "k": "record"})
+        if not entries:
+            return
+        self.indexes.add(
+            "documents",
+            "Records & sources",
+            "Published documents",
+            "Open a file to read it at full size. Only files individually approved for publication are listed.",
+            entries,
+            {"kind": "File type", "format": "Format"},
+            before="<div data-document-viewer></div>",
+        )
+        browse = (
+            f'<p class="reader-links"><a href="documents.html">Browse published documents ({len(entries):,})</a></p>'
+        )
+        for route in ("sources.html", "records.html", "data.html", "transcriptions.html", "source-copies.html"):
+            self.pages[route] = self.pages[route].replace("</h1>", "</h1>" + browse, 1)
+
+    def geography(self) -> None:
+        counts = Counter()
+        for row in self.events.values():
+            if row.get("place_id") in self.places:
+                counts[self.region(self.places[row["place_id"]])] += 1
+        summary = (
+            '<h2>Browse by region</h2><ul class="reader-regions">'
+            + "".join(
+                f"<li>{link('places.html?region=' + quote(area, safe=''), area)} <span>{count:,}</span></li>"
+                for area, count in counts.most_common(48)
+            )
+            + "</ul>"
+            if counts
+            else ""
+        )
+        for key, title, intro, next_view in (
+            (
+                "map",
+                "Records in place",
+                "Find recorded events and source associations by name, place, country and year.",
+                ("advanced-map.html", "Compare families and journeys"),
+            ),
+            (
+                "advanced-map",
+                "Compare places and journeys",
+                "Trace the sequence of documented places for one person, or compare two family groups and their recorded movements.",
+                ("map.html", "Return to the records map"),
+            ),
+        ):
+            self.pages[key + ".html"] = (
+                header("Families & places", title, intro)
+                + f'<p class="reader-links">{link(*next_view)} · <a href="places.html">All places A–Z</a></p>'
+                f'<div data-geography="{key}"><div id="map-output"></div></div><p class="note">The map uses supplied coordinates. A dashed ring marks a broad location. '
+                "Connecting lines show the order of recorded places and do not establish a route travelled. "
+                "Events without coordinates remain in the table.</p>"
+                + summary
+                + "<h2>Source associations</h2><p>Locations come from a record itself or the life events it supports. Several places can refer to the same record. "
+                '<a href="records.html">Search all cited records</a>, including those without locations.</p>'
+            )
+        self.pages["places.html"] += (
+            '<p class="reader-links"><a href="map.html">Map record associations</a> · <a href="advanced-map.html">Compare journeys</a></p>'
+        )
+        self.pages["branches.html"] += (
+            summary + '<p class="reader-links"><a href="catalogue.html">People catalogue</a> · '
+            '<a href="places.html">All places A–Z</a> · <a href="map.html">Records on the map</a> · '
+            '<a href="advanced-map.html">Compare the movements of two families →</a></p>'
+        )
+
+    def dna(self, branches, dna_people) -> None:
+        if not branches:
+            return
+        from .haplogroups import children, reading_order
+
+        below = children(branches)
+        data, timeline, priorities = [], [], []
+        for bid, depth in reading_order(below):
+            row = branches[bid]
+            parent = row.get("parent_id")
+            names = [
+                [
+                    pid,
+                    self.label(pid),
+                    self.urls[pid],
+                    self.people[pid].get("haplogroup_note") or "",
+                    joined(*(i["value"] for i in self.people[pid].get("external_ids", []))),
+                    joined(*(self.label(p) for p in sorted(self.event_places[pid]))),
+                ]
+                for pid in dna_people[bid]
+            ]
+            data.append(
+                {
+                    "id": bid,
+                    "name": row["name"],
+                    "parent": parent,
+                    "date": row.get("date"),
+                    "people": names,
+                    "url": self.urls[bid],
+                    "depth": depth,
+                    "note": row.get("note") or "",
+                }
+            )
+            ancestry = f"Parent branch · {self.label(parent)}" if parent in branches else "Root of the published model"
+            detail = short(joined(ancestry, row.get("note")))
+            tier = "Root" if not depth else "Intermediate" if below.get(bid) else "Terminal"
+            timeline.append(
+                Entry(
+                    joined(row.get("date") or "Date unknown", row["name"]),
+                    self.urls[bid],
+                    detail,
+                    {"tier": tier},
+                    self.links(dna_people[bid]),
+                    terms=" ".join(v[1] for v in names),
+                )
+            )
+            if not names:
+                priorities.append(
+                    Entry(
+                        row["name"],
+                        self.urls[bid],
+                        "No documentary placement is recorded on this branch.",
+                        {"type": "No placement", "tier": tier},
+                        self.links(below.get(bid, [])),
+                    )
+                )
+            for pid, name, url, note, *_ in names:
+                if not note:
+                    priorities.append(
+                        Entry(
+                            name,
+                            url,
+                            "The attachment to this branch needs an explanation in the documentary record.",
+                            {"type": "Attachment needs a note", "tier": tier},
+                            self.links([bid]),
+                        )
+                    )
+            self.pages[self.urls[bid]] += (
+                '<p class="reader-links">'
+                + link("../branch-comparison.html?a=" + quote(bid, safe=""), "Compare this branch")
+                + "</p>"
+            )
+        for study in self.studies.values():
+            if str(study.get("kind")).casefold() == "dna":
+                for question in study.get("next_records", []):
+                    priorities.append(
+                        Entry(short(question), self.urls[study["id"]], study["title"], {"type": "Next record"})
+                    )
+        self.files["data/branch-model.js"] = "window.GENEALOGY_BRANCHES=" + script_data(data) + ";\n"
+        crosslinks = (
+            '<p class="reader-links"><a href="dna.html">Branch model</a> · <a href="branch-comparison.html">Compare branches</a> · '
+            '<a href="paternal-timeline.html">Paternal-line timeline</a> · <a href="branch-priorities.html">Research priorities</a> · '
+            '<a href="tree.html#view=dna">Tree view</a></p>'
+        )
+        self.pages["dna.html"] = self.pages["dna.html"].replace(
+            '<nav class="page-sections"', crosslinks + '<nav class="page-sections"', 1
+        )
+        self.pages["dna.html"] = self.pages["dna.html"].replace(
+            '<h2 id="dna-lines">Documentary lines</h2>',
+            '<h2 id="dna-lines">Documentary lines</h2><div data-line-explorer></div>',
+            1,
+        )
+        self.pages["branch-comparison.html"] = (
+            header(
+                self.config.dna_heading,
+                "Compare two branches",
+                "Follow each line to its nearest shared branch in the published model. This comparison cannot identify a particular ancestor or a test match.",
+            )
+            + crosslinks
+            + '<section data-branch-comparison aria-label="Compare branches"></section>'
+            "<noscript><p>Open the branch model above to follow the two parent chains.</p></noscript>"
+            '<p><a download href="data/dna-branches.csv">Download the branch model as CSV</a></p>'
+        )
+        self.indexes.add(
+            "paternal-timeline",
+            self.config.dna_heading,
+            "The paternal-line timeline",
+            "Follow the branching sequence from each root. Dates are reproduced as reported. The order follows parent links, including branches without dates.",
+            timeline,
+            {"tier": "Branch level"},
+            before=crosslinks + "<div data-branch-history></div>",
+        )
+        self.indexes.add(
+            "branch-priorities",
+            self.config.dna_heading,
+            "DNA research priorities",
+            "Review gaps in documentary placements alongside next steps from published DNA studies.",
+            priorities,
+            {"type": "Research goal", "tier": "Branch level"},
+            before=crosslinks,
+            empty="There are no recorded gaps in placement notes or outstanding study targets.",
+        )
+
+    def build(
+        self,
+        *,
+        records_index,
+        parent_kinds,
+        download_table,
+        way_in,
+        dna_branches,
+        dna_people,
+        published_files,
+        reference_pages,
+        dossiers,
+        record_locations,
+    ) -> None:
+        self.references = reference_pages
+        self.copies = defaultdict(list)
+        for target, citation_ids in sorted(published_files.items()):
+            for cid in citation_ids:
+                if cid in self.citations:
+                    self.copies[cid].append((quote(target, safe="/"), PurePosixPath(target).name))
+        self.record_people = {}
+        self.record_locations = record_locations
+        self.finding_people = {
+            r["id"]: [p for p in r.get("related_ids", []) if p in self.people] for r in self.project["findings"]
+        }
+        self.research(parent_kinds, self.config.grades)
+        self.records(records_index)
+        self.library()
+        self.geography()
+        self.about(download_table, way_in)
+        self.profiles(dossiers=dossiers)
+        self.documents(published_files)
+        self.dna(dna_branches, dna_people)
+        self.search_rows.extend(
+            {"t": self.label(bid), "k": "page", "u": self.urls[bid], "s": self.config.dna_heading}
+            for bid in sorted(dna_branches)
+        )
+        # The compact title index truncates its subtitle. Keep the full set of
+        # public identifiers and spellings separately so an exact search works
+        # even when a date or another identifier filled that subtitle.
+        for pid, person in self.people.items():
+            names = [n["value"] for n in person.get("names", []) if n.get("value")]
+            ids = [pid, *(i["value"] for i in person.get("external_ids", []) if i.get("value"))]
+            self.search_rows.append({"k": "identity", "u": self.urls[pid], "ids": ids, "names": names})
+        self.files["data/search-records.js"] = (
+            "window.GENEALOGY_SEARCH_RECORDS=" + script_data(self.search_rows) + ";\n"
+        )
+        navigation = [{"t": title, "u": path, "k": "page", "v": view} for path, (view, title) in self.routes.items()]
+        sections = {
+            key: [[path, NAV_LABELS.get(path, self.routes[path][1])] for path in paths if path in self.routes]
+            for key, _, paths in NAV_GROUPS
+        }
+        sections["people"][1:1] = [["catalogue.html?" + query, title] for title, query in self.config.catalogue_views]
+        self.files["data/navigation.js"] = (
+            "window.GENEALOGY_ICONS=" + script_data(ICONS) + ";\n"
+            "window.GENEALOGY_SECTIONS=" + script_data(sections) + ";\n"
+            "window.GENEALOGY_SEARCH_SIZE=" + str(len(self.search_rows) + len(self.places)) + ";\n"
+            "window.GENEALOGY_NAVIGATION=" + script_data(navigation) + ";\n"
+        )

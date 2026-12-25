@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: test check example package browser-check
+.PHONY: test check example demo package browser-check
 
 test:
 	$(PYTHON) -m unittest discover -s tests -v
@@ -11,6 +11,9 @@ check:
 
 example:
 	$(PYTHON) -m genealogy --project examples/fictional-harbour build --output dist
+
+demo:
+	PYTHONPATH=src $(PYTHON) tools/build_demo.py
 
 package:
 	$(PYTHON) -m build

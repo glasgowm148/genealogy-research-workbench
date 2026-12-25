@@ -97,6 +97,34 @@ class FindingsTableTests(unittest.TestCase):
             # A short log needs no index: every finding is on the page.
             self.assertFalse((out / "data/findings-index.js").exists())
 
+    def test_full_subject_directories_keep_direct_and_indirect_links_and_the_latest_date(self):
+        more = [Study(f"extra-{i}", f"Household {i:02}", related_ids=["ada"], sensitivity=A.PUBLIC) for i in range(40)]
+        more += [Finding("direct", "A new household entry.", related_ids=["household", "willow", "bram-b"],
+                         recorded_on="2026-11-01", sensitivity=A.PUBLIC)]
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            build_site(case(more), ProjectConfig(), out, directory_urls=True)
+            subjects = json.loads((out / "data/findings-by-subject.json").read_bytes())["subjects"]
+            self.assertEqual(subjects["willow"], ["direct", "f-brother"])
+            self.assertEqual(subjects["household"], ["direct", "f-baptism", "f-undated"])
+            log = main((out / "findings.html").read_text())
+            self.assertIn('href="findings-by-place.html"', log)
+            self.assertIn('href="findings-by-study.html"', log)
+            study = main((out / "browse/findings-by-study-2.html").read_text())
+            self.assertIn('href="../findings.html?study=household"', study)
+            self.assertIn("3 findings · 2026-11-01 · A new household entry.", study)
+            place = main((out / "findings-by-place.html").read_text())
+            self.assertIn('href="findings.html?place=willow"', place)
+            self.assertIn("2 findings · 2026-11-01 · A new household entry.", place)
+            self.assertNotIn("SECRET", study + place)
+            check = check_site(out)
+            self.assertEqual([], check["broken"] + check["missing_anchors"])
+            build(ResearchCase("empty", "Empty"), directory)
+            self.assertFalse((out / "findings-by-place.html").exists())
+            self.assertFalse((out / "latest-findings/places/index.html").exists())
+            self.assertFalse((out / "browse/findings-by-study-2.html").exists())
+            self.assertFalse((out / "data/findings-by-study-directory.js").exists())
+
     def test_without_a_base_url_there_is_no_feed_link(self):
         with tempfile.TemporaryDirectory() as directory:
             out = build(case(), directory, base_url=None)

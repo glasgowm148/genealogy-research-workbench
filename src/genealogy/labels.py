@@ -50,7 +50,17 @@ RESEARCH_STATUS = {
     "open": "Open", "draft": "Draft", "closed": "Closed", "resolved": "Resolved", "final": "Final",
     "abandoned": "Set aside", "superseded": "Superseded", "confirmed": "Confirmed", "rejected": "Rejected",
     "reviewed": "Reviewed", "published": "Published", "in progress": "In progress", "in-progress": "In progress",
+    "in_progress": "In progress", "on_hold": "On hold", "parked": "Parked", "answered": "Answered",
+    "deferred": "Deferred", "blocked": "Blocked", "waiting": "Waiting", "withdrawn": "Withdrawn",
+    "pending": "Pending", "proposed": "Proposed", "needs_review": "Needs review", "current": "Current",
 }
+
+# The question register retains the author's original status wording. Active
+# work and questions waiting on evidence must remain visible in every queue.
+OUTSTANDING = frozenset({
+    "open", "draft", "new", "todo", "pending", "unresolved", "in_progress", "in progress", "in-progress",
+    "active", "parked", "deferred", "blocked", "on_hold", "on hold", "waiting", "proposed", "needs_review",
+})
 
 
 def confidence_label(value: Any, *, relationship: bool = False) -> str:

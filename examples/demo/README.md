@@ -1,21 +1,34 @@
-# The Alderwick Family: fictional demo
+# Alderwick, a fictional family study
 
-This is a wholly synthetic showcase with 42 invented, deceased people across four generations, three invented place labels, supplied illustrative coordinates, invented citations, research findings, questions and uncertain hypotheses. It contains no real family data, real records, provider identifiers, DNA, or network-dependent steps. Every case record is explicitly marked public so the people, tree, map, timeline, source and research views can be demonstrated safely.
+All people, records, research and branch labels in this example are invented. Coordinates illustrate how the maps work. The example includes no real family data, raw tests, licensed records or live provider connections.
 
-The source titles and locators are fabricated teaching examples, not citations to actual archives. Coordinates are illustrative and do not identify the fictional places.
+## Explore the extended reader
 
-Regenerate the durable case and equivalent GEDCOM and OneTree-import inputs deterministically:
+From a checkout with Python 3.11 or later, run `make demo`. On systems without Make, use `PYTHONPATH=src python tools/build_demo.py` in a POSIX shell, or `python tools/build_demo.py` with the workbench installed.
+
+Open `output/alderwick-parity/index.html`. To choose a different destination, pass `--output PATH` to the script. The build works in a temporary project and checks the generated links before returning. It leaves these source fixtures untouched.
+
+1. Search for `Harrow-1798`. Follow Iona Harrow’s father link to Otis. The 78% estimate and reasoning were entered by a fictional researcher.
+2. Open **Records & sources** and look up `engraved plates`. Read the fictional payment, the interpretation and its limitation. Compare the record's place with Iona's birthplace.
+3. Open **Compare places and journeys**. Choose Iona and Otis, group the table by region and move the date range. For a direct link use `advanced-map.html?person=person%3Aiona&compare=person%3Aotis`.
+4. In **Candidate matches**, set the minimum estimate to 78, then 79. Iona’s proposed link drops out. People with no estimate are excluded when this filter is set.
+5. Open **Review decisions**. Record a fictional conclusion, source and assessment. Export the staged decision and remove it from this browser. The public site cannot write to a research database.
+6. Explore the invented branches, then use **Research progress** to see how a stricter evidence threshold changes connectivity.
+
+The extended version adds two invented people, a public source copy and a few studies to the original 42-person case. It uses reserved `example.invalid` addresses for the example contact, feed and canonical URLs. No message is sent.
+
+## Original upgrade and import fixtures
+
+The original case has 42 people, four generations, three place labels and competing parent hypotheses. The [GEDCOM and OneTree inputs](input/) reproduce the people and family outline. Importing them leaves relationship confidence unassessed. The curated case carries separate assessments and evidence.
+
+To try the original upgrade in a fresh directory with the package installed, run the following in a POSIX shell.
 
 ```sh
-python examples/demo/create_demo.py
+demo=$(mktemp -d)
+cp -R examples/demo/cases examples/demo/genealogy.toml "$demo/"
+genealogy --project "$demo" upgrade
+genealogy --project "$demo" validate
+genealogy --project "$demo" build
 ```
 
-Validate and render the showcase from the toolkit checkout:
-
-```sh
-PYTHONPATH=src python -m genealogy --project examples/demo validate
-PYTHONPATH=src python -m genealogy --project examples/demo report --format markdown
-PYTHONPATH=src python -m genealogy --project examples/demo build --output /tmp/alderwick-demo-views
-```
-
-The import fixtures in `input/` use the same fictional people and parent outline. Their imported relationship confidence is intentionally unknown; the curated demo case carries its separately assessed confidence and evidence.
+The original site starts at `$demo/dist/index.html`. See the [reader feature map](../../docs/parity.md) for optional features and their data requirements.

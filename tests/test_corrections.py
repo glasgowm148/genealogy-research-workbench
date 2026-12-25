@@ -11,6 +11,7 @@ from genealogy.case import ResearchCase
 from genealogy.config import ProjectConfig
 from genealogy.models import AccessLevel as A, LivingStatus as L, Name, Person
 from genealogy.site import build_site
+from genealogy.shell import NAV_GROUPS
 
 
 class Anchors(HTMLParser):
@@ -145,7 +146,7 @@ class CorrectionsPageTests(unittest.TestCase):
                 # The sidebar lists the pages of the current section only: Corrections sits under About.
                 nav = text.split('<nav aria-label="Main navigation">', 1)[1].split("</nav>", 1)[0]
                 self.assertIn((f"{prefix}sitemap.html", "About"), anchors(nav), name)
-                self.assertEqual(name in {"sitemap.html", "about-data.html", "changes.html", "corrections.html"}, (f"{prefix}corrections.html", "Corrections") in anchors(nav), name)
+                self.assertEqual(name in next(group for key, _, group in NAV_GROUPS if key == "about"), (f"{prefix}corrections.html", "Corrections") in anchors(nav), name)
             self.assertIn(("corrections.html", "Corrections"), anchors(pages["sitemap.html"].split("<h2>Explore</h2>", 1)[1]))
 
             dossier = self.dossier(pages, "p0001")

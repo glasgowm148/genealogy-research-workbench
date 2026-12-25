@@ -103,3 +103,93 @@ def priority_map(points: list[tuple[int, str, float, float, bool]], prefix: str 
     label = f'Map of the {len(points)} {"place" if len(points) == 1 else "places"} with the most research, numbered as in the list'
     return (f'<svg class="home-priority-map" viewBox="{left:.1f} {top:.1f} {w:.1f} {h:.1f}" role="img" aria-label="{escape(label)}">'
             f'<rect width="960" height="480" fill="#e8efec"/><image href="{prefix}assets/world.svg" width="960" height="480"/>{marks}</svg>')
+
+
+# Same region order and palette as atlas.js. SVG paths batch marks to keep a
+# large family within a small, script-free preview on the front page.
+REGION_COLOURS = ("#3f6ea8", "#b5762a", "#2f7d62", "#8a4f9e", "#c0504d", "#3c97ad", "#8c7d22", "#c4688f")
+
+
+def canopy(groups, kids, partners, regions, births, parents, *, max_people=520) -> str:
+    """Draw a sample of real public connections, in sectors by connected family.
+
+    The first levels of a crowded tree are kept together. The forest decides
+    positions, while the strokes always use the actual recorded endpoints.
+    """
+    from collections import Counter, defaultdict, deque
+    from urllib.parse import quote
+
+    if not groups:
+        return ""
+    counts = Counter(regions.values())
+    ranked = sorted(counts, key=lambda r: (-counts[r], r.casefold()))[:len(REGION_COLOURS)]
+    colours = dict(zip(ranked, REGION_COLOURS))
+    total = sum(size for _, _, size in groups)
+    queue = deque()
+    start = -math.pi / 2
+    for _, roots, size in groups:
+        width = math.tau * size / max(total, 1)
+        step = width / max(1, len(roots))
+        for i, root in enumerate(roots):
+            queue.append((root, 0, start + step * i, step))
+        start += width
+    angles = {}
+    while queue and len(angles) < max_people:
+        pid, gen, angle, width = queue.popleft()
+        if pid in angles:
+            continue
+        mates = partners.get(pid, [])
+        children = kids.get(pid, [])
+        together = [pid, *mates]
+        for i, who in enumerate(together):
+            if len(angles) >= max_people:
+                break
+            # Keep partners alongside one another, leaving the rest of the
+            # sector to their children. Do not manufacture an equal birth year.
+            shift = min(width / len(together), .095) * (i - (len(together) - 1) / 2)
+            angles[who] = (angle + width / 2 + shift, gen)
+        for i, child in enumerate(children):
+            span = width / len(children)
+            queue.append((child, gen + 1, angle + span * i, span))
+    if len(angles) < 2:
+        return ""
+    years = [births[p] for p in angles if births.get(p)]
+    lo = min(years) if years else None
+    hi = max(years) if years else None
+    max_gen = max(1, max(gen for _, gen in angles.values()))
+    positions, dots = {}, defaultdict(list)
+    for pid, (angle, gen) in angles.items():
+        t = ((births[pid] - lo) / (hi - lo)) if births.get(pid) and hi != lo else gen / max_gen
+        radius = 44 + 204 * t
+        x, y = round(math.cos(angle) * radius), round(math.sin(angle) * radius)
+        positions[pid] = x, y, radius
+        dots[colours.get(regions[pid], "#758579")].append(f"M{x} {y}h.01")
+    lines = defaultdict(list)
+    for pid, (x, y, radius) in positions.items():
+        for parent, firm in parents.get(pid, []):
+            if parent not in positions or parent == pid:
+                continue
+            a, b, r = positions[parent]
+            middle = (r + radius) / 2
+            lines[(colours.get(regions[pid], "#758579"), firm)].append(
+                f"M{a} {b}C{round(a * middle / r)} {round(b * middle / r)} {round(x * middle / radius)} {round(y * middle / radius)} {x} {y}")
+        for mate in partners.get(pid, []):
+            if mate in positions:
+                a, b, _ = positions[mate]
+                lines[("#8a6c3f", False)].append(f"M{x} {y}L{a} {b}")
+    strokes = "".join(f'<path stroke="{c}"' + ("" if firm else ' stroke-dasharray="2 3"') +
+                      f' d="{"".join(paths)}"/>' for (c, firm), paths in lines.items())
+    marks = "".join(f'<path stroke="{c}" d="{"".join(paths)}"/>' for c, paths in dots.items())
+    legend = "".join(f'<a href="tree.html#view=atlas&amp;geo={escape(quote(r, safe=""))}">'
+                     f'<i style="background:{colours[r]}"></i>{escape(r)}</a>' for r in ranked)
+    label = f"{lo}" if lo else "Tree"
+    caption = f"Preview of {len(positions):,} people. " if len(positions) < total else ""
+    return ('<a class="home-canopy" href="tree.html" aria-label="Explore the whole family atlas">'
+            '<svg aria-hidden="true" viewBox="-260 -260 520 520" fill="none">'
+            '<g stroke="#bfcdbc" stroke-width=".65" stroke-dasharray="1 4">'
+            + "".join(f'<circle r="{r}"/>' for r in (55, 105, 155, 205, 250)) + '</g>'
+            f'<g stroke-opacity=".65" stroke-width="1.2">{strokes}</g>'
+            f'<g stroke-width="{7 if len(angles) < 90 else 4}" stroke-linecap="round">{marks}</g>'
+            '<rect x="-30" y="-23" width="60" height="46" rx="8" fill="#fffef9" stroke="#ccd5c5"/>'
+            f'<text fill="#294738" text-anchor="middle" y="5" font-size="16" font-family="Georgia,serif">{label}</text></svg></a>'
+            f'<div class="home-region-key">{caption}{legend}</div>')

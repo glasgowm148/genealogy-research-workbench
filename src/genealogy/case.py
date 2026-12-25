@@ -160,9 +160,9 @@ def validate_case(case: ResearchCase) -> list[str]:
         "Haplogroup": {"parent_id": "Haplogroup"},
         "Place": {"parent_id": "Place"},
         "Relationship": {"subject_id": "Person", "object_id": "Person", "claim_ids": "Claim"},
-        "Citation": {"source_id": "Source"},
+        "Citation": {"source_id": "Source", "place_id": "Place"},
         "Claim": {"subject_id": None, "citation_ids": "Citation"},
-        "Evidence": {"claim_id": "Claim", "citation_id": "Citation"},
+        "Evidence": {"claim_id": ("Claim", "Relationship"), "citation_id": "Citation"},
         "Hypothesis": {"related_ids": None, "evidence_ids": "Evidence"},
         "ResearchQuestion": {"related_ids": None},
         "Finding": {"related_ids": None, "evidence_ids": "Evidence", "citation_ids": "Citation",
@@ -368,7 +368,7 @@ def _validate_record_fields(record: Record) -> list[str]:
             errors.append(f"{record.id}.{field_name} must be a non-empty string")
     optional_strings = (
         "parent_id", "date", "place_id", "description", "notes", "repository", "url",
-        "access_note", "licence", "locator", "quotation", "transcription", "accessed_on",
+        "access_note", "licence", "locator", "record_title", "record_date", "quotation", "transcription", "accessed_on",
         "rationale", "start_date", "end_date", "summary", "body", "conclusion", "pedigree", "tree_status",
         "author", "publication", "limitations", "abstract", "resolves", "next_record", "limitation",
     )

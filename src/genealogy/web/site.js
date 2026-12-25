@@ -111,8 +111,11 @@ if(menu&&sidebar){
  let openedBy=null;
  const setMenu=(open,{focus=false}={})=>{
   const value=Boolean(open&&phone.matches);
+  const wasOpen=sidebar.classList.contains('menu-open');
   menu.setAttribute('aria-expanded',String(value));
   sidebar.classList.toggle('menu-open',value);
+  if(value&&!wasOpen)sidebar.querySelector('.nav-home')?.focus();
+  if(!value&&wasOpen)sidebar.dispatchEvent(new Event('menuclosed'));
   if(focus&&value===false&&openedBy){openedBy.focus();openedBy=null;}
  };
  menu.addEventListener('click',()=>{
@@ -142,15 +145,27 @@ const PARENT_KINDS=['parent','father','mother','biological_parent','adoptive_par
 // relationship, years, places by event, regions, the studies, record types and qualities the build listed, family
 // flags, the surname tests and pending tree changes. A disproved link counts for nothing here.
 const SUFFIX=/(?:^|[\s,])(?:jr|jnr|junior|sr|snr|senior|ii|iii|iv|esq)\.?$/i,CHANGE_RANK={documented:4,probable:3,possible:2,disproved:1,unknown:0};
-function catalogueFacets(records,surname){
+// Resolve family roles once with the same rules for the catalogue and map.
+function relativeIndex(){
  const kind=r=>String(r.kind||'').toLowerCase(),add=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v);};
  const parentsOf=new Map,childrenOf=new Map,partnersOf=new Map,siblingsOf=new Map;
- for(const r of relationships){if(r.confidence==='disproved'||r.subject_id===r.object_id||!personBy.has(r.subject_id)||!personBy.has(r.object_id))continue;const k=kind(r);
+ for(const r of relationships){if(assess(r).level==='disproved'||r.subject_id===r.object_id||!personBy.has(r.subject_id)||!personBy.has(r.object_id))continue;const k=kind(r);
   if(PARENT_KINDS.includes(k)){add(parentsOf,r.subject_id,r);add(childrenOf,r.object_id,r.subject_id);}
   else if(PARTNER_KINDS.includes(k)){add(partnersOf,r.subject_id,r.object_id);add(partnersOf,r.object_id,r.subject_id);}
   else if(SIBLING_KINDS.includes(k)){add(siblingsOf,r.subject_id,r.object_id);add(siblingsOf,r.object_id,r.subject_id);}}
  // A parent is a father by the link's kind or the parent's recorded sex, as site.py's catalogue_facets reads it.
  const role=r=>{const k=kind(r),s=personBy.get(r.object_id)?.sex;return k==='father'||k!=='mother'&&s==='M'?'father':k==='mother'||s==='F'?'mother':'parent';};
+ function relatives(id,includeSiblings=true){
+  const parents=parentsOf.get(id)||[];
+  const sibling=includeSiblings?new Set([...parents.flatMap(x=>childrenOf.get(x.object_id)||[]),...(siblingsOf.get(id)||[])]):new Set();sibling.delete(id);
+  return {spouse:[...new Set(partnersOf.get(id)||[])],father:parents.filter(x=>role(x)==='father').map(x=>x.object_id),mother:parents.filter(x=>role(x)==='mother').map(x=>x.object_id),child:[...new Set(childrenOf.get(id)||[])],sibling:[...sibling]};
+ }
+ return {parentsOf,relatives};
+}
+const givenPart=names=>fold(names.map(n=>n.given||String(n.value||'').replace(n.surname||'\0','')).join(' '));
+const surnamePart=names=>fold(names.map(n=>n.surname).filter(Boolean).join(' '));
+function catalogueFacets(records,surname){
+ const {parentsOf,relatives}=relativeIndex();
  const names=id=>fold((personBy.get(id)?.names||[]).map(n=>n.value).join(' '));
  const surnames=list=>list.map(n=>n.surname||'').filter(Boolean);
  // At birth: the names recorded as birth names, else every name; current: the last name not recorded as a birth name.
@@ -163,12 +178,11 @@ function catalogueFacets(records,surname){
   const best=up.length?up.sort((a,b)=>born(a)-born(b)||codeOrder(name(personBy.get(a)),name(personBy.get(b)))||codeOrder(a,b))[0]:id;roots.set(id,best);return best;};
  const confidence=v=>data.site?.grade_confidence?.[v]||v;
  for(const r of records){const p=r.p;if(!p)continue;const id=p.id,ev=pe(p).sort(byDate),nm=p.names||[],placeOf=e=>placeBy.get(e.place_id)?.name||'';
-  const at=test=>[...new Set(ev.filter(test).map(placeOf).filter(Boolean))],recorded=at(()=>true),parents=parentsOf.get(id)||[];
-  const sibling=new Set([...parents.flatMap(x=>childrenOf.get(x.object_id)||[]),...(siblingsOf.get(id)||[])]);sibling.delete(id);
-  const rel={spouse:[...new Set(partnersOf.get(id)||[])],father:parents.filter(x=>role(x)==='father').map(x=>x.object_id),mother:parents.filter(x=>role(x)==='mother').map(x=>x.object_id),child:[...new Set(childrenOf.get(id)||[])],sibling:[...sibling]};
+  const at=test=>[...new Set(ev.filter(test).map(placeOf).filter(Boolean))],recorded=at(()=>true);
+  const rel=relatives(id);
   const birthNames=atBirth(p),firstYear=k=>{const e=ev.find(x=>x.kind===k&&year(x.date)!==null);return e?year(e.date):null;};
   Object.assign(r,{sex:p.sex||'',birth:firstYear('birth'),death:firstYear('death'),
-   first:fold(nm.map(n=>n.given||String(n.value||'').replace(n.surname||'\0','')).join(' ')),last:fold(surnames(nm).join(' ')),lastBirth:fold(birthNames.join(' ')),lastCurrent:fold(current(p).join(' ')),full:fold(nm.map(n=>n.value).join(' ')),
+   first:givenPart(nm),last:surnamePart(nm),lastBirth:fold(birthNames.join(' ')),lastCurrent:fold(current(p).join(' ')),full:fold(nm.map(n=>n.value).join(' ')),
    relatives:Object.fromEntries(Object.entries(rel).map(([k,ids])=>[k,ids.map(names)])),
    where:{record:recorded.map(norm),birth:at(e=>e.kind==='birth').map(norm),death:at(e=>e.kind==='death').map(norm),marriage:at(e=>/^marriage/.test(e.kind||'')).map(norm),bio:p.notes?[norm(p.notes)]:[]},
    regions:new Set([...[...new Set(ev.map(e=>placeBy.get(e.place_id)).filter(Boolean))].map(p=>regionOfPlace(p)),...(ev.length&&!recorded.length?['Location unknown']:[])]),
@@ -450,7 +464,7 @@ function catalogue(){
  sync(true);prev.addEventListener('click',()=>{page--;render();});next.addEventListener('click',()=>{page++;render();});render();keep();
 }
 // The tree views' icons in the view switch: one stroked path each, drawn in the button's colour.
-const VIEW_ICONS={atlas:'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zm0 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v4m0 7v4M2.5 10h4m7 0h4',
+const VIEW_ICONS={timeline:'M2 10h16M5 5v10m5-8v6m5-8v10',dna:'M5 2c0 9 10 7 10 16M15 2C15 11 5 9 5 18M6 4h8M7 7h6M7 13h6M6 16h8',atlas:'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zm0 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v4m0 7v4M2.5 10h4m7 0h4',
  whole:'M4 5h3v3H4zm9 0h3v3h-3zM8.5 13h3v3h-3zM5.5 8v2.5h9V8M10 10.5V13',family:'M7 4.5a2 2 0 1 1 0 .1zm6 0a2 2 0 1 1 0 .1zM3.5 11c0-1.7 1.6-3 3.5-3s3.5 1.3 3.5 3m-1 0c0-1.7 1.6-3 3.5-3s3.5 1.3 3.5 3M10 13v3.5',
  branches:'M10 17.5V11m0 0L5 7m5 4 5-4M5 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',hourglass:'M5 2.5h10M5 17.5h10M6 2.5c0 4 4 5 4 7.5s-4 3.5-4 7.5m8-15c0 4-4 5-4 7.5s4 3.5 4 7.5',
  sun:'M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0-4.5v2m0 11v2M2.5 10h2m11 0h2M4.7 4.7l1.4 1.4m7.8 7.8 1.4 1.4m0-10.6-1.4 1.4m-7.8 7.8-1.4 1.4',lanes:'M3 5.5h9m-9 4.5h13M3 14.5h7'};
@@ -465,7 +479,7 @@ function tree(){
  const toolbar=$('.tree-toolbar'),workspace=$('.tree-workspace');
  const controls=el('div',undefined,'tree-controls'),out=el('button','−'),inn=el('button','+'),reset=el('button','Fit tree'),help=el('span','Drag to pan · wheel or buttons to zoom','hint');out.setAttribute('aria-label','Zoom out');inn.setAttribute('aria-label','Zoom in');controls.append(out,inn,reset,help);
  let tx=0,ty=0,scale=1,group,svg,initial,mode=new URLSearchParams(location.search).get('person')&&personBy.has(new URLSearchParams(location.search).get('person'))?'family':'atlas',wholeController;
- const modes=el('div',undefined,'tree-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Tree view');const modeButtons=new Map;for(const [value,label] of [['atlas','Atlas'],['whole','Whole tree'],['family','Focus family'],['branches','Branch cards'],['hourglass','Hourglass'],['sun','Family sun'],['lanes','Lanes']]){const button=el('button');button.append(viewIcon(value),label);button.dataset.treeView=value;button.setAttribute('aria-pressed',String(mode===value));button.addEventListener('click',()=>{mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));if(value!=='atlas'&&location.hash)history.replaceState(history.state,'',location.pathname+location.search);draw();});modes.append(button);modeButtons.set(value,button);}if(toolbar)toolbar.append(modes,controls);else{output.before(controls);controls.before(modes);}
+ const modes=el('div',undefined,'tree-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Tree view');const modeButtons=new Map;for(const [value,label] of [['atlas','Atlas'],['whole','Whole tree'],['family','Focus family'],['branches','Branch cards'],['timeline','Timeline'],...(TREE_VIEWS.dna?[['dna','DNA']]:[]),['hourglass','Hourglass'],['sun','Family sun'],['lanes','Lanes']]){const button=el('button');button.append(viewIcon(value),label);button.dataset.treeView=value;button.setAttribute('aria-pressed',String(mode===value));button.addEventListener('click',()=>{mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));if(value!=='atlas'&&location.hash)history.replaceState(history.state,'',location.pathname+location.search);draw();});modes.append(button);modeButtons.set(value,button);}if(toolbar)toolbar.append(modes,controls);else{output.before(controls);controls.before(modes);}
  // The selected person: a band above the title links to their other pages, and a drawer beside the drawing
  // holds their profile (atlas.js draws it). The atlas keeps its own panel, so neither shows there.
  const drawer=el('aside',undefined,'atlas-panel tree-drawer');drawer.hidden=true;drawer.setAttribute('aria-labelledby','tree-person');workspace?.append(drawer);
@@ -488,12 +502,17 @@ function tree(){
   if(hasPage('connections.html'))link(`connections.html?a=${encodeURIComponent(p.id)}`,'Find a connection');
   band.append(top,tabs);}
  // ?view=hourglass, sun or lanes opens that view (with ?person=, around that person).
- {const view=asked('view');if(TREE_VIEWS[view]){mode=view;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));}}
+ {const view=({all:'atlas',ydna:'dna'})[asked('view')]||asked('view');if(modeButtons.has(view)){mode=view;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));}}
  // The atlas's "Explore this family" opens another view on its person.
  openTreeView=(value,id)=>{root.value=id;mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));history.replaceState(history.state,'',location.pathname+location.search);draw();modes.scrollIntoView?.({block:'nearest'});};
  function transform(){group?.setAttribute('transform',`translate(${tx} ${ty}) scale(${scale})`);}
- function draw(){drawView();selection();}
- function drawView(){wholeController?.dispose();wholeController=null;output.replaceChildren();controls.hidden=mode==='atlas';if(mode==='whole'){wholeController=wholeTree(output,root,()=>{mode='family';modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));draw();});return;}if(TREE_VIEWS[mode]){wholeController=TREE_VIEWS[mode](output,root,id=>{root.value=id;draw();});return;}const id=root.value||people[0]?.id;if(!personBy.has(id)){output.append(empty('No public people available to draw.'));return;}
+ function draw(){drawView();selection();
+  if(!['atlas','branches'].includes(mode)){
+   const hash=new URLSearchParams({view:mode});if(root.value)hash.set('person',root.value);
+   try{history.replaceState(history.state,'',location.pathname+location.search+'#'+hash);}catch(_){}
+  }
+ }
+ function drawView(){wholeController?.dispose();wholeController=null;output.replaceChildren();controls.hidden=['atlas','dna','timeline'].includes(mode);if(mode==='whole'){wholeController=wholeTree(output,root,()=>{mode='family';modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));draw();});return;}if(TREE_VIEWS[mode]){wholeController=TREE_VIEWS[mode](output,root,id=>{root.value=id;draw();});return;}const id=root.value||people[0]?.id;if(!personBy.has(id)){output.append(empty('No public people available to draw.'));return;}
  const nodes=new Map([[id,{id,depth:0}]]),edges=[];let frontier=[id];for(let depth=0;depth<3;depth++){const next=[];for(const n of frontier){for(const r of relationships){const sibling=SIBLING_KINDS.includes(r.kind);if(r.confidence==='disproved'||!(sibling||['parent','father','mother','parent_child','child','biological_parent','adoptive_parent'].includes(r.kind)))continue;if(r.subject_id!==n&&r.object_id!==n)continue;const other=r.subject_id===n?r.object_id:r.subject_id;if(!personBy.has(other))continue;const d=nodes.get(n).depth+(sibling?0:r.subject_id===n?-1:1);if(!nodes.has(other)&&nodes.size<70){nodes.set(other,{id:other,depth:d});next.push(other);}if(nodes.has(other)&&!edges.some(e=>e.id===r.id))edges.push(r);}}frontier=next;}
  const columns=new Map;nodes.forEach(n=>{if(!columns.has(n.depth))columns.set(n.depth,[]);columns.get(n.depth).push(n);});let minD=Math.min(...columns.keys());columns.forEach((col,depth)=>col.forEach((n,i)=>{n.x=(depth-minD)*235+25;n.y=i*82+30;}));const width=(Math.max(...columns.keys())-minD+1)*235+25,height=Math.max(1,...[...columns.values()].map(c=>c.length))*82+30;
  const viewport=el('div',undefined,'tree-viewport');svg=svgEl('svg',{viewBox:`0 0 ${width} ${Math.max(height,270)}`,role:'img','aria-label':`Family connections around ${name(personBy.get(id))}`});group=svgEl('g');svg.append(group);edges.forEach(r=>{const a=nodes.get(r.subject_id),b=nodes.get(r.object_id);if(!a||!b)return;const side=a.x===b.x;group.append(svgEl('path',{d:side?`M${a.x+200},${a.y+27} C${a.x+228},${a.y+27} ${b.x+228},${b.y+27} ${b.x+200},${b.y+27}`:`M${a.x+100},${a.y+25} C${(a.x+b.x)/2+100},${a.y+25} ${(a.x+b.x)/2+100},${b.y+25} ${b.x+100},${b.y+25}`,class:`tree-edge ${SIBLING_KINDS.includes(r.kind)?'sibling':''} ${['documented','probable'].includes(r.confidence)?'':'uncertain'}`}));});nodes.forEach(n=>{const p=personBy.get(n.id),g=svgEl('g',{class:`tree-node ${n.id===id?'focus':''}`,transform:`translate(${n.x} ${n.y})`,tabindex:0,role:'button','aria-label':`Focus on ${name(p)}`});g.append(svgEl('rect',{width:200,height:55,rx:6}));const t=svgEl('text',{x:12,y:23});t.textContent=name(p).length>25?name(p).slice(0,24)+'…':name(p);const m=svgEl('text',{x:12,y:42,class:'node-meta'});m.textContent=dates(p).join(' – ');g.append(t,m);const focus=()=>{root.value=p.id;draw();};g.addEventListener('click',focus);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focus();}});group.append(g);});viewport.append(svg);output.append(viewport);const note=el('p',`Showing ${nodes.size} people within three connection steps. Dashed lines mark uncertain relationships. Recorded connections are not proof.`,'hint');output.append(note);
@@ -806,16 +825,18 @@ function timeline(){
  const compact=!rows.length&&Number(host.dataset.total||0)>0&&events.length>0;if(!rows.length&&!compact)return;
  const search=el('input');search.type='search';search.placeholder='Person, date, event or place';const kinds=[...new Set(events.map(e=>e.kind))].sort();const kind=select([['','All event types'],...kinds.map(k=>[k,k])]);const from=el('input');from.type='number';from.placeholder='e.g. 1750';const to=el('input');to.type='number';to.placeholder='e.g. 1850';const clear=el('button','Clear filters');clear.type='button';clear.className='timeline-clear';clear.setAttribute('aria-label','Clear timeline filters');const bar=el('div',undefined,'toolbar');bar.append(field('Search timeline',search),field('Event type',kind),field('From year',from),field('To year',to),clear);host.before(bar);const status=el('p',undefined,'result-count');status.id='timeline-filter-status';status.setAttribute('role','status');host.before(status);
  const params=new URLSearchParams(location.search);for(const [control,key] of [[search,'q'],[kind,'kind'],[from,'from'],[to,'to']]){const value=params.get(key);if(value!==null)control.value=value;}
+ let target=personBy.get(params.get('person'));
+ const selected=el('span',target?'For '+name(target):'','active-person');if(target)bar.prepend(selected);
  const owners=new Map(events.map(e=>[e.id,new Set(e.participant_ids||[])]));for(const p of people)for(const e of pe(p))owners.get(e.id)?.add(p.id);
  const eventYear=e=>{const m=String(e?.date||'').match(/(?:^|[^\d])(-?\d{3,4})(?=[^\d]|$)/);return m?Number(m[1]):null;};
  const bounds=()=>{const a=Number(from.value),b=Number(to.value);return {from:from.value.trim()&&Number.isFinite(a)?a:null,to:to.value.trim()&&Number.isFinite(b)?b:null};};
- const matches=(e,text)=>{const words=norm(text).trim().split(/\s+/).filter(Boolean),r=bounds(),y=eventYear(e),hay=norm([e?.date,e?.kind,placeBy.get(e?.place_id)?.name,e?.description,...[...(owners.get(e?.id)||[])].map(id=>name(personBy.get(id)))].join(' '));return (!kind.value||e?.kind===kind.value)&&words.every(w=>hay.includes(w))&&(r.from===null||y!==null&&y>=r.from)&&(r.to===null||y!==null&&y<=r.to);};
- const sync=()=>keepAddress([['q',search.value.trim()],['kind',kind.value],['from',from.value.trim()],['to',to.value.trim()]]);let refresh=()=>{};
- clear.addEventListener('click',()=>{search.value='';kind.value='';from.value='';to.value='';sync();refresh();});
+ const matches=(e,text)=>{const words=norm(text).trim().split(/\s+/).filter(Boolean),r=bounds(),y=eventYear(e),hay=norm([e?.date,e?.kind,placeBy.get(e?.place_id)?.name,e?.description,...[...(owners.get(e?.id)||[])].map(id=>name(personBy.get(id)))].join(' '));return (!target||owners.get(e.id)?.has(target.id))&&(!kind.value||e?.kind===kind.value)&&words.every(w=>hay.includes(w))&&(r.from===null||y!==null&&y>=r.from)&&(r.to===null||y!==null&&y<=r.to);};
+ const sync=()=>keepAddress([['person',target?.id||''],['q',search.value.trim()],['kind',kind.value],['from',from.value.trim()],['to',to.value.trim()]]);let refresh=()=>{};
+ clear.addEventListener('click',()=>{target=null;selected.remove();search.value='';kind.value='';from.value='';to.value='';sync();refresh();});
  if(compact){const index=[...host.children],results=el('ul',undefined,'record-list timeline'),LIMIT=100;results.hidden=true;host.append(results);status.setAttribute('role','status');
   const sorted=[...events].sort(byDate);
   const item=e=>{const li=el('li'),who=el('p'),place=placeBy.get(e.place_id);const when=el('strong',`${eventDate(e)} · ${e.kind}`);if(e.date)when.dataset.date=e.date;li.append(when);if(place)li.append(` — ${place.name}`);if(e.description)li.append(el('p',e.description));[...(owners.get(e.id)||[])].forEach((id,i)=>{if(i)who.append(', ');who.append(linkTo(id,name(personBy.get(id))));});li.append(who);return li;};
-  refresh=()=>{sync();const r=bounds(),has=search.value.trim()||kind.value||r.from!==null||r.to!==null;if(!has){results.hidden=true;index.forEach(n=>n.hidden=false);status.textContent=`${events.length.toLocaleString()} events, one page per decade. Search to find events across every decade.`;return;}
+  refresh=()=>{sync();const r=bounds(),has=target||search.value.trim()||kind.value||r.from!==null||r.to!==null;if(!has){results.hidden=true;index.forEach(n=>n.hidden=false);status.textContent=`${events.length.toLocaleString()} events, one page per decade. Search to find events across every decade.`;return;}
    const found=sorted.filter(e=>matches(e,search.value));results.replaceChildren(...found.slice(0,LIMIT).map(item));results.hidden=false;index.forEach(n=>n.hidden=true);status.textContent=found.length>LIMIT?`The first ${LIMIT} of ${found.length.toLocaleString()} matching events, in date order. Refine the search to see the others.`:`${found.length.toLocaleString()} of ${plural(events.length,'event')} shown${(r.from!==null||r.to!==null)?' · events without a recorded year are excluded by the year filter':''}`;};
   search.addEventListener('input',refresh);for(const n of [kind,from,to])n.addEventListener('input',refresh);refresh();return;}
  refresh=()=>{sync();let count=0;rows.forEach(row=>{const event=eventBy.get(row.dataset.eventId);row.hidden=!matches(event,search.value);if(!row.hidden)count++;});const r=bounds();status.textContent=`${count} of ${plural(rows.length,'event')} shown${(r.from!==null||r.to!==null)?' · events without a recorded year are excluded by the year filter':''}`;};search.addEventListener('input',refresh);for(const n of [kind,from,to])n.addEventListener('input',refresh);refresh();
@@ -854,7 +875,10 @@ function studySearch(){
 function map(){
  const host=$('#map-output');if(!host)return;
  const located=places.filter(p=>typeof p.latitude==='number'&&typeof p.longitude==='number'&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180);
- if(!located.length)return;
+ const geography=host.closest('[data-geography]');
+ const startGeography=draw=>window.GenealogyGeography?.({geography,host,draw,people,personBy,places,placeBy,
+  events,relationships,links,name,year,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,svgEl});
+ if(!located.length){if(geography)startGeography(null);return;}
  const panel=el('div',undefined,'map-panel'),svg=svgEl('svg',{viewBox:'0 0 900 470',role:'group',tabindex:0,'aria-label':'Interactive recorded places on a Natural Earth world overview','aria-describedby':'map-instructions'});const xy=(lon,lat)=>[(lon+180)*2.5,(90-lat)*2.5];
  for(let lon=-180;lon<=180;lon+=30){const [x]=xy(lon,0);svg.append(svgEl('path',{d:`M${x} 0V450`,class:'map-grid'}));}for(let lat=-60;lat<=60;lat+=30){const [,y]=xy(0,lat);svg.append(svgEl('path',{d:`M0 ${y}H900`,class:'map-grid'}));}
  // Bundled public-domain Natural Earth geometry; no external tiles or network service.
@@ -867,7 +891,7 @@ function map(){
  for(const e of events){const here=atPlace.get(e.place_id);if(!here)continue;const surnames=new Set;for(const pid of who.get(e.id)||[]){const s=surnameOf(personBy.get(pid)),c=canonical(s);if(!c)continue;surnames.add(c);if(!surnamePlaces.has(c)){surnamePlaces.set(c,new Set);spellings.set(c,new Set);}surnamePlaces.get(c).add(e.place_id);if(s!==c)spellings.get(c).add(s);}here.push({e,y:year(e.date),surnames});}
  let filtered=false,version=0,listed='';const list=el('ul',undefined,'map-cluster-places');list.hidden=true;
  const coordinate=v=>String(v);
- located.forEach(p=>{const [cx,cy]=xy(p.longitude,p.latitude),coords=`${coordinate(p.latitude)}, ${coordinate(p.longitude)}`,label=`${p.name} · ${coords}${p.precision?` · located to ${p.precision} level`:''}`,group=svgEl('g',{class:'map-marker'}),hit=svgEl('circle',{cx,cy,r:12,fill:'transparent','pointer-events':'all'}),node=svgEl('circle',{cx,cy,r:5,class:`map-point${BROAD.has(p.precision)?' broad':''}`,tabindex:0,role:'button','aria-label':label});const title=svgEl('title');title.textContent=label;node.append(title);const m={p,group,node,hit,x:cx,y:cy,on:true,text:fold(p.name),all:atPlace.get(p.id),matched:atPlace.get(p.id)};const inspect=()=>{const n=m.matched.length,total=m.all.length;listed='';list.hidden=true;list.replaceChildren();info.textContent=`${p.name} · ${filtered&&n!==total?`${n} of ${total} recorded events match the filters`:`${total} recorded event${total===1?'':'s'}`} · ${coords}${p.precision?` · located to ${p.precision} level`:''}`;};group.addEventListener('click',inspect);node.addEventListener('focus',inspect);node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect();}});group.append(hit,node);svg.append(group);markers.push(m);});
+ located.forEach(p=>{const [cx,cy]=xy(p.longitude,p.latitude),coords=`${coordinate(p.latitude)}, ${coordinate(p.longitude)}`,label=`${p.name} · ${coords}${p.precision?` · located to ${p.precision} level`:''}`,group=svgEl('g',{class:'map-marker'}),hit=svgEl('circle',{cx,cy,r:12,fill:'transparent','pointer-events':'all'}),node=svgEl('circle',{cx,cy,r:5,class:`map-point${BROAD.has(p.precision)?' broad':''}`,tabindex:0,role:'button','aria-label':label});const title=svgEl('title');title.textContent=label;node.append(title);const m={p,group,node,hit,x:cx,y:cy,on:true,text:fold(p.name),all:atPlace.get(p.id),matched:atPlace.get(p.id)};const inspect=()=>{if(geography){host.dispatchEvent(new CustomEvent('placepicked',{detail:p}));return;}const n=m.matched.length,total=m.all.length;listed='';list.hidden=true;list.replaceChildren();info.textContent=`${p.name} · ${filtered&&n!==total?`${n} of ${total} recorded events match the filters`:`${total} recorded event${total===1?'':'s'}`} · ${coords}${p.precision?` · located to ${p.precision} level`:''}`;};group.addEventListener('click',inspect);node.addEventListener('focus',inspect);node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect();}});group.append(hit,node);svg.append(group);markers.push(m);});
  // Places closer than about 12 screen pixels merge into one counted marker, regrouped whenever the zoom or the filters change.
  const layer=svgEl('g',{class:'map-clusters'});svg.append(layer);let grouping='';
  function cluster(factor){const key=`${factor}|${version}`;if(key===grouping)return;grouping=key;const active=document.activeElement,inside=active!==svg&&svg.contains(active),reach=12*factor,cells=new Map,shown=markers.filter(m=>m.on),groups=[];
@@ -908,107 +932,228 @@ function map(){
  function zoom(factor,center={x:box.x+box.w/2,y:box.y+box.h/2}){const w=Math.min(1800,Math.max(12.5,box.w*factor)),ratio=w/box.w;box={x:center.x-(center.x-box.x)*ratio,y:center.y-(center.y-box.y)*ratio,w,h:box.h*ratio};render();}
  const controls=el('div',undefined,'tree-controls map-controls'),minus=el('button','−'),plus=el('button','+'),fit=el('button','Fit places'),world=el('button','World');minus.setAttribute('aria-label','Zoom map out');plus.setAttribute('aria-label','Zoom map in');fit.setAttribute('aria-label','Fit map to places shown');world.setAttribute('aria-label','Reset map to world view');world.title='Reset map to world view';fit.dataset.mapFit='';world.dataset.mapWorld='';controls.append(minus,plus,fit,world);minus.addEventListener('click',()=>zoom(1.3));plus.addEventListener('click',()=>zoom(1/1.3));world.addEventListener('click',()=>{box={x:0,y:0,w:900,h:470};render();});fit.addEventListener('click',()=>{const on=markers.filter(m=>m.on),positions=(on.length?on:markers).map(m=>[m.x,m.y]),xs=positions.map(p=>p[0]),ys=positions.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),w=Math.min(900,Math.max(35,(maxX-minX)*1.3,(maxY-minY)*1.3*900/470));box={x:(minX+maxX-w)/2,y:(minY+maxY-w*470/900)/2,w,h:w*470/900};render();});
  let drag;svg.addEventListener('pointerdown',e=>{if(e.target.closest('.map-marker'))return;const p=point(e);drag={p};svg.setPointerCapture(e.pointerId);});svg.addEventListener('pointermove',e=>{if(!drag)return;const p=point(e);box.x+=drag.p.x-p.x;box.y+=drag.p.y-p.y;render();});svg.addEventListener('pointerup',()=>drag=null);svg.addEventListener('pointercancel',()=>drag=null);svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,point(e));},{passive:false});svg.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','Home'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')box.x-=box.w*.08;if(e.key==='ArrowRight')box.x+=box.w*.08;if(e.key==='ArrowUp')box.y-=box.h*.08;if(e.key==='ArrowDown')box.y+=box.h*.08;if(e.key==='+'||e.key==='=')zoom(1/1.3);if(e.key==='-')zoom(1.3);if(e.key==='Home')box={x:0,y:0,w:900,h:470};render();});
- const instructions=el('p','Drag to pan; use the wheel or +/− to zoom. Keyboard: arrows pan, +/− zoom, Home returns to the world. Markers keep their screen size; places closer together than a marker merge into one counted marker until you zoom in. The filters keep a place while one of its events matches; Fit places frames the places shown, keeping a minimum regional span. Coordinates are the supplied values.','hint');instructions.id='map-instructions';panel.append(svg,info,list);host.replaceChildren(bar,status,controls,panel,instructions,el('p',`${located.length} of ${places.length} places have supplied coordinates. Natural Earth overview; no geocoding or online map services. Places without coordinates remain in the list below.`,'hint'));apply();if(typeof ResizeObserver==='function')new ResizeObserver(render).observe(svg);
+ const instructions=el('p','Drag to pan; use the wheel or +/− to zoom. Keyboard: arrows pan, +/− zoom, Home returns to the world. Markers keep their screen size; places closer together than a marker merge into one counted marker until you zoom in. The filters keep a place while one of its events matches; Fit places frames the places shown, keeping a minimum regional span. Coordinates are the supplied values.','hint');instructions.id='map-instructions';panel.append(svg,info,list);
+ if(geography){
+  host.replaceChildren(controls,panel,instructions);
+  const routes=svgEl('g',{'pointer-events':'none'});svg.insertBefore(routes,markers[0].group);
+  for(const [symbol,dir] of [['←','Left'],['↑','Up'],['↓','Down'],['→','Right']]){
+   const pan=el('button',symbol);pan.type='button';pan.setAttribute('aria-label','Pan '+dir.toLowerCase());
+   pan.onclick=()=>svg.dispatchEvent(new KeyboardEvent('keydown',{key:'Arrow'+dir}));controls.append(pan);
+  }
+  const draw=(at,paths,refit)=>{
+   for(const m of markers){
+    m.matched=at.get(m.p.id)||[];m.on=m.matched.length>0;
+    const groups=new Set(m.matched.map(r=>r.group).filter(Boolean));
+    m.node.setAttribute('data-line',groups.size>1?'both':[...groups][0]||'');
+   }
+   routes.replaceChildren();list.hidden=true;list.replaceChildren();listed='';
+   info.textContent='Select a marker to inspect its records.';
+   for(const [colour,points] of paths){
+    const coords=points.map(p=>xy(p.longitude,p.latitude).join(',')).join(' ');
+    routes.append(svgEl('polyline',{points:coords,fill:'none',stroke:colour,'stroke-width':2,'vector-effect':'non-scaling-stroke',opacity:.82}));
+   }
+   version++;if(refit&&at.size)fit.click();else render();
+  };
+  startGeography(draw);
+  if(typeof ResizeObserver==='function')new ResizeObserver(render).observe(svg);
+  return;
+ }
+ host.replaceChildren(bar,status,controls,panel,instructions,el('p',`${located.length} of ${places.length} places have supplied coordinates. Natural Earth overview; no geocoding or online map services. Places without coordinates remain in the list below.`,'hint'));apply();if(typeof ResizeObserver==='function')new ResizeObserver(render).observe(svg);
 }
 // The home page is written in full by the build, so it needs nothing from the shared data.
 function overview(){}
 function bookmarks(){
- // Reuse the small public search index, loaded only when the notebook opens.
- // Dossiers and static pages deliberately do not load the whole research case.
- const siteUrl=new URL(root||'./',location.href);siteUrl.search='';siteUrl.hash='';
- const key='genealogy-workbench-bookmarks:'+siteUrl.href,current=document.body.dataset.personId;
- const currentRoute=location.pathname.slice(siteUrl.pathname.length);
- let saved=new Set(),savedRoutes=new Map(),directory=null,loading=null,storageOK=true;
- const read=()=>{try{const value=JSON.parse(localStorage.getItem(key)||'[]');savedRoutes=new Map((Array.isArray(value)?value:[]).filter(r=>r&&typeof r.id==='string'&&typeof r.u==='string').map(r=>[r.id,r.u]));saved=new Set(savedRoutes.keys());}catch(_){storageOK=false;}};
- const write=()=>{try{localStorage.setItem(key,JSON.stringify([...saved].map(id=>({id,u:savedRoutes.get(id)}))));storageOK=true;}catch(_){storageOK=false;}};
+ const {node,anchor,readIndex,download,base,current:route,storage} = window.GenealogyReader;
+ const current = document.body.dataset.personId;
+ const id = current || 'page:' + route;
+ const key = 'bookmarks';
+ let saved = new Map(), directory, storageOK = true;
+ const read = () => {
+  try {
+   const value = JSON.parse(localStorage.getItem(storage.key(key)) || '[]');
+   saved = new Map((Array.isArray(value) ? value : []).filter(r => r && typeof r.id === 'string' &&
+    typeof r.u === 'string').map(r => [r.id,r.u]));
+  } catch (_) {storageOK = false;}
+ };
+ const write = () => {storageOK = storage.set(key,[...saved].map(([id,u])=>({id,u})));};
  read();
- const toggle=el('button','Saved people','notebook-toggle');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','saved-people-panel');
- const panel=el('section',undefined,'saved-people-panel');panel.id='saved-people-panel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-labelledby','notebook-title');
- const heading=el('h2','Saved people');heading.id='notebook-title';const close=el('button','Close','notebook-close');close.type='button';close.setAttribute('aria-label','Close saved people');
- const note=el('p','Saved in this browser for this site. Select two people to compare their evidence.','hint');
- const status=el('p',undefined,'notebook-status');status.setAttribute('role','status');
- const listNode=el('ul',undefined,'notebook-people'),actions=el('div',undefined,'notebook-actions');
- const compare=el('a','Compare selected','button');compare.hidden=true;
- const exportBtn=el('button','Export notebook');exportBtn.type='button';actions.append(compare,exportBtn);panel.append(heading,close,note,status,listNode,actions);
- const star=current?el('button'):null;if(star){star.type='button';star.dataset.bookmarkPerson='';($('.dossier-actions')||$('main'))?.append(star);}
- const updateSelection=()=>{const ids=$$('input:checked',listNode).map(n=>n.value);compare.hidden=ids.length!==2;if(ids.length===2){const url=new URL('compare.html',siteUrl);url.searchParams.set('a',ids[0]);url.searchParams.set('b',ids[1]);compare.href=url.href;}status.textContent=(saved.size?`${saved.size} saved · ${ids.length} selected.`:'No saved people yet. Open a person’s page and choose Save on this device.')+(!storageOK?' Browser storage is unavailable; changes last only for this visit.':'');};
+ const toggle=node('button',null,'notebook-toggle'),panel=node('section',null,'saved-people-panel');
+ toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','saved-people-panel');
+ panel.id='saved-people-panel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-labelledby','notebook-title');
+ const heading=node('h2','Saved people and pages');heading.id='notebook-title';
+ const close=node('button','Close','notebook-close');close.type='button';close.setAttribute('aria-label','Close saved people');
+ const note=node('p','Saved in this browser for this site. Choose two people to compare their evidence.','hint');
+ const status=node('p','','notebook-status');status.setAttribute('role','status');
+ const listNode=node('ul',null,'notebook-people'),actions=node('div',null,'notebook-actions');
+ const compare=node('a','Compare selected','button');compare.hidden=true;
+ const exportBtn=node('button','Export notebook');exportBtn.type='button';
+ actions.append(compare,exportBtn);panel.append(heading,close,note,status,listNode,actions);
+ // A page bookmark only stores the route. On every visit the title and address
+ // come from the current public index, never from untrusted local storage.
+ function togglePerson(pid,url){
+  if(saved.has(pid))saved.delete(pid);else saved.set(pid,url);
+  write();render();announce(storageOK?'Notebook updated.':'Saved for this visit only.');
+ }
+ function syncPerson(b){
+  const pid=b.dataset.notebookId,savedHere=saved.has(pid),p=personBy.get(pid);
+  b.textContent=savedHere?'★ Saved':'☆ Save';
+  b.setAttribute('aria-pressed',String(savedHere));
+  b.setAttribute('aria-label',(savedHere?'Remove ':'Save ')+name(p)+(savedHere?' from notebook':' to notebook'));
+  b.title=b.getAttribute('aria-label');
+ }
+ window.GenealogyReader.savePerson = pid => {
+  const b=node('button',null,'button button-quiet save-profile');
+  b.type='button';b.dataset.notebookId=pid;
+  syncPerson(b);
+  b.onclick=()=>togglePerson(pid,data.site.people_urls[pid]);
+  return b;
+ };
+ const extraRoute = url => /^(?:references\/r-|branches\/g-|dna\/)/.test(url);
+ const canSave=current || window.GenealogyReader.nav.some(r=>r.u===route) ||
+   /^(?:places\/pl-|studies\/s-|(?:references\/r-|branches\/g-)[0-9a-f]{64}\.html$|dna\/)/.test(route);
+ const star=canSave?node('button',null,current?'':'save-page'):null;
+ if(star){
+  star.type='button';
+  if(current){star.dataset.bookmarkPerson='';($('.dossier-actions')||$('main')).append(star);}
+  else{star.dataset.bookmarkPage='';$('.site-sidebar').append(star);}
+ }
+ function updateSelection(){
+  const ids=$$('input:checked',listNode).map(n=>n.value);
+  compare.hidden=ids.length!==2;
+  if(!compare.hidden){const url=new URL('compare.html',base);url.searchParams.set('a',ids[0]);url.searchParams.set('b',ids[1]);compare.href=url.href;}
+  status.textContent=(saved.size?`${saved.size} saved · ${ids.length} selected.`:'No saved people or pages yet.')+
+   (!storageOK?' Browser storage is unavailable. Changes last only for this visit.':'');
+ }
  function render(){
-  if(directory)saved=new Set([...saved].filter(id=>directory.has(savedRoutes.get(id))));
-  toggle.textContent=`Saved people${saved.size?` (${saved.size})`:''}`;
-  if(star){star.textContent=saved.has(current)?(storageOK?'★ Saved on this device':'★ Saved for this visit'):'☆ Save on this device';star.setAttribute('aria-pressed',String(saved.has(current)));}
+  if(directory)for(const [key,url] of saved)if(!directory.has(url))saved.delete(key);
+  $$('[data-notebook-id]').forEach(syncPerson);
+  toggle.textContent=`Saved people and pages${saved.size?` (${saved.size})`:''}`;
+  toggle.title=toggle.textContent;
+  if(star){
+   star.textContent=saved.has(id)?(storageOK?'★ Saved on this device':'★ Saved for this visit'):(current?'☆ Save on this device':'☆ Save this page');
+   star.setAttribute('aria-pressed',String(saved.has(id)));
+  }
   listNode.replaceChildren();compare.hidden=true;exportBtn.disabled=!directory||!saved.size;
-  if(directory)for(const id of saved){const person=directory.get(savedRoutes.get(id)),li=el('li'),check=el('input');check.type='checkbox';check.value=id;check.setAttribute('aria-label',`Select ${person.t} for comparison`);check.addEventListener('change',updateSelection);
-   const details=el('div'),link=el('a',person.t);link.href=new URL(person.u,siteUrl).href;details.append(link);if(person.s)details.append(el('span',person.s,'meta'));
-   const remove=el('button','Remove','notebook-remove');remove.type='button';remove.setAttribute('aria-label',`Remove ${person.t} from saved people`);remove.addEventListener('click',()=>{saved.delete(id);write();render();close.focus();});li.append(check,details,remove);listNode.append(li);}
+  if(directory)for(const [key,url] of saved){
+   const row=directory.get(url),li=node('li');
+   if(row.k==='person'){
+    const check=node('input');check.type='checkbox';check.value=key;check.setAttribute('aria-label',`Select ${row.t} for comparison`);
+    check.addEventListener('change',updateSelection);li.append(check);
+   }else li.append(node('span','★'));
+   const details=node('div'),link=anchor(new URL(row.u,base).href,row.t);
+   details.append(link);if(row.s)details.append(node('span',row.s,'meta'));
+   const remove=node('button','Remove','notebook-remove');remove.type='button';
+   remove.setAttribute('aria-label',`Remove ${row.t} from saved people and pages`);
+   remove.onclick=()=>{saved.delete(key);write();render();close.focus();};
+   li.append(details,remove);listNode.append(li);
+  }
   updateSelection();
  }
- async function load(){
-  if(directory)return true;if(loading)return loading;
-  status.textContent='Loading saved people…';
-  loading=new Promise(resolve=>{const ready=()=>{directory=new Map((window.GENEALOGY_SEARCH_INDEX||[]).filter(r=>r.k==='person'&&r.u).map(r=>[r.u,r]));render();resolve(true);};
-   if(Array.isArray(window.GENEALOGY_SEARCH_INDEX)){ready();return;}
-   const script=el('script');script.src=new URL('data/search-index.js',siteUrl).href;script.onload=ready;script.onerror=()=>{loading=null;status.textContent='Saved people could not be loaded. Close and reopen to try again.';script.remove();resolve(false);};document.head.append(script);
-  });return loading;
- }
- const hide=()=>{panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();};
- toggle.addEventListener('click',async()=>{if(!panel.hidden){hide();return;}panel.hidden=false;toggle.setAttribute('aria-expanded','true');close.focus();await load();});
- close.addEventListener('click',hide);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();hide();}});
+ function hide(){panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();}
+ toggle.onclick=async()=>{
+  if(!panel.hidden){hide();return;}
+  panel.hidden=false;toggle.setAttribute('aria-expanded','true');close.focus();
+  if(!directory){
+   status.textContent='Loading saved people…';
+   const includeRecords=extraRoute(route)||[...saved.values()].some(extraRoute);
+   try {directory=new Map((await readIndex(includeRecords)).filter(r=>r.u && r.t).map(r=>[r.u,r]));render();}
+   catch(_){status.textContent='Saved people could not be loaded. Close and reopen to try again.';}
+  }
+ };
+ close.onclick=hide;
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();hide();}});
  document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!toggle.contains(e.target)&&e.target!==star)hide();});
- if(star)star.addEventListener('click',()=>{if(saved.has(current))saved.delete(current);else{saved.add(current);savedRoutes.set(current,currentRoute);}write();render();announce(storageOK?'Saved people updated on this device.':'Browser storage is unavailable; saved for this visit only.');});
- exportBtn.addEventListener('click',()=>{if(!directory)return;const payload=[...saved].filter(id=>directory.has(savedRoutes.get(id))).map(id=>{const p=directory.get(savedRoutes.get(id));return{id,name:p.t,url:new URL(p.u,siteUrl).href};});const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)+'\n'],{type:'application/json'})),a=el('a');a.href=url;a.download='saved-people.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
- window.addEventListener('storage',e=>{if(e.key===key){read();render();}});
- ($('.site-sidebar')||$('main'))?.append(toggle);document.body.append(panel);render();
+ if(star)star.onclick=()=>togglePerson(id,route);
+ exportBtn.onclick=()=>{
+  if(!directory)return;
+  const rows=[...saved].map(([key,url])=>{
+   const row=directory.get(url);
+   return {id:key,name:row.t,url:new URL(row.u,base).href};
+  });
+  download('saved-people.json',JSON.stringify(rows,null,2)+'\n');
+ };
+ window.addEventListener('storage',e=>{if(e.key===storage.key(key)||e.key===null){read();render();}});
+ $('.site-sidebar').append(toggle);document.body.append(panel);render();
 }
 // Site search in the top bar: people, places, studies, sources, findings and questions by title.
 // The index (a title and one short line per record) loads on first use as a script, which works from file:// as well.
-const SEARCH_KINDS={person:'People',place:'Places',study:'Studies',source:'Sources',finding:'Findings',question:'Research questions'};
+const SEARCH_KINDS={person:'People',place:'Places',study:'Studies',source:'Sources',finding:'Findings',question:'Research questions',page:'Pages',record:'Records'};
 function siteSearch(){
  const form=$('form.site-search');if(!form)return;const input=$('input[name=q]',form),results=$('.site-search-results',form),count=$('.site-search-count',form);if(!input||!results||!count)return;
- const LIMIT=12;let index=null,loading=false;
+ const LIMIT=12;
+ let scope='All',limit=LIMIT,pending=false,acceptFirst=false,focusFirst=false;
+ const client=window.GenealogyReader.searchClient(display,()=>{
+  pending=false;
+  count.textContent='The site search could not be loaded. Press Enter to search the catalogue.';
+ });
+ const categories={All:[],People:['person'],Places:['place'],Records:['source','record'],Pages:['page','study','question','finding']};
+ const filters=el('div',undefined,'search-scopes');filters.setAttribute('role','group');filters.setAttribute('aria-label','Search in');
+ for(const label of Object.keys(categories)){
+  const b=el('button',label);b.type='button';b.setAttribute('aria-pressed',String(scope===label));
+  b.addEventListener('click',()=>{scope=label;limit=LIMIT;for(const other of filters.children)other.setAttribute('aria-pressed',String(other===b));show();});
+  filters.append(b);
+ }
+ count.before(filters);
  const hint=el('span','Use the down arrow to reach the results and Escape to close them.','sr-only');hint.id='site-search-hint';form.append(hint);input.setAttribute('aria-describedby',hint.id);input.setAttribute('aria-controls',results.id);
  // ⌘K or Ctrl+K anywhere, or / outside a text field, moves to the box; the hint shows this platform's key.
  const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),key=el('kbd',mac?'⌘K':'Ctrl K','site-search-key');key.setAttribute('aria-hidden','true');input.after(key);input.setAttribute('aria-keyshortcuts','Meta+K Control+K /');
  document.addEventListener('keydown',e=>{const typing=e.target.closest?.('input,textarea,select,[contenteditable]');if(e.altKey)return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'||e.key==='/'&&!typing&&!e.metaKey&&!e.ctrlKey){e.preventDefault();input.focus();input.select();}});
- const words=v=>v.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
- function load(){if(index||loading)return;loading=true;
-  const ready=()=>{const raw=window.GENEALOGY_SEARCH_INDEX;index=(Array.isArray(raw)?raw:[]).filter(e=>e&&e.t&&e.u).map(e=>{const n=norm(e.t);return{...e,n,w:words(n),h:norm([e.t,e.s].join(' '))};});show();};
-  if(window.GENEALOGY_SEARCH_INDEX){ready();return;}
-  const script=document.createElement('script');script.src=root+'data/search-index.js';script.async=true;script.addEventListener('load',ready);
-  script.addEventListener('error',()=>{loading=false;script.remove();count.textContent='The site search could not be loaded.';});document.head.append(script);if(input.value.trim())count.textContent='Loading the search…';}
- // Title starting with the query, then every word starting a title word, then within the title, then within its line.
- const rank=(e,q,terms)=>!terms.every(t=>e.h.includes(t))?-1:e.n.startsWith(q)?0:terms.every(t=>e.w.some(w=>w.startsWith(t)))?1:terms.every(t=>e.n.includes(t))?2:3;
- const close=()=>{results.hidden=true;results.replaceChildren();count.textContent='';};
+ const close=()=>{
+  client.cancel();pending=acceptFirst=focusFirst=false;
+  results.hidden=true;results.replaceChildren();count.textContent='';
+ };
  const links=()=>$$('a',results);
  function line(e){
   // A place's name ends with its jurisdictions: the first part is shown as the title, the rest beneath it.
   if(e.k==='place'){const parts=String(e.t).split(',').map(x=>x.trim()).filter(Boolean);return[parts[0]||e.t,parts.slice(1).join(', ')];}
   const dated=/^\d{4}(-\d\d){0,2}$/.test(e.s||'');return[e.t,e.k==='study'&&dated?`Updated ${e.s}`:e.k==='finding'&&dated?`Recorded ${e.s}`:e.s||''];}
- function show(){
-  const typed=input.value.trim(),q=norm(typed).replace(/\s+/g,' '),terms=words(q);
-  if(!terms.length){close();return;}
-  if(!index){load();return;}
-  const found=[];for(const e of index){const r=rank(e,q,terms);if(r>=0)found.push([r,e]);}
-  found.sort((a,b)=>a[0]-b[0]||a[1].n.localeCompare(b[1].n));
+ function show(move=false){
+  const text=input.value.trim();
+  if(!/[\p{L}\p{N}]/u.test(text)){close();return;}
+  pending=true;acceptFirst=false;focusFirst=move;
+  results.hidden=true;count.textContent='Searching…';
+  client.query({text,kinds:categories[scope],limit});
+ }
+ function display({matches,total,partial}){
+  pending=false;
+  const typed=input.value.trim();
   // The best matches, grouped by kind in the order their best match appears.
-  const groups=new Map;for(const [,e] of found.slice(0,LIMIT)){if(!groups.has(e.k))groups.set(e.k,[]);groups.get(e.k).push(e);}
+  const groups=new Map;for(const e of matches){if(!groups.has(e.k))groups.set(e.k,[]);groups.get(e.k).push(e);}
   const nodes=[];for(const [kind,rows] of groups){const group=el('li',undefined,'site-search-group'),label=el('p',SEARCH_KINDS[kind]||kind,'site-search-kind'),list=el('ul');label.id=`site-search-kind-${kind}`;list.setAttribute('aria-labelledby',label.id);
    for(const e of rows){const item=el('li'),a=el('a'),[title,sub]=line(e);a.href=root+e.u;a.append(el('span',title,'site-search-title'));if(sub)a.append(el('span',sub,'site-search-line'));item.append(a);list.append(item);}
    group.append(label,list);nodes.push(group);}
   const more=el('li',undefined,'site-search-more'),all=el('a',`Search the people catalogue for “${typed}”`);all.href=`${root}catalogue.html?q=${encodeURIComponent(typed)}`;more.append(all);nodes.push(more);
+  if(partial){
+   const retry=el('button','Retry missing search files');
+   retry.type='button';retry.onclick=()=>show(true);more.append(retry);
+  }
+  if(total>limit){
+   const li=el('li',undefined,'search-next'),showMore=el('button','Show more matches');
+   showMore.type='button';showMore.onclick=()=>{limit+=LIMIT;show(true);};li.append(showMore);nodes.push(li);
+  }
   results.replaceChildren(...nodes);results.hidden=false;
-  count.textContent=!found.length?'No titles match. Press Enter to search the people catalogue.':found.length>LIMIT?`The best ${LIMIT} of ${found.length.toLocaleString()} matches`:`${found.length} match${found.length===1?'':'es'}`;}
- input.addEventListener('focus',()=>{load();if(results.hidden&&input.value.trim())show();});
- input.addEventListener('input',show);
+  count.textContent=(partial?'Partial results. ':'')+(!total?'No titles match. Press Enter to search the people catalogue.':
+   total>limit?`The best ${limit} of ${total.toLocaleString()} matches`:`${total} match${total===1?'':'es'}`);
+  const first=$('.site-search-group a',results);
+  if(acceptFirst){if(first)location.href=first.href;else form.requestSubmit();}
+  else if(focusFirst)links()[0]?.focus();
+  acceptFirst=focusFirst=false;
+ }
+ input.addEventListener('focus',()=>{if(results.hidden&&input.value.trim()&&!pending)show();});
+ input.addEventListener('input',()=>{limit=LIMIT;show();});
+ filters.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();input.focus();close();}});
  input.addEventListener('keydown',e=>{
+  if(pending&&e.key==='Enter'){e.preventDefault();acceptFirst=true;return;}
+  if(pending&&e.key==='ArrowDown'){e.preventDefault();focusFirst=true;return;}
   if(e.key==='ArrowDown'&&!results.hidden){const first=links()[0];if(first){e.preventDefault();first.focus();}}
-  else if(e.key==='Escape'){if(!results.hidden){e.preventDefault();close();}else if(input.value){e.preventDefault();input.value='';}}
-  // Enter opens the best match; with none (or before the index loads) the form searches the catalogue.
+  else if(e.key==='Escape'){if(pending||!results.hidden){e.preventDefault();close();}else if(input.value){e.preventDefault();input.value='';}}
+  // Enter opens the best match. With no match, submit to the catalogue.
   else if(e.key==='Enter'&&!results.hidden){const first=$('.site-search-group a',results);if(first){e.preventDefault();location.href=first.href;}}});
  results.addEventListener('keydown',e=>{const all=links(),at=all.indexOf(document.activeElement);if(at<0)return;
   if(e.key==='ArrowDown'){e.preventDefault();all[Math.min(at+1,all.length-1)].focus();}
   else if(e.key==='ArrowUp'){e.preventDefault();(at?all[at-1]:input).focus();}
   else if(e.key==='Home'||e.key==='End'){e.preventDefault();all[e.key==='Home'?0:all.length-1].focus();}
-  else if(e.key==='Escape'){e.preventDefault();close();input.focus();}});
+  else if(e.key==='Escape'){e.preventDefault();input.focus();close();}});
  // Closes when focus or a click goes elsewhere; a click on a result is inside the form.
  form.addEventListener('focusout',e=>{if(e.relatedTarget&&!form.contains(e.relatedTarget))close();});
  document.addEventListener('pointerdown',e=>{if(!form.contains(e.target))close();});
@@ -1032,7 +1177,13 @@ function placeCards(){
  const order=[...counts].sort((a,b)=>(a[0]===unplaced)-(b[0]===unplaced)||b[1]-a[1]||a[0].localeCompare(b[0]));
  const search=el('input'),region=select([['','Any region'],...order.map(([r,n])=>[r,`${r} (${n.toLocaleString()})`])]);search.type='search';search.placeholder='Place name or surname';
  const bar=el('div',undefined,'toolbar place-filters'),query=field('Find a place',search);query.className='grow';bar.append(query);if(order.length>1)bar.append(field('Region',region));host.append(bar);
+ const earliest=el('input'),latest=el('input'),sort=select([['','Most people'],['az','Places A–Z'],['early','Earliest event'],['events','Most events']]);
+ for(const n of [earliest,latest]){n.type='number';n.min='1';n.max='9999';}
+ const reset=el('button','Clear filters'),more=el('button','Show more places');
+ reset.type=more.type='button';more.hidden=true;
+ bar.append(field('From year',earliest),field('To year',latest),field('Place order',sort),reset);
  const results=el('ul',undefined,'place-cards');results.setAttribute('aria-label','Matching places');results.hidden=true;listing.before(results);
+ results.after(more);
  const pill=n=>{const a=el('a',n,'pill');a.href=`${root}catalogue.html?surname=${encodeURIComponent(n)}`;return a;};
  function card(s){const li=el('li',undefined,'place-card'),h=el('h3'),url=routes[s.p.id];if(url){const a=el('a',s.p.name);a.href=window.GENEALOGY_SITE_DATA?root+url:url;h.append(a);}else h.append(s.p.name);
   const facts=s.region!==unplaced?[s.region]:[],n=s.people.size,lo=s.years.reduce((m,y)=>Math.min(m,y),Infinity),hi=s.years.reduce((m,y)=>Math.max(m,y),-Infinity);
@@ -1041,12 +1192,36 @@ function placeCards(){
   if(s.surnames.length){const p=el('p',undefined,'place-surnames');p.append(el('span','Surnames: ','sr-only'),...s.surnames.slice(0,5).map(pill));if(s.surnames.length>5)p.append(el('span',`and ${(s.surnames.length-5).toLocaleString()} more`,'meta'));li.append(p);}
   const located=typeof s.p.latitude==='number'&&typeof s.p.longitude==='number';let where=located?`${s.p.latitude}, ${s.p.longitude}`:'Coordinates not supplied';if(located&&s.p.precision)where+=s.p.precision!=='exact'?` · located to ${s.p.precision} level`:' · exact location';
   li.append(el('p',where,'meta'));return li;}
- // With nothing chosen the written cards (or, on a large site, the busiest places) are shown again.
- function render(){const words=fold(search.value).trim().split(/\s+/).filter(Boolean),r=region.value;
-  if(!words.length&&!r){results.hidden=true;results.replaceChildren();listing.hidden=false;status.textContent=initial;return;}
-  const found=records.filter(s=>(!r||s.region===r)&&words.every(w=>s.text.includes(w)));results.replaceChildren(...found.slice(0,LIMIT).map(card));results.hidden=!found.length;listing.hidden=true;
-  status.textContent=`${found.length.toLocaleString()} of ${records.length.toLocaleString()} places${found.length>LIMIT?` · first ${LIMIT} shown`:''}`;}
- search.addEventListener('input',render);region.addEventListener('change',render);
+ let shown=LIMIT;
+ function render(){
+  const words=fold(search.value).trim().split(/\s+/).filter(Boolean),r=region.value;
+  const lo=earliest.value? +earliest.value:0,hi=latest.value? +latest.value:Infinity;
+  const dated=Boolean(earliest.value||latest.value);
+  more.hidden=true;
+  if(!words.length&&!r&&!dated&&!sort.value){results.hidden=true;results.replaceChildren();listing.hidden=false;status.textContent=initial;return;}
+  const found=records.filter(s=>(!r||s.region===r)&&words.every(w=>s.text.includes(w))&&(!dated||s.years.some(y=>y>=lo&&y<=hi)));
+  if(sort.value==='az')found.sort((a,b)=>a.p.name.localeCompare(b.p.name));
+  if(sort.value==='events')found.sort((a,b)=>b.events-a.events);
+  if(sort.value==='early'){
+   const first=s=>s.years.reduce((x,y)=>Math.min(x,y),Infinity);
+   found.sort((a,b)=>first(a)-first(b));
+  }
+  results.replaceChildren(...found.slice(0,shown).map(card));results.hidden=!found.length;listing.hidden=true;
+  more.hidden=found.length<=shown;
+  status.textContent=lo>hi?'The start year is later than the end year.':`${found.length.toLocaleString()} of ${records.length.toLocaleString()} places${found.length>shown?` · first ${shown} shown`:''}`+
+   (dated?' · at least one event in range · totals cover all years':'');
+ }
+ const params=new URLSearchParams(location.search);
+ const controls=[['q',search],['region',region],['from',earliest],['to',latest],['placeOrder',sort]];
+ const update=()=>{shown=LIMIT;render();keepAddress(controls.map(([k,el])=>[k,el.value.trim()]));};
+ for(const [k,el] of controls){
+  if(params.has(k))el.value=params.get(k);
+  if(el.tagName==='SELECT'&&el.selectedIndex<0)el.selectedIndex=0;
+  el.addEventListener(el.tagName==='SELECT'?'change':'input',update);
+ }
+ reset.onclick=()=>{for(const [,el] of controls)el.value='';update();search.focus();};
+ more.onclick=()=>{const before=shown;shown+=LIMIT;render();results.children[before]?.querySelector('a')?.focus();};
+ render();
 }
 // A place's event table sorts by year, earliest or latest first; events without a year stay at the end.
 function placeEvents(){
@@ -1064,20 +1239,35 @@ function records(){
  const script=document.createElement('script');script.src=root+'data/records-index.js';script.async=true;script.addEventListener('load',ready);document.head.append(script);
  function start(index){
   const types=index.types||{},size=50,shown=3;let page=0;
-  const rows=index.rows.map((r,i)=>({...r,i,who:norm(r.p?.[0]?.[0]||''),kind:types[r.k]||r.k||'',h:fold([r.y,r.q,...(r.p||[]).map(p=>p[0]),types[r.k],r.l?.[0],r.s,r.c,r.a].filter(v=>v!=null).join(' '))}));
+  const rows=index.rows.map((r,i)=>({...r,i,who:norm(r.p?.[0]?.[0]||''),kind:types[r.k]||r.k||'',h:fold([r.y,r.q,...(r.p||[]).map(p=>p[0]),types[r.k],r.l?.[0],r.s,r.c,r.a,r.title].filter(v=>v!=null).join(' '))}));
   const f=form.elements,controls=[['q',f.q],['type',f.type],['year_from',f.year_from],['year_to',f.year_to],['evidence',f.evidence],['sort',$('[data-records-sort]',bar)]];
+  const facets=window.GENEALOGY_RECORD_FACETS||{};
+  const extra=[];
+  for(const [i,label,key] of [[0,'Country or region','region'],[1,'Source quality','quality'],[2,'Citation status','citation']]){
+   const values=[...new Set(rows.map(r=>facets[r.u]?.[i]).filter(Boolean))].sort();
+   if(!values.length)continue;
+   const menu=select([['','All'],...values.map(v=>[v,v])]);menu.name=key;
+   $('.toolbar',form).append(field(label,menu));controls.push([key,menu]);extra.push([menu,i]);
+  }
+  const requested=new URLSearchParams(location.search).get('person');
+  const person=el('input');person.type='hidden';controls.push(['person',person]);
+  const personNote=el('strong','Showing records linked to the selected person.','active-person');
+  if(requested)form.prepend(personNote);
   const c=Object.fromEntries(controls),count=$('[data-records-count]',bar),clear=$('[data-records-clear]',form);
   const link=(label,url)=>{const a=el('a',label);a.href=root+url;return a;};
   const cell=(label,...nodes)=>{const td=el('td');td.dataset.label=label;td.append(...nodes);return td;};
   const rowFor=r=>{const tr=el('tr'),who=[];(r.p||[]).forEach(([n,u],j)=>{if(j)who.push(', ');who.push(link(n,u));});if(r.n>shown)who.push(' ',el('span',`+${(r.n-shown).toLocaleString()} more`,'meta'));
    let evidence;if(r.e){const a=link(r.e[0],'evidence.html#'+r.e[1]);a.className='badge evidence-badge';evidence=[a];if(r.e[2])evidence.push(' ',el('span','challenges the claim','meta'));}else evidence=[el('span','Not yet assessed','meta')];
    const details=[link(r.s+(r.c?` (${r.c})`:''),r.u)];if(r.a)details.push(el('p',r.a,'records-abstract'));
+   if(r.title)details.push(el('p',r.title));
+   if(facets[r.u]?.[4]){const read=link('Read record',facets[r.u][4]);read.className='read-record';details.push(read);}
    tr.append(cell('Year',String(r.y||'Undated')),cell('People',...(who.length?who:['—'])),cell('Record type',r.kind),cell('Place',r.l?link(r.l[0],r.l[1]):'—'),cell('Evidence',...evidence),cell('Details',...details));return tr;};
   // Undated records stay last whichever way the years run; ties keep the page's own order.
   const by={year:(a,b)=>(a.y??Infinity)-(b.y??Infinity),'year-desc':(a,b)=>(a.y==null)-(b.y==null)||(b.y??0)-(a.y??0),person:(a,b)=>(!a.who)-(!b.who)||a.who.localeCompare(b.who),type:(a,b)=>a.kind.localeCompare(b.kind)};
   const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');prev.type=next.type='button';buttons.append(prev,next);pager.append(info,buttons);host.after(pager);
   function render(){const words=fold(c.q.value).trim().split(/\s+/).filter(Boolean),lo=c.year_from.value?Number(c.year_from.value):null,hi=c.year_to.value?Number(c.year_to.value):null,e=c.evidence.value;
-   const found=rows.filter(r=>words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi))&&(!e||(e==='assessed')===!!r.e));
+   personNote.hidden=!person.value;
+   const found=rows.filter(r=>(!person.value||facets[r.u]?.[3]?.includes(person.value))&&extra.every(([menu,i])=>!menu.value||facets[r.u]?.[i]===menu.value)&&words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi))&&(!e||(e==='assessed')===!!r.e));
    const order=by[c.sort.value]||by.year;found.sort((a,b)=>order(a,b)||a.i-b.i);
    const pages=Math.max(1,Math.ceil(found.length/size));page=Math.min(page,pages-1);const first=page*size,current=found.slice(first,first+size);
    tbody.replaceChildren(...current.map(rowFor));host.hidden=!found.length;
@@ -1200,7 +1390,7 @@ function catalogueViews(){
   if(current)home.removeAttribute('aria-current');else home.setAttribute('aria-current','page');};
  mark();for(const type of ['input','change','click','keydown','submit'])document.addEventListener(type,()=>setTimeout(mark));window.addEventListener('popstate',mark);
 }
-const tasks=[overview,catalogue,tree,comparison,connections,timeline,sourceSearch,studySearch,map,bookmarks,personPickers,personForms,openTargets];for(const task of tasks){try{task();}catch(error){console.warn('Optional genealogy enhancement unavailable:',task.name,error);}}
+const tasks=[bookmarks,overview,catalogue,tree,comparison,connections,timeline,sourceSearch,studySearch,map,personPickers,personForms,openTargets];for(const task of tasks){try{task();}catch(error){console.warn('Optional genealogy enhancement unavailable:',task.name,error);}}
 try{siteSearch();}catch(error){console.warn('Optional genealogy enhancement unavailable: siteSearch',error);}
 for(const task of [mapFit,placeCards,placeEvents]){try{task();}catch(error){console.warn('Optional genealogy enhancement unavailable:',task.name,error);}}
 try{records();}catch(error){console.warn('Optional genealogy enhancement unavailable: records',error);}

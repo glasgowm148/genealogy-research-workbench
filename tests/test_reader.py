@@ -1,0 +1,438 @@
+"""The complete public reader, including its database-backed build and deep links."""
+
+from __future__ import annotations
+
+import hashlib
+from html.parser import HTMLParser
+import json
+import shutil
+import subprocess
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.parse import unquote, urlsplit
+
+from genealogy.case import CaseStore, ResearchCase
+from genealogy.config import ProjectConfig
+from genealogy.directories import PAGE_SIZE
+from genealogy.models import (
+    AccessLevel as A,
+    Citation,
+    Claim,
+    Evidence,
+    LivingStatus as L,
+    Name,
+    Person,
+    Relationship,
+    Source,
+)
+from genealogy.reader import document_target
+from genealogy.routes import entry_path
+from genealogy.site import _anchor, _key, _owned, build_site
+from genealogy.sitecheck import check_site
+from genealogy.store.build import build_from_database
+from genealogy.store.importer import new_loader
+from genealogy.store.projection import public_case
+from store_fixtures import Fixture
+from test_store_interchange import research_project
+
+ROOT = Path(__file__).resolve().parents[1]
+DEMO = ROOT / "examples/demo"
+
+
+def script(path: Path):
+    return json.loads(path.read_text().split("=", 1)[1].strip().removesuffix(";"))
+
+
+class Targets(HTMLParser):
+    def __init__(self, path: Path):
+        super().__init__()
+        self.targets = set()
+        self.duplicates = set()
+        self.feed(path.read_text())
+
+    def handle_starttag(self, tag, attrs):
+        key = dict(attrs).get("id")
+        if key in self.targets:
+            self.duplicates.add(key)
+        if key:
+            self.targets.add(key)
+
+
+class ReaderScriptTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the worker test")
+    def test_search_worker_matches_fallback_and_prefers_exact_ids(self):
+        subprocess.run(["node", str(Path(__file__).with_name("reader-search.cjs"))], check=True, timeout=20)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the graph algorithm check")
+    def test_reachability_and_new_pairs_match_independent_traversal(self):
+        subprocess.run(["node", str(Path(__file__).with_name("family-graph.cjs"))], check=True, timeout=30)
+
+
+class ReaderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.root = Path(temp.name)
+        config = ProjectConfig.load(DEMO / "genealogy.toml")
+        config.raw["site"].update(base_url="https://example.invalid/family/", contact_email="editor@example.invalid")
+        case = CaseStore(DEMO / "cases").load(config.default_case)
+        case.add(Person("person:not-visible", names=[Name("Withheld Example")], living=L.LIVING, sensitivity=A.PUBLIC))
+        case.add(
+            Person("person:not-approved", names=[Name("Mystery Example")], living=L.DECEASED, sensitivity=A.PRIVATE)
+        )
+        cls.paths = build_site(case, config, cls.root, directory_urls=True)
+
+    def test_entry_points_stay_local_and_work_under_a_base_path(self):
+        redirects = json.loads(self.paths["data/entry-points.json"].read_text())
+        for path in (
+            "branches/",
+            "people/",
+            "records/",
+            "onetree/",
+            "research/queue/",
+            "map/advanced.html",
+            "sources/fictional-parish-register/",
+            "records/source-copies/",
+            "research/subjects/",
+            "catalogue/advanced.html",
+            "latest-findings/",
+            "latest-findings/places/",
+            "latest-findings/studies/",
+            "compare/advanced.html",
+            "dna/",
+            "timeline/",
+            "data/",
+            "feedback/",
+            "free-space/",
+        ):
+            self.assertIn(path, redirects)
+        self.assertNotIn("documents/", redirects)
+        self.assertEqual(redirects["timeline/"], "paternal-timeline.html")
+        self.assertEqual(
+            redirects["sources/fictional-parish-register/"], "sources.html#type-fictional-parish-register"
+        )
+        self.assertEqual(redirects["records/source-copies/"], "source-copies.html")
+        for path, target in redirects.items():
+            html = self.paths[entry_path(path)].read_text()
+            self.assertIn("assets/route.js", html, path)
+            self.assertIn('content="noindex"', html, path)
+            self.assertIn('href="https://example.invalid/family/' + target.split("#")[0], html, path)
+        self.assertEqual(self.paths["findings.xml"].read_bytes(), self.paths["latest-findings/feed.xml"].read_bytes())
+        check = check_site(self.root)
+        self.assertEqual([], check["broken"])
+        self.assertEqual([], check["missing_anchors"])
+
+    def test_all_glasgow_sections_have_a_local_entry_when_enabled(self):
+        # Section names are the contract. Each project supplies its own records.
+        sections = (
+            "about branches candidate-matches catalogue changes compare connections coverage data dna "
+            "early-records events evidence explore feedback free-space latest-findings map notables onetree "
+            "people places privacy records research resources sitemap sources statistics status timeline ydna"
+        ).split()
+        shortcuts = json.loads(self.paths["data/entry-points.json"].read_bytes())
+        for section in sections:
+            target = shortcuts[section + "/"]
+            self.assertIn(target.split("#")[0], self.paths)
+            self.assertIn(f"{section}/index.html", self.paths)
+
+    def test_manifest_checksums_and_dossiers_describe_the_published_bytes(self):
+        manifest = json.loads(self.paths["data/manifest.json"].read_bytes())
+        health = json.loads(self.paths["health.json"].read_bytes())
+        self.assertEqual(health["build_id"], manifest["build_id"])
+        self.assertEqual(health["status"], "ok")
+        self.assertEqual(health["counts"]["people"], 42)
+        self.assertEqual(self.paths["robots.txt"].read_text(), "Sitemap: https://example.invalid/family/sitemap.xml\n")
+        self.assertIn("https://example.invalid/family/data/manifest.json", self.paths["llms.txt"].read_text())
+
+        def read(item):
+            body = self.paths[item["url"]].read_bytes()
+            self.assertEqual(item["bytes"], len(body))
+            self.assertEqual(item["sha256"], hashlib.sha256(body).hexdigest())
+            return body
+
+        for item in manifest["bulk_exports"]:
+            read(item)
+        self.assertEqual({d["name"] for d in manifest["datasets"]}, {"people", "records", "families"})
+        for dataset in manifest["datasets"]:
+            rows = []
+            for chunk in dataset["chunks"]:
+                batch = json.loads(read(chunk))
+                self.assertLessEqual(len(batch), 250)
+                self.assertEqual(len(batch), chunk["count"])
+                rows.extend(batch)
+            self.assertEqual(len(rows), dataset["count"])
+            self.assertEqual(rows, json.loads(self.paths["data/" + dataset["name"] + "-index.json"].read_bytes()))
+            for row in rows:
+                self.assertIn(row["url"], self.paths)
+        digest = hashlib.sha256()
+        profiles = json.loads(self.paths["data/people-index.json"].read_bytes())
+        self.assertEqual(len(profiles), manifest["resolved_dossiers"]["count"])
+        for person in sorted(profiles, key=lambda p: p["json_url"]):
+            url = person["json_url"]
+            content = self.paths[url].read_bytes()
+            self.assertEqual(person["id"], json.loads(content)["person"]["id"])
+            digest.update(f"{url}\t{hashlib.sha256(content).hexdigest()}\n".encode())
+        self.assertEqual(digest.hexdigest(), manifest["resolved_dossiers"]["sha256"])
+
+    def test_each_dynamic_target_exists_and_every_html_id_is_unique(self):
+        targets = {}
+        for name, path in self.paths.items():
+            if path.suffix == ".html":
+                doc = Targets(path)
+                self.assertFalse(doc.duplicates, (name, doc.duplicates))
+                targets[name] = doc.targets
+
+        def check(url):
+            parsed = urlsplit(url)
+            self.assertFalse(parsed.netloc, url)
+            self.assertIn(parsed.path, targets, url)
+            if parsed.fragment and "=" not in parsed.fragment:
+                self.assertIn(unquote(parsed.fragment), targets[parsed.path], url)
+
+        for path in self.root.glob("data/*-directory.js"):
+            for row in script(path)["rows"]:
+                check(row["url"])
+                for url, _ in row.get("links", []):
+                    check(url)
+        for row in script(self.paths["data/search-records.js"]):
+            check(row["u"])
+        dossiers = list(self.root.glob("data/dossiers/p-*.json"))
+        self.assertEqual(len(dossiers), 42)
+        for file in dossiers:
+            data = json.loads(file.read_text())
+            check(data["url"])
+            for items in data["references"].values():
+                for item in items:
+                    check(item["url"])
+
+    def test_complete_chunks_and_no_private_entries_in_any_view(self):
+        projected = json.loads(self.paths["data/site.json"].read_text())
+        manifest = json.loads(self.paths["data/chunks.json"].read_text())
+        for key, group in manifest.items():
+            rows = []
+            for path in group["files"]:
+                chunk = json.loads(self.paths[path].read_text())
+                self.assertLessEqual(len(chunk), 250)
+                rows.extend(chunk)
+            self.assertEqual(rows, projected[key], key)
+        for name, path in self.paths.items():
+            rendered = path.read_text()
+            for sentinel in ("Withheld Example", "Mystery Example", "person:not-visible", "person:not-approved"):
+                self.assertNotIn(sentinel, rendered, name)
+        self.assertEqual(len(script(self.paths["data/cohorts.js"])["people"]), 42)
+        self.assertEqual(len(list(self.root.glob("references/*.html"))), len(projected["citations"]))
+
+    def test_paged_collections_remove_only_owned_content_on_rebuild(self):
+        case = ResearchCase("fictional", "Fictional")
+        case.add_many(
+            [
+                Person(f"row:{i}", names=[Name(f"Example {i}")], living=L.DECEASED, sensitivity=A.PUBLIC)
+                for i in range(PAGE_SIZE + 1)
+            ]
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build_site(case, ProjectConfig(), root, directory_urls=True)
+            keep = root / "browse/editor.html"
+            keep.write_text("Editor copy")
+            second = root / "browse/profile-matches-2.html"
+            self.assertTrue(second.is_file())
+            self.assertIn("../people/", second.read_text())
+            self.assertEqual(len(script(root / "data/profile-matches-directory.js")["rows"]), PAGE_SIZE + 1)
+            self.assertEqual("timeline.html", json.loads((root / "data/entry-points.json").read_text())["timeline/"])
+            build_site(ResearchCase("empty", "Empty"), ProjectConfig(), root)
+            self.assertFalse(second.exists())
+            self.assertFalse((root / "map/index.html").exists())
+            for name in (
+                "llms.txt",
+                "health.json",
+                "data/manifest.json",
+                "data/records-index.json",
+                "data/chunks/people-index-1.json",
+                "data/research-queue.json",
+            ):
+                self.assertFalse((root / name).exists(), name)
+            self.assertFalse((root / "data/profile-matches-directory.js").exists())
+            self.assertFalse(list(root.glob("data/dossiers/*.json")))
+            self.assertFalse((root / "data/cohorts.js").exists())
+            self.assertEqual(keep.read_text(), "Editor copy")
+            self.assertFalse(_owned("browse/editor.html"))
+            self.assertFalse(_owned("data/dossiers/my-notes.json"))
+
+    def test_one_register_with_many_entries_keeps_every_citation_reachable(self):
+        count = 252
+        case = ResearchCase("fictional", "Fictional")
+        case.add(Source("source", "Invented register", "register", sensitivity=A.PUBLIC))
+        case.add_many(
+            [
+                Citation(
+                    f"citation:{n}",
+                    "source",
+                    locator=f"folio {n}",
+                    sensitivity=A.PUBLIC,
+                    transcription="This is an invented example. " * 95,
+                )
+                for n in range(count)
+            ]
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build_site(case, ProjectConfig(), root, directory_urls=True)
+            manifest = json.loads((root / "data/manifest.json").read_bytes())
+            chunks = next(ds["chunks"] for ds in manifest["datasets"] if ds["name"] == "records")
+            self.assertEqual([part["count"] for part in chunks], [250, 2])
+            rows = [r for part in chunks for r in json.loads((root / part["url"]).read_bytes())]
+            self.assertEqual(rows, json.loads((root / "data/records-index.json").read_bytes()))
+            listings = list(root.glob("sources/c-*.html"))
+            self.assertGreater(len(listings), 1)
+            self.assertLess(max(p.stat().st_size for p in listings), 100_000)
+            self.assertIn(f"Browse all {count} citations", (root / "sources.html").read_text())
+            self.assertEqual(sum(p.read_text().count('class="read-record"') for p in listings), count)
+            self.assertEqual(len(list(root.glob("references/*.html"))), count)
+            self.assertTrue(all(_owned(p.relative_to(root).as_posix()) for p in listings))
+            check = check_site(root)
+            self.assertEqual(check["broken"] + check["missing_anchors"], [])
+            build_site(ResearchCase("empty", "Empty"), ProjectConfig(), root)
+            self.assertFalse(any(root.glob("data/chunks/records-index-*.json")))
+            self.assertFalse(any(root.glob("sources/c-*.html")))
+            self.assertFalse((root / "sources/register/index.html").exists())
+
+    def test_document_links_are_relative_and_passive(self):
+        self.assertTrue(document_target("images/Book & will.jpg"))
+        for target in (
+            "",
+            "file:///tmp/x",
+            "https://example.invalid/",
+            "https://example.invalid/photo.png",
+            "C:/tmp/file.pdf",
+            "/tmp/test.jpg",
+            "../elsewhere.pdf",
+            "images/../files/moved.png",
+            "maps\\map.pdf",
+            "a.js",
+            "proof.html",
+            "a/b.svg",
+            "invalid\n.pdf",
+        ):
+            self.assertFalse(document_target(target), target)
+
+
+class DatabaseReaderTests(unittest.TestCase):
+    def setUp(self):
+        self.fx = Fixture()
+        self.addCleanup(self.fx.close)
+        self.ids = research_project(self.fx)
+        self.out = self.fx.root / "public"
+
+    def test_held_and_active_work_keeps_its_identity_and_plan(self):
+        with self.fx.write() as tx:
+            for state in ("in_progress", "parked", "answered", "withdrawn"):
+                self.fx.research.add_question(
+                    tx,
+                    id=f"question:{state}",
+                    status=state,
+                    access="public",
+                    question=f"Which entry should be checked for {state}?",
+                    next_action="Find the first volume.",
+                    links=[self.ids["isaac"]],
+                )
+        build_from_database(self.fx.project, self.out, build_date="2026-11-01")
+        for view in ("queue", "review"):
+            rows = script(self.out / f"data/{view}-directory.js")["rows"]
+            by_id = {row["record_id"]: row for row in rows}
+            self.assertEqual("In progress", by_id["question:in_progress"]["tags"]["status"])
+            held = by_id["question:parked"]
+            self.assertEqual("Next record supplied", held["tags"]["plan"])
+            self.assertEqual("No external links", held["tags"]["profiles"])
+            self.assertIn("Find the first volume.", held["detail"])
+            self.assertNotIn("question:answered", by_id)
+            self.assertNotIn("question:withdrawn", by_id)
+
+    def test_direct_relationship_assessments_keep_their_stance_and_locator(self):
+        with self.fx.write() as tx:
+            self.fx.research.add_evidence(
+                tx,
+                claim_id=self.ids["rival"],
+                citation_id=self.ids["citation"],
+                stance="opposes",
+                interpretation="The stated father differs.",
+                limitation="The leaf is torn.",
+            )
+            self.fx.research.add_evidence(
+                tx,
+                claim_id=self.ids["rival"],
+                citation_id=self.ids["citation"],
+                stance="context",
+                interpretation="Context alone does not support this link.",
+            )
+        build_from_database(self.fx.project, self.out, build_date="2026-11-01")
+        read = (self.out / "references" / (_anchor(self.ids["citation"]) + ".html")).read_text()
+        for term in (
+            "Wren Harrow",
+            "Isaac Harrow",
+            "Caleb Harrow",
+            "pp. 279-280",
+            "I give to my son Isaac",
+            "Supports",
+            "The will names Isaac as son.",
+            "Challenges",
+            "The stated father differs.",
+            "The leaf is torn.",
+        ):
+            self.assertIn(term, read)
+        self.assertNotIn("Context alone", read)
+        self.assertNotIn("Hidden Quillfeather", read)
+        dossier = (self.out / "people" / ("p-" + _key(self.ids["isaac"]) + ".html")).read_text()
+        self.assertIn("The stated father differs.", dossier)
+        self.assertIn("The will names Isaac as son.", dossier)
+        self.assertFalse(check_site(self.out)["broken"])
+
+    def test_private_name_in_assessment_is_removed_from_dossier_and_downloads(self):
+        with self.fx.write() as tx:
+            self.fx.research.add_evidence(
+                tx,
+                claim_id=self.ids["rival"],
+                citation_id=self.ids["citation"],
+                interpretation="Hidden Quillfeather supplied this note.",
+                limitation="No date supplied.",
+            )
+        build_from_database(self.fx.project, self.out, build_date="2026-11-01")
+        for path in ["data/site.json", "references/" + _anchor(self.ids["citation"]) + ".html"]:
+            content = (self.out / path).read_text()
+            self.assertIn("Assessment withheld.", content)
+            self.assertIn("No date supplied.", content)
+            self.assertNotIn("Hidden Quillfeather", content)
+
+    def test_imported_claim_links_survive_without_importing_private_assessments(self):
+        cid = self.ids["citation"]
+        # In-memory assertions have no originating file or import batch.
+        with self.fx.write() as tx:
+            loader = new_loader(self.fx.research, tx, batch_id=None, input_path="invented", origin="research")
+            records = [
+                Claim("clm-public", self.ids["isaac"], "household", "Listed with Sarah", [cid], sensitivity=A.PUBLIC),
+                Claim("clm-private", self.ids["isaac"], "personal", "Private assertion", sensitivity=A.PRIVATE),
+                Relationship(
+                    "rel-mother",
+                    self.ids["isaac"],
+                    self.ids["sarah"],
+                    "mother",
+                    claim_ids=["clm-public", "clm-private"],
+                    sensitivity=A.PUBLIC,
+                ),
+                Evidence("ev-private", "clm-public", cid, "Private interpretation", sensitivity=A.PRIVATE),
+                Evidence("ev-public", "clm-public", cid, "The household is named.", sensitivity=A.PUBLIC),
+            ]
+            with patch.object(loader, "trace"):
+                loader.load(records)
+            loader.finish()
+        case, _ = public_case(self.fx.project, build_year=2026)
+        mother = next(r for r in case.records("Relationship") if r.id == "rel-mother")
+        self.assertEqual(mother.claim_ids, ["clm-public"])
+        build_from_database(self.fx.project, self.out, build_date="2026-11-01")
+        output = (self.out / "data/site.json").read_text()
+        self.assertIn("The household is named.", output)
+        self.assertNotIn("Private interpretation", output)
+        self.assertNotIn("Private assertion", output)

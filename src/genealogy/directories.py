@@ -1,0 +1,237 @@
+"""Accessible, paged indexes shared by the public reading and review tools.
+
+Only the first page ships in the document. Every following page works without
+script. Interactive filtering uses the same rows, in a local script for file://.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
+from html import escape
+import json
+from typing import Any
+
+PAGE_SIZE = 36
+
+# The view key also identifies its entry in the reader's navigation.
+ROUTES = {
+    "explore.html": ("explore", "Explore the collection"),
+    "notables.html": ("notables", "Notables"),
+    "early-records.html": ("early-records", "Early records"),
+    "events.html": ("events", "Events and mentions"),
+    "map.html": ("record-map", "Records on the map"),
+    "advanced-map.html": ("advanced-map", "Compare places and journeys"),
+    "source-copies.html": ("source-copies", "Source copies to obtain"),
+    "collections.html": ("collections", "Source collections"),
+    "transcriptions.html": ("transcriptions", "Transcriptions"),
+    "candidate-matches.html": ("candidate-matches", "Candidate matches"),
+    "subjects.html": ("subjects", "Research subjects"),
+    "family-groups.html": ("family-groups", "Connected families"),
+    "family-list.html": ("family-list", "Readable family list"),
+    "queue.html": ("queue", "Held and pending research"),
+    "profile-matches.html": ("profile-matches", "Profile matching audit"),
+    "relationship-audit.html": ("relationship-audit", "Relationship changes"),
+    "review.html": ("review", "Review decisions"),
+    "library.html": ("library", "Study collections"),
+    "status.html": ("status", "Catalogue status"),
+    "data.html": ("data", "Research data and downloads"),
+    "about.html": ("about", "About this research"),
+    "resources.html": ("resources", "Resources"),
+    "privacy.html": ("privacy", "Privacy and publication"),
+}
+FINDING_ROUTES = {
+    "findings-by-study.html": ("findings-by-study", "Findings by study"),
+    "findings-by-place.html": ("findings-by-place", "Findings by place"),
+}
+DNA_ROUTES = {
+    "branch-comparison.html": ("branch-comparison", "Compare DNA branches"),
+    "paternal-timeline.html": ("paternal-timeline", "Paternal-line timeline"),
+    "branch-priorities.html": ("branch-priorities", "DNA research priorities"),
+}
+
+DIRECTORY_ROUTES = (*ROUTES, *DNA_ROUTES, *FINDING_ROUTES, "documents.html")
+
+
+def text(value: Any) -> str:
+    return escape(str(value if value is not None else ""))
+
+
+def short(value: Any, limit: int = 220) -> str:
+    words = " ".join(str(value or "").split())
+    return words if len(words) <= limit else words[: limit - 1].rstrip() + "…"
+
+
+def script_data(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e")
+
+
+def link(href: str, label: str) -> str:
+    """The caller supplies an internal path or a validated project URL."""
+    return f'<a href="{text(href)}">{text(label)}</a>' if href else text(label)
+
+
+def header(section: str, heading: str, lead: str) -> str:
+    return f'<p class="eyebrow">{text(section)}</p><h1>{text(heading)}</h1><p class="lead">{text(lead)}</p>'
+
+
+def cards(items: list[tuple[str, str, str]]) -> str:
+    return (
+        '<ul class="reader-cards" role="list">'
+        + "".join(
+            f"<li><h3>{link(url, title)}</h3><p>{text(description)}</p></li>" for url, title, description in items
+        )
+        + "</ul>"
+    )
+
+
+def citation_pages(base: str, entries: Iterable[tuple[str, str]]) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Split at an entry boundary, retaining the IDs for links into each page."""
+    batches = []
+    size = 0
+    for rid, body in entries:
+        weight = len(body.encode("utf-8"))
+        if not batches or size + weight > 52_000 or len(batches[-1][1]) >= PAGE_SIZE:
+            path = f"{base}-{len(batches) + 1}.html" if batches else base + ".html"
+            batches.append((path, []))
+            size = 0
+        batches[-1][1].append((rid, body))
+        size += weight
+    return batches
+
+
+@dataclass(slots=True)
+class Entry:
+    title: str
+    url: str
+    detail: str = ""
+    tags: dict[str, str] = field(default_factory=dict)
+    links: list[tuple[str, str]] = field(default_factory=list)
+    year: int | None = None
+    key: str = ""  # opaque public record key for a locally staged decision
+    terms: str = ""  # additional names to match even when the printed list is capped
+    estimate: int | None = None  # a published assessment only, never a generated score
+    record_id: str = ""  # public record the reviewer can look up in their project
+
+    def public(self) -> dict:
+        return {k: v for k, v in asdict(self).items() if v or v == 0}
+
+    def render(self, prefix: str) -> str:
+        labels = [str(self.year)] if self.year is not None else []
+        labels.extend(v for v in self.tags.values() if v)
+        kicker = f'<p class="eyebrow">{text(" · ".join(labels))}</p>' if labels else ""
+        detail = f"<p>{text(self.detail)}</p>" if self.detail else ""
+        related = " · ".join(link(prefix + url, label) for url, label in self.links if url)
+        return (
+            f"<li>{kicker}<h2>{link(prefix + self.url if self.url else '', self.title)}</h2>{detail}"
+            + (f'<p class="meta">{related}</p>' if related else "")
+            + "</li>"
+        )
+
+
+@dataclass
+class Directories:
+    pages: dict[str, str]
+    titles: dict[str, tuple[str, str]]
+    files: dict[str, str]
+
+    def article(self, path: str, view: str, title: str, lead: str, sections: list[tuple[str, list[str]]]) -> None:
+        """Split a long reading at a block boundary. Repeat the section title on continuation pages."""
+        batches = [[]]
+        size = 0
+        for heading, blocks in sections:
+            first = True
+            for block in blocks:
+                weight = len(block.encode("utf-8"))
+                if size and size + weight > 56_000:
+                    batches.append([])
+                    size = 0
+                    first = True
+                if first and heading:
+                    batches[-1].append(f"<h2>{text(heading)}</h2>")
+                batches[-1].append(block)
+                size += weight
+                first = False
+
+        def address(n):
+            return path if n == 1 else path[:-5] + f"-{n}.html"
+
+        for n, parts in enumerate(batches, 1):
+            page = address(n)
+            nav = ""
+            if len(batches) > 1:
+                prev = link("../" + address(n - 1), "← Previous") if n > 1 else ""
+                more = link("../" + address(n + 1), "Next →") if n < len(batches) else ""
+                nav = (
+                    f'<nav class="reader-pager" aria-label="Reading pages">{prev}'
+                    f"<span>Page {n} of {len(batches)}</span>{more}</nav>"
+                )
+            self.titles[page] = (view, short(title, 110) + (f", page {n}" if n > 1 else ""))
+            self.pages[page] = lead + nav + "".join(parts) + nav
+
+    def add(
+        self,
+        view: str,
+        section: str,
+        heading: str,
+        lead: str,
+        entries: list[Entry],
+        facets: dict[str, str],
+        *,
+        before: str = "",
+        empty: str = "No public entries in this collection.",
+        years: bool = False,
+        review: bool = False,
+        after: str = "",
+    ) -> None:
+        route = view + ".html"
+        intro = header(section, heading, lead) + before
+        if not entries:
+            self.pages[route] = intro + f'<p class="empty-state">{text(empty)}</p>' + after
+            return
+        facets = {k: label for k, label in facets.items() if any(e.tags.get(k) for e in entries)}
+        self.files[f"data/{view}-directory.js"] = (
+            "window.GENEALOGY_DIRECTORY="
+            + script_data(
+                {
+                    "facets": facets,
+                    "years": years,
+                    "review": review,
+                    "size": PAGE_SIZE,
+                    "rows": [e.public() for e in entries],
+                }
+            )
+            + ";\n"
+        )
+        total = len(entries)
+        last = (total + PAGE_SIZE - 1) // PAGE_SIZE
+
+        def path(n: int) -> str:
+            return route if n == 1 else f"browse/{view}-{n}.html"
+
+        for i in range(last):
+            n = i + 1
+            prefix = "../" if i else ""
+            start = i * PAGE_SIZE
+            batch = entries[start : start + PAGE_SIZE]
+            summary = f"{start + 1:,}–{start + len(batch):,} of {total:,}"
+            prev = link(prefix + path(n - 1), "← Previous") if i else ""
+            more = link(prefix + path(n + 1), "Next →") if n < last else ""
+            nav = (
+                f'<nav class="reader-pager" aria-label="Result pages">{prev}<span>{summary}</span>{more}</nav>'
+                if last > 1
+                else ""
+            )
+            body = '<ol class="reader-list" role="list">' + "".join(e.render(prefix) for e in batch) + "</ol>" + nav
+            if i:
+                self.titles[path(n)] = (view, f"{heading}, page {n}")
+                self.pages[path(n)] = (
+                    header(section, heading, f"Page {n} of {last}")
+                    + f"<p>{link(prefix + route, 'Search the full collection')}</p>"
+                    + body
+                )
+            else:
+                self.pages[route] = (
+                    intro + f'<section class="reader-directory" data-directory="{view}" '
+                    f'aria-label="{text(heading)}">' + body + "</section>" + after
+                )

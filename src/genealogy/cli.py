@@ -171,10 +171,11 @@ def initialize_project(target: Path, name: str | None = None) -> None:
     open_project(target, create=True).close()
 
 
-def build_project(case: ResearchCase, config: ProjectConfig, output: Path) -> None:
+def build_project(case: ResearchCase, config: ProjectConfig, output: Path, *,
+                  published_files: dict[str, tuple[str, ...]] | None = None, build_date: str | None = None) -> None:
     from .site import build_site
     build_public_views(case, config, output)
-    build_site(case, config, output)
+    build_site(case, config, output, directory_urls=True, published_files=published_files, build_date=build_date)
 
 
 def logs_search(argv: list[str]) -> bool:

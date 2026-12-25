@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The public reader now covers the Glasgow site's 32 main sections when the corresponding project data and contact settings are present. See the [feature map](docs/parity.md) and run `make demo` for a fictional example.
+- Find a person by exact public ID, keep a notebook of profiles and pages, compare family lines on a map, explore link thresholds and follow published DNA placements.
+- Trace an assertion to a citation, reading and any approved copy. The public projection retains direct relationship evidence, including contrary assessments, and filters private links and assessments.
+- Filter archive enquiries and research priorities, stage sourced decisions in the browser and export them for review.
+- Standard builds provide a public data manifest, checksums, individual dossiers and small index files. Existing portable HTML addresses still work.
+
 ## 0.10.3 — 28 October 2026
 
 - Merging two people no longer fails with a constraint error when both took the same role in one event, shared a link or were linked to each other: those rows stay on the retired person, whom the public projection omits. A self-merge, a merge of two people with a relationship claim between them, undoing a merge twice and undoing a split are refused. The upload wizard removes the staged project, with the uploaded tree, when an import fails unexpectedly, and answers with an error instead of dropping the connection. Version 0.10.3.

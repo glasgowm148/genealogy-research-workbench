@@ -1,0 +1,49 @@
+/* Used by both the background worker and the offline reader. */
+(() => {
+  'use strict';
+  const fold = value => String(value ?? '').normalize('NFKD').replace(/\p{M}/gu, '')
+    .trim().replace(/\s+/g, ' ').toLowerCase();
+  const words = value => value.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  function prepare(rows) {
+    const profiles = new Map(rows.filter(r => r.k === 'identity').map(r => [r.u, r]));
+    const index = [];
+    for (const entry of rows) {
+      if (!entry.t || !entry.u || entry.k === 'identity') continue;
+      const profile = profiles.get(entry.u);
+      const title = fold(entry.t);
+      const ids = profile?.ids.map(fold) || [];
+      const aliases = profile?.names.map(fold).filter(n => n !== title) || [];
+      const all = fold([entry.t, entry.s, entry.q, ...ids, ...aliases].join(' '));
+      index.push({entry, title, ids, aliases, all, tokens: words(title)});
+    }
+    return ({text, kinds, limit}) => {
+      const q = fold(text), terms = words(q);
+      const found = [];
+      if (terms.length) for (const row of index) {
+        if (kinds.length && !kinds.includes(row.entry.k)) continue;
+        if (!terms.every(t => row.all.includes(t))) continue;
+        const score = row.ids.includes(q) ? 0 :
+          row.title === q || row.aliases.includes(q) ? 1 :
+          row.title.startsWith(q) ? 2 :
+          terms.every(t => row.tokens.some(token => token.startsWith(t))) ? 3 :
+          terms.every(t => row.title.includes(t)) ? 4 : 5;
+        found.push({score, row});
+      }
+      found.sort((a,b) => a.score - b.score || a.row.title.localeCompare(b.row.title));
+      // Only the visible page crosses the worker boundary.
+      return {total: found.length, matches: found.slice(0,limit).map(({row}) => row.entry)};
+    };
+  }
+  if (typeof importScripts === 'function' && typeof document === 'undefined') {
+    // The same classic data scripts can run from disk on the main thread.
+    globalThis.window = globalThis;
+    importScripts('../data/navigation.js', '../data/search-index.js', '../data/search-records.js');
+    const run = prepare([...window.GENEALOGY_SEARCH_INDEX, ...window.GENEALOGY_NAVIGATION,
+                         ...window.GENEALOGY_SEARCH_RECORDS]);
+    globalThis.onmessage = ({data}) => postMessage({id:data.id, ...run(data)});
+  } else if (typeof module !== 'undefined' && module.exports) {
+    module.exports = prepare;
+  } else {
+    window.GenealogySearch = prepare;
+  }
+})();

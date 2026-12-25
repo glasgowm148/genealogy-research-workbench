@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Build and check an entirely fictional public reader from a disposable project."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import shutil
+import tempfile
+
+from genealogy.sitecheck import check_site
+from genealogy.store import NameInput, Research, open_project
+from genealogy.store.assets import prepare_managed, register_asset
+from genealogy.store.build import build_from_database
+from genealogy.store.operations import upgrade_cases
+
+ROOT = Path(__file__).resolve().parents[1]
+DEMO = ROOT / "examples/demo"
+READING = """The Harbour Book of Fennwick · entry 16
+A fictional record created for the Alderwick teaching example.
+
+12 May 1822
+Paid to Iona Harrow for the engraving of two plates of the East Quay.
+The sum collected by her father, Otis Harrow, of Thimble Cross.
+"""
+
+
+def add_example(project):
+    """A short example of a record, a reading, and two different uses of it."""
+    research = Research(project.store)
+    path = project.directory / "invented-harbour-book.txt"
+    path.write_text(READING, encoding="utf-8")
+    prepared = prepare_managed(project, path)
+    with project.store.write(actor="Alderwick demo", tool="build_demo") as tx:
+        asset = register_asset(project, tx, path, kind="prose", prepared=prepared, asset_id="asset:book")
+        research.add_approval(
+            tx,
+            id="approval:book",
+            target="documents/Harbour-book-entry-16.txt",
+            kind="exact_file",
+            sha256=asset["sha256"],
+            authority="Author of this fictional example",
+        )
+        for uid, given, sex, born in (("iona", "Iona", "female", "1798"), ("otis", "Otis", "male", "1767")):
+            person = research.create_person(
+                tx,
+                id="person:" + uid,
+                living="deceased",
+                access="public",
+                sex=sex,
+                names=[NameInput(given + " Harrow", given=given, surname="Harrow", preferred=True)],
+            )
+            research.map_external(tx, person, "example", "Harrow-" + born)
+        research.create_place(
+            tx,
+            id="place:cross",
+            name="Thimble Cross, Fableland",
+            latitude=55.1,
+            longitude=-5.6,
+            region="Fableland",
+            precision="district",
+        )
+        research.create_place(
+            tx,
+            id="place:quay",
+            name="East Quay, Fennwick, Inventia",
+            latitude=53.4,
+            longitude=-3.3,
+            region="Inventia",
+            precision="settlement",
+        )
+        for uid, kind, year, place in (
+            ("otis", "birth", "1767", "cross"),
+            ("iona", "birth", "1798", "cross"),
+            ("iona", "occupation", "1822", "quay"),
+            ("iona", "death", "1863", "quay"),
+        ):
+            research.add_event(
+                tx,
+                id=f"event:{uid}:{kind}",
+                kind=kind,
+                date_kind="exact",
+                date_original=year,
+                date_start=year,
+                place_id="place:" + place,
+                participants=[("person:" + uid, "principal")],
+                access="public",
+            )
+        source = research.register_source(
+            tx,
+            id="src:book",
+            title="The Harbour Book of Fennwick (invented)",
+            originality="original",
+            kind="accounts",
+            access="public",
+        )
+        record = research.add_record(
+            tx,
+            id="record:plates",
+            title="Payment for two engraved plates",
+            source_id=source,
+            summary="The book names Iona and records Otis collecting payment on her behalf.",
+            date_original="1822-05-12",
+            date_start="1822-05-12",
+            date_kind="exact",
+            place_id="place:quay",
+            information="primary",
+            access="public",
+        )
+        copy = research.add_copy(
+            tx,
+            id="copy:plates",
+            source_id=source,
+            form="transcript_site",
+            inspected=True,
+            asset_id=asset["id"],
+            access="public",
+        )
+        citation = research.add_citation(
+            tx, id="cite:plates", source_id=source, record_id=record, copy_id=copy, locator="entry 16", access="public"
+        )
+        research.add_transcription(tx, id="reading:plates", record_id=record, text=READING, access="public")
+        relation = research.relationship_claim(
+            tx, id="rel:iona", child_id="person:iona", relative_id="person:otis", role="father", access="public"
+        )
+        research.add_evidence(
+            tx,
+            id="evidence:iona",
+            claim_id=relation,
+            citation_id=citation,
+            interpretation="The collector is described as her father.",
+            limitation="A second record is needed to distinguish people of the same name.",
+        )
+        research.assess(
+            tx,
+            relation,
+            new=True,
+            status="probable",
+            confidence="probable",
+            estimate_kind="subjective",
+            estimate_percent=78,
+            reasoning="The wording is explicit. A household record would help confirm both identities.",
+        )
+        research.add_study(
+            tx,
+            id="study:engraver",
+            title="Iona Harrow and the two plates of East Quay",
+            kind="biography",
+            status="reviewed",
+            access="public",
+            updated_on="2026-10-30",
+            summary="A single payment records an engraver’s commission and names a relative.",
+            rationale="Who made the plates, and what does the payment tell us about her family?",
+            body="## Reading the entry\n\nThe clerk names [[person:iona]] as the engraver and [[person:otis]] as "
+            "the collector. The same entry describes their relationship. See [[cite:plates]].",
+            limitations="The payment gives no address for Iona. The quay is the subject of the plates.",
+            links=["person:iona", "place:quay", citation],
+        )
+        research.add_finding(
+            tx,
+            id="finding:plates",
+            statement="Iona was paid for engraving two views of East Quay.",
+            kind="life",
+            status="reviewed",
+            recorded_on="2026-10-30",
+            access="public",
+            links=["person:iona", "place:quay", (citation, "citation")],
+        )
+        research.add_question(
+            tx,
+            id="question:iona-household",
+            question="Did Iona and Otis share a household in 1822?",
+            status="parked",
+            resolves="A named household entry linking Iona to the collector of her payment.",
+            next_action="Check the Thimble Cross household register for 1822.",
+            priority="high",
+            access="public",
+            links=["person:iona", "person:otis", citation],
+        )
+        research.log_search(
+            tx,
+            id="search:quay",
+            scope="Fennwick payment book, entries 1–25",
+            result="One payment in May.",
+            searched_on="2026-10-29",
+            access="public",
+            links=["person:iona", citation],
+        )
+        research.add_study(
+            tx,
+            id="study:placement",
+            title="How to check a documentary placement",
+            kind="dna",
+            summary="An example using fictional branch labels and family records.",
+            status="draft",
+            links=["person:01"],
+            access="public",
+            updated_on="2026-10-29",
+            extra={"next_records": ["Find an independent record for each parent link in the proposed line."]},
+        )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "output/alderwick-parity")
+    args = parser.parse_args()
+    out = args.output.resolve()
+    with tempfile.TemporaryDirectory(prefix="alderwick-reader-") as temp:
+        root = Path(temp)
+        shutil.copyfile(DEMO / "genealogy.toml", root / "genealogy.toml")
+        shutil.copytree(DEMO / "cases", root / "cases")
+        with open_project(root, create=True) as project:
+            upgrade_cases(project)
+            config = project.config
+            config.name = "Alderwick Family Study"
+            config.raw["site"].update(
+                brand_name="Alderwick",
+                brand_caption="Family study",
+                dna_heading="Y-DNA",
+                description="Follow 44 fictional people through four generations, from Lanternford to the East Quay. "
+                "Explore the family links, read the records and see where the evidence runs out.",
+                contact_email="corrections@example.invalid",
+                tree_name="Example tree",
+                base_url="https://example.invalid/family/",
+            )
+            config.raw["publication"] = {"external_id_systems": ["example"]}
+            config.research["duplicates"] = True
+            config.validate()
+            add_example(project)
+            report = build_from_database(project, out, build_date="2026-12-25")
+        result = check_site(out)
+        issues = result["broken"] + result["missing_anchors"]
+        if issues:
+            raise SystemExit(f"Broken links in the fictional build: {issues[:3]}")
+        print(
+            f"{report['people']} people, {result['pages']} HTML pages, {result['internal_references']} local links checked"
+        )
+        print(out / "index.html")
+
+
+if __name__ == "__main__":
+    main()

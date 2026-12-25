@@ -84,8 +84,15 @@ class BrowserShellTests(unittest.TestCase):
         self.page.goto(self.dossier)
         sidebar = self.page.locator('.site-sidebar')
         self.assertEqual('true', sidebar.locator('a[data-view="people"]').get_attribute('aria-current'))
-        self.assertTrue(sidebar.locator('a[data-view="branches"]').is_visible())
-        self.assertEqual(0, sidebar.locator('a[data-view="tree"]').count())  # another section's pages are not listed
+        self.assertTrue(sidebar.locator('a[data-view="candidate-matches"]').is_visible())
+        self.assertEqual(0, sidebar.locator('a[data-view="tree"]').count())  # other sections load on demand
+        places = sidebar.locator('button[aria-controls="nav-places"]')
+        self.assertEqual('false', places.get_attribute('aria-expanded'))
+        places.click()
+        self.assertTrue(sidebar.locator('#nav-places a[href$="branches.html"]').is_visible())
+        sidebar.locator('a[data-group="places"]').click()
+        self.assertTrue(self.page.url.endswith('/branches.html'))
+        self.assertEqual('page', sidebar.locator('a[data-view="branches"]').get_attribute('aria-current'))
         sidebar.locator('a[data-group="family"]').click()
         self.assertTrue(self.page.url.endswith('/tree.html'))
         self.assertEqual('page', sidebar.locator('a[data-view="tree"]').get_attribute('aria-current'))

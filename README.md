@@ -24,6 +24,9 @@ Imports and builds run on your computer with **no runtime dependencies or networ
 
 ## What you can build
 
+Run `make demo` from a checkout, then open `output/alderwick-parity/index.html`. Search for `Harrow-1798`, follow the evidence for the proposed father and read the published payment entry. The [reader guide](docs/parity.md) maps the Glasgow site’s sections to the workbench and explains which features depend on extra research.
+
+
 ![The fictional Alderwick family research website: a home page with the tree at a glance, question-led entry cards and the latest findings](docs/images/overview.webp)
 
 | Find a person | Read a dossier |
@@ -49,18 +52,20 @@ Imports and builds run on your computer with **no runtime dependencies or networ
 
 </details>
 
-The screenshots use the [fully fictional Alderwick demo](examples/demo/README.md), captured on 22 October 2026 at 1440 × 1000 with `python tools/readme_screenshots.py`. They contain no real family data. Every page is readable with JavaScript disabled; the menus, search, maps and trees are local JavaScript with no network requests.
+The screenshots show the earlier layout of the [fully fictional Alderwick demo](examples/demo/README.md), captured on 22 October 2026 at 1440 × 1000 with `python tools/readme_screenshots.py`. They contain no real family data. Every page is readable with JavaScript disabled; the menus, search, maps and trees are local JavaScript with no network requests.
 
 ### What a site contains
 
 | Area | Pages |
 | --- | --- |
-| People | Find a person (the catalogue), person dossiers, families and branches, possible duplicates (optional) |
-| Family | Family tree (six views), timeline, find a connection, compare two people |
-| Places | Map and place list, one page per place, statistics |
-| Records | All cited records, sources and citations, reading the evidence |
-| Research | Research notebook, studies, latest findings, research progress |
-| About | Site index and downloads (JSON, CSV, GeoJSON, GEDCOM, feeds), about the data, change log, corrections |
+| People | Catalogue, dossiers, saved searches, early records, notables, parent candidates, external profile checks and optional duplicate review |
+| Families & places | Surname and family groups, regional studies, place pages, maps of records and journeys, interactive statistics |
+| Family tree | Atlas, whole tree, family, branches, hourglass, sun, lanes, timeline, readable lists, comparison and connection paths |
+| DNA | Public branch model, documentary placements, comparison, paternal timeline and priorities, when supplied |
+| Records & sources | Record search, source collections, citations, transcriptions, evidence assessments, approved copies and archive enquiries |
+| Research | Studies, subjects, questions, hypotheses, review drafts and relationship changes |
+| Latest findings | Dated findings, feed, progress by birth date and evidence threshold |
+| About | Coverage, data downloads, a public manifest with checksums, project status, changes, resources, privacy and optional corrections |
 
 ## Get started
 
@@ -119,7 +124,9 @@ Everything the importer does not interpret is counted in the import report and k
 
 ### Try it before importing your family
 
-From the toolkit checkout (the demo is stored in the earlier JSON-case format, so this also shows the upgrade):
+From the toolkit checkout, `make demo` builds the extended fictional example in a disposable project, then checks the site’s internal links. It leaves the supplied inputs untouched. See the [guided tour](examples/demo/README.md).
+
+To try upgrading the original 42-person fixture yourself, use a fresh copy.
 
 ```sh
 cp -R examples/demo /tmp/alderwick
@@ -135,7 +142,7 @@ The demo has 42 invented people, four generations, sources, uncertainty (includi
 | From a GEDCOM or OneTree export | With additional research |
 | --- | --- |
 | People, recorded names, supported event fields, and family links | Evidence-based identity and relationship assessments, each with its reason and limits |
-| Find a person, dossiers, seven tree views, branch cards, surname groups and statistics | Written studies, a dated findings log with what each finding changed, and a research log of searches made |
+| Find a person, dossiers, interactive tree views, branch cards, surname groups and statistics | Written studies, a dated findings log with what each finding changed, and a research log of searches made |
 | Timelines, place cards and pages; maps when coordinates are supplied | Reviewed coordinates with their precision, the regions you file places under, and archive research |
 | Comparison and shortest recorded connection paths, with an evidence threshold | Resolution of namesakes and competing hypotheses, with the points for and against |
 | GEDCOM bibliography and citation locators after explicit review | Record quality, abstracts, source transcriptions and record-by-record analysis |

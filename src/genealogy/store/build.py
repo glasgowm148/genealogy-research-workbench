@@ -20,6 +20,7 @@ import re
 import shutil
 from typing import Any
 
+from .assets import sha256_file
 from .errors import StoreError
 from .project import Project
 from .projection import public_case
@@ -107,14 +108,19 @@ def build_from_database(project: Project, output: Path | None = None, *, build_d
     store.conn.execute("BEGIN")  # one consistent read snapshot for every part of the build
     try:
         case, omissions = public_case(project, build_year=build_year)
-        build_project(case, config, staging)
+        build_project(case, config, staging, build_date=str(when), published_files={
+            item["target"].lstrip("/"): tuple(item["citations"]) for item in omissions.published_assets})
         copied = []
         for item in omissions.published_assets:
             target = (staging / item["target"].lstrip("/")).resolve()
-            if not target.is_relative_to(staging.resolve()):
+            if ".." in Path(item["target"]).parts or not target.is_relative_to(staging.resolve()):
                 raise StoreError(f"approval target {item['target']} escapes the site")
+            if target.exists():
+                raise StoreError(f"approval target {item['target']} conflicts with another public file")
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(item["path"], target)
+            if sha256_file(target) != item["sha256"]:
+                raise StoreError(f"approval target {item['target']} changed during the build")
             copied.append(item["target"])
     finally:
         store.conn.execute("COMMIT")
