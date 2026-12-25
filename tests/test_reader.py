@@ -135,6 +135,16 @@ class ReaderTests(unittest.TestCase):
         self.assertIn('../references/r-', sources)
         self.assertIn('../records.html?person=person%3A05', sources)
 
+    def test_research_tools_link_to_available_evidence_and_keep_the_notebook_order(self):
+        aliases = json.loads(self.paths["data/entry-points.json"].read_text())
+        self.assertEqual("research-tools.html", aliases["research/tools.html"])
+        guide = self.paths["research-tools.html"].read_text()
+        for route in ["catalogue", "records", "compare", "tree", "map", "candidate-matches", "source-copies", "data"]:
+            self.assertIn(f'href="{route}.html"', guide.split('<header class="editorial-hero">')[1])
+        notebook = self.paths["research.html"].read_text()
+        self.assertLess(notebook.index('id="open-questions"'), notebook.index('class="research-grid"'))
+        self.assertLess(notebook.index('class="research-grid"'), notebook.index('id="hypotheses"'))
+
     def test_entry_points_stay_local_and_work_under_a_base_path(self):
         redirects = json.loads(self.paths["data/entry-points.json"].read_text())
         for path in (

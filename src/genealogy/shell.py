@@ -13,7 +13,7 @@ NAV_GROUPS = (
     ("family", "Family", ("tree.html", "family-list.html", "timeline.html", "connections.html", "compare.html", "branch-comparison.html", "paternal-timeline.html", "branch-priorities.html")),
     ("places", "Places", ("places.html", "branches.html", "family-groups.html", "map.html", "advanced-map.html", "statistics.html", "place-index.html")),
     ("records", "Records", ("records.html", "sources.html", "references.html", "collections.html", "source-copies.html", "documents.html", "transcriptions.html", "events.html", "evidence.html")),
-    ("research", "Research", ("research.html", "studies.html", "library.html", "findings.html", "findings-by-study.html", "findings-by-place.html", "progress.html", "queue.html", "subjects.html", "review.html", "relationship-audit.html", "dna.html")),
+    ("research", "Research", ("research.html", "research-tools.html", "studies.html", "library.html", "findings.html", "findings-by-study.html", "findings-by-place.html", "progress.html", "queue.html", "subjects.html", "review.html", "relationship-audit.html", "dna.html")),
     ("about", "About", ("sitemap.html", "about.html", "explore.html", "about-data.html", "data.html", "status.html", "changes.html", "resources.html", "privacy.html", "corrections.html")),
 )
 # Sidebar wording where a page's own title would only repeat its section's name.
@@ -170,7 +170,8 @@ def reader_sections(routes, catalogue, source_links, pages):
                     ("references.html", "All collected references"), ("collections.html", "Browse source collections"), ("records.html", "Records by person"),
                     ("source-copies.html", "Source copies to obtain"), ("transcriptions.html", "Transcriptions"),
                     ("documents.html", "Documents")],
-        "research": [("research.html", "Open questions"), ("connections.html", "Find a relationship"),
+        "research": [("research.html", "Open questions"), ("research-tools.html", "Research tools"),
+                     ("connections.html", "Find a relationship"),
                      ("compare.html", "Compare two people"), ("library.html", "Study collections"),
                      ("studies.html", "Research studies"), ("events.html", "Events and mentions"),
                      ("subjects.html", "Research subjects"), ("queue.html", "Held & pending research"),

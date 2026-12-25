@@ -37,7 +37,7 @@ ENTRY_POINTS = {
     "research/relationship-audit/": "relationship-audit.html",
     "research/transcriptions/": "transcriptions.html",
     "candidate-matches/": "candidate-matches.html",
-    "research/tools.html": "explore.html",
+    "research/tools.html": "research-tools.html",
     "free-space/": "library.html",
     "latest-findings/": "findings.html",
     "latest-findings/studies/": "findings-by-study.html",

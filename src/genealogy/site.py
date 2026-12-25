@@ -13,7 +13,7 @@ import unicodedata
 from urllib.parse import quote, urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
-from . import cohorts, directories, exports, public_index, routes as web_routes
+from . import cohorts, directories, editorial, exports, public_index, routes as web_routes
 from .reader import Reader, document_target
 from . import shell
 from . import haplogroups
@@ -1430,8 +1430,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 'Each is shown in full, with its records and assessments, on the page of the person it concerns.</p>'
                 + groups + "".join(claim(c) for c in shown if c["subject_id"] not in people_urls))
 
-    pages["research.html"] = ('<h1>Research notebook</h1><p>The work still open comes first: questions, then hypotheses being tested and findings, then the claims and the research log. '
-                              '<a href="evidence.html">Reading the evidence</a>.</p>' + research_counts() + questions_section()
+    pages["research.html"] = ('<header class="research-head"><p class="eyebrow">Research notebook</p>'
+                              '<h1>Questions we are working on</h1><p class="lead">Start with the open questions, then follow the proposed answers, findings and searches. '
+                              '<a href="evidence.html">Reading the evidence</a>.</p></header>' + research_counts() + questions_section()
+                              + editorial.research_routes(routes)
                               + hypotheses_section(sorted(project["hypotheses"], key=lambda r: (str(r.get("status", "open")).casefold() not in OUTSTANDING, r["id"])), outstanding_rows(project["hypotheses"]))
                               + findings_section() + claims_section())
     # Compare and connections: one GET form per page (?a=&b=, as a dossier's explore links write them), so the

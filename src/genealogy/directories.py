@@ -16,6 +16,7 @@ PAGE_SIZE = 36
 
 # The view key also identifies its entry in the reader's navigation.
 ROUTES = {
+    "research-tools.html": ("research-tools", "Research tools"),
     "explore.html": ("explore", "Explore the collection"),
     "place-index.html": ("place-index", "All places A–Z"),
     "person-index.html": ("person-index", "Browse people"),

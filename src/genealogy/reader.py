@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 from typing import Any, Callable
 from urllib.parse import quote
 
+from .editorial import research_tools
 from .shell import ICONS, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
@@ -387,6 +388,7 @@ class Reader:
             {"match": "Match", "merged": "ID history"},
             before=shortcuts + duplicate_link,
         )
+        self.pages["research-tools.html"] = research_tools(self.routes)
         self.pages["research.html"] += "<h2>Research tools</h2>" + shortcuts
         self.pages["findings.html"] += "<h2>Follow the research</h2>" + shortcuts
 
