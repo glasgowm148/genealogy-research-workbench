@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import TYPE_CHECKING
 
-from .directories import header, link, short, text
+from .directories import header, link, script_data, short, text
 
 if TYPE_CHECKING:
     from .reader import Reader
@@ -100,3 +101,58 @@ def subject(reader: Reader, pid, groups, detail):
     reader.indexes.article(path, "subjects", title, intro, sections)
     reader.search_rows.append({"t": title, "k": "page", "u": path, "s": "Research subject · " + detail})
     return path
+
+
+def pair_index(reader: Reader, *, profiles: bool) -> None:
+    """Index the published readings needed beside a comparison or path, offline."""
+    individuals = defaultdict(lambda: defaultdict(list))
+    records = {}
+    for cid, pids in reader.record_people.items():
+        if pids:
+            records[cid] = [short(reader.label(cid), 150), reader.references[cid]]
+            for pid in pids:
+                individuals[pid]["citations"].append(cid)
+    for question in reader.project["questions"]:
+        url = reader.queue_paths.get(question["id"])
+        if url:
+            for pid in sorted({pid for rid in question.get("related_ids", []) for pid in reader.subjects(rid)}):
+                individuals[pid]["questions"].append([short(question["question"], 180), url])
+    links, assessments = {}, {}
+    by_claim = defaultdict(list)
+    for key, row in reader.evidence.items():
+        by_claim[row["claim_id"]].append(key)
+    for rid, link_row in reader.rels.items():
+        claims = [rid, *link_row.get("claim_ids", [])]
+        findings = [eid for claim in claims for eid in by_claim.get(claim, ())]
+        for eid in findings:
+            row = reader.evidence[eid]
+            assessments[eid] = {
+                "supports": row["supports"], "assessment": short(row["assessment"], 320),
+                "limitation": short(row.get("limitation"), 180), "citation": row["citation_id"],
+            }
+        citations = sorted({cid for claim in claims for cid in reader.claim_citations.get(claim, set())
+                            if cid in reader.references})
+        for cid in citations:
+            records.setdefault(cid, [short(reader.label(cid), 150), reader.references[cid]])
+        links[rid] = {"url": reader.urls[rid]}
+        if link_row.get("rationale"):
+            links[rid]["reason"] = short(link_row["rationale"], 320)
+        if citations:
+            links[rid]["citations"] = citations
+        if findings:
+            links[rid]["evidence"] = findings
+    index = {
+        "individuals": individuals, "links": links, "assessments": assessments, "citations": records,
+        "profiles": profiles, "studies": {sid: reader.urls[sid] for sid in reader.studies},
+    }
+    reader.files["data/compare-index.js"] = "window.GENEALOGY_COMPARE=" + script_data(index) + ";\n"
+    if profiles:
+        reader.files["data/person-links.json"] = script_data({
+            "schema_version": "1.0", "profiles": reader.network_paths,
+            "relationships": {key: {
+                **links[key], **{field: row[field] for field in (
+                    "subject_id", "object_id", "kind", "confidence", "estimate", "grade", "tree_status", "pedigree"
+                ) if row.get(field) is not None},
+            } for key, row in reader.rels.items()},
+            "assessments": assessments, "citations": records,
+        }) + "\n"

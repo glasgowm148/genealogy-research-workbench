@@ -1980,6 +1980,7 @@ class Reader:
         self.about(download_table)
         self.dna(dna_branches, dna_people)
         self.profiles(profiles)
+        research_pages.pair_index(self, profiles=bool(profiles))
         self.documents(published_files)
         self.search_rows.extend(
             {"t": self.label(bid), "k": "page", "u": self.urls[bid], "s": self.config.dna_heading}

@@ -159,6 +159,22 @@ class BrowserSiteTests(unittest.TestCase):
         finally:
             nojs.close()
 
+    def test_connections_read_recorded_links_and_compare_the_same_people(self):
+        page = self.page
+        page.goto(self.base + "connections.html?person=Ada+Alder&b=person%3A05&policy=recorded&partners=0&proposed=1")
+        self.assertEqual("person:01", page.locator("[data-connection-a]").input_value())
+        self.assertFalse(page.locator("[data-connection-partners]").is_checked())
+        self.assertTrue(page.locator("[data-connection-uncertain]").is_checked())
+        self.assertEqual(1, page.locator(".connection-steps > li").count())
+        page.locator(".pair-tools").get_by_text("Compare people").click()
+        self.assertEqual(2, page.locator(".comparison .card").count())
+        self.assertIn("Open questions", page.locator(".comparison").inner_text())
+        self.assertIn("Source readings", page.locator(".comparison").inner_text())
+        with page.expect_download() as result:
+            page.locator(".pair-tools").get_by_text("Download comparison").click()
+        exported = json.loads(result.value.path().read_text())
+        self.assertEqual([p["id"] for p in exported["people"]], ["person:01", "person:05"])
+
     def test_open_one_question_from_the_queue_and_return_to_all_review_items(self):
         page = self.page
         page.goto(self.base + "queue.html", wait_until="networkidle")

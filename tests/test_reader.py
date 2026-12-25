@@ -291,6 +291,25 @@ class ReaderTests(unittest.TestCase):
                 if url.fragment and not url.fragment.startswith("view="):
                     self.assertIn(unquote(url.fragment), Targets(self.paths[url.path]).targets)
 
+    def test_connections_resolve_both_ends_sources_and_link_assessments(self):
+        pairs = json.loads(self.paths["data/person-links.json"].read_text())
+        script_data = script(self.paths["data/compare-index.js"])
+        self.assertTrue(script_data["profiles"])
+        self.assertEqual(pairs["assessments"], script_data["assessments"])
+        self.assertEqual(pairs["relationships"].keys(), script_data["links"].keys())
+        for record in pairs["relationships"].values():
+            for key in ("subject_id", "object_id"):
+                self.assertIn(pairs["profiles"][record[key]], self.paths)
+            location = urlsplit(record["url"])
+            self.assertIn(location.path, self.paths)
+            if location.fragment:
+                self.assertIn(location.fragment, Targets(self.paths[location.path]).targets)
+            for key in record.get("citations", []):
+                self.assertIn(pairs["citations"][key][1], self.paths)
+        for page in ("connections.html", "compare.html"):
+            self.assertIn("data/compare-index.js", self.paths[page].read_text())
+        self.assertNotIn("data/compare-index.js", self.paths["index.html"].read_text())
+
     def test_public_review_and_map_downloads_follow_the_reader(self):
         page = self.paths["data.html"].read_text()
         for name in ("people", "records", "source-review", "source-gaps"):
@@ -650,6 +669,13 @@ class DatabaseReaderTests(unittest.TestCase):
         self.assertEqual((rival["claim_id"], rival["limitation"], rival["direction"]),
                          (self.ids["rival"], "The leaf is torn.", "contrary"))
         self.assertNotIn("Context alone does not support this link.", assessments)
+        pairs = json.loads((self.out / "data/person-links.json").read_text())
+        relationship = pairs["relationships"][self.ids["rival"]]
+        self.assertIn(self.ids["citation"], relationship["citations"])
+        challenge = next(pairs["assessments"][key] for key in relationship["evidence"]
+                         if not pairs["assessments"][key]["supports"])
+        self.assertEqual(challenge["limitation"], "The leaf is torn.")
+        self.assertNotIn("Context alone", str(pairs))
         self.assertIn("The stated father differs.", dossier)
         self.assertIn("The will names Isaac as son.", dossier)
         self.assertFalse(check_site(self.out)["broken"])

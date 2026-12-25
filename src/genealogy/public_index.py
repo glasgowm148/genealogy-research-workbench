@@ -29,6 +29,7 @@ INDEX_FILES = {
     "data/people.csv": "Public people",
     "data/records.csv": "Cited records",
     "data/source-review.csv": "Citation review with claim assessments and limitations",
+    "data/person-links.json": "Relationship links to evidence and immediate family networks",
     "data/profile-evidence.json": "Citations and assessments by public person",
     "data/research-queue-match-audit.json": "External profile links and shared identifiers",
     "map/data/early-bearers.json": "Dated mentions with recorded locations",

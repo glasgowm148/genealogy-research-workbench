@@ -899,3 +899,11 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .atlas-directory-list li p {margin:5px 0}
 .atlas-directory-list li button {display:block;background:none;color:var(--forest);padding:5px 0;font:400 18px/1.2 var(--serif);border:none;text-decoration:underline;text-align:left;overflow-wrap:anywhere;white-space:normal}
 .atlas:fullscreen {overflow:auto;background:var(--paper);padding:clamp(15px,2vw,32px)}
+
+/* The source assessment stays with its step in the path. */
+.connection-reading {padding:12px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);margin:12px 0}
+.connection-reading summary {cursor:pointer;font-weight:600}
+.connection-reading p {max-width:70ch;margin:.7em 0}
+.pair-tools input {max-width:100%}
+.comparison .card dd {min-width:0;overflow-wrap:anywhere}
+.comparison .card dd>ul:not(.value-pills) {margin:0;padding-left:1.1em}

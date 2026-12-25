@@ -105,7 +105,7 @@ DATA_FILES = {"data/site.json", "data/site.csv", "data/places.geojson", "data/ro
               "data/public-tree.ged", "sitemap.xml", "findings.xml", "data/redirects.json", "_redirects"}
 DATA_FILES.update(public_index.DISCOVERY)
 DATA_FILES.update({"data/dna-branches.csv", "data/navigation.js", "data/chunks.json", "data/entry-points.json", "data/search-records.js",
-                   "data/record-facets.js", "data/record-places.js", "data/family-places.js", "data/branch-model.js", "data/paternal.js", "ydna/lines.json", "data/cohorts.js"})
+                   "data/record-facets.js", "data/record-places.js", "data/family-places.js", "data/branch-model.js", "data/paternal.js", "ydna/lines.json", "data/compare-index.js", "data/cohorts.js"})
 DATA_FILES.update(f"data/{route[:-5]}-directory.js" for route in directories.DIRECTORY_ROUTES)
 DATA_FILES.add("data/progress-history.json")  # kept between builds: the progress page appends to it
 # The counts a progress snapshot keeps; a previous build's file is read back only for these.
@@ -4014,6 +4014,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         data_script = f'<script defer src="{prefix}data/site-data.js"></script>' if interactive or family_map else ""
         if family_map:
             data_script += '<script defer src="data/family-places.js"></script><script defer src="assets/geography.js"></script>'
+        if path in {"compare.html", "connections.html"}:
+            data_script += '<script defer src="data/compare-index.js"></script>'
         if path == "catalogue.html":
             data_script += '<script defer src="assets/catalogue-tree.js"></script><script defer src="assets/catalogue-filters.js"></script>'
         if path == "documents.html" or (path.startswith("references/") and

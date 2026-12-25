@@ -675,7 +675,8 @@ function wholeTree(output,root,focusFamily){
 }
 // Hourglass, family sun and lanes read parent, child and partner links as the dossier does; disproved links are left out.
 // The tree views share the catalogue's kind lists above.
-const firm=r=>['documented','probable'].includes(r?.confidence);
+const effectiveConfidence=r=>data.site?.grade_confidence?.[r?.grade]||r?.confidence;
+const firm=r=>['documented','probable'].includes(effectiveConfidence(r));
 const bornIn=id=>year(dates(personBy.get(id))[0])??Infinity;
 const byBirth=(a,b)=>bornIn(a)-bornIn(b)||name(personBy.get(a)).localeCompare(name(personBy.get(b)))||a.localeCompare(b);
 let KIN=null;
@@ -874,16 +875,69 @@ function stepWords(r,from){const k=String(r?.kind||'').toLowerCase(),word=k.repl
  return own?{words:`’s ${word} is `,dir:0}:{words:` is the ${word} of `,dir:0};}
 const kinName=(n,up)=>n<2?(up?'child':'parent'):n===2?(up?'grandchild':'grandparent'):`${n>3?ordinal(n-2)+' ':''}great-grand${up?'child':'parent'}`;
 // Possible links and links the source tree marks as doubtful wait for "Include uncertain relationships" (site.py's uncertain_link).
-const uncertainLink=r=>r?.confidence==='possible'||/uncertain|challenged|disputed|proposed|doubt/i.test(r?.tree_status||'');
-const linkEvidence=r=>links[r.subject_id]?`${links[r.subject_id].split('#')[0]}#r-${sha256(r.id)}`:null;
+const uncertainLink=r=>effectiveConfidence(r)==='possible'||/uncertain|challenged|disputed|proposed|doubt/i.test(r?.tree_status||'');
+const compareIndex=window.GENEALOGY_COMPARE;
+const linkEvidence=r=>compareIndex?.links[r.id]?.url?root+compareIndex.links[r.id].url:
+ links[r.subject_id]?`${links[r.subject_id].split('#')[0]}#r-${sha256(r.id)}`:null;
+function connectionReading(relation){
+ const detail=compareIndex?.links[relation.id];
+ if(!detail||(!detail.reason&&!detail.evidence?.length&&!detail.citations?.length))return null;
+ const details=el('details',undefined,'connection-reading');
+ details.append(el('summary','Read the evidence'));
+ if(detail.reason)details.append(el('p',detail.reason));
+ const readings=new Set();
+ const source=cid=>{
+  const entry=compareIndex.citations[cid];
+  if(!entry)return;
+  const a=el('a',entry[0]);a.href=root+entry[1];
+  const line=el('p');line.append(a);details.append(line);
+ };
+ for(const key of detail.evidence||[]){
+  const assessment=compareIndex.assessments[key];
+  source(assessment.citation);readings.add(assessment.citation);
+  const stance=el('strong',assessment.supports?'Supports':'Challenges');
+  details.append(sentence([stance,' · ',assessment.assessment]));
+  if(assessment.limitation)details.append(el('p','Limitation · '+assessment.limitation,'note'));
+ }
+ for(const cid of detail.citations||[])if(!readings.has(cid))source(cid);
+ return details;
+}
+function pairTools(out,first,second,path){
+ const bar=el('div',undefined,'reader-links pair-tools');
+ const copy=el('button','Copy link'),file=el('button',path?'Download path':'Download comparison');
+ const status=el('span');status.setAttribute('role','status');
+ copy.onclick=async()=>{
+  try{await navigator.clipboard.writeText(location.href);status.textContent='Link copied.';}
+  catch(_){const input=el('input');input.value=location.href;input.readOnly=true;status.replaceChildren(field('Copy this address',input));input.select();}
+ };
+ const describe=p=>({
+  id:p.id,name:name(p),url:links[p.id],
+  ...compareIndex?.individuals[p.id],studies:p.study_ids||[],
+  network:compareIndex?.profiles?links[p.id].replace(/\.html$/,'.network.json'):undefined
+ });
+ file.onclick=()=>window.GenealogyReader.download(path?'relationship-path.json':'comparison.json',JSON.stringify({
+  people:[describe(first),describe(second)],
+  steps:path?.map(st=>({from:st.from,to:st.to,relationship:st.relation.id,assessment:relLabel(st.relation),
+   url:linkEvidence(st.relation),wording:st.words.trim()}))
+ },null,2));
+ const pair=new URLSearchParams({a:first.id,b:second.id});
+ if(path)bar.append(window.GenealogyReader.anchor(root+'compare.html?'+pair,'Compare people'));
+ bar.append(window.GenealogyReader.anchor(root+'advanced-map.html?'+new URLSearchParams({person:first.id,compare:second.id}),'Compare places'),copy,file,status);
+ out.append(bar);
+}
 // Both people in the address once chosen, so a result can be shared; file:// pages may refuse, and the tool still works.
 function keepAddress(pairs){try{const u=new URL(location.href);for(const [k,v] of pairs){if(v)u.searchParams.set(k,v);else u.searchParams.delete(k);}if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* keep going */}}
 const sentence=(parts,cls)=>{const p=el('p',undefined,cls);parts.forEach(x=>p.append(typeof x==='string'?document.createTextNode(x):x));return p;};
 function comparison(){
  const a=$('[data-compare-a]'),b=$('[data-compare-b]'),out=$('#compare-result');if(!a||!b||!out)return;fillPeople(a);fillPeople(b);preselect(a,b);
  const placeLinks=Object.fromEntries(Object.entries({...data.site?.place_routes,...data.site?.place_urls}).map(([id,url])=>[id,window.GENEALOGY_SITE_DATA?root+url:url]));
+ const studyNames=new Map(list('studies').map(s=>[s.id,s.title]));
+ const pairEntries=(entries,label)=>new Map(entries.map(id=>[id,label(id)]));
  // Every value a row can share, keyed so the two people's sets can be intersected.
- const facts=p=>({born:year(dates(p)[0]),died:year(dates(p)[1]),names:new Map((p.names||[]).map(n=>[fold(n.value),{label:n.value}])),
+ const facts=p=>({
+  studies:pairEntries((p.study_ids||[]).filter(id=>studyNames.has(id)),id=>({label:studyNames.get(id),href:root+(compareIndex?.studies[id]||`studies/s-${sha256(id)}.html`)})),
+  readings:pairEntries(compareIndex?.individuals[p.id]?.citations||[],id=>({label:compareIndex.citations[id][0],href:root+compareIndex.citations[id][1]})),
+  born:year(dates(p)[0]),died:year(dates(p)[1]),names:new Map((p.names||[]).map(n=>[fold(n.value),{label:n.value}])),
   surnames:new Map((p.names||[]).filter(n=>n.surname).map(n=>[fold(canonical(n.surname)),{label:n.surname}])),
   places:new Map(pe(p).filter(e=>placeBy.has(e.place_id)).map(e=>[e.place_id,{label:placeBy.get(e.place_id).name||'Unnamed place',href:placeLinks[e.place_id]}])),
   relatives:new Map(relativeIds(p.id).filter(id=>personBy.has(id)).map(id=>[id,{label:name(personBy.get(id)),href:links[id]}]))});
@@ -891,21 +945,36 @@ function comparison(){
  const dateCell=(raw,same)=>{const s=el('span',raw);if(raw!=='Unknown')s.dataset.date=raw;return same?[s,el('span',' · same year','pill-note')]:[s];};
  function draw(){out.replaceChildren();const pa=personBy.get(a.value),pb=personBy.get(b.value);if(!pa||!pb){out.append(empty('Choose two people to compare the recorded details.'));return;}
   const fa=facts(pa),fb=facts(pb),both=k=>new Set([...fa[k].keys()].filter(x=>fb[k].has(x)));
-  const shared={names:both('names'),surnames:both('surnames'),places:both('places'),relatives:both('relatives')},born=fa.born!==null&&fa.born===fb.born,died=fa.died!==null&&fa.died===fb.died;
-  const common=[born&&'birth year',died&&'death year',...[['names','name'],['surnames','surname'],['places','place'],['relatives','relative']].filter(([k])=>shared[k].size).map(([k,w])=>`${shared[k].size} ${w}${shared[k].size===1?'':'s'}`)].filter(Boolean);
+  const shared={studies:both('studies'),readings:both('readings'),names:both('names'),surnames:both('surnames'),places:both('places'),relatives:both('relatives')},born=fa.born!==null&&fa.born===fb.born,died=fa.died!==null&&fa.died===fb.died;
+  const common=[born&&'birth year',died&&'death year',...[['names','name'],['surnames','surname'],['places','place'],['relatives','relative'],['studies','study'],['readings','record']].filter(([k])=>shared[k].size).map(([k,w])=>`${shared[k].size} ${w}${shared[k].size===1?'':'s'}`)].filter(Boolean);
   out.append(el('p',common.length?`In common: ${common.length>1?common.slice(0,-1).join(', ')+' and '+common.at(-1):common[0]}. Shared values are marked “both” below.`:'No recorded date, name, place or relative in common.','compare-summary'));
-  const direct=(relationsByPerson.get(pa.id)||[]).find(r=>r.confidence!=='disproved'&&(r.subject_id===pb.id||r.object_id===pb.id));
+  const direct=(relationsByPerson.get(pa.id)||[]).find(r=>effectiveConfidence(r)!=='disproved'&&(r.subject_id===pb.id||r.object_id===pb.id));
   const next=el('a','Find how they are connected →');next.href=`${root}connections.html?a=${encodeURIComponent(pa.id)}&b=${encodeURIComponent(pb.id)}`;
   out.append(direct?sentence(['Recorded link: ',name(pa),stepWords(direct,pa.id).words,name(pb),` (${relLabel(direct)}). `,next],'meta'):sentence([next],'meta'));
+  const detail=direct&&connectionReading(direct);
+  if(detail)out.append(detail);
   const grid=el('div',undefined,'comparison');
   for(const [p,f] of [[pa,fa],[pb,fb]]){const card=el('section',undefined,'card'),h=el('h2');h.append(personLink(p));card.append(h);const dl=el('dl');
    const add=(k,v,hit)=>{const dd=el('dd',undefined,hit?'shared':undefined);dd.append(...[v].flat());dl.append(el('dt',k),dd);};
    add('Born',dateCell(dates(p)[0],born),born);add('Died',dateCell(dates(p)[1],died),died);
    add('Names',pills(f.names,shared.names,'No name recorded'));add('Surname',pills(f.surnames,shared.surnames,'No surname recorded'));
    add('Places',pills(f.places,shared.places,'No place recorded'));add('Relatives',pills(f.relatives,shared.relatives,'No public relationships recorded'));
+   add('Studies',pills(f.studies,shared.studies,'No linked studies'));
+   add('Source readings',pills(f.readings,shared.readings,'No linked readings'));
+   const questions=compareIndex?.individuals[p.id]?.questions||[];
+   if(questions.length){
+    const items=el('ul');
+    for(const [label,url] of questions){
+     const item=el('li');item.append(window.GenealogyReader.anchor(root+url,label));items.append(item);
+    }
+    add('Open questions',items);
+   }else add('Open questions','None listed');
+   if(compareIndex?.profiles&&links[p.id]){
+    add('Family network',window.GenealogyReader.anchor(links[p.id].replace(/\.html$/,'.network.json'),'Immediate family (JSON)'));
+   }
    const cs=claimsByPerson.get(p.id)||[];add('Claims',`${cs.length} recorded · ${cs.filter(c=>c.status==='supported').length} supported`);card.append(dl);grid.append(card);}
   out.append(grid,el('p','Similar details are research leads. Comparison does not establish identity or authorize a merge.','note'));
-  keepAddress([['a',pa.id],['b',pb.id]]);}
+  keepAddress([['a',pa.id],['b',pb.id],['person','']]);pairTools(out,pa,pb);}
  a.addEventListener('change',draw);b.addEventListener('change',draw);draw();
 }
 function connections(){
@@ -919,7 +988,7 @@ function connections(){
   uncertain.checked=params.get('proposed')==='1';
  }
  const settings=()=>({level:level?.value||'any',partners:partners?partners.checked:true,uncertain:uncertain?uncertain.checked:true});
- const allowed=(r,s)=>r.confidence!=='disproved'&&(s.level==='any'||(s.level==='documented'?r.confidence==='documented':firm(r)))&&(s.partners||!PARTNER_KINDS.includes(String(r.kind||'').toLowerCase()))&&(s.uncertain||!uncertainLink(r));
+ const allowed=(r,s)=>effectiveConfidence(r)!=='disproved'&&(s.level==='any'||(s.level==='documented'?effectiveConfidence(r)==='documented':firm(r)))&&(s.partners||!PARTNER_KINDS.includes(String(r.kind||'').toLowerCase()))&&(s.uncertain||!uncertainLink(r));
  // Breadth-first over the links the settings allow: the fewest steps, each with the relationship that made it.
  function route(from,to,s){const adjacency=new Map;for(const r of relationships){if(!allowed(r,s)||!personBy.has(r.subject_id)||!personBy.has(r.object_id))continue;for(const [x,y] of [[r.subject_id,r.object_id],[r.object_id,r.subject_id]]){if(!adjacency.has(x))adjacency.set(x,[]);adjacency.get(x).push({id:y,relation:r});}}
   const queue=[from],seen=new Map([[from,null]]);for(let i=0;i<queue.length&&!seen.has(to);i++)for(const n of adjacency.get(queue[i])||[])if(!seen.has(n.id)){seen.set(n.id,{previous:queue[i],relation:n.relation});queue.push(n.id);}
@@ -938,7 +1007,8 @@ function connections(){
   out.append(el('p',`${plural(steps.length,'recorded connection')} · shortest available path with these settings`,'result-count'));
   const list=el('ol',undefined,'connection-path connection-steps');
   for(const st of steps){const li=el('li'),from=personBy.get(st.from),to=personBy.get(st.to),said=`${name(from)}${st.words}${name(to)}`;li.append(sentence([personLink(from),st.words,personLink(to),'.']));
-   const meta=el('p',undefined,'meta');meta.append(...relBadges(st.relation));const href=linkEvidence(st.relation);if(href){const ev=el('a','Evidence for this link');ev.href=href;ev.setAttribute('aria-label',`Evidence that ${said}`);meta.append(' · ',ev);}li.append(meta);list.append(li);}
+   const meta=el('p',undefined,'meta');meta.append(...relBadges(st.relation));const href=linkEvidence(st.relation);if(href){const ev=el('a','Evidence for this link');ev.href=href;ev.setAttribute('aria-label',`Evidence that ${said}`);meta.append(' · ',ev);}li.append(meta);const reading=connectionReading(st.relation);if(reading)li.append(reading);list.append(li);}
+  pairTools(out,pa,pb,steps);
   out.append(list,el('p','This path follows recorded relationships at the chosen evidence threshold. It is not a proof of kinship.','note'));}
  a.addEventListener('change',draw);b.addEventListener('change',draw);for(const n of [level,partners,uncertain])n?.addEventListener('change',draw);draw();
 }
