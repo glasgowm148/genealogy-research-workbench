@@ -109,6 +109,25 @@ class BrowserDnaPageTests(unittest.TestCase):
         page.get_by_label("Find a documentary line").fill("Cora")
         self.assertEqual(["Cora Fable · R-FABLE2"], page.locator(".public-lines h3").all_inner_texts())
 
+    def test_timeline_follows_the_selected_line_and_switches_mobile_readings(self):
+        page = self.page
+        page.goto(self.base + 'paternal-timeline.html?branch=h-tip#R-FABLE2')
+        self.assertEqual(3, page.locator('.line-stages>li').count())
+        self.assertTrue(page.locator('#stage-r-fable2').is_visible())
+        self.assertTrue(page.locator('#evidence-r-fable2').is_visible())
+        self.assertTrue(page.locator('#history-r-fable2').is_visible())
+        page.set_viewport_size({'width': 390, 'height': 840})
+        self.assertFalse(page.locator('#history-r-fable2').is_visible())
+        page.locator('#stage-r-fable2').get_by_role('button', name='History').click()
+        self.assertIn('Cora Fable', page.locator('#history-r-fable2').inner_text())
+        self.assertFalse(page.locator('#evidence-r-fable2').is_visible())
+        page.get_by_label('Trace one branch').select_option('h-side')
+        self.assertIn('branch=h-side', page.url)
+        self.assertEqual(2, page.locator('.line-stages>li').count())
+        self.assertEqual(0, page.locator('#stage-r-fable3').count())
+        self.assertTrue(page.locator('#stage-r-fable4').is_visible())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+
     def test_readable_without_javascript(self):
         context = self.browser.new_context(java_script_enabled=False)
         try:
@@ -126,7 +145,8 @@ class BrowserDnaPageTests(unittest.TestCase):
     def test_both_widths_pass_axe_without_sideways_scrolling(self):
         for width in (1440, 390):
             self.page.set_viewport_size({'width': width, 'height': 900})
-            for path in ('dna.html', 'dna/r-fable1.html', 'dna/r-fable3.html', f'people/p-{_key("ada")}.html'):
+            for path in ('dna.html', 'dna/r-fable1.html', 'dna/r-fable3.html', 'paternal-timeline.html',
+                         f'people/p-{_key("ada")}.html'):
                 with self.subTest(width=width, path=path):
                     self.page.goto(self.base + path, wait_until='networkidle')
                     self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width + 1)

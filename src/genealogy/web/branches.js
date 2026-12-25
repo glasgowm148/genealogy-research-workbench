@@ -121,39 +121,6 @@
     reset.onclick = () => {query.value = group.value = attachment.value = '';filter(true);query.focus();};
     filter(false);
   }
-  const history = document.querySelector('[data-branch-history]');
-  if (history && branches.length) {
-    const bar = node('div', '', 'reader-filters');
-    const branch = select(branches.map(r => [r.id,r.name]));
-    const params = new URLSearchParams(location.search);
-    const key = linesBox ? 'stage' : 'branch';
-    const supplied = branchById.get(params.get(key));
-    const deepest = branches.reduce((a,b) => a.depth>b.depth?a:b);
-    branch.value = (supplied || deepest).id;
-    const deep = node('button');
-    let full = params.get('ancestry') === 'all';
-    bar.append(field('Trace one branch',branch), deep);
-    const sequence = node('ol', '', 'branch-sequence');
-    history.append(node('h2','From the root to a family line'), bar, sequence);
-    function trace(save) {
-      const path = chain(branch.value).reverse();
-      deep.hidden = path.length <= 2;
-      deep.textContent = full ? 'Show recent branches' : 'Show deep ancestry';
-      deep.setAttribute('aria-expanded',String(full));
-      sequence.replaceChildren(...(full ? path : path.slice(-2)).map(r => {
-        const li = node('li');
-        li.append(node('strong',r.date || 'Date unknown'), anchor(r.url,r.name));
-        if (r.note) li.append(node('p',r.note));
-        for (const [,name,url] of r.people) li.append(anchor(url,name,'placement-link'));
-        return li;
-      }));
-      if (save) saveQuery({[key]:branch.value,ancestry:full?'all':''});
-    }
-    deep.onclick = () => {full=!full; trace(true);};
-    branch.onchange = () => trace(true);
-    trace(false);
-  }
-
   const host = document.querySelector('[data-branch-comparison]');
   if (host && branches.length) {
     const options = [...branches.map(b => [b.id, b.name]),
