@@ -124,6 +124,16 @@ def classify(key, entries):
     return "Unclassified documents", None
 
 
+def counterparts(site: Path, target: str):
+    """Select public pages, keeping directory-entry redirects out of detail samples."""
+    root = site.resolve()
+    for path in site.glob(target.split("#", 1)[0]):
+        if path.name == "index.html" and target.endswith("*.html"):
+            continue
+        if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root):
+            yield path
+
+
 def compare(reference: Path, site: Path):
     for root in (reference, site):
         if not (root / "index.html").is_file():
@@ -149,9 +159,8 @@ def compare(reference: Path, site: Path):
         if target not in samples:
             workbench = Counts()
             if target:
-                for path in site.glob(target.split("#", 1)[0]):
-                    if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(site.resolve()):
-                        workbench.add(path)
+                for path in counterparts(site, target):
+                    workbench.add(path)
             samples[target] = workbench
         workbench = samples[target]
         entry = name in SECTIONS.values() and name != "/"

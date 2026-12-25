@@ -10,7 +10,7 @@ from pathlib import Path
 import unittest
 from urllib.parse import quote, unquote, urlsplit
 
-from tools.compare_reader import ENTRY_POINTS, LEGACY, TEMPLATES, classify, documents
+from tools.compare_reader import ENTRY_POINTS, LEGACY, TEMPLATES, classify, counterparts, documents
 
 SIZES = ((1440, 960), (390, 844))
 ORIGINS = ("reference.invalid", "reader.invalid")
@@ -50,9 +50,7 @@ def sample_pairs(reference: Path, site: Path):
             continue
         samples[section] = (name, target)
     for section, (name, target) in sorted(samples.items()):
-        candidates = (p for p in site.glob(target) if p.is_file() and not p.is_symlink()
-                      and p.resolve().is_relative_to(site.resolve()))
-        path = min(candidates, default=None)
+        path = min(counterparts(site, target), default=None)
         if path:
             yield section, name, path.relative_to(site).as_posix()
 

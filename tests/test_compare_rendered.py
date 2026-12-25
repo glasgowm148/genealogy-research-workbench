@@ -63,6 +63,16 @@ class RenderedTests(unittest.TestCase):
         self.assertNotIn("Invented", output.read_text())
         lease.close.assert_called_once()
 
+    def test_a_directory_redirect_never_substitutes_for_a_branch(self):
+        (self.old / "dna/branch").mkdir(parents=True)
+        (self.old / "dna/branch/index.html").write_text("<h1>Branch</h1>")
+        (self.new / "dna").mkdir()
+        (self.new / "dna/index.html").write_text('<meta http-equiv="refresh" content="0;url=../ydna.html">')
+        self.assertNotIn("Public branches", [p[0] for p in sample_pairs(self.old, self.new)])
+        (self.new / "dna/r-fable1.html").write_text("<h1>Fictional branch</h1>")
+        self.assertIn(("Public branches", "dna/branch/index.html", "dna/r-fable1.html"),
+                      list(sample_pairs(self.old, self.new)))
+
     def test_rejects_a_report_in_either_public_reader(self):
         with self.assertRaisesRegex(ValueError, "outside"):
             comparison_suite(Mock(), [self.old, self.new, self.new / "report.json"])
