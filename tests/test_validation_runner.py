@@ -1,6 +1,8 @@
 """The browser runner keeps one browser/tab and preserves real audit failures."""
 from __future__ import annotations
 
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
 import signal
@@ -108,6 +110,18 @@ class BrowserRunnerTests(unittest.TestCase):
     def test_memory_pressure_prevents_any_browser_worker_launch(self, launch, _):
         with self.assertRaisesRegex(SystemExit, 'no browser was launched'):
             supervise(SimpleNamespace(tests=[], receipt=Mock()))
+        launch.assert_not_called()
+
+    @patch('tools.browser_check.memory_pressure', return_value=2)
+    @patch('tools.browser_check.subprocess.Popen')
+    def test_blocked_resume_preserves_progress_and_prior_resource_snapshots(self, launch, _):
+        with tempfile.TemporaryDirectory() as directory:
+            receipt = Path(directory) / 'receipt.json'
+            previous = '{"passed_test_ids":["working"],"resource_snapshots":[{"open_pages":0}]}'
+            receipt.write_text(previous)
+            with self.assertRaisesRegex(SystemExit, 'Previous receipt preserved'):
+                supervise(SimpleNamespace(tests=[], receipt=receipt, resume=True))
+            self.assertEqual(previous, receipt.read_text())
         launch.assert_not_called()
 
     @unittest.skipUnless(os.name != 'nt', 'POSIX owned process-group cleanup')

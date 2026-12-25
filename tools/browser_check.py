@@ -252,6 +252,9 @@ def supervise(args):
     import tempfile
     pressure = memory_pressure()
     if pressure not in (None, 1):
+        if getattr(args, 'resume', False) and args.receipt.is_file():
+            # A blocked retry must not discard completed test IDs and resource snapshots.
+            raise SystemExit('Memory pressure is elevated; no browser was launched. Previous receipt preserved.')
         args.receipt.parent.mkdir(parents=True, exist_ok=True)
         args.receipt.write_text(json.dumps({'status': 'blocked-memory-pressure',
             'memory_pressure_level': pressure, 'browser_launches': 0,
