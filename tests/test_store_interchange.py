@@ -158,6 +158,25 @@ class PublicationAndBuild(unittest.TestCase):
             build_module.public_case = original
         self.assertEqual(tree_digest(out), before)
 
+    def test_staged_rebuild_preserves_only_public_progress_counts(self) -> None:
+        out = self.fx.root / "published"
+        build_from_database(self.fx.project, out, build_date="2026-10-25")
+        path = out / "data/progress-history.json"
+        old = json.loads(path.read_text())
+        old["snapshots"][0].update(note="Hidden Quillfeather", connected_groups="Private text")
+        old["unexpected"] = "Hidden Quillfeather"
+        path.write_text(json.dumps(old))
+        with self.fx.write() as tx:
+            self.fx.research.add_finding(tx, statement="A second reading confirms the locality.",
+                                         recorded_on="2026-10-26", status="current", access="public",
+                                         links=[self.ids["isaac"]])
+        build_from_database(self.fx.project, out, build_date="2026-10-26")
+        rows = json.loads(path.read_text())["snapshots"]
+        self.assertEqual(["2026-10-23", "2026-10-26"], [row["date"] for row in rows])
+        self.assertNotIn("connected_groups", rows[0])
+        self.assertNotIn("Hidden Quillfeather", self._all_text(out))
+        self.assertIn("over 2 snapshots", (out / "progress.html").read_text())
+
     def test_builds_are_reproducible_and_need_no_previous_output(self) -> None:
         one, two = self.fx.root / "one", self.fx.root / "two"
         build_from_database(self.fx.project, two, build_date="2026-10-25")

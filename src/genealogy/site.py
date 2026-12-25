@@ -259,7 +259,7 @@ def _base_url(config: ProjectConfig) -> str | None:
 
 def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, directory_urls: bool = False,
                published_files: dict[str, tuple[str, ...]] | None = None,
-               build_date: str | None = None) -> dict[str, Path]:
+               build_date: str | None = None, previous_output: Path | None = None) -> dict[str, Path]:
     """Build portable HTML and data, removing only previously generated stale pages.
 
     The public export gate decides all record eligibility. The original case is
@@ -2627,16 +2627,22 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return (f'<figure class="progress-history"><svg class="progress-chart" viewBox="0 0 {width} {bottom + 28}" role="img" aria-label="{_text(summary)}">'
                 f'{grid}{line}{points}{dates}</svg><figcaption>{_text(summary)}. Snapshots are evenly spaced, not drawn to scale in time.</figcaption></figure>' + table)
 
-    progress_path = exports.safe_output_path(directory, "data/progress-history.json")
+    progress_root = previous_output if previous_output is not None else directory
+    progress_path = progress_root / "data" / "progress-history.json"
+    loaded = {}
     snapshots: dict[str, dict[str, Any]] = {}
-    if progress_path.is_file():
+    if (not progress_path.parent.is_symlink() and not progress_path.is_symlink()
+            and progress_path.is_file() and progress_path.stat().st_size <= 16 * 1024 * 1024):
         # Only well-formed counts carry forward: the file is generated, but it sits
         # in a directory anyone may have edited, and nothing else of it is printed.
         try:
             loaded = json.loads(progress_path.read_text(encoding="utf-8"))
-        except (ValueError, OSError):
+        except (ValueError, OSError, RecursionError):
             loaded = {}
-        for row in (loaded.get("snapshots") if isinstance(loaded, dict) else None) or []:
+        if not isinstance(loaded, dict):
+            loaded = {}
+        saved_counts = loaded.get("snapshots")
+        for row in saved_counts if isinstance(saved_counts, list) else []:
             if (isinstance(row, dict) and isinstance(row.get("date"), str) and re.fullmatch(r"\d{4}(?:-\d{2}(?:-\d{2})?)?", row["date"])
                     and all(type(row.get(k)) is int and row[k] >= 0 for k in ("people", "with_assessed_parent"))):
                 snapshots[row["date"]] = {k: row[k] for k in ("date", *PROGRESS_COUNTS) if k == "date" or (type(row.get(k)) is int and row[k] >= 0)}

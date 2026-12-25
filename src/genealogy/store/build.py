@@ -108,7 +108,9 @@ def build_from_database(project: Project, output: Path | None = None, *, build_d
     store.conn.execute("BEGIN")  # one consistent read snapshot for every part of the build
     try:
         case, omissions = public_case(project, build_year=build_year)
-        build_project(case, config, staging, build_date=str(when), published_files={
+        # Compile into a clean directory, reading only the previous site's
+        # validated progress counts. Never seed staging with old public files.
+        build_project(case, config, staging, build_date=str(when), previous_output=output, published_files={
             item["target"].lstrip("/"): tuple(item["citations"]) for item in omissions.published_assets})
         copied = []
         for item in omissions.published_assets:
