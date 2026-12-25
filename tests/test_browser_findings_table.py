@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -138,6 +139,25 @@ class FindingsTableBrowserTests(unittest.TestCase):
         self.page.wait_for_function("document.querySelector('.findings-match').textContent.includes('of 43')")
         self.assertEqual(['f-brother'], self.shown())
         self.assertEqual('Willowmere (fictional) (1)', self.page.get_by_role('combobox', name='Place', exact=True).locator('option:checked').inner_text())
+
+    def test_every_matching_finding_can_be_read_and_exported_after_the_first_hundred(self):
+        from test_findings_table import extended, build
+        build(extended(), self.root / "extended")
+        page = self.page
+        page.goto(self.base + '../extended/findings.html?type=record&q=numbered', wait_until='networkidle')
+        self.assertEqual(len(self.shown()), 100)
+        page.get_by_role('navigation', name='Matching findings').get_by_role('button', name='Next').click()
+        self.assertEqual(len(self.shown()), 20)
+        page.reload(wait_until='networkidle')
+        self.assertEqual(len(self.shown()), 20)
+        with page.expect_download() as event:
+            page.get_by_role('button', name='Export findings').click()
+        self.assertEqual(120, len(json.loads(event.value.path().read_text())))
+        page.get_by_role('button', name='Reset', exact=True).click()
+        page.get_by_label('Status', exact=True).select_option('father-certain')
+        self.assertEqual(self.shown(), ['change'])
+        page.get_by_label('Status', exact=True).select_option('first-father')
+        self.assertEqual(self.shown(), ['initial'])
 
     def test_an_archive_page_filters_its_own_rows(self):
         self.open('findings/page-1.html')

@@ -1438,12 +1438,16 @@ function findingsTable(){
  const kindLabel=k=>{const s=String(k).replace(/[-_]/g,' ');return s.charAt(0).toUpperCase()+s.slice(1).toLowerCase();};
  const statusLabel=s=>STUDY_STATUS[String(s).toLowerCase()]||s;
  const byId=new Map(rows.map(r=>[r.dataset.findingId,r]));
- let records=rows.map((row,n)=>({id:row.dataset.findingId||'',n,d:row.dataset.recordedOn||'',k:row.dataset.kind||'',s:row.dataset.status||'',p:ids(row.dataset.people),t:ids(row.dataset.studies),g:ids(row.dataset.places),row,page:row,text:null}));
- const textOf=r=>r.text??(r.text=fold([r.page?.textContent||'',r.e?[r.e.c,r.e.x,r.e.b].join(' '):'',r.k?kindLabel(r.k):'',...[...r.p,...r.t,...r.g].map(label)].join(' ')));
+ const changeLabels={'relationship-certain':'Relationships newly documented','father-certain':'Fathers newly documented',
+  'relationship-ungraded':'Unassessed links raised to documented','first-assessment':'First assessment',
+  'first-father':'First father assessment',reassessed:'Reassessed'};
+ const isChange=k=>Object.hasOwn(changeLabels,k);
+ let records=rows.map((row,n)=>({id:row.dataset.findingId||'',n,d:row.dataset.recordedOn||'',k:row.dataset.kind||'',s:row.dataset.status||'',p:ids(row.dataset.people),t:ids(row.dataset.studies),g:ids(row.dataset.places),v:JSON.parse(row.dataset.changes||'{}'),row,page:row,text:null}));
+ const textOf=r=>r.text??(r.text=fold([r.d,r.page?.textContent||'',r.e?[r.e.c,r.e.x,r.e.b].join(' '):'',r.k?kindLabel(r.k):'',...[...r.p,...r.t,...r.g].map(label)].join(' ')));
  const search=el('input');search.type='search';search.placeholder='Words in a finding, a name or a place';
  const menus={kind:select([['','All types']]),status:select([['','All statuses']]),person:select([['','Everyone']]),study:select([['','All studies']]),place:select([['','All places']])};
  const order=select([['newest','Newest first'],['oldest','Oldest first']]);
- const words={kind:kindLabel,status:statusLabel,person:label,study:label,place:label};
+ const words={kind:kindLabel,status:s=>isChange(s)?changeLabels[s]:statusLabel(s),person:label,study:label,place:label};
  const titles={kind:'Finding type',status:'Status',person:'Person',study:'Family or place study',place:'Place'};
  const bar=el('div',undefined,'toolbar findings-filters'),query=field('Search findings',search);query.className='grow';bar.append(query);
  const holders={};for(const key of Object.keys(menus)){holders[key]=field(titles[key],menus[key]);bar.append(holders[key]);}
@@ -1456,12 +1460,26 @@ function findingsTable(){
  const groups=$$('tbody',table).filter(t=>t!==results),placed=rows.map(row=>[row,row.parentElement]);
  // Values from the address wait here until the menus that offer them are filled.
  const pending={},params=new URLSearchParams(location.search);
+ if(params.has('type')&&!params.has('kind'))params.set('kind',params.get('type'));
+ let page=Math.max(0,(Number.parseInt(params.get('resultPage'),10)||1)-1);
+ const pages=window.GenealogyReader.pager('Matching findings',n=>{page=n;render();keep();status.focus();});
+ status.tabIndex=-1;host.after(pages.element);
+ const exportButton=el('button','Export findings');exportButton.type='button';bar.append(exportButton);
+ let matches=[];
+ exportButton.onclick=()=>{
+  const items=matches.map(r=>({id:r.id,date:r.d,kind:r.k,status:r.s,people:r.p,studies:r.t,places:r.g,changes:r.v,
+   conclusion:r.e?.c||$('.finding-conclusion',r.page).textContent.trim(),
+   url:r.e?.u||$('.finding-conclusion a',r.page).getAttribute('href')}));
+  window.GenealogyReader.download('matching-findings.json',JSON.stringify(items,null,2)+'\n');
+ };
  for(const key of Object.keys(menus)){const v=params.get(key);if(v)pending[key]=v;}
  if(params.get('q'))search.value=params.get('q');if(params.get('order')==='oldest')order.value='oldest';
  function fill(){
   const counts=Object.fromEntries(Object.keys(menus).map(k=>[k,new Map]));
   const add=(key,v)=>{if(v)counts[key].set(v,(counts[key].get(v)||0)+1);};
-  for(const r of records){add('kind',r.k);add('status',r.s);r.p.forEach(v=>add('person',v));r.t.forEach(v=>add('study',v));r.g.forEach(v=>add('place',v));}
+  for(const r of records){add('kind',r.k);add('status',r.s);
+   for(const key of Object.keys(r.v))if(isChange(key))add('status',key);
+   r.p.forEach(v=>add('person',v));r.t.forEach(v=>add('study',v));r.g.forEach(v=>add('place',v));}
   for(const [key,menu] of Object.entries(menus)){
    const keep=pending[key]??menu.value;delete pending[key];if(keep&&!counts[key].has(keep))counts[key].set(keep,0);
    const items=[...counts[key]].map(([v,n])=>[v,words[key](v),n]).sort((a,b)=>String(a[1]).localeCompare(String(b[1]))||a[0].localeCompare(b[0]));
@@ -1487,27 +1505,35 @@ function findingsTable(){
  let loaded=false,loading=false;const index=host.dataset.index,total=Number(host.dataset.total||0);
  function render(){
   restore();
+  matches=records;exportButton.disabled=!!index&&total>rows.length&&!loaded;pages.update(0,0);
   if(idle()){results.hidden=true;results.replaceChildren();groups.forEach(g=>g.hidden=false);status.textContent='';if(count)count.hidden=false;if(months)months.hidden=false;return;}
   const q=fold(search.value).trim().split(/\s+/).filter(Boolean),[k,s,p,t,g]=['kind','status','person','study','place'].map(key=>menus[key].value);
-  const found=records.filter(r=>(!k||r.k===k)&&(!s||r.s===s)&&(!p||r.p.includes(p))&&(!t||r.t.includes(t))&&(!g||r.g.includes(g))&&q.every(w=>textOf(r).includes(w)));
+  const found=records.filter(r=>(!k||r.k===k)&&(!s||r.s===s||(isChange(s)&&r.v[s]))&&(!p||r.p.includes(p))&&(!t||r.t.includes(t))&&(!g||r.g.includes(g))&&q.every(w=>textOf(r).includes(w)));
   // Newest first as the page lists them (date, then id); undated findings last, in page order, either way.
   const dir=order.value==='oldest'?-1:1;found.sort((a,b)=>a.d&&b.d?dir*(b.d.localeCompare(a.d)||b.id.localeCompare(a.id)):a.d?-1:b.d?1:a.n-b.n);
-  const shown=found.slice(0,FINDINGS_SHOWN);
+  const countPages=Math.ceil(found.length/FINDINGS_SHOWN);
+  if(loaded||!index||total<=rows.length)page=Math.min(page,Math.max(0,countPages-1));
+  matches=found;exportButton.disabled=exportButton.disabled||!found.length;
+  const offset=page*FINDINGS_SHOWN;
+  pages.update(page,countPages);
+  const shown=found.slice(offset,offset+FINDINGS_SHOWN);
   if(shown.length)results.replaceChildren(...shown.map(r=>r.row||(r.row=build(r.e))));
   else{const tr=el('tr'),td=el('td','No findings match these filters.','empty-state');td.colSpan=5;tr.append(td);results.replaceChildren(tr);}
   groups.forEach(g=>g.hidden=true);results.hidden=false;if(count)count.hidden=true;if(months)months.hidden=true;
   const all=loaded?'findings':total>rows.length?'findings on this page':'findings';
-  status.textContent=`${found.length.toLocaleString()} of ${records.length.toLocaleString()} ${all} match`+(found.length>shown.length?`; the first ${shown.length} are shown. Narrow the filters to see the others.`:'.')+(loading?' Loading every finding…':'');}
- const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);for(const key of ['q',...Object.keys(menus),'order'])u.searchParams.delete(key);
+  status.textContent=`${found.length.toLocaleString()} of ${records.length.toLocaleString()} ${all} match`+(found.length>shown.length?`. Showing ${offset+1}–${offset+shown.length}.`:'.')+
+   (isChange(s)?' '+found.reduce((n,r)=>n+(r.v[s]||0),0).toLocaleString()+' recorded changes.':'')+(loading?' Loading every finding…':'');}
+ const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);for(const key of ['q','type',...Object.keys(menus),'order','resultPage'])u.searchParams.delete(key);
+  if(page)u.searchParams.set('resultPage',String(page+1));
   if(search.value.trim())u.searchParams.set('q',search.value);for(const [key,m] of Object.entries(menus))if(m.value)u.searchParams.set(key,m.value);if(order.value!=='newest')u.searchParams.set('order',order.value);
   if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* file:// pages may refuse a new address; the filters still work */}};
- const changed=()=>{render();keep();};
+ const changed=()=>{page=0;render();keep();};
  search.addEventListener('input',changed);[...Object.values(menus),order].forEach(m=>m.addEventListener('change',changed));
  clear.addEventListener('click',()=>{search.value='';Object.values(menus).forEach(m=>m.value='');order.value='newest';changed();search.focus();});
  fill();render();clear.hidden=idle();
  if(index&&total>rows.length){
   const ready=()=>{const all=window.GENEALOGY_FINDINGS;loading=false;if(!Array.isArray(all)){render();return;}
-   records=all.filter(e=>e&&e.i&&e.u).map((e,n)=>({id:e.i,n,d:e.d||'',k:e.k||'',s:e.s||'',p:e.p||[],t:e.t||[],g:e.g||[],e,row:byId.get(e.i)||null,page:byId.get(e.i)||null,text:null}));
+   records=all.filter(e=>e&&e.i&&e.u).map((e,n)=>({id:e.i,n,d:e.d||'',k:e.k||'',s:e.s||'',p:e.p||[],t:e.t||[],g:e.g||[],v:e.v||{},e,row:byId.get(e.i)||null,page:byId.get(e.i)||null,text:null}));
    loaded=true;fill();render();};
   if(window.GENEALOGY_FINDINGS)ready();else{loading=true;const script=document.createElement('script');script.src=index;script.async=true;script.addEventListener('load',ready);
    script.addEventListener('error',()=>{loading=false;script.remove();render();});document.head.append(script);if(!idle())render();}}

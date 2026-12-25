@@ -1774,6 +1774,33 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         named += [s["id"] for rid in [row["id"], *linked, *locations] for s in studies_by_subject.get(rid, [])]
         finding_subjects[row["id"]] = {"study": list(dict.fromkeys(named)), "place": locations}
 
+    # Preserve the recorded distinction between a first grade, a reassessment
+    # and a relationship explicitly raised to documented in a finding.
+    def finding_changes(row):
+        flags = Counter()
+        for change in row.get("changes", []):
+            before, after = change.get("before"), change["after"]
+            old = config.grades.get(before, {}).get("confidence") or before
+            new = config.grades.get(after, {}).get("confidence") or after
+            flags["reassessed" if old else "first-assessment"] += 1
+            relation = relationships_by_id.get(change["record_id"])
+            if not relation:
+                continue
+            role = relation["kind"].casefold()
+            father = role == "father" or (role in PARENT_KINDS and role != "mother"
+                     and cohorts.sex_label(sex.get(relation["object_id"])) == "Male")
+            if father and not old:
+                flags["first-father"] += 1
+            if new == "documented" and old and old != new:
+                flags["relationship-certain"] += 1
+                if father:
+                    flags["father-certain"] += 1
+                if old == "unknown":
+                    flags["relationship-ungraded"] += 1
+        return dict(flags)
+
+    changes_by_finding = {f["id"]: finding_changes(f) for f in project["findings"] if f.get("changes")}
+
     def finding_item(row: dict[str, Any], prefix: str = "") -> str:
         """One row of the findings table; below 640px its cells stack into a card, each with its column's name."""
         # data-ref-id names a linked record, so an archive page (without the shared data) can label its filters.
@@ -1789,9 +1816,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         records = (('<ul class="finding-records">' + "".join(cited) + "</ul>" if cited else "")
                    + (f'<p class="meta">{assessed} evidence assessment{"" if assessed == 1 else "s"}</p>' if assessed else "")) or '<span class="meta">None cited</span>'
         listed = lambda ids: _text(json.dumps(ids, ensure_ascii=False, separators=(",", ":")))
+        changes = changes_by_finding.get(row["id"])
+        flags = f' data-changes="{listed(changes)}"' if changes else ""
         return (f'<tr class="finding-entry" id="{_anchor(row["id"])}" data-finding-id="{_text(row["id"])}" data-recorded-on="{_text(row.get("recorded_on") or "")}"'
                 f' data-kind="{_text(row.get("kind") or "")}" data-status="{_text(row.get("status") or "")}" data-people="{listed(named)}"'
-                f' data-studies="{listed(groups["study"])}" data-places="{listed(groups["place"])}">'
+                f' data-studies="{listed(groups["study"])}" data-places="{listed(groups["place"])}"{flags}>'
                 + f'<td data-label="Date">{when(row.get("recorded_on"), missing="Undated")}</td>'
                 + f'<td data-label="Finding"><p class="finding-conclusion"><a href="{prefix}{record_routes[row["id"]]}">{_text(row["conclusion"])}</a></p>'
                 # Limits and changes chips; the records it cites have their own column.
@@ -1898,7 +1927,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     shown = dated[:LATEST_FINDINGS] if archive else dated
     count = (f'The newest {LATEST_FINDINGS} of {len(dated):,} dated findings' if archive else f'{len(dated):,} dated finding{"" if len(dated) == 1 else "s"}') + (f', and {len(undated):,} undated' if undated else "")
     if project["findings"]:
-        log.append(f'<div class="findings-summary" data-findings-summary><p class="result-count">{count}.</p>{findings_legend()}</div>' + months_nav(shown, len(undated))
+        log.append(f'<div class="findings-summary" id="lf-feed" data-findings-summary><p class="result-count">{count}.</p>{findings_legend()}</div>' + months_nav(shown, len(undated))
                    + findings_table(by_month(shown) + ('<tbody id="month-undated"><tr class="findings-month"><th colspan="5" scope="rowgroup">Undated findings</th></tr>' + "".join(finding_item(row) for row in undated) + "</tbody>" if undated else ""),
                                     len(project["findings"]), bool(archive))
                    + (archive_nav("") if archive else "") + by_study + by_place)
@@ -3383,6 +3412,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             entry = {"i": f["id"], "d": f.get("recorded_on"), "c": f["conclusion"], "x": f.get("limitations"), "k": f.get("kind"), "s": f.get("status"),
                      "a": unescape(badge[1]) if badge else None, "b": unescape(badge[2]) if badge else None, "u": record_routes[f["id"]],
                      "p": [rid for rid in f.get("related_ids", []) if rid in people and rid in record_routes], "t": finding_subjects[f["id"]]["study"], "g": finding_subjects[f["id"]]["place"]}
+            if f["id"] in changes_by_finding:
+                entry["v"] = changes_by_finding[f["id"]]
             entries.append({key: value for key, value in entry.items() if value not in (None, "", [])})
         return entries
 

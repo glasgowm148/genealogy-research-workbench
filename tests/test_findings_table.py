@@ -9,7 +9,8 @@ import unittest
 
 from genealogy.case import ResearchCase, validate_case
 from genealogy.config import ProjectConfig
-from genealogy.models import (AccessLevel as A, Citation, Event, Finding, LivingStatus as L, Name, Person, Place, Source, Study)
+from genealogy.models import (AccessLevel as A, Citation, Confidence, Event, Finding, LivingStatus as L,
+                              Name, Person, Place, Relationship, Source, Study)
 from genealogy.site import FINDINGS_PER_PAGE, LATEST_FINDINGS, _anchor, build_site
 from genealogy.sitecheck import check_site
 
@@ -42,6 +43,18 @@ def case(extra=(), *, many=0):
     return c
 
 
+def extended():
+    return case([
+        Relationship("ada-father", "ada", "bram", "father", Confidence.DOCUMENTED, sensitivity=A.PUBLIC),
+        Finding("change", "The parish entry names Bram.", related_ids=["ada"], status="reviewed",
+                changes=[{"record_id": "ada-father", "before": "unknown", "after": "documented"}],
+                recorded_on="2026-10-25", sensitivity=A.PUBLIC),
+        Finding("initial", "First review of the household.", related_ids=["ada"], status="reviewed",
+                changes=[{"record_id": "ada-father", "before": None, "after": "unknown"}],
+                recorded_on="2024-02-01", sensitivity=A.PUBLIC),
+    ], many=120)
+
+
 def build(c, directory, base_url="https://example.invalid/"):
     config = ProjectConfig(name="Fictional", raw={"site": {"base_url": base_url}} if base_url else {})
     build_site(c, config, Path(directory))
@@ -53,6 +66,17 @@ def main(html):
 
 
 class FindingsTableTests(unittest.TestCase):
+    def test_newly_documented_and_first_assessments_are_distinct_across_archive_pages(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = build(extended(), d)
+            index = (out / "data/findings-index.js").read_text()
+            rows = {r["i"]: r for r in json.loads(index.split("=", 1)[1].strip()[:-1])}
+            self.assertEqual(rows["change"]["v"], {"relationship-certain": 1, "reassessed": 1,
+                                                   "father-certain": 1, "relationship-ungraded": 1})
+            self.assertEqual(rows["initial"]["v"], {"first-assessment": 1, "first-father": 1})
+            self.assertIn("father-certain", (out / "findings.html").read_text())
+            self.assertIn("first-father", (out / "findings/page-1.html").read_text())
+
     def test_the_log_is_a_five_column_table_with_count_legend_and_links(self):
         self.assertEqual([], validate_case(case()))
         with tempfile.TemporaryDirectory() as directory:
