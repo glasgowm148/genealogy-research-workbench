@@ -2723,7 +2723,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         + ('<h2 id="history">Over time</h2><p>A snapshot of these counts is kept for each date of the newest finding, up to the latest 60; '
             'they are also in <a href="data/progress-history.json">data/progress-history.json</a>.</p>' + progress_chart(history) if history else ""))
     progress_history = json.dumps({"snapshots": history}, indent=2, sort_keys=True) + "\n" if history else None
-    def duplicate_pages() -> None:
+    def duplicate_pages() -> str:
         """Possible duplicates: pairs listed as leads to check, never as a merge suggestion."""
         born: dict[str, int | None] = {}
         places_of: dict[str, set[str]] = {}
@@ -2780,8 +2780,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             if n > 1:
                 extra_titles[page_url(n)] = ("duplicates", f"Possible duplicates, page {n}")
 
-    if "duplicates.html" in routes:
-        duplicate_pages()
+        return ('<section id="duplicate-matches"><h2>Possible duplicates</h2>' + caution + table(shown[:5], "")
+                + f'<p><a href="duplicates.html">See all {len(shown):,} published pairs →</a></p></section>')
+
+    duplicate_preview = duplicate_pages() if "duplicates.html" in routes else ""
     def search_index() -> list[dict[str, str]]:
         """The sidebar search's index: each public record with a page or anchor of its own, as a title and one short line.
 
@@ -3887,6 +3889,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                  way_in=way_in(), dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
                  reference_pages=reference_pages, dossiers=directory_urls, record_locations=record_locations,
                  source_links=[(target, type_label(slug)) for slug, target in source_sections.items() if target != "sources.html"])
+    pages["candidate-matches.html"] += duplicate_preview
     shared = browser_data(project, people_urls, {sid: route for sid, route in record_routes.items() if sid in sources} if compact_sources else None,
                           config.grades, study_urls if compact_studies else None, name_variants)
     catalogue_facets(shared)

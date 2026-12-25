@@ -145,6 +145,20 @@ class ReaderTests(unittest.TestCase):
         self.assertLess(notebook.index('id="open-questions"'), notebook.index('class="research-grid"'))
         self.assertLess(notebook.index('class="research-grid"'), notebook.index('id="hypotheses"'))
 
+    def test_current_relationship_totals_and_recorded_grade_changes_stay_distinct(self):
+        audit = script(self.paths["data/relationship-audit-directory.js"])
+        self.assertEqual(len(audit["rows"]), 1)
+        change = audit["rows"][0]
+        self.assertEqual(change["reviewed_on"], "2026-10-20")
+        self.assertEqual(change["tags"]["change"], "Reassessment")
+        page = self.paths["relationship-audit.html"].read_text()
+        self.assertIn("<dt>Links raised to documented</dt><dd>0</dd>", page)
+        self.assertRegex(page, r"<dt>Documented today</dt><dd>[1-9][0-9]*</dd>")
+        queue = script(self.paths["data/queue-directory.js"])
+        review = script(self.paths["data/review-directory.js"])
+        self.assertTrue(queue["review"])
+        self.assertLess({r["key"] for r in queue["rows"]}, {r["key"] for r in review["rows"]})
+
     def test_entry_points_stay_local_and_work_under_a_base_path(self):
         redirects = json.loads(self.paths["data/entry-points.json"].read_text())
         for path in (

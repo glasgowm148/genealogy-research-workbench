@@ -658,3 +658,20 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
  [data-view=research] .question-cards {padding:18px 15px}
  .editorial-hero h1 {font-size:35px}
 }
+
+.research-table {font-size:14px;width:100%;border-collapse:collapse}
+.research-table th {color:var(--muted);font-size:12px;background:#edf0e6;text-align:left}
+.research-table :is(th,td) {padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.research-table td:first-child {font-variant-numeric:tabular-nums;white-space:nowrap}
+.research-table td:last-child {width:36%}
+.research-table td p {margin:6px 0 0}
+.research-table td div a {display:block;margin-bottom:5px}
+.reader-directory+.evidence-note {margin-top:28px}
+.audit-method {margin:12px 0 28px}
+@media(max-width:810px){
+ .research-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .research-table,.research-table tbody,.research-table tr {display:block}
+ .research-table tr {border-top:2px solid #829576;margin:0 0 20px}
+ .research-table td,.research-table td:last-child {display:block;padding:10px 0;width:100%}
+ .research-table td:before {content:attr(data-label);display:block;color:var(--muted);font-weight:600;font-size:12px}
+}

@@ -140,9 +140,12 @@ class Reader:
             if c["predicate"] == "sex" and c.get("status") != "rejected"
         }
         pending, audit, matches, staged = [], [], [], []
+        documented, promoted = Counter(), set()
         person_links = defaultdict(list)
         for rel in self.rels.values():
             person_links[rel["subject_id"]].append(rel)
+            if (grades.get(rel.get("grade"), {}).get("confidence") or rel["confidence"]) == "documented":
+                documented[words(rel["kind"])] += 1
 
         def item(row, kind, title, detail="", links=(), tags=None):
             rid = row["id"]
@@ -198,6 +201,16 @@ class Reader:
                 before = assessment_label(change["before"], grades) if change.get("before") else "Not recorded"
                 after = assessment_label(change["after"], grades)
                 relation = self.rels[rid]
+                old = grades.get(change.get("before"), {}).get("confidence") or change.get("before")
+                new = grades.get(change["after"], {}).get("confidence") or change["after"]
+                change_type = "Reassessment"
+                if not old:
+                    change_type = "First assessment"
+                elif new == "documented" and old != new:
+                    promoted.add(rid)
+                    change_type = "Newly documented"
+                elif old == "documented" and new != old:
+                    change_type = "Revised down"
                 step = f"{before} → {after}"
                 entry = item(
                     row,
@@ -205,9 +218,10 @@ class Reader:
                     self.label(rid),
                     joined(step, change.get("note"), row["conclusion"]),
                     [rid, relation["subject_id"], relation["object_id"], *row.get("citation_ids", [])],
-                    {"before": before, "after": after},
+                    {"before": before, "after": after, "change": change_type},
                 )
                 entry.key = opaque(row["id"], rid, step)
+                entry.reviewed_on = row.get("recorded_on") or ""
                 audit.append(entry)
         for pid, rels in person_links.items():
             possible = [
@@ -257,12 +271,16 @@ class Reader:
                             record_id=row["id"],
                         )
                     )
+        related = {row["id"]: row.get("related_ids", []) for key in ("questions", "hypotheses", "findings")
+                   for row in self.project[key]}
         questions = {row["id"]: row for row in self.project["questions"]}
         for entry in pending:
-            if entry.record_id not in questions:
-                continue
-            question = questions[entry.record_id]
-            members = [self.people[pid] for pid in question.get("related_ids", []) if pid in self.people]
+            members = [self.people[pid] for pid in related[entry.record_id] if pid in self.people]
+            entry.terms = " ".join(
+                str(value) for p in members
+                for value in [self.label(p["id"]), *(v["value"] for v in p.get("external_ids", [])),
+                              *(self.label(place) for place in sorted(self.event_places[p["id"]]))]
+            )
             if members:
                 count = sum(bool(p.get("external_ids")) for p in members)
                 entry.tags["profiles"] = (
@@ -272,6 +290,9 @@ class Reader:
                     if count
                     else "No external links"
                 )
+            if entry.record_id not in questions:
+                continue
+            question = questions[entry.record_id]
             entry.tags["plan"] = (
                 "Next record supplied"
                 if question.get("next_record")
@@ -282,7 +303,8 @@ class Reader:
         # A proposal is only a local draft. Nothing here writes an assessment or calls a provider.
         self.pending = pending
         pending.sort(key=lambda e: (e.tags.get("priority") != "High", -(e.year or 0), e.title.casefold()))
-        audit.sort(key=lambda e: (-(e.year or 0), e.title.casefold()))
+        audit.sort(key=lambda e: e.title.casefold())
+        audit.sort(key=lambda e: e.reviewed_on, reverse=True)
         matches.sort(
             key=lambda e: (
                 {"Probable": 0, "Possible": 1}.get(e.tags["confidence"], 2),
@@ -319,7 +341,9 @@ class Reader:
                 "profiles": "External profiles",
                 "plan": "Research plan",
             },
-            before=shortcuts,
+            before=shortcuts + '<p>Stage a decision here or in <a href="review.html">Review decisions</a>. '
+            'Staged items are saved only in this browser. Export them to share your decisions.</p>',
+            review=True,
         )
         add(
             "candidate-matches",
@@ -329,9 +353,23 @@ class Reader:
             "Percentages are the researcher’s own estimates. A lead alone cannot establish parentage.",
             matches,
             {"role": "Parent role", "confidence": "Confidence", "area": "Birth region", "sex": "Recorded sex"},
-            before=shortcuts,
+            before=shortcuts + ('<a href="#duplicate-matches">Possible duplicates ↓</a>' if "duplicates.html" in self.routes else "")
+            + '<h2 id="parent-matches">Potential parentage</h2>',
             years=True,
             empty="There are no unresolved public parent links.",
+        )
+        audit_summary = (
+            '<dl class="cohort-metrics">'
+            f'<div><dt>Recorded changes</dt><dd>{len(audit):,}</dd></div>'
+            f'<div><dt>Links raised to documented</dt><dd>{len(promoted):,}</dd></div>'
+            f'<div><dt>Documented today</dt><dd>{sum(documented.values()):,}</dd></div></dl>'
+            '<details class="audit-method"><summary>How these counts differ</summary>'
+            '<p>Each change needs a public finding. A first assessment has no earlier grade to compare. '
+            'A link can change more than once and counts only once among the links raised to documented. '
+            'The current tree also includes documented links without a recorded change.</p></details>'
+        )
+        by_kind = "".join(
+            f"<li>{text(kind)} · {count:,}</li>" for kind, count in sorted(documented.items())
         )
         add(
             "relationship-audit",
@@ -339,9 +377,13 @@ class Reader:
             "Relationship changes",
             "Follow the evidence behind each change. An absent earlier assessment means the previous position was not recorded.",
             audit,
-            {"kind": "Relationship", "before": "Earlier assessment", "after": "New assessment", "status": "Status"},
+            {"kind": "Relationship", "change": "Change", "before": "Earlier assessment",
+             "after": "New assessment", "status": "Status"},
             years=True,
-            before=shortcuts,
+            before=shortcuts + audit_summary + "<h2>Recorded confidence changes</h2>",
+            after='<h2>Current documented relationships</h2>'
+            + ("<ul>" + by_kind + "</ul>" if by_kind else "<p>No relationships are marked documented.</p>")
+            + '<p><a href="tree.html">See these relationships in the tree →</a></p>',
             empty="No public finding records a relationship change.",
         )
         review = pending + staged
@@ -354,6 +396,11 @@ class Reader:
             {"kind": "Type", "status": "Recorded assessment"},
             review=True,
             before=shortcuts,
+            after='<section class="evidence-note"><h2>Publishing a decision</h2>'
+            '<p>Export the staged decisions and give the file to the project researcher. '
+            'Each item includes its public record ID, assessment and source. '
+            'A reviewer can check the original record and update the project. '
+            'Staging or exporting a decision leaves the published tree unchanged.</p></section>',
         )
         profiles = []
         external = defaultdict(list)
@@ -371,6 +418,8 @@ class Reader:
                     short(joined(*(f"{r['system']} · {r['value']}" for r in refs))),
                     {"match": state, "merged": "Former IDs" if person.get("former_ids") else "No former IDs"},
                     self.links(sorted(conflicts)),
+                    terms=" ".join([pid, *(v["value"] for v in refs),
+                                    *(self.label(place) for place in sorted(self.event_places[pid]))]),
                 )
             )
         profiles.sort(key=lambda e: (e.tags["match"] != "Shared ID", e.title.casefold()))
@@ -379,6 +428,10 @@ class Reader:
             if "duplicates.html" in self.routes
             else ""
         )
+        states = Counter(entry.tags["match"] for entry in profiles)
+        quick_links = " · ".join(
+            link("?match=" + quote(state), f"{state} ({count:,})") for state, count in sorted(states.items())
+        )
         add(
             "profile-matches",
             "People",
@@ -386,7 +439,7 @@ class Reader:
             "Check external identifiers before linking profiles. Two people sharing an identifier need a closer look.",
             profiles,
             {"match": "Match", "merged": "ID history"},
-            before=shortcuts + duplicate_link,
+            before=shortcuts + duplicate_link + (f"<p>{quick_links}</p>" if quick_links else ""),
         )
         self.pages["research-tools.html"] = research_tools(self.routes)
         self.pages["research.html"] += "<h2>Research tools</h2>" + shortcuts

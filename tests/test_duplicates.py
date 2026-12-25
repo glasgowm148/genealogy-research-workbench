@@ -90,6 +90,15 @@ class DuplicatesPageTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.directory.cleanup()
 
+    def test_first_pairs_appear_alongside_unresolved_parent_links(self):
+        page = (self.out / "candidate-matches.html").read_text()
+        self.assertIn('href="#duplicate-matches"', page)
+        section = page.split('<section id="duplicate-matches">')[1].split('</section>')[0]
+        self.assertIn(CAUTION, section)
+        self.assertIn('href="duplicates.html"', section)
+        self.assertIn("compare.html?a=", section)
+        self.assertLessEqual(section.count("<tr>"), 6)
+
     def test_finds_the_planted_pairs_and_no_pair_with_different_given_names(self):
         self.assertEqual({frozenset(p) for p in EXPECTED}, {frozenset(p) for p in pairs(self.page)})
         self.assertEqual(len(EXPECTED), len(pairs(self.page)))
@@ -135,6 +144,7 @@ class DuplicatesPageTests(unittest.TestCase):
             self.assertTrue((out / "duplicates.html").is_file())
             build_site(crowd(3), config(), out)
             self.assertFalse((out / "duplicates.html").exists())
+            self.assertNotIn("duplicate-matches", (out / "candidate-matches.html").read_text())
             self.assertNotIn("duplicates.html", (out / "index.html").read_text())
             self.assertNotIn("duplicates.html", (out / "data" / "routes.json").read_text())
 

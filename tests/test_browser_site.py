@@ -922,6 +922,29 @@ class BrowserSiteTests(unittest.TestCase):
         page.locator('.geo-refine [name=dateMode]').select_option('only')
         self.assertTrue(page.locator('.geography-filters [name=from]').is_disabled())
 
+    def test_candidate_table_and_queue_decisions_follow_their_filters(self):
+        page = self.page
+        page.goto(self.base + 'candidate-matches.html')
+        rows = page.locator('.research-table tbody tr')
+        self.assertGreater(rows.count(), 0)
+        page.get_by_label('Place in either profile').fill('No matching district')
+        self.assertEqual(0, rows.count())
+        page.locator('.reader-filters [type=reset]').click()
+        self.assertGreater(rows.count(), 0)
+        page.goto(self.base + 'relationship-audit.html')
+        self.assertIn('2026-10-20', rows.first.inner_text())
+        self.assertIn('Possible → Probable', rows.first.inner_text())
+        for route, position in [('review.html', -1), ('queue.html', 0)]:
+            page.goto(self.base + route)
+            editor = page.locator('.review-editor').nth(position)
+            editor.locator('summary').click()
+            editor.locator('[name=summary]').fill('Check ' + route)
+            editor.locator('[name=source]').fill('Fictional entry 9')
+            editor.locator('[name=confidence]').select_option('Possible')
+            editor.get_by_role('button', name='Stage decision').click()
+        page.goto(self.base + 'review.html?draft=staged')
+        self.assertEqual(2, page.locator('.review-editor').count())
+
     def test_reader_compare_places_and_stage_review(self):
         page = self.page
         page.goto(self.base + 'branch-comparison.html?a=person%3A01&b=person%3A03')

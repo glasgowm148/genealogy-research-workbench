@@ -35,6 +35,11 @@
       input.max = '9999';
     }
   }
+  if (view === 'candidate-matches') {
+    const local = add('location', 'Place in either profile', node('input'));
+    local.type = 'search';
+    local.placeholder = 'Town, parish or county';
+  }
   const scored = data.rows.some(r => Number.isFinite(r.estimate));
   if (scored) {
     const input = add('minimum', 'Minimum estimate (%)', node('input'));
@@ -54,10 +59,22 @@
   const exportRows = node('button', box.dataset.directory === 'source-copies' ?
     'Download enquiry list' : 'Export matching entries');
   exportRows.type = 'button';
-  if (!data.review) controls.append(exportRows);
+  if (!data.review || view === 'queue') controls.append(exportRows);
   const nav = pager('Result pages', next => {page = next; render(true); summary.focus();});
   summary.tabIndex = -1;
   const params = new URLSearchParams(location.search);
+  const aliases = view === 'candidate-matches'
+    ? {maxYear:'to', max_year:'to', minScore:'minimum', min_score:'minimum', parentRole:'role', parent_role:'role'}
+    : view === 'queue' ? {match:'profiles'} : {};
+  for (const [old, current] of Object.entries(aliases)) {
+    if (params.has(old) && !params.has(current)) params.set(current, params.get(old));
+  }
+  if (view === 'candidate-matches' && !params.has('sex') && /^(1|true|yes)$/i.test(params.get('malesOnly')||params.get('males_only'))) {
+    params.set('sex', 'Male');
+  }
+  if (view === 'queue' && !params.has('draft') && ['pending','complete'].includes(params.get('review'))) {
+    params.set('draft', params.get('review') === 'complete' ? 'staged' : 'pending');
+  }
   if (view==='early-records'&&/^\d{1,4}-\d{1,4}$/.test(params.get('era'))) {
     const [first,last]=params.get('era').split('-');
     if (!params.has('from')&&+first) params.set('from',first);
@@ -68,7 +85,10 @@
   if (params.get('sort')==='name'&&!params.has('order')) params.set('order','title');
   for (const [key, input] of fields) {
     if (params.has(key)) input.value = params.get(key);
-    if (input.tagName === 'SELECT' && input.selectedIndex < 0) input.selectedIndex = 0;
+    if (input.tagName === 'SELECT' && input.selectedIndex < 0) {
+      const keyMatch = fold(params.get(key)).replace(/[_-]/g, ' ');
+      input.selectedIndex = Math.max(0, [...input.options].findIndex(o => fold(o.value) === keyMatch));
+    }
   }
   let page = Math.max(0, (Number.parseInt(params.get('page'), 10) || 1) - 1);
   const rows = data.rows.map(entry => ({...entry, search: fold([entry.title, entry.detail, entry.year,
@@ -86,8 +106,14 @@
     exportButton.disabled = drafts.size === 0;
     info.textContent = `${drafts.size} staged decision${drafts.size === 1 ? '' : 's'}. ${message}`;
   }
-  function persist() {
-    const written = storage.set(draftKey, Object.fromEntries(drafts));
+  function persist(key) {
+    // The queue and full review share a store. Update only this item, including
+    // when a second tab has staged a decision since this page was opened.
+    const saved = storage.get(draftKey, {});
+    const decisions = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    if (drafts.has(key)) decisions[key] = drafts.get(key);
+    else delete decisions[key];
+    const written = storage.set(draftKey, decisions);
     updateStage(written ? 'Saved in this browser.' : 'Browser storage is unavailable. Export before leaving.');
   }
   if (data.review) {
@@ -150,12 +176,12 @@
         }
       }
       drafts.set(row.key, Object.fromEntries(Object.entries(inputs).map(([k,v]) => [k, v.value.trim()])));
-      persist(); fill(); details.open = false;
+      persist(row.key); fill(); details.open = false;
       if (fields.get('draft').value === 'pending') { render(false); summary.focus(); }
       else legend.focus();
     });
     remove.addEventListener('click', () => {
-      drafts.delete(row.key); persist(); fill(); details.open = false;
+      drafts.delete(row.key); persist(row.key); fill(); details.open = false;
       if (fields.get('draft').value === 'staged') { render(false); summary.focus(); }
       else legend.focus();
     });
@@ -222,12 +248,67 @@
     }
     return li;
   }
+  // Plain HTML has the same rows as a paginated list. Align the comparable
+  // fields in columns when the local index is available.
+  const candidates = view === 'candidate-matches';
+  const columns = candidates ? ['Rank','Profile needing a parent','Potential parent','Estimate','Evidence and caution'] :
+    view === 'relationship-audit' ? ['Review date','Person','Relationship','Earlier → new grade','Evidence and scope'] : null;
+  const table = node('table', null, 'research-table');
+  if (columns) {
+    const region = node('div', null, 'table-wrap');
+    table.setAttribute('aria-label', candidates ? 'Potential parentage' : 'Recorded confidence changes');
+    const head = table.createTHead().insertRow();
+    for (const name of columns) {
+      const th = node('th', name);
+      th.scope = 'col'; head.append(th);
+    }
+    table.createTBody();
+    results.replaceWith(region); region.append(table);
+  }
+  function comparison(rows) {
+    const body = table.tBodies[0];
+    body.replaceChildren();
+    table.hidden = !rows.length;
+    rows.forEach((row, index) => {
+      const tr = body.insertRow();
+      const cell = (...nodes) => {
+        const td = tr.insertCell();
+        td.dataset.label = columns[td.cellIndex];
+        td.append(...nodes);
+      };
+      const refs = row.links || [], tags = row.tags;
+      const related = i => refs[i] ? anchor(...refs[i]) : row.title;
+      if (candidates) {
+        cell(String(page * data.size + index + 1));
+        cell(related(0), node('p', [row.year, tags.area].filter(Boolean).join(' · '), 'meta'));
+        cell(related(1), node('p', tags.role, 'meta'));
+        cell(Number.isFinite(row.estimate) ? row.estimate + '%' : 'Unrated', node('p', tags.confidence, 'meta'));
+        const actions = node('p');
+        actions.append(anchor(row.url, 'Check link'));
+        if (refs[2]) actions.append(' · ', related(2));
+        cell(row.detail || 'No rationale recorded.', actions);
+      } else {
+        cell(row.reviewed_on || 'Undated');
+        const people = node('div');
+        for (const i of [1,2]) if (refs[i]) people.append(related(i));
+        cell(people.childNodes.length ? people : row.title);
+        cell(related(0), node('p', tags.kind, 'meta'));
+        cell(tags.before + ' → ' + tags.after, node('p', tags.change, 'meta'));
+        const sources = node('p');
+        sources.append(anchor(row.url, 'Read finding'));
+        refs.slice(3).forEach(ref => sources.append(' · ', anchor(...ref)));
+        cell(row.detail, sources);
+      }
+    });
+  }
   function render(save) {
     const query = Object.fromEntries([...fields].map(([k,v]) => [k, v.value.trim()]));
     const terms = fold(query.q).split(/\s+/).filter(Boolean);
+    const locations = fold(query.location).split(/\s+/).filter(Boolean);
     const active = Object.keys(data.facets).filter(k => query[k]);
     const found = rows.filter(r => terms.every(t => r.search.includes(t)) &&
       active.every(k => r.tags?.[k] === query[k]) &&
+      locations.every(term => fold(r.terms).includes(term)) &&
       (!query.draft || drafts.has(r.key) === (query.draft === 'staged')) &&
       (!query.minimum || (Number.isFinite(r.estimate) && r.estimate >= +query.minimum)) &&
       (!(query.from || query.to) || (r.year != null && (!query.from || r.year >= +query.from) && (!query.to || r.year <= +query.to))));
@@ -240,8 +321,8 @@
     }
     exportRows.disabled = found.length === 0;
     exportRows.onclick = () => {
-      const entries = found.map(({title, detail, tags, year, url, links, estimate}) =>
-        ({title, detail, tags, year, estimate, url, links}));
+      const entries = found.map(({title, detail, tags, year, reviewed_on, url, links, estimate}) =>
+        ({title, detail, tags, year, reviewed_on, estimate, url, links}));
       download(box.dataset.directory + '.json', JSON.stringify(entries, null, 2) + '\n');
     };
     const count = Math.ceil(found.length / data.size);
@@ -250,7 +331,8 @@
     viewer?.replaceChildren();
     results.classList.toggle('study-cards',view==='library'&&query.display!=='list');
     const group=view==='notables'?'connection':view==='early-records'?'era':view==='library'&&query.display!=='list'?'kind':'';
-    if (group&&!query.order) {
+    if (columns) comparison(batch);
+    else if (group&&!query.order) {
       const parts=new Map();
       for (const entry of batch) {
         const label=entry.tags?.[group]||'';
@@ -270,7 +352,9 @@
     summary.textContent = found.length ? `${found.length.toLocaleString()} of ${rows.length.toLocaleString()} entries` :
       query.from && query.to && +query.from > +query.to ? 'The start year is later than the end year.' : 'No entries match these filters.';
     nav.update(page, count);
-    if (save) saveQuery({...query, ...(view==='library'?{category:''}:{}),
+    if (save) saveQuery({...Object.fromEntries(Object.keys(aliases).map(k => [k,''])),
+      ...(view === 'candidate-matches' ? {malesOnly:'',males_only:''} : {}),
+      ...(view === 'queue' ? {review:''} : {}), ...query, ...(view==='library'?{category:''}:{}),
       ...(['library','notables'].includes(view)?{sort:''}:{}), page: page ? page + 1 : ''});
   }
   controls.addEventListener('submit', e => e.preventDefault());

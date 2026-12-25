@@ -116,6 +116,7 @@ class Entry:
     terms: str = ""  # additional names to match even when the printed list is capped
     estimate: int | None = None  # a published assessment only, never a generated score
     record_id: str = ""  # public record the reviewer can look up in their project
+    reviewed_on: str = ""  # retain the date precision supplied in the finding
 
     def public(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v or v == 0}
