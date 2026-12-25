@@ -89,6 +89,21 @@ class ReaderTests(unittest.TestCase):
         )
         cls.paths = build_site(case, config, cls.root, directory_urls=True)
 
+    def test_catalogue_has_a_complete_alphabetical_index_and_geographic_shortcuts(self):
+        self.assertEqual("person-index.html", json.loads(self.paths["data/entry-points.json"].read_text())["catalogue/browse/"])
+        html = self.paths["catalogue.html"].read_text()
+        for heading in ("Catalogue statistics", "How to read the evidence", "Browse the complete catalogue"):
+            self.assertIn(heading, html)
+        index = script(self.paths["data/person-index-directory.js"])
+        self.assertEqual(len(index["rows"]), 42)
+        self.assertEqual([r["title"].casefold() for r in index["rows"]], sorted(r["title"].casefold() for r in index["rows"]))
+        for title in ("Ada Alder", "Elara Cairn"):
+            person = next(r for r in index["rows"] if r["title"] == title)
+            self.assertIn("person-index.html?initial=" + title[0], html)
+            self.assertIn(person["url"], self.paths)
+        self.assertIn("browse/person-index-2.html", self.paths["person-index.html"].read_text())
+        self.assertIn("catalogue.html?region=", html)
+
     def test_entry_points_stay_local_and_work_under_a_base_path(self):
         redirects = json.loads(self.paths["data/entry-points.json"].read_text())
         for path in (

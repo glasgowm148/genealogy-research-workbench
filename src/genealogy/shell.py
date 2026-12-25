@@ -9,7 +9,7 @@ from typing import Any, Iterable
 # built (an optional route switched off) is left out. A route listed in no
 # section is shown under the last one, so a new page is never unreachable.
 NAV_GROUPS = (
-    ("people", "People", ("catalogue.html", "duplicates.html", "early-records.html", "notables.html", "candidate-matches.html", "profile-matches.html")),
+    ("people", "People", ("catalogue.html", "duplicates.html", "early-records.html", "notables.html", "candidate-matches.html", "profile-matches.html", "person-index.html")),
     ("family", "Family", ("tree.html", "family-list.html", "timeline.html", "connections.html", "compare.html", "branch-comparison.html", "paternal-timeline.html", "branch-priorities.html")),
     ("places", "Places", ("places.html", "branches.html", "family-groups.html", "map.html", "advanced-map.html", "statistics.html")),
     ("records", "Records", ("records.html", "sources.html", "collections.html", "source-copies.html", "documents.html", "transcriptions.html", "events.html", "evidence.html")),
@@ -156,6 +156,7 @@ def reader_sections(routes, catalogue, source_links, pages):
     links = {
         "people": [
             ("catalogue.html", "People catalogue"), ("statistics.html", "Statistics"), *searches,
+            ("person-index.html", "Browse people"),
             ("queue.html", "Held & pending research"), ("notables.html", "Notables"),
             ("early-records.html", "Early records"), ("candidate-matches.html", "Candidate matches"),
             ("duplicates.html", "Possible duplicates"), ("profile-matches.html", "Profile matching audit"),

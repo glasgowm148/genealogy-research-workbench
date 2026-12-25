@@ -13,7 +13,7 @@ ENTRY_POINTS = {
     "catalogue/": "catalogue.html",
     "people/": "catalogue.html",
     "catalogue/advanced.html": "catalogue.html",
-    "catalogue/browse/": "sitemap.html#people",
+    "catalogue/browse/": "person-index.html",
     "branches/": "branches.html",
     "onetree/": "tree.html",
     "onetree/progress/": "progress.html",

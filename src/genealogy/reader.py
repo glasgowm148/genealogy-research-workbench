@@ -603,6 +603,99 @@ class Reader:
             '<a href="family-list.html">Readable family list</a></p>',
         )
 
+    def catalogue(self, cohorts, facets) -> None:
+        """Add an alphabetical index with ordinary links and catalogue starting points."""
+        people = []
+        letters = Counter()
+        areas = Counter()
+        groups = Counter()
+        crossed = 0
+        for pid, name, path, year, _, surname, _, born, died, external in cohorts:
+            initial = next((c.upper() for c in name if c.isalpha()), "#")
+            letters[initial] += 1
+            birth = self.births.get(pid) or {}
+            when = display_date(birth.get("date"), birth.get("date_precision"))
+            event = "Born" if birth.get("kind") == "birth" else words(birth.get("kind"))
+            caption = joined(external, f"{event} {when}" if when else "", born)
+            people.append(Entry(name, path, caption, {"initial": initial, "surname": surname, "area": born}, year=year))
+            if born and died and born != died:
+                crossed += 1
+            areas.update({
+                str(p.get("region") or p["name"].split(",")[-1]).strip()
+                for i in self.event_places.get(pid, ()) if (p := self.places.get(i))
+            } - {""})
+        people.sort(key=lambda r: (r.title.casefold(), r.url))
+        self.indexes.add(
+            "person-index", "People", "Browse people",
+            f"{len(people):,} entries in name order. Follow a name for family, life events and evidence.",
+            people, {"initial": "First letter", "surname": "Surname", "area": "Birth region"},
+            before='<p class="reader-links"><a href="catalogue.html">Search with relatives, dates and places</a></p>',
+            years=True,
+        )
+        for row in facets:
+            groups.update(row.get("study_ids", []))
+        located = sum(p.get("latitude") is not None and p.get("longitude") is not None for p in self.places.values())
+        families = [g for g in self.family_index if len(g["people"]) > 1]
+        linked = sum(len(g["people"]) for g in families)
+        values = (
+            (len(people), "Historical people"), (len(self.citations), "Record entries"), (located, "Mapped places"),
+            (len(families), "Connected families"), (linked, "People in families"), (crossed, "Cross-region life courses"),
+            (sum(not p.get("external_id") for p in facets), "Without an external profile"),
+            (sum(bool(p.get("open_question")) for p in facets), "With open questions"),
+            (sum("original" in p.get("qualities", ()) for p in facets), "With original evidence"),
+        )
+        stats = (
+            '<section class="catalogue-statistics" aria-labelledby="catalogue-statistics-title">'
+            '<div class="catalogue-statistics-heading"><h2 id="catalogue-statistics-title">Catalogue statistics</h2>'
+            '<a href="statistics.html">Explore statistics →</a></div><div class="statistics-summary">'
+            + "".join(f"<div><strong>{count:,}</strong><span>{label}</span></div>" for count, label in values)
+            + "</div></section>"
+        )
+        page = self.pages["catalogue.html"]
+        start = page.index('<form class="catalogue-finder"')
+        content = page[:start] + stats + page[start:]
+
+        def browse(title: str, base: str, counts: Counter) -> str:
+            if not counts:
+                return ""
+            def label(key):
+                return self.studies[key]["title"] if key in self.studies and base.endswith("study=") else key
+            keys = sorted(counts, key=lambda k: (label(k).casefold(), k))
+            # The catalogue can have thousands of groups. Keep the menus small and link the complete index.
+            items = "".join(f'<li>{link(base + quote(k, safe=""), label(k))} ({counts[k]:,})</li>' for k in keys[:96])
+            extra = ""
+            if len(keys) > 96:
+                destination = "studies.html" if base.endswith("study=") else "person-index.html" if base.endswith("initial=") else "places.html"
+                extra = f'<p>{link(destination, "Browse the full index")}</p>'
+            return f'<details><summary>{title} ({len(keys):,})</summary><ul>{items}</ul>{extra}</details>'
+
+        legend = (
+            ("Documented", "A record directly supports this relationship."),
+            ("Probable", "Several clues point to this link. The evidence is still incomplete."),
+            ("Possible", "A candidate relationship needs further research."),
+            ("Unassessed", "A tree link is recorded without an evidence assessment."),
+        )
+        page_end = (
+            '<section class="catalogue-featured"><h2>Explore the research</h2>'
+            + cards([
+                ("records.html", "Search records", "Find a record behind a name, date or place."),
+                ("branches.html", "Families and places", "Explore this family in its local setting."),
+                ("tree.html", "Family tree", "Follow the generations and compare different connections."),
+            ]) + '</section><section class="catalogue-legend"><h2>How to read the evidence</h2>'
+            '<dl>' + "".join(f"<div><dt>{title}</dt><dd>{note}</dd></div>" for title, note in legend)
+            + '</dl><p><a href="evidence.html">Read the evidence guide</a> before using a proposed link.</p></section>'
+            '<section class="catalogue-browse"><h2>Browse the complete catalogue</h2>'
+            '<p><a href="person-index.html">Browse people in name order</a></p>'
+            + browse("Browse by name", "person-index.html?initial=", letters)
+            + browse("Browse by country or region", "catalogue.html?region=", areas)
+            + browse("Browse by possible group", "catalogue.html?study=", groups)
+            + '</section><details class="catalogue-about"><summary>About this catalogue, privacy and data downloads</summary>'
+            '<p>This catalogue contains the public research selection. See '
+            '<a href="about-data.html">what is covered</a>, <a href="privacy.html">privacy and publication</a> and '
+            '<a href="data.html">data downloads</a>.</p></details>'
+        )
+        self.pages["catalogue.html"] = content + page_end
+
     def profiles(self, *, dossiers: bool) -> None:
         """Index public subjects once, including events attended and research on a family link."""
         self.dossier_paths = {}

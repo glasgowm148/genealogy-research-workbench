@@ -25,20 +25,23 @@
       'born_surname','married_surname','group_location','group_branch','groupTree','exact','suffix']) {
       if (params.has(k)) params.set(k,truth(params.get(k))?'1':'');
     }
+    if (params.has('excludeDeath')&&!params.has('excludeLocation')&&!params.has('place_type')) params.set('place_type','death');
+    if (truth(params.get('males'))&&!params.has('sex')) params.set('sex','M');
     if (params.has('sex')) {
       const v=params.get('sex').toLowerCase();
       params.set('sex',({male:'M',m:'M',female:'F',f:'F'})[v]||'');
     }
     if (params.has('sort')) {
       const [field,direction]=params.get('sort').split(':');
-      if (direction) params.set('sort',field==='updatePriority'?'priority':field+(direction==='desc'?'-desc':''));
+      const specialised={updatePriority:'priority',fatherConfidence:'father-changes',significance:'significance'};
+      if (direction) params.set('sort',specialised[field]||(field==='changeConfidence'?'changes':field)+(direction==='desc'?'-desc':''));
     }
     if (params.has('location_detail')) {
       const v=params.get('location_detail');
       params.set('location_detail',({country:'1',county:'2',locality:'3',parish:'3'})[v]||v);
     }
     if (params.get('view')==='tree') {params.set('groupTree','1');params.delete('view');}
-    return Object.keys(names);
+    return [...Object.keys(names),'males'];
   }
 
   // Connect each set of matches to its first member by shortest recorded

@@ -118,7 +118,7 @@ DATA_FILES.add("data/findings-index.js")  # a long findings log's filters search
 BROWSER_FIELDS = {
     "people": ("id", "names", "event_ids", "notes"),
     "events": ("id", "kind", "date", "date_precision", "place_id", "participant_ids", "description"),
-    "places": ("id", "name", "latitude", "longitude", "precision", "region"),
+    "places": ("id", "name", "parent_id", "latitude", "longitude", "precision", "region"),
     "relationships": ("id", "subject_id", "object_id", "kind", "confidence", "grade", "estimate", "tree_status", "pedigree"),
     # A claim's citations, with each record's stated quality, let the catalogue
     # find people whose supported claims rest on an original record.
@@ -134,7 +134,7 @@ BROWSER_FIELDS["people"] += ("sex", "external_id", "study_ids", "record_types", 
 BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approximate"}
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
-ASSETS += ("reading_room.js", "catalogue-tree.js")
+ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js")
 ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "branches.js", "route.js", "cohorts.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
@@ -3869,6 +3869,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     shared = browser_data(project, people_urls, {sid: route for sid, route in record_routes.items() if sid in sources} if compact_sources else None,
                           config.grades, study_urls if compact_studies else None, name_variants)
     catalogue_facets(shared)
+    reader.catalogue(cohort_rows, shared["people"])
     atlas_data(shared, *atlas_layout)
     # The map lists the places in a cluster with links to where each one is shown.
     shared["site"]["place_urls"] = {p["id"]: record_routes[p["id"]] for p in project["places"] if p.get("latitude") is not None and p.get("longitude") is not None}
@@ -3927,7 +3928,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         interactive = "/" not in path and view in {"people", "tree", "timeline", "map", "compare", "connections", "sources", "studies", "findings", "record-map", "advanced-map"}
         data_script = f'<script defer src="{prefix}data/site-data.js"></script>' if interactive else ""
         if path == "catalogue.html":
-            data_script += '<script defer src="assets/catalogue-tree.js"></script>'
+            data_script += '<script defer src="assets/catalogue-tree.js"></script><script defer src="assets/catalogue-filters.js"></script>'
         if f"data/{view}-directory.js" in reader_files and "/" not in path:
             data_script += f'<script defer src="data/{view}-directory.js"></script><script defer src="assets/directory.js"></script>'
         has_cohorts = path in {"statistics.html", "progress.html", "findings.html"} and bool(cohort_rows)

@@ -58,3 +58,20 @@ assert.equal(params.get('no_external'),'');
 const deep=Array.from({length:12000},(_,i)=>String(i));
 const large=build(new Set(deep),set('0'),deep.slice(1).map((id,i)=>link(String(i),id)),{ancestors:'all'});
 assert.equal(large.visible('all').at(-1).level,deep.length-1);
+
+const geo=require('../src/genealogy/web/catalogue-filters.js');
+const places=new Map([
+  ['town',{id:'town',name:'Lantern, East, Fableland',parent_id:'parish'}],
+  ['parish',{id:'parish',name:'Little Lantern, East',precision:'parish',parent_id:'county'}],
+  ['county',{id:'county',name:'East Shire, Fableland',precision:'county',parent_id:'town'}]
+]);
+assert.deepEqual(geo.areas(places.get('town'),places),{county:'East Shire',parish:'Little Lantern'});
+assert.equal(geo.areas({name:'East Quay, Fennwick, Inventia'},places).county,'Fennwick');
+const point={latitude:0,longitude:179.99,name:'West Quay'};
+const other={latitude:0,longitude:-179.99,name:'East Quay'};
+assert(geo.km(point,other)>2&&geo.km(point,other)<2.3);
+assert.equal(geo.km(point,point),0);
+const normalise=s=>s.toLowerCase();
+assert.equal(geo.centre([point,other],'quay',normalise),null);
+assert.equal(geo.centre([point,other],'west quay',normalise),point);
+assert.equal(geo.centre([point,other],'east',normalise),other);

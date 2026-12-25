@@ -242,6 +242,24 @@ class BrowserSiteTests(unittest.TestCase):
                     self.assertEqual([], violations)
         self.assertEqual([], self.errors)
 
+    def test_catalogue_saved_page_distance_and_removable_filters(self):
+        page = self.page
+        page.goto(self.base + 'catalogue.html?perPage=25&page=2&sort=birth:asc')
+        self.assertEqual(18, page.locator('tr[data-person-id]:visible').count())
+        self.assertIn('page=2', page.url)
+        page.get_by_label('People per page').select_option('100')
+        self.assertEqual(43, page.locator('tr[data-person-id]:visible').count())
+        self.assertNotIn('page=2', page.url)
+        self.filter(page.get_by_label('Match location')).select_option('5')
+        self.assertEqual(0, page.locator('tr[data-person-id]:visible').count())
+        page.get_by_label('Location', exact=True).fill('Reedhaven')
+        self.assertGreaterEqual(page.locator('tr[data-person-id]:visible').count(), 14)
+        page.get_by_role('button', name='Done', exact=True).click()
+        page.locator('.catalogue-chips button').first.click()
+        self.assertEqual(1, page.locator('.catalogue-chips button').count())
+        page.locator('.catalogue-chips button').click()
+        self.assertEqual(43, page.locator('tr[data-person-id]:visible').count())
+
     def test_catalogue_one_tree_restores_filters_and_exports_expanded_matches(self):
         page = self.page
         page.goto(self.base + 'catalogue.html?groupTree=1&first=Elara&treeAncestors=1')
