@@ -51,7 +51,13 @@ class StatisticsLayoutTests(unittest.TestCase):
     def test_each_table_is_a_card_in_the_grid(self):
         grid = self.html.split('<div class="chart-grid">', 1)[1]
         cards = re.findall(r'<section class="chart-card"><h3 id="([a-z-]+)">', grid)
-        self.assertEqual(["birth-centuries", "birth-regions", "given-names", "surnames", "families", "places", "migrations", "event-kinds"], cards)
+        self.assertEqual(["birth-centuries", "given-names", "event-kinds", "surnames",
+                          "birth-regions", "places", "families", "migrations"], cards)
+        by_view = self.html.split('<section id="statistics-view-')
+        for view, expected in (("names", ["birth-centuries", "given-names"]), ("coverage", ["event-kinds", "surnames"]),
+                               ("places", ["birth-regions", "places", "families"]), ("journeys", ["migrations"])):
+            panel = next(part for part in by_view if part.startswith(view + '"'))
+            self.assertEqual(expected, re.findall(r'<section class="chart-card"><h3 id="([a-z-]+)">', panel))
         self.assertEqual(grid.count('<td class="count">'), grid.count('<div class="bar-track" aria-hidden="true">'))  # every row draws on a track
         self.assertEqual(self.html.count('<table class="statistics"'), self.html.count('<section class="chart-card">'))
 
