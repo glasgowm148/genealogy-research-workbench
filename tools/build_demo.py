@@ -228,6 +228,7 @@ def main():
             config.name = "Alderwick Family Study"
             config.raw["site"].update(
                 brand_name="Alderwick",
+                public_maintainer="Alderwick Family History Circle (fictional)",
                 brand_caption="Family study",
                 dna_heading="Y-DNA",
                 description="Follow 44 fictional people through four generations, from Lanternford to the East Quay. "

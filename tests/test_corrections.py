@@ -123,6 +123,19 @@ class CorrectionsPageTests(unittest.TestCase):
                 self.assertNotIn("mailto:", text, name)
                 self.assertNotIn("A note with no contact", text, name)
 
+    def test_public_byline_and_editable_template_without_scripts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            pages = self.html(self.build(Path(temp), public_maintainer="A & B <Circle>",
+                                         contact_email="corrections@example.invalid"))
+            for name in ("about.html", "corrections.html"):
+                self.assertIn("A &amp; B &lt;Circle&gt;", pages[name])
+                self.assertNotIn("<Circle>", pages[name])
+            self.assertIn('<textarea id="feedback-template"', pages["corrections.html"])
+            self.assertIn("What this source establishes", pages["corrections.html"])
+        for name in (" ", True, "a" * 161, "One\nTwo"):
+            with self.assertRaisesRegex(ValueError, "public_maintainer"):
+                ProjectConfig(raw={"site": {"public_maintainer": name}}).validate()
+
     def test_email_contact_builds_page_footer_and_dossier_mailto(self):
         with tempfile.TemporaryDirectory() as temp:
             paths = self.build(Path(temp), contact_email="corrections+fable@example.invalid",

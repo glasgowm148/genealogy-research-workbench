@@ -2141,7 +2141,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             '<h2>How to send it</h2><ul>' + "".join(send) + '</ul>'
             + (f'<p class="preserve-lines">{_text(contact["note"])}</p>' if "note" in contact else "")
             + '<h2>Imported trees</h2><p>Some details here may come from an imported family tree. If a person\'s page lists an external identifier, '
-            'such as a profile on an online tree, a correction to an imported detail should also go to that tree, so the two stay in step.</p>')
+            'such as a profile on an online tree, a correction to an imported detail should also go to that tree, so the two stay in step.</p>'
+            + editorial.corrections(config))
     numbers = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
     count = lambda n, one, many: f'{numbers[n] if n < len(numbers) else f"{n:,}"} {one if n == 1 else many}'
     listed = lambda items: items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
@@ -3918,7 +3919,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         downloads += [("sitemap.xml", "XML sitemap"), ("findings.xml", "Latest findings (Atom feed)")]
     if progress_history:
         downloads.append(("data/progress-history.json", "Research progress history"))
-    pages["sitemap.html"] = '<h1>Site index and downloads</h1>' + way_in() + '<h2>Explore</h2><ul>' + "".join(f'<li><a href="{path}">{title}</a></li>' for path, (_, title) in routes.items()) + '</ul>' + ('<h2>Studies</h2>' + (f'<p>All {len(studies):,} studies are listed on the <a href="studies.html">studies page</a>, newest first, and <a href="studies/page-1.html">by title</a>.</p>'
+    pages["sitemap.html"] = ('<h1>Site index and downloads</h1><div data-sitemap-search></div>'
+                            + '<details class="index-ways"><summary>Where should I start?</summary>' + way_in()
+                            + '</details><h2>Explore</h2><!--site-index-->') + ('<h2>Studies</h2>' + (f'<p>All {len(studies):,} studies are listed on the <a href="studies.html">studies page</a>, newest first, and <a href="studies/page-1.html">by title</a>.</p>'
                                                   if compact_studies else empty([f'<li><a href="{study_urls[sid]}">{_text(row["title"])}</a></li>' for sid, row in studies.items()])) if studies else "") + '<h2 id="downloads">Machine-readable data</h2>' + download_table(downloads) + '<p>Downloads contain only the public records shown on this site.</p>' + '<h2 id="people">People</h2>' + browse_people
     pages["about-data.html"] = about_data(downloads)
     pages["changes.html"] = change_log()
@@ -3931,10 +3934,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     reader.finding_indexes(finding_groups, newest_finding)
     reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS)
     reader.build(records_index=records_index, parent_kinds=PARENT_KINDS, download_table=download_table(downloads),
-                 way_in=way_in(), dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
+                 dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
                  reference_pages=reference_pages, dossiers=directory_urls, record_locations=record_locations,
                  source_links=[(target, type_label(slug)) for slug, target in source_sections.items() if target != "sources.html"])
     pages["candidate-matches.html"] += duplicate_preview
+    shortcuts = shell.reader_sections(routes, config.catalogue_views,
+                                     [(url, type_label(slug)) for slug, url in source_sections.items()], pages)
+    pages["sitemap.html"] = pages["sitemap.html"].replace("<!--site-index-->",
+        editorial.site_index(routes, shortcuts, extra_titles, downloads))
     shared = browser_data(project, people_urls, {sid: route for sid, route in record_routes.items() if sid in sources} if compact_sources else None,
                           config.grades, study_urls if compact_studies else None, name_variants)
     catalogue_facets(shared)

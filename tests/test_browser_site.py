@@ -895,6 +895,26 @@ class BrowserSiteTests(unittest.TestCase):
     def search_links(self):
         return self.page.locator('.site-search-results a')
 
+    def test_site_map_searches_profile_and_download_links_then_clears(self):
+        page = self.page
+        page.goto(self.base + 'sitemap.html')
+        search = page.locator('#sitemap-search')
+        self.assertEqual(6, page.locator('.sitemap-section:visible').count())
+        search.fill('Elara Cairn')
+        page.locator('[data-sitemap-search] .reader-index a', has_text='Elara Cairn').first.wait_for()
+        page.reload(wait_until='networkidle')
+        self.assertEqual('Elara Cairn', search.input_value())
+        search.fill('data/site.json')
+        self.assertEqual(1, page.locator('.sitemap-section:visible').count())
+        page.locator('[data-sitemap-search] [type=reset]').click()
+        self.assertEqual(6, page.locator('.sitemap-section:visible').count())
+        self.assertEqual('', search.input_value())
+        page.goto(self.base + 'corrections.html')
+        page.locator('#feedback-template').fill('Fictional album, page 3')
+        page.locator('#feedback-copy').click()
+        page.wait_for_function("document.querySelector('#feedback-result').textContent.length > 0")
+        self.assertEqual('Fictional album, page 3', page.locator('#feedback-template').input_value())
+
     def test_reader_mobile_sections_search_and_notebook(self):
         page = self.page
         page.set_viewport_size({'width': 390, 'height': 850})

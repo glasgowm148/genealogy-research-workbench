@@ -47,7 +47,7 @@ def research_routes(routes) -> str:
         ("library.html", "research", "Study collections",
          "Read the reasoning, sources and open questions behind each study.", "Read the studies"),
     ], compact=True) + (
-        '<nav class="research-secondary" aria-label="Further research">'
+        '<nav class="research-more" aria-label="Further research">'
         + "".join(link(url, title) for url, title in related if url in routes) + "</nav>"
     )
 
@@ -95,4 +95,84 @@ def research_tools(routes) -> str:
         'See which questions remain on the <a href="queue.html">research queue</a>.</p>'
         '<p><a href="source-copies.html">Find source copies still needed →</a></p></section></div>'
         '<h2>More routes into the collection</h2>' + more
+    )
+
+def site_index(routes, shortcuts, titles, downloads):
+    """Keep the first links in each group readable without loading the search index."""
+    from .shell import groups
+
+    sections = [
+        ("people", "People and catalogue"), ("places", "Families and places"),
+        ("family", "Family tree and DNA"), ("records", "Records and sources"),
+        ("research", "Research and findings"), ("about", "About and downloads"),
+    ]
+    links = {key: {} for key, _ in sections}
+    links["about"]["index.html"] = "Home"
+    for group, _, paths in groups(routes):
+        for path in paths:
+            category = "family" if path in ("dna.html", "ydna.html") else group
+            links[category][path] = routes[path][1]
+    for group, items in shortcuts.items():
+        for path, title in items:
+            links["family" if group == "dna" else group].setdefault(path, title)
+    # Dossiers and individual citations have their own full indexes. The same
+    # search worker as the header can also find them directly from here.
+    collections = {"branches": "places", "dna": "family", "sources": "records",
+                   "timeline": "family", "findings": "research", "research-log": "research"}
+    for path, (_, title) in sorted(titles.items()):
+        category = collections.get(path.partition("/")[0])
+        if category and len(links[category]) < 60:
+            links[category].setdefault(path, title)
+    links["about"].update(downloads)
+    return (
+        '<div class="sitemap-groups">'
+        + "".join(
+            f'<section class="sitemap-section"><h2>{text(title)} '
+            f'<span>({len(links[key]):,})</span></h2><ul class="reader-index">'
+            + "".join(f"<li>{link(path, label)}</li>" for path, label in links[key].items())
+            + "</ul></section>" for key, title in sections
+        )
+        + "</div>"
+    )
+
+
+def maintainer(config):
+    name = config.public_maintainer
+    return ('<h2 id="maintainer">Who runs this site</h2>'
+            + (f'<p>{text(name)} maintains the public edition of {text(config.name)}.</p>' if name else
+               f'<p>This site is the public edition of {text(config.name)}. '
+               'The project has not named an individual editor.</p>'))
+
+
+def corrections(config):
+    return (
+        '<section class="correction-outline"><h2>Prepare your message</h2>'
+        '<p>Fill in the outline, then copy it into your own message. This page does not save or send a draft.</p>'
+        '<label for="feedback-template">Correction or new evidence</label>'
+        '<textarea id="feedback-template" rows="12" autocomplete="off" spellcheck="true">'
+        'Person or record ID\n\nPage address\n\nSuggested correction\n\n'
+        'Source, date and reference\n\nWhat this source establishes\n</textarea>'
+        '<button type="button" hidden id="feedback-copy">Copy the outline</button>'
+        '<p role="status" id="feedback-result"></p></section>'
+        + maintainer(config)
+        + '<p><a href="about.html">About the research</a> · <a href="privacy.html">Publication policy</a></p>'
+    )
+
+
+def explore(routes, name):
+    return (
+        '<header class="editorial-hero"><p class="eyebrow">Explore</p>'
+        f'<h1>Choose a way into the family</h1><p class="lead">{text(name)}</p></header>'
+        + route_grid(routes, [
+            ("catalogue.html", "people", "People", "Find a person by name, place, identifier or relative.", "Search people"),
+            ("tree.html", "family", "The family atlas", "See how families fit together across generations.", "Open the tree"),
+            ("branches.html", "places", "Families & localities", "Follow one family in the places it lived.", "Read a study"),
+            ("connections.html", "family", "A connection between two people",
+             "Trace a relationship and check the evidence behind each link.", "Find a connection"),
+            ("early-records.html", "records", "The early records",
+             "Explore the earliest references and see which ones have a known date.", "Browse early records"),
+            ("map.html", "places", "The map", "Locate the places connected with a person or a source.", "Open the map"),
+        ])
+        + '<p class="research-more"><a href="research-tools.html">Research tools</a>'
+          '<a href="sitemap.html">Browse the site map</a><a href="statistics.html">Statistics explorer</a></p>'
     )

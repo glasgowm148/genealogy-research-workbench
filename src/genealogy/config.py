@@ -204,6 +204,7 @@ class ProjectConfig:
     def validate(self) -> None:
         safe_relative_path(self.case_directory, setting="project.case_directory")
         site_contact(self.raw.get("site", {}))
+        self.public_maintainer  # explicit public byline, never a database account name
         self.dna_heading  # validates [site] dna_heading
         self.brand  # validates [site] brand_name and brand_caption
         home_settings(self.raw.get("home", {}))
@@ -335,6 +336,16 @@ class ProjectConfig:
         """``[site] tree_name``: the online tree the people's external identifiers belong to, e.g. "WikiTree"."""
         value = (self.raw.get("site") or {}).get("tree_name")
         return value.strip() if isinstance(value, str) and value.strip() else None
+
+    @property
+    def public_maintainer(self) -> str | None:
+        """Only a name the project has chosen to display publicly."""
+        value = (self.raw.get("site") or {}).get("public_maintainer")
+        if value is None:
+            return None
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > 160 or _control(value):
+            raise ValueError("site.public_maintainer must be a non-empty string of at most 160 characters")
+        return value.strip()
 
     @property
     def dna_heading(self) -> str:

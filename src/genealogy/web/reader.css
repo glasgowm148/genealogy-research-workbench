@@ -634,7 +634,7 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .research-grid>a p,.route-grid>a p {margin:0 0 12px;font-size:14px;line-height:1.6;color:var(--muted)}
 .research-grid>a>span,.route-grid>a>span {margin-top:auto;font-size:14px;font-weight:600}
 .research-grid>a:hover>span,.route-grid>a:hover>span {text-decoration:underline}
-.research-secondary {display:flex;flex-wrap:wrap;gap:10px 18px;padding-block:18px;border-block:1px solid var(--line);font-size:14px}
+.research-more {display:flex;flex-wrap:wrap;gap:10px 18px;padding-block:18px;border-block:1px solid var(--line);font-size:14px}
 .editorial-hero {padding:10px 0 26px}
 .editorial-hero h1 {font:normal clamp(37px,4.2vw,60px)/1.08 var(--serif);margin:12px 0 18px}
 .route-grid {grid-template-columns:repeat(3,minmax(0,1fr));margin:23px 0 39px;gap:17px}
@@ -750,3 +750,23 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
  .stat-composition {grid-template-columns:minmax(0,1fr)}
  .stat-wheel {max-width:185px}
 }
+
+[data-sitemap-search] {margin:18px 0 24px}
+[data-sitemap-search] .reader-index li span {display:block;margin-top:3px}
+.sitemap-section {border-top:1px solid var(--line);padding:10px 0 24px}
+.sitemap-section h2 {margin:14px 0;font:normal 25px/1.2 var(--serif)}
+.sitemap-section h2 span {font:normal 16px/1.2 system-ui;color:var(--muted)}
+.sitemap-section .reader-index,[data-sitemap-search] .reader-index {grid-template-columns:repeat(auto-fill,minmax(min(225px,100%),1fr));gap:0 28px}
+.sitemap-section .reader-index li {border:0;padding:6px 0}
+.sitemap-section .reader-index a {text-decoration:none;font-size:14px}
+.sitemap-section .reader-index a:hover {text-decoration:underline}
+.sitemap-section .reader-index a:before {content:"›";margin-right:8px;color:#657e55}
+.index-ways {margin:20px 0}
+.index-ways summary {cursor:pointer}
+[data-view=sitemap] .index-ways+h2 {position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px}
+.correction-outline {max-width:48rem;margin:28px 0}
+.correction-outline h2 {margin-top:0}
+.correction-outline textarea {width:100%;min-height:17em;display:block;resize:vertical;font:inherit;margin:10px 0 16px}
+[data-view=status] .stat-columns {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:20px}
+[data-view=status] .stat-columns section {padding:20px 24px;background:var(--surface);border-top:2px solid #829576}
+[data-view=status] .stat-columns h3 {margin:0}

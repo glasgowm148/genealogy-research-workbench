@@ -20,10 +20,13 @@ To invite corrections, give a contact. With one set, the build adds a **Correcti
 
 ```toml
 [site]
+public_maintainer = "Fable Family History Circle"    # optional public byline
 contact_email = "corrections@example.org"            # one address
 contact_url = "https://example.org/family/contact"  # https only
 corrections_note = "Replies can take a few weeks."   # optional, shown as written
 ```
+
+Only set `public_maintainer` to a name approved for the public site. It appears on About and Corrections. The build never uses a database account or project folder as a byline. The feedback template is editable offline. Copy it into a message to share it.
 
 Either contact is enough. With `contact_email`, the person's link opens an email whose subject is `Correction: <name> (<record ID>)`; with `base_url` also set, the message starts with the page address. With only `contact_url`, the link leads to the Corrections page. The contact is taken only from these settings, never from the case, and it is public: use an address you are happy to publish. `corrections_note` is used only when a contact is set. Remove the settings and rebuild to take the page and links down.
 

@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from typing import Any, Callable
 from urllib.parse import quote
 
-from .editorial import research_tools
+from .editorial import explore, maintainer, research_tools
 from .shell import ICONS, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
@@ -1413,7 +1413,7 @@ class Reader:
             if not other:
                 self.pages["records.html"] += '<p><a href="references.html">Browse all collected references</a></p>'
 
-    def about(self, download_table: str, way_in: str) -> None:
+    def about(self, download_table: str) -> None:
         overview = [
             (href, self.routes[href][1], desc)
             for href, desc in (
@@ -1425,12 +1425,8 @@ class Reader:
                 ("queue.html", "Find unresolved questions and the next records to check."),
             )
         ]
-        self.pages["explore.html"] = (
-            header("Explore", "Choose a way into the family", self.config.name)
-            + way_in
-            + "<h2>Investigate a question</h2>"
-            + cards(overview[2:])
-        )
+        self.pages["explore.html"] = explore(self.routes, self.config.name)
+        tree_name = text(self.config.tree_name or "other family trees")
         contact = (
             '<p><a href="corrections.html">Suggest a correction or send evidence →</a></p>'
             if "corrections.html" in self.routes
@@ -1439,16 +1435,28 @@ class Reader:
         self.pages["about.html"] = (
             header(
                 "About the research",
-                self.config.name,
+                "About this research",
                 self.config.raw.get("site", {}).get("description")
                 or "A public collection of family history and the evidence behind it.",
             )
+            + maintainer(self.config)
+            + contact
+            + '<h2>What does the website contain?</h2>'
+              f'<p>Browse {len(self.people):,} <a href="catalogue.html">people</a>, '
+              f'{len(self.citations):,} <a href="records.html">cited records</a> and '
+              f'{len(self.studies):,} <a href="library.html">studies</a>. '
+              'The <a href="findings.html">latest findings</a> link conclusions to the evidence behind them.</p>'
             + "<h2>Where should I start?</h2>"
             + cards(overview)
+            + f"<h2>How does this relate to {tree_name}?</h2>"
+            "<p>Profiles can carry public identifiers from another tree. A shared identifier can help trace an entry "
+            'back to its origin. Check the <a href="profile-matches.html">profile matching audit</a> for shared IDs.</p>'
             + "<h2>How is the research checked?</h2><p>A source identifies a work or collection. A citation locates a record within it. "
             "Read the claim and its evidence together. An imported family link can remain unassessed even when an adjacent link is documented.</p>"
             '<p>See <a href="about-data.html">what the data covers</a>, the <a href="status.html">catalogue status</a> and '
-            '<a href="privacy.html">publication policy</a>.</p>' + contact
+            '<a href="privacy.html">publication policy</a>.</p>'
+            '<h2>What is still open?</h2><p>See the <a href="research.html">open questions</a> and '
+            '<a href="research-tools.html">how to follow a lead</a>.</p>'
         )
         self.pages["privacy.html"] = (
             header(
@@ -1461,7 +1469,12 @@ class Reader:
             "<h2>Saved research</h2><p>The notebook, display preferences and staged decisions use storage in your browser. "
             "Remove entries there or clear this site's browser data to forget them. Downloaded copies stay on your device.</p>"
             "<h2>External links</h2><p>Opening a link to another archive takes you to that provider. Its privacy and access rules apply. "
-            "The reader does not send edits to external trees.</p>" + contact
+            "The reader does not send edits to external trees.</p>"
+            "<h2>Superseded pages and corrections</h2><p>A previous address may lead to an updated profile "
+            "after two entries are reconciled. Check the linked records and "
+            '<a href="changes.html">publication history</a> when comparing a saved copy with this edition.</p>'
+            "<p>For a correction, give the public page and the reference. Leave out details about living people.</p>"
+            + contact
         )
         resource_links = [
             (r["url"], r["title"], r.get("description", ""))
@@ -1469,7 +1482,7 @@ class Reader:
         ]
         self.pages["resources.html"] = (
             header("About", "Resources", "Follow the sources, check an interpretation or contribute a correction.")
-            + ("<h2>Project resources</h2>" + cards(resource_links) if resource_links else "")
+            + ("<h2>Work with the community</h2>" + cards(resource_links) if resource_links else "")
             + "<h2>Start with the records</h2>"
             + cards(
                 [
@@ -1478,6 +1491,9 @@ class Reader:
                     ("data.html", "Research data", "Download the public tree, citations and evidence."),
                 ]
             )
+            + '<h2>Follow a question</h2><p><a href="research-tools.html">Research tools</a> · '
+              '<a href="queue.html">Open research</a> · <a href="source-copies.html">Copies still needed</a> · '
+              '<a href="evidence.html">Evidence guide</a></p>'
             + contact
         )
         cited = {c["source_id"] for c in self.citations.values()}
@@ -1491,6 +1507,23 @@ class Reader:
             (sum(bool(rows) for rows in self.assessments.values()), "Citations with assessments", "evidence.html"),
             (len(self.studies), "Studies", "library.html"),
         ]
+        use = Counter()
+        for cid, members in self.record_people.items():
+            key = "No named person" if not members else "One person" if len(members) == 1 else "Multiple people"
+            use[key] += 1
+        by_type = Counter(words(self.sources[c["source_id"]].get("source_type")) or "Other"
+                          for c in self.citations.values())
+        record_table = (
+            '<h2>Sources for each record entry</h2><p>A record entry points to one citation. '
+            'The same citation may name more than one person. A source may contain many citations.</p>'
+            '<div class="stat-columns"><section><h3>References linked to people</h3>'
+            + '<ul>' + ''.join(f'<li>{label} · {n:,}</li>' for label, n in sorted(use.items())) + '</ul>'
+            + '<p><a href="references.html">Check collected references →</a></p></section>'
+            '<section><h3>Records by source type</h3><ul>'
+            + ''.join(f'<li>{link("references.html?type=" + quote(label, safe=""), label)} · {n:,}</li>'
+                      for label, n in sorted(by_type.items(), key=lambda item: (-item[1], item[0])))
+            + '</ul></section></div>'
+        ) if self.citations else '<p>No public citations recorded yet.</p>'
         self.pages["status.html"] = (
             header(
                 "About the data",
@@ -1499,7 +1532,7 @@ class Reader:
             )
             + '<dl class="reader-totals">'
             + "".join(f"<div><dt>{link(url, title)}</dt><dd>{n:,}</dd></div>" for n, title, url in counts)
-            + "</dl><h2>What these figures leave open</h2><p>Record counts measure coverage. Only the assessment of each claim "
+            + "</dl>" + record_table + "<h2>What these figures leave open</h2><p>Record counts measure coverage. Only the assessment of each claim "
             'explains what the records establish. <a href="progress.html">Check research progress</a> or '
             '<a href="changes.html">read the change log</a>.</p>'
         )
@@ -1866,7 +1899,6 @@ class Reader:
         records_index,
         parent_kinds,
         download_table,
-        way_in,
         dna_branches,
         dna_people,
         published_files,
@@ -1890,7 +1922,7 @@ class Reader:
         self.records(records_index)
         self.library()
         self.geography()
-        self.about(download_table, way_in)
+        self.about(download_table)
         self.profiles(dossiers=dossiers)
         self.documents(published_files)
         self.dna(dna_branches, dna_people)

@@ -470,64 +470,92 @@
 
   function corrections() {
     if (view !== 'corrections') return;
-    const main = document.querySelector('main');
-    const form = node('form', '', 'correction-outline');
-    form.append(node('h2', 'Prepare your message'));
-    const lines = [];
-    for (const label of ['Person and page address', 'Suggested correction', 'Source, date and reference']) {
-      const input = node('textarea');
-      input.rows = 3;
-      lines.push([label, input]);
-      form.append(field(label, input));
-    }
-    const copy = node('button', 'Copy the outline');
-    const status = node('p');
-    status.setAttribute('role', 'status');
-    const output = node('textarea');
-    output.readOnly = true;
-    output.hidden = true;
-    output.rows = 8;
-    output.setAttribute('aria-label', 'Message to copy');
-    form.append(copy, status, output);
-    form.onsubmit = async e => {
-      e.preventDefault();
-      const message = lines.map(([k,v]) => k + '\n' + v.value.trim()).join('\n\n');
-      output.value = message;
+    const template = document.getElementById('feedback-template');
+    const copy = document.getElementById('feedback-copy');
+    const status = document.getElementById('feedback-result');
+    if (!template || !copy || !status) return;
+    copy.hidden = false;
+    template.oninput = () => {
+      copy.disabled = !template.value.trim();
+      status.textContent = '';
+    };
+    copy.onclick = async () => {
       try {
-        await navigator.clipboard.writeText(message);
-        output.hidden = true;
+        await navigator.clipboard.writeText(template.value);
         status.textContent = 'Copied. Review the message before sending it.';
       } catch (_) {
-        output.hidden = false; output.select();
+        template.focus();
+        template.select();
         status.textContent = 'Copy the selected text into your message.';
       }
     };
-    main.append(form);
   }
   function siteMap() {
-    if (view !== 'sitemap') return;
-    const heading = [...document.querySelectorAll('main h2')].find(h => h.textContent === 'Explore');
-    if (!heading) return;
-    const list = heading.nextElementSibling;
+    const host = document.querySelector('[data-sitemap-search]');
+    if (!host || view !== 'sitemap') return;
     const input = node('input');
+    input.id = 'sitemap-search';
     input.type = 'search';
-    input.placeholder = 'Find a page';
-    const result = node('span', null, 'reader-count');
-    result.setAttribute('role', 'status');
-    const container = node('div', null, 'reader-filters');
-    container.append(field('Filter the site map', input), result);
-    heading.after(container);
-    list.classList.add('reader-index');
-    input.oninput = () => {
-      const terms = fold(input.value).split(/\s+/).filter(Boolean);
-      let count = 0;
-      for (const li of list.children) {
-        li.hidden = !terms.every(t => fold(li.textContent).includes(t));
-        if (!li.hidden) count++;
+    input.placeholder = 'Search pages, profiles, records and downloads';
+    input.value = new URLSearchParams(location.search).get('q') || '';
+    const form = node('form', null, 'reader-filters');
+    form.setAttribute('role','search'); form.setAttribute('aria-label','Site map');
+    const clear = node('button','Clear'); clear.type = 'reset';
+    const status = node('p',null,'reader-count'); status.setAttribute('role','status');
+    const hits = node('section'), other = node('ul',null,'reader-index');
+    const more = node('button','More matches'); more.type = 'button';
+    hits.append(node('h2','Matching people, places and records'),other,more);
+    form.append(field('Filter the site map',input),clear);
+    host.append(form,status,hits);
+    const sections = [...document.querySelectorAll('.sitemap-section')].map(section => {
+      const title = section.querySelector('h2').textContent;
+      const items = [...section.querySelectorAll('li')].map(li => ({
+        li, all:fold(title+' '+li.textContent+' '+li.querySelector('a').getAttribute('href'))
+      }));
+      return {section, items};
+    });
+    let count = 0, limit = 24;
+    const summary = () => count.toLocaleString()+' navigation link'+(count === 1 ? '' : 's');
+    const kinds = ['person','place','study','source','record','citation','event','finding','page'];
+    const present = new Set([...document.querySelectorAll('.sitemap-section a')].map(a => a.getAttribute('href')));
+    const client = searchClient(({total,matches,partial}) => {
+      const distinct = new Map();
+      for (const row of matches) if (!present.has(row.u)) distinct.set(row.u, row);
+      const rows = [...distinct.values()].slice(0,limit);
+      other.replaceChildren(...rows.map(hit => {
+        const li = node('li');
+        li.append(anchor(hit.u,hit.t));
+        if (hit.s) li.append(node('span',hit.s,'meta'));
+        return li;
+      }));
+      more.hidden = total <= matches.length && rows.length >= distinct.size;
+      hits.hidden = !rows.length && more.hidden;
+      status.textContent = summary() + (rows.length ? ' · '+rows.length+' other matches shown' : '') +
+        (partial ? ' · Some indexes are unavailable.' : '');
+    },() => {status.textContent = summary()+' · Additional search is unavailable.';});
+    const find = () => client.query({text:input.value.trim(), kinds, limit:limit+present.size});
+    function apply(save) {
+      const q = input.value.trim(), terms = fold(q).split(/\s+/).filter(Boolean);
+      client.cancel(); hits.hidden = true; clear.hidden = !q; count = 0; limit = 24;
+      for (const {section,items} of sections) {
+        let shown = 0;
+        for (const {li,all} of items) {
+          li.hidden = !terms.every(term => all.includes(term));
+          if (!li.hidden) shown++;
+        }
+        section.hidden = !shown;
+        section.querySelector('h2 span').textContent = '('+shown.toLocaleString()+')';
+        count += shown;
       }
-      result.textContent = count + ' pages';
-    };
-    input.oninput();
+      status.textContent = summary();
+      if (q) find();
+      if (save) saveQuery({q});
+    }
+    input.oninput = () => apply(true);
+    form.onsubmit = e => {e.preventDefault();apply(true);};
+    form.onreset = e => {e.preventDefault();input.value = '';apply(true);input.focus();};
+    more.onclick = () => {limit += 24;find();};
+    apply(false);
   }
   function locators() {
     for (const svg of document.querySelectorAll('svg.home-priority-map,.place-locator svg.place-map')) {
