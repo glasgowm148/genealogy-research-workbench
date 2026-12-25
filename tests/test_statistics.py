@@ -104,6 +104,15 @@ class StatisticsPageTests(unittest.TestCase):
         self.assertIn('<title>Statistics — Fictional statistics</title>', self.html)
         self.assertEqual([], check_site(self.root)["broken"])
 
+    def test_five_views_have_real_anchor_targets_and_their_own_readable_counts(self):
+        for key in ("names", "coverage", "time", "places", "journeys"):
+            self.assertIn('href="#statistics-view-' + key + '"', self.html)
+            self.assertIn('id="statistics-view-' + key + '"', self.html)
+        self.assertIn('Largest connected branches', self.html)
+        self.assertIn('Both regions are recorded for 3 of 6 people.', self.html)
+        self.assertIn('Births peak in the 1800s', self.html)
+        self.assertIn('Two or more named parents', self.html)
+
     def test_people_by_birth_century_with_baptisms_when_no_birth_is_dated(self):
         self.assertEqual([(("1700–1799",), 1), (("1800–1899",), 3), (("1900–1999",), 1)], rows(self.html, "birth-centuries"))
         self.assertIn("1 person has no recorded year.", self.html)

@@ -780,6 +780,30 @@ class BrowserSiteTests(unittest.TestCase):
                 self.assertEqual([], violations)
 
 
+    def test_statistics_views_keyboard_cumulative_names_and_region_pairs(self):
+        from test_statistics import config as statistics_config, statistics_case
+        build_site(statistics_case(), statistics_config(), self.root / 'statistics-views')
+        page = self.page
+        page.goto(urljoin(self.base, '../statistics-views/statistics.html'))
+        self.assertEqual(5, page.locator('.statistics-tabs a').count())
+        for cutoff, count in [('1800', 1), ('1800s', 3), ('1900', 4)]:
+            page.locator('#names-century').select_option(cutoff)
+            self.assertEqual(str(count), page.locator('#names-pie strong').inner_text())
+        page.get_by_role('tab', name='Overview').press('ArrowRight')
+        self.assertTrue(page.get_by_role('tabpanel', name='Catalogue', exact=True).is_visible())
+        page.keyboard.press('ArrowRight')
+        page.locator('[data-generation-chart] button', has_text='1800').click()
+        self.assertEqual(3, page.locator('[data-generation-chart] .cohort-people li').count())
+        page.get_by_role('tab', name='Generations').press('End')
+        page.locator('[name=birthRegion]').select_option('Fableland')
+        page.locator('[name=deathRegion]').select_option('Inventia')
+        page.reload(wait_until='networkidle')
+        page.locator('.journey-flows button').click()
+        self.assertEqual(2, page.locator('[data-journey-chart] .cohort-people li').count())
+        with page.expect_download() as event:
+            page.get_by_role('button', name='Export journeys').click()
+        self.assertEqual({'p0001', 'p0003'}, {p['id'] for p in json.loads(event.value.path().read_text())})
+
     def test_statistics_page_reads_without_javascript_and_passes_axe(self):
         from test_statistics import config as statistics_config, statistics_case
         build_site(statistics_case(), statistics_config(), self.root / 'statistics')

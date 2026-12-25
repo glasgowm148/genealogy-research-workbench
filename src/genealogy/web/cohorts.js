@@ -36,6 +36,7 @@
       // An empty cutoff means all birth dates. Record that explicit choice
       // even on the findings page, where the initial cohort can be 1850.
       if (host.dataset.cohorts === 'findings' && !values.cutoff) values.cutoff = 'all';
+      if (host.dataset.cohorts === 'statistics') values.gender = '';
       saveQuery(values);
     };
     controls.oninput = refresh;
@@ -58,12 +59,25 @@
     const measures = [['given','First names'],['surname','Surnames'],['period','Birth centuries'],
       ['birth','Birth regions'],['death','Death regions'],['move','From birth to death']];
     const metric = input('measure','Explore',measures);
-    const era = input('century','Birth century',[['','All centuries'],...periods.map(v => [v,v])]);
+    const limits = periods.filter(v => v !== 'Undated').map(v => +v.slice(0,-1)+100);
+    const era = input('century','Birth years',[['','All years'], ...limits.map(v => [v,'Before '+v]),
+      ...periods.map(v => [v,v])]);
+    era.id = 'names-century';
+    if (params.has('gender') && !params.has('sex')) {
+      params.set('sex', params.get('gender') === 'Unknown' ? '-' : params.get('gender'));
+    }
     const sex = input('sex','Recorded sex',[['','All'], ...options('sex'),['-','Unrecorded']]);
+    sex.id = 'names-gender';
     const surname = input('surname','Surname',[['','All surnames'], ...options('surname')]);
     const region = input('region','Born in',[['','All regions'], ...options('birth')]);
     const order = input('order','Order',[['','Most frequent'],['abc','A–Z']]);
     const bars = node('ol', '', 'cohort-bars'), selected = node('div', '', 'cohort-selected');
+    const composition = node('div',null,'stat-composition'), figure = node('figure',null,'stat-share');
+    const wheel = node('div',null,'stat-wheel'), centre = node('strong');
+    const caption = node('figcaption');
+    figure.id = 'names-pie'; wheel.append(centre); figure.append(wheel,caption); composition.append(figure,bars);
+    const inks = ['#264d3e','#c0934f','#6a8362','#95634d','#5f8291','#b8aa76','#766483','#628c7b',
+                  '#be8773','#6777a0','#93a767','#8e7156'];
     const heading = node('h3'), entries = node('ul', '', 'cohort-people');
     selected.append(heading, entries);
     let matched = [], groups = [], groupPage = 0;
@@ -82,10 +96,20 @@
       groupPage = page;
       selected.hidden = true;
       const max = groups.reduce((highest, [,rows]) => Math.max(highest, rows.length), 1);
-      bars.replaceChildren(...groups.slice(page*12, page*12+12).map(([key,rows]) => {
+      const total = groups.reduce((sum,[,rows]) => sum+rows.length,0);
+      const bands = [];
+      let running = 0;
+      figure.hidden = !total;
+      centre.textContent = fmt(total);
+      bars.replaceChildren(...groups.slice(page*12, page*12+12).map(([key,rows],index) => {
+        const start = running;
+        running += rows.length;
+        bands.push(inks[index]+' '+(100*start/total)+'% '+(100*running/total)+'%');
         const li = node('li'), b = node('button');
         const track = node('span', '', 'cohort-track'), fill = node('span');
         fill.style.width = (100 * rows.length / max) + '%';
+        fill.style.background = inks[index];
+        b.title = key + ' · ' + (100*rows.length/total).toFixed(1) + '%';
         track.append(fill);
         b.setAttribute('aria-pressed','false');
         b.append(node('span',key), track, node('strong',fmt(rows.length)));
@@ -103,17 +127,25 @@
         li.append(b);
         return li;
       }));
+      if (total) {
+        const other = total-running;
+        if (other) bands.push('#d8dece '+(100*running/total)+'% 100%');
+        wheel.style.background = 'conic-gradient('+bands.join(',')+')';
+        caption.textContent = other ? fmt(other)+' people in other groups, shown in grey.' :
+          'Share of all represented people';
+      }
       pages.update(groupPage, Math.ceil(groups.length/12));
     }
     host.classList.add('cohort-panel');
     host.append(node('p','Statistics explorer','eyebrow'), node('h2','First names, places and dates'),
       node('p','Select a bar to see the people behind it. Births include baptisms where birth information is missing. Deaths include burials.'),
-      controls, summary, bars, pages.element, selected);
+      controls, summary, composition, pages.element, selected);
     listen(() => {
       const buckets = new Map();
       let total = 0, counted = 0;
       for (const p of people) {
-        if ((era.value && century(p) !== era.value) || (sex.value && (p.sex || '-') !== sex.value) ||
+        const inEra = !era.value || (+era.value ? p.year && p.year < +era.value : century(p) === era.value);
+        if (!inEra || (sex.value && (p.sex || '-') !== sex.value) ||
             (surname.value && p.surname !== surname.value) || (region.value && p.birth !== region.value)) continue;
         total++;
         const key = metric.value === 'move' ? p.birth && p.death && (p.birth + ' → ' + p.death) :
@@ -368,7 +400,7 @@
       return {section, update};
     }
     const earliest = additional('early-connections','Earliest connections to investigate',false);
-    const heads = additional('family-heads','Unattached family heads',true);
+    const heads = additional(compact ? 'family-heads' : 'priority-heads','Unattached family heads',true);
     function draw() {
       const key = [era.value,role.value].join('/');
       if (!groups || groups.key !== key) {
@@ -457,10 +489,11 @@
                      'cohorts-title':'cohort-tracking'};
       const id = Object.hasOwn(alias,section) ? alias[section] : section;
       const linked = ['research-progress','cohort-tracking','key-measures','progress-history','catalogue-history',
-                      'uncertain-connections','early-connections','family-heads','research-history-table',
+                      'uncertain-connections','early-connections','priority-heads','family-heads','research-history-table',
                       'method','explore'].includes(id);
       const configured = ['cutoff','rank','confidence','priority','parent','personQuery','days','early'].some(k => params.has(k));
       if (!linked && !configured) return;
+      if (!compact && id === 'family-heads') return;
       if (compact) target.open = true;
       if (id === 'research-history-table') {
         const daily = document.getElementById('progress-history');

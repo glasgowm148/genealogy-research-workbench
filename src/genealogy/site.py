@@ -14,7 +14,8 @@ from urllib.parse import quote, urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
 from . import cohorts, directories, editorial, exports, progress, public_index, routes as web_routes
-from .reader import Reader, document_target
+from .reader import Reader, document_target, family_path
+from . import statistics as stats
 from . import shell
 from . import haplogroups
 from .case import ResearchCase
@@ -135,7 +136,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "references.js")
-ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "branches.js", "route.js", "cohorts.js", "coverage-history.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "branches.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -2510,18 +2511,18 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             # The first event of the first kind recorded with a date (or place), as the dossier's opening sentence reads it.
             return next((e for kind in kinds for e in events_by_person[pid] if str(e["kind"]).casefold() == kind and e.get(key)), None)
 
-        def table(key: str, heading: str, columns: tuple[str, ...], rows: list[tuple[tuple[str, ...], int]], note: str = "", once: int = 0) -> str:
+        def table(key: str, heading: str, columns: tuple[str, ...], rows: list[tuple[tuple[str, ...], int]], note: str = "", once: int = 0) -> tuple[str, str]:
             """A chart card: ``rows`` are (escaped cells, count) in reading order; bars sit on a track scaled to the largest count.
             ``once`` counts the names left out because a single person bears them, so a long tail of ones does not fill the card."""
             if not rows and not once:
-                return ""
+                return key, ""
             top = max((n for _, n in rows), default=0) or 1  # a table of zero counts still draws
             body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in cells) + '<td class="count"><div class="meter"><div class="bar-track" aria-hidden="true">'
                            f'<div class="bar" style="--w:{max(1, round(n * 100 / top))}%"></div></div><span>{n:,}</span></div></td></tr>' for cells, n in rows[:STATISTICS_ROWS])
             more = [f"{len(rows) - STATISTICS_ROWS:,} more not listed."] if len(rows) > STATISTICS_ROWS else []
             once_words = f"{once:,} {'name' if once == 1 else 'names'} recorded once"
             more += [once_words + "."] if once and rows else []
-            return (f'<section class="chart-card"><h3 id="{key}">{_text(heading)}</h3>' + (f'<p class="meta">{note}</p>' if note else "")
+            return key, (f'<section class="chart-card"><h3 id="{key}">{_text(heading)}</h3>' + (f'<p class="meta">{note}</p>' if note else "")
                     + (f'<div class="table-wrap"><table class="statistics" aria-labelledby="{key}"><thead><tr>' + "".join(f'<th scope="col">{_text(c)}</th>' for c in columns)
                        + f"</tr></thead><tbody>{body}</tbody></table></div>" if rows else f'<p class="empty-state">{once_words}; none is shared by two or more people.</p>')
                     + (f'<p class="meta chart-more">{" ".join(more)}</p>' if more else "") + "</section>")
@@ -2570,7 +2571,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         # Assessed: any family link with a grade or a stated confidence; an unassessed tree link is not.
         assessed = sum(1 for row in project["relationships"] if grade_label(row, config.grades) or str(row.get("confidence") or "unknown") != "unknown")
         questions = sum(1 for q in project["questions"] if str(q.get("status") or "open").casefold() in OUTSTANDING)
-        people_tables = "".join((
+        people_tables = dict((
             table("birth-centuries", "Births by century", ("Century", "People"),
                   [((f"{c}–{c + 99}",), n) for c, n in sorted(centuries.items())],
                   "From each person's recorded birth year, or baptism year when no birth is dated."
@@ -2604,13 +2605,16 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                  + kpi(f"{len(project['sources']):,}", "sources" if len(project["sources"]) != 1 else "source", "sources.html")
                  + kpi(share, f"of {len(project['relationships']):,} family {'link' if len(project['relationships']) == 1 else 'links'} assessed", "progress.html")
                  + kpi(f"{questions:,}", "open questions" if questions != 1 else "open question", "research.html") + "</dl></section>")
-        return ('<p class="eyebrow">The collection at a glance</p><h1>Statistics</h1><p class="lead">Counts of the public records on this site: '
-                f'{len(people):,} {"person" if len(people) == 1 else "people"}, {len(project["events"]):,} events and {len(project["places"]):,} places. '
-                'People and records withheld for privacy are not counted, so these figures describe what is published, not everyone researched.</p>'
-                + panel
-                + '<div data-cohorts="statistics"></div>'
-                + ('<h2 id="patterns">Names, families, places and events</h2><p>Surnames, parents, places and regions link to the people or place they count.</p>'
-                   f'<div class="chart-grid">{people_tables}</div>' if people_tables else '<p class="empty-state">No public people are available.</p>')
+        partners = ((pid, partner) for pid, links in partners_of.items() for r, partner in links
+                    if pid < partner and not rejected(r))
+        branches = [(person_name(earliest_of(group)), family_path(earliest_of(group)), len(group))
+                    for group in connected[:12]]
+        parent_pairs = ((pid, r["object_id"]) for pid, rows in parents_of.items() for r in rows
+                        if r["object_id"] != pid and not rejected(r))
+        return ('<header class="statistics-head"><div><p class="eyebrow">The collection at a glance</p><h1>Statistics</h1></div>'
+                f'<p>{len(people):,} {"person" if len(people) == 1 else "people"}, {len(project["events"]):,} events and {len(project["places"]):,} places. '
+                'These figures cover public records only.</p></header>'
+                + stats.sections(panel, people_tables, cohort_rows, partners, branches, parent_pairs)
                 + '<p class="see-also">How far the research has got, from assessed family links to connected groups and open questions, is on '
                   '<a href="progress.html">Research progress</a>.</p>')
     pages["statistics.html"] = statistics()
@@ -4006,7 +4010,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             data_script += '<script defer src="data/record-places.js"></script><script defer src="assets/geography.js"></script>'
         if has_cohorts:
             data_script += '<script defer src="data/cohorts.js"></script>'
-            if path != "statistics.html":
+            if path == "statistics.html":
+                data_script += '<script defer src="assets/statistics.js"></script>'
+            else:
                 data_script += '<script defer src="assets/coverage-history.js"></script>'
             data_script += '<script defer src="assets/cohorts.js"></script>'
         if path == "records.html":

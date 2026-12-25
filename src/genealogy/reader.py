@@ -41,6 +41,10 @@ def opaque(*parts: str) -> str:
     return sha256("\0".join(parts).encode()).hexdigest()
 
 
+def family_path(root: str) -> str:
+    return "branches/g-" + opaque(root) + ".html"
+
+
 def period(year: int | None) -> str:
     if not year:
         return "Undated"
@@ -626,7 +630,7 @@ class Reader:
         entries = []
         for members in groups:
             root = earliest_of(members)
-            path = "branches/g-" + opaque(root) + ".html"
+            path = family_path(root)
             title = group_name(members)
             places = Counter(
                 e["place_id"] for pid in members for e in events_by_person[pid] if e.get("place_id") in self.places
