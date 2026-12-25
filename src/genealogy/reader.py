@@ -1073,7 +1073,10 @@ class Reader:
             sections.append(
                 (
                     "Published copies",
-                    ["<p>" + link("../" + url, filename) + "</p>" for url, filename in self.copies[cid]],
+                    [
+                        f'<p><a data-copy href="../{text(url)}">{text(filename)}</a></p>'
+                        for url, filename in self.copies[cid]
+                    ],
                 )
             )
         else:
@@ -1084,7 +1087,7 @@ class Reader:
                     (
                         heading,
                         [
-                            f'<div class="reference-reading">{text(body[i : i + 6500])}</div>'
+                            f'<div class="reference-reading" data-reading="{key}">{text(body[i : i + 6500])}</div>'
                             for i in range(0, len(body), 6500)
                         ],
                     )
@@ -1245,10 +1248,11 @@ class Reader:
                         title,
                         url,
                         short(row["transcription"], 280),
-                        {"type": kind, "repository": source.get("repository") or ""},
+                        {"type": kind, "repository": source.get("repository") or "",
+                         "copy": "Published copy" if self.copies[cid] else "Text only"},
                         participants,
                         year,
-                        terms=names,
+                        terms=joined(names, row["transcription"]),
                     )
                 )
             if year:
@@ -1395,7 +1399,7 @@ class Reader:
             "Transcriptions",
             "Open a source to read its full public transcription alongside the citation and evidence.",
             transcripts,
-            {"type": "Record type", "repository": "Repository"},
+            {"type": "Record type", "repository": "Repository", "copy": "Published copy"},
             years=True,
             empty="No approved transcriptions have been published.",
         )

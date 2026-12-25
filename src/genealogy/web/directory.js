@@ -191,37 +191,6 @@
     return details;
   }
   const viewer = document.querySelector('[data-document-viewer]');
-  function preview(row, trigger) {
-    const caption = node('h2', row.title);
-    const controls = node('div', '', 'reader-filters');
-    const viewport = node('div', '', 'document-viewport');
-    const img = node('img');
-    img.src = row.url;
-    img.alt = row.title;
-    img.onerror = () => viewport.replaceChildren(node('p', 'Unable to display this image. Try opening the file.'));
-    viewport.tabIndex = 0;
-    viewport.setAttribute('role', 'region');
-    viewport.setAttribute('aria-label', row.title);
-    let zoom = 1;
-    const resize = z => {
-      zoom = Math.max(1, Math.min(z, 5));
-      img.style.width = (zoom * 100) + '%';
-      minus.disabled = zoom === 1;
-      plus.disabled = zoom === 5;
-    };
-    const minus = node('button', 'Zoom out'), plus = node('button', 'Zoom in');
-    const reset = node('button', 'Fit width'), close = node('button', 'Close preview');
-    minus.onclick = () => resize(zoom - 0.5);
-    plus.onclick = () => resize(zoom + 0.5);
-    reset.onclick = () => resize(1);
-    close.onclick = () => {viewer.replaceChildren(); trigger.focus();};
-    resize(1);
-    controls.append(minus, plus, reset, anchor(row.url, 'Open original'), close);
-    viewport.append(img);
-    viewer.replaceChildren(caption, controls, viewport);
-    close.focus();
-    viewer.scrollIntoView({block: 'start'});
-  }
   function item(row,level=2) {
     const li = node('li');
     const year=view==='notables'&&row.year?'Born '+row.year:row.year;
@@ -243,7 +212,7 @@
     if (viewer && row.tags.kind === 'Image') {
       const button = node('button', 'Preview image');
       button.setAttribute('aria-label', 'Preview image · ' + row.title);
-      button.onclick = () => preview(row, button);
+      button.onclick = () => window.GenealogyReader.preview(viewer, row, button);
       li.append(button);
     }
     return li;

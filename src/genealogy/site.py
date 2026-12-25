@@ -137,7 +137,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "references.js")
-ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "branches.js", "paternal.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -4013,6 +4013,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             data_script += '<script defer src="data/family-places.js"></script><script defer src="assets/geography.js"></script>'
         if path == "catalogue.html":
             data_script += '<script defer src="assets/catalogue-tree.js"></script><script defer src="assets/catalogue-filters.js"></script>'
+        if path == "documents.html" or (path.startswith("references/") and
+                                        ('data-reading="transcription"' in content or '<a data-copy' in content)):
+            data_script += f'<script defer src="{prefix}assets/manuscript.js"></script>'
         if f"data/{view}-directory.js" in reader_files and "/" not in path:
             data_script += f'<script defer src="data/{view}-directory.js"></script><script defer src="assets/directory.js"></script>'
         has_cohorts = path in {"statistics.html", "progress.html", "findings.html"} and bool(cohort_rows)

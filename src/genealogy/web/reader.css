@@ -818,3 +818,23 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
   .line-nav {display:none}
   .line-reader .line-chapter[hidden] {display:block!important}
 }
+
+/* Manuscript reading controls */
+.manuscript {display:grid;gap:20px;align-items:start;margin:20px 0}
+.manuscript>div {min-width:0}
+.manuscript-view:empty,.manuscript-reading:empty {display:none}
+.manuscript [data-document-viewer]:not(:empty) {margin:0}
+.manuscript-view>h2 {font:400 24px/1.15 var(--serif);margin-top:0}
+.manuscript-controls,.manuscript-steps {display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.manuscript-controls label {display:grid;gap:4px;font-size:13px}
+.manuscript-controls input[type=range] {width:130px;padding:0;min-height:30px;accent-color:var(--forest)}
+.manuscript-controls :is(input,button,select),.manuscript-steps button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.manuscript-controls [aria-pressed=true],.manuscript-steps [aria-current] {background:var(--forest);color:var(--surface)}
+.manuscript .passage {max-height:48vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);padding:20px;font-family:var(--serif);line-height:1.65}
+.manuscript mark {background:#f5de9d;color:#292514}
+.manuscript mark span:nth-child(2n) {background:#cce4d1;color:#183225}
+.document-viewport img {user-select:none;cursor:grab}
+.document-viewport img:active {cursor:grabbing}
+@media (min-width:1100px) {
+  .manuscript:has(.manuscript-view:not(:empty)):has(.manuscript-reading:not(:empty)) {grid-template-columns:1.25fr 1fr}
+}

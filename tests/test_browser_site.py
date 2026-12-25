@@ -58,6 +58,8 @@ class BrowserSiteTests(unittest.TestCase):
         variants = large_case()
         variants.add_many(cls.variant_person('p9999', 'Odo Fabel', 'Fabel'))
         build_site(variants, ProjectConfig(name='Fictional large variants', names={'variants': {'Fable': ['Fabel']}}), cls.root / 'large-variants')
+        from test_reader import manuscript_example
+        _, cls.reading = manuscript_example(cls.root / "reading")
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0),
             partial(QuietHandler, directory=str(cls.root)))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
@@ -156,6 +158,33 @@ class BrowserSiteTests(unittest.TestCase):
             self.assertEqual(3, page.locator('[data-source-id]').count())
         finally:
             nojs.close()
+
+    def test_search_full_transcript_step_through_words_and_inspect_approved_copy(self):
+        page = self.page
+        page.goto(urljoin(self.base, "../reading/transcriptions.html"), wait_until="networkidle")
+        page.locator('.reader-filters [name="q"]').fill("quayside")
+        page.locator(".reader-list h2 a").click()
+        page.get_by_role("button", name="Inspect image", exact=False).click()
+        page.locator(".manuscript img").wait_for()
+        page.get_by_role("button", name="Zoom in").click()
+        self.assertEqual("150%", page.locator(".manuscript output").inner_text())
+        page.get_by_role("button", name="Clean ink").click()
+        self.assertIn("grayscale", page.locator(".manuscript img").get_attribute("style"))
+        page.get_by_role("button", name="Next step").click()
+        self.assertEqual("invented", page.locator(".passage mark").inner_text())
+        page.get_by_role("button", name="Colour letter groups").click()
+        self.assertEqual(4, page.locator(".passage mark span").count())
+        page.get_by_label("Step by").select_option("line")
+        self.assertIn("Arda", page.locator(".passage mark").inner_text())
+        page.get_by_role("button", name="Next step").click()
+        self.assertIn("quayside", page.locator(".passage mark").inner_text())
+        page.set_viewport_size({"width": 390, "height": 844})
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        page.get_by_role("button", name="Close preview").click()
+        self.assertEqual(0, page.locator(".manuscript img").count())
+        with page.expect_download() as result:
+            page.get_by_role("button", name="Download reading").click()
+        self.assertEqual(self.reading, result.value.path().read_text())
 
     def test_offline_file_navigation_surname_filter_and_family_dossier(self):
         site = self.root / 'nested'

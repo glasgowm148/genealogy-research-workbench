@@ -62,6 +62,24 @@ class Targets(HTMLParser):
             self.targets.add(key)
 
 
+def manuscript_example(root):
+    """A fictional transcript and a one-pixel PNG stand in for an approved scan."""
+    from base64 import b64decode
+
+    case = ResearchCase("fictional-reading", "A transcription")
+    case.add(Source("book", "A fictional register", "accounts", sensitivity=A.PUBLIC))
+    body = "An invented entry for Arda.\n" + "Another entry. " * 30 + "At the quayside."
+    case.add(Citation("r1", "book", locator="entry 1", transcription=body, sensitivity=A.PUBLIC))
+    case.add(Citation("r2", "book", locator="entry 2", transcription="Withheld reading", sensitivity=A.PRIVATE))
+    name = "images/A & B.png"
+    paths = build_site(case, ProjectConfig(), root, published_files={name: ("r1",)}, directory_urls=True)
+    (root / "images").mkdir(exist_ok=True)
+    (root / name).write_bytes(b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    ))
+    return paths, body
+
+
 class ReaderScriptTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for the tree check")
     def test_catalogue_tree_handles_competing_parents_cycles_paths_and_gedcom(self):
@@ -479,6 +497,23 @@ class ReaderTests(unittest.TestCase):
             self.assertFalse(any(root.glob("data/chunks/records-index-*.json")))
             self.assertFalse(any(root.glob("sources/c-*.html")))
             self.assertFalse((root / "sources/register/index.html").exists())
+
+    def test_the_full_transcript_is_searchable_and_copies_use_the_exact_site_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths, body = manuscript_example(Path(tmp))
+            index = script(paths["data/transcriptions-directory.js"])
+            self.assertEqual(len(index["rows"]), 1)
+            entry = index["rows"][0]
+            self.assertIn("quayside", entry["terms"])
+            self.assertNotIn("quayside", entry["detail"])
+            self.assertEqual("Published copy", entry["tags"]["copy"])
+            html = paths[entry["url"]].read_text()
+            self.assertIn(body, html)
+            self.assertIn('data-copy href="../images/A%20%26%20B.png"', html)
+            self.assertIn('data-reading="transcription"', html)
+            self.assertIn("../assets/manuscript.js", html)
+            self.assertNotIn("Withheld reading", html)
+            self.assertFalse(check_site(Path(tmp))["broken"])
 
     def test_document_links_are_relative_and_passive(self):
         self.assertTrue(document_target("images/Book & will.jpg"))
