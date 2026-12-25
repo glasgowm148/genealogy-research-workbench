@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 from html.parser import HTMLParser
 import json
@@ -235,6 +236,28 @@ class ReaderTests(unittest.TestCase):
                 if url.fragment and not url.fragment.startswith("view="):
                     self.assertIn(unquote(url.fragment), Targets(self.paths[url.path]).targets)
 
+    def test_public_review_and_map_downloads_follow_the_reader(self):
+        page = self.paths["data.html"].read_text()
+        for name in ("people", "records", "source-review", "source-gaps"):
+            path = f"data/{name}.csv"
+            self.assertIn(path + ".txt", page)
+            self.assertEqual(self.paths[path].read_bytes(), self.paths[path + ".txt"].read_bytes())
+        profiles = json.loads(self.paths["data/profile-evidence.json"].read_text())["people"]
+        records = json.loads(self.paths["data/records-index.json"].read_text())
+        self.assertEqual({(r["id"], pid) for r in records for pid in r["people"]},
+                         {(r["citation_id"], pid) for pid in profiles for r in profiles[pid]})
+        audit = json.loads(self.paths["data/research-queue-match-audit.json"].read_text())["rows"]
+        self.assertEqual({r["id"] for r in audit}, {p["id"] for p in json.loads(self.paths["data/people.json"].read_text())})
+        dated = json.loads(self.paths["map/data/early-bearers.json"].read_text())
+        rows = script(self.paths["data/early-records-directory.js"])["rows"]
+        self.assertEqual([(r["year"], r["url"]) for r in rows], [(r["year"], r["anchor"]) for r in dated])
+        branches = json.loads(self.paths["map/data/ydna-timeline.json"].read_text())
+        self.assertTrue(branches)
+        for row in branches:
+            self.assertIn(row["url"], self.paths)
+            self.assertIsNone(row["latitude"])
+            self.assertIsNone(row["longitude"])
+
     def test_manifest_checksums_and_dossiers_describe_the_published_bytes(self):
         manifest = json.loads(self.paths["data/manifest.json"].read_bytes())
         health = json.loads(self.paths["health.json"].read_bytes())
@@ -412,6 +435,10 @@ class ReaderTests(unittest.TestCase):
                              [r["tags"]["use"] for r in rows])
             self.assertEqual(3, len(set(r["url"] for r in rows)))
             self.assertNotIn("restricted", str(rows).casefold())
+            self.assertNotIn("map/data/ydna-timeline.json", paths)
+            with paths["data/source-review.csv"].open(newline="") as file:
+                self.assertEqual([(r["id"], r["direction"]) for r in csv.DictReader(file)],
+                                 [("r1", "unassessed"), ("r2", "unassessed")])
             self.assertIn('data-references="other"', paths["records.html"].read_text())
             self.assertEqual("references.html", json.loads(paths["data/entry-points.json"].read_text())["sources/browse/"])
 
@@ -539,6 +566,13 @@ class DatabaseReaderTests(unittest.TestCase):
         self.assertNotIn("Context alone", read)
         self.assertNotIn("Hidden Quillfeather", read)
         dossier = (self.out / "people" / ("p-" + _key(self.ids["isaac"]) + ".html")).read_text()
+        with (self.out / "data/source-review.csv").open(newline="") as file:
+            assessments = {r["assessment"]: r for r in csv.DictReader(file)}
+        self.assertEqual(assessments["The will names Isaac as son."]["direction"], "supports")
+        rival = assessments["The stated father differs."]
+        self.assertEqual((rival["claim_id"], rival["limitation"], rival["direction"]),
+                         (self.ids["rival"], "The leaf is torn.", "contrary"))
+        self.assertNotIn("Context alone does not support this link.", assessments)
         self.assertIn("The stated father differs.", dossier)
         self.assertIn("The will names Isaac as son.", dossier)
         self.assertFalse(check_site(self.out)["broken"])

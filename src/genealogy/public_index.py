@@ -28,9 +28,17 @@ INDEX_FILES = {
     "data/research-queue.json": "Published open and held research",
     "data/people.csv": "Public people",
     "data/records.csv": "Cited records",
+    "data/source-review.csv": "Citation review with claim assessments and limitations",
+    "data/profile-evidence.json": "Citations and assessments by public person",
+    "data/research-queue-match-audit.json": "External profile links and shared identifiers",
+    "map/data/early-bearers.json": "Dated mentions with recorded locations",
     "data/source-gaps.csv": "Citations without a linked public copy",
 }
-DISCOVERY = {"health.json", "llms.txt", "robots.txt", "data/manifest.json", *INDEX_FILES}
+TEXT_FILES = {path + ".txt": scope + " (plain text)" for path, scope in INDEX_FILES.items() if path.endswith(".csv")}
+OPTIONAL_FILES = {"map/data/ydna-timeline.json": "Reported dates and documentary placements by branch"}
+DISCOVERY = {
+    "health.json", "llms.txt", "robots.txt", "data/manifest.json", *INDEX_FILES, *TEXT_FILES, *OPTIONAL_FILES,
+}
 BULK = {
     "data/site.json": "Full public research data",
     "data/site.csv": "Public records by entity type",
@@ -39,6 +47,8 @@ BULK = {
     "data/dna-branches.csv": "Public documentary placements",
     "data/chunks.json": "Collection chunk directory",
     **INDEX_FILES,
+    **TEXT_FILES,
+    **OPTIONAL_FILES,
 }
 
 
@@ -60,6 +70,66 @@ def csv_table(rows: list[dict], columns: tuple[str, ...]) -> str:
     for row in rows:
         writer.writerow(cell(row.get(key)) for key in columns)
     return result.getvalue()
+
+
+def review_records(reader: Reader, records: list[dict], outputs: dict[str, str]) -> None:
+    """Preserve evidence direction per claim, including citations awaiting assessment."""
+    rows = []
+    by_person = defaultdict(list)
+    for record in records:
+        cid = record["id"]
+        claim_ids = reader.cited_by[cid]
+        assessments = reader.assessments[cid]
+        assessed = {e["claim_id"] for e in assessments}
+        for pid in record["people"]:
+            by_person[pid].append({
+                "citation_id": cid,
+                "url": record["url"],
+                "claim_ids": claim_ids,
+                "evidence_ids": [e["id"] for e in assessments],
+                "finding_ids": reader.findings[cid],
+            })
+        # A source reading may support one assertion and contradict another.
+        # Explicitly include unassessed claims even on a partly assessed record.
+        links = [(e["claim_id"], e) for e in assessments]
+        links.extend((key, {}) for key in claim_ids if key not in assessed)
+        for claim_id, evidence in links or [(None, {})]:
+            claim = reader.claims.get(claim_id, {})
+            rows.append({
+                **record,
+                "claim_id": claim_id, "subject_id": claim.get("subject_id"), "status": claim.get("status"),
+                "evidence_id": evidence.get("id"), "grade": evidence.get("grade"),
+                "confidence": evidence.get("confidence"), "assessment": evidence.get("assessment"),
+                "limitation": evidence.get("limitation"),
+                "direction": ("supports" if evidence.get("supports", True) else "contrary") if evidence else "unassessed",
+            })
+    outputs["data/source-review.csv"] = csv_table(rows, (
+        "id", "title", "people", "record_date", "record_place", "source_id", "source", "type", "repository",
+        "locator", "quality", "information", "claim_id", "subject_id", "status", "evidence_id", "direction",
+        "grade", "confidence", "assessment", "limitation", "copies", "url",
+    ))
+    outputs["data/profile-evidence.json"] = encode({"schema_version": "1.0", "people": by_person})
+
+
+def map_indexes(reader: Reader, outputs: dict[str, str]) -> None:
+    mentions = []
+    for entry, place, date in sorted(reader.dated_mentions, key=lambda item: (item[0].year, item[0].title.casefold())):
+        place = place or {}
+        mentions.append({
+            "anchor": entry.url, "name": entry.title, "date": date, "year": entry.year,
+            "place": place.get("name"), "latitude": place.get("latitude"), "longitude": place.get("longitude"),
+            "precision": place.get("precision"), "context": entry.detail, "assessment": entry.tags["mode"],
+            "kind": entry.tags["type"],
+        })
+    outputs["map/data/early-bearers.json"] = encode(mentions)
+    if reader.branch_model:
+        # A documentary placement does not locate a genetic ancestor.
+        outputs["map/data/ydna-timeline.json"] = encode([{
+            "haplogroup": branch["name"], "date": branch["date"], "title": branch["name"], "url": branch["url"],
+            "place": None, "latitude": None, "longitude": None, "precision": None,
+            "phase": branch["depth"], "summary": branch["note"], "parent_id": branch["parent"], "id": branch["id"],
+            "sources": [{"title": name, "url": url, "note": note} for _, name, url, note, *_ in branch["people"]],
+        } for branch in reader.branch_model])
 
 
 def indexes(
@@ -162,6 +232,11 @@ def indexes(
     columns = ("id", "title", "type", "source", "repository", "locator", "record_date", "people", "url", "copies")
     outputs["data/records.csv"] = csv_table(records, columns)
     outputs["data/source-gaps.csv"] = csv_table([r for r in records if not r["copies"]], columns)
+    review_records(reader, records, outputs)
+    map_indexes(reader, outputs)
+    outputs["data/research-queue-match-audit.json"] = encode({"schema_version": "1.0", "rows": reader.match_audit})
+    for path in TEXT_FILES:
+        outputs[path] = outputs[path.removesuffix(".txt")]
     return {"people": people, "records": records, "families": reader.family_index}
 
 

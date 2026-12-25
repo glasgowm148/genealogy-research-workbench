@@ -407,6 +407,7 @@ class Reader:
             'Staging or exporting a decision leaves the published tree unchanged.</p></section>',
         )
         profiles = []
+        self.match_audit = []
         external = defaultdict(list)
         for pid, person in self.people.items():
             for identifier in person.get("external_ids", []):
@@ -415,6 +416,10 @@ class Reader:
             refs = person.get("external_ids", [])
             conflicts = {other for ref in refs for other in external[ref["system"], ref["value"]] if other != pid}
             state = "Shared ID" if conflicts else "Linked" if refs else "No external link"
+            self.match_audit.append({
+                "id": pid, "url": self.urls[pid], "state": state, "identifiers": refs,
+                "conflicts": sorted(conflicts), "former_ids": person.get("former_ids", []),
+            })
             profiles.append(
                 Entry(
                     self.label(pid),
@@ -985,7 +990,9 @@ class Reader:
             '<a href="queue.html">Held and pending research</a></p>',
         )
         if profiles:
-            from .public_index import INDEX_FILES
+            from .public_index import INDEX_FILES, OPTIONAL_FILES
+
+            exports = {**INDEX_FILES, **(OPTIONAL_FILES if self.branch_model else {})}
 
             profiles.finish()
             self.profile_summaries = profiles.summary
@@ -997,8 +1004,9 @@ class Reader:
                 "collection sizes, dates, smaller files and checksums. Each person links to a public dossier.</p>"
                 '<ul class="reader-index">'
                 + "".join(
-                    f"<li>{link(path, scope + ' · ' + path.split('.')[-1].upper())}</li>"
-                    for path, scope in INDEX_FILES.items()
+                    f"<li>{link(path, scope + ' · ' + path.split('.')[-1].upper())}"
+                    + (" · " + link(path + ".txt", "View as text") if path.endswith(".csv") else "") + "</li>"
+                    for path, scope in exports.items()
                 )
                 + "</ul>"
             )
@@ -1140,6 +1148,7 @@ class Reader:
         by_source = defaultdict(list)
         locations = {self.urls[pid]: p for pid, p in self.places.items()}
         transcripts, early, events, enquiries, references = [], [], [], [], []
+        self.dated_mentions = []
         record_facets = {}
         locations_index = []
         for cid, row in self.citations.items():
@@ -1255,6 +1264,7 @@ class Reader:
                         terms=names,
                     )
                 )
+                self.dated_mentions.append((early[-1], place, row.get("record_date")))
             events.append(
                 Entry(
                     title,
@@ -1299,6 +1309,7 @@ class Reader:
                         terms=names,
                     )
                 )
+                self.dated_mentions.append((early[-1], place, row.get("date")))
         for rid, row in self.rels.items():
             year = year_of(row.get("start_date"))
             events.append(
@@ -1562,12 +1573,24 @@ class Reader:
                 "Research data and downloads",
                 "Use the full collection for analysis or download smaller files for a single kind of record.",
             )
-            + "<h2>Complete downloads</h2>"
+            + '<h2>Current data and small downloads</h2>'
             + download_table
+            + '<h2>Choose a starting point</h2>'
+            + cards([
+                ("catalogue.html", "Look up a person", "Follow a name to relatives, a biography and a downloadable dossier."),
+                ("references.html", "Check a record", "Inspect the reading, source, assessed claims and limitations."),
+                ("places.html", "Start with a place", "Trace local events, families and related studies."),
+            ])
             + self.chunks()
-            + "<h2>Follow the evidence</h2><p>Match <code>subject_id</code> to a public record. Follow a claim’s "
+            + "<h2>Claims, evidence and relationships</h2><p>Match <code>subject_id</code> to a public record. Follow a claim’s "
             "<code>citation_ids</code> and the evidence rows with that <code>claim_id</code>. Each citation links to a source "
             "by <code>source_id</code>. A contrary assessment is retained with <code>supports</code> set to false.</p>"
+            '<h2>Research questions and leads</h2><p>Read the <a href="queue.html">research queue</a> alongside '
+            'the <a href="findings.html">latest findings</a>. A proposed relationship may still be under review. '
+            'Check the cited record and the author’s assessment before using it.</p>'
+            '<h2>Provenance and interpretation</h2><p>These downloads describe the public edition. '
+            'Missing fields can indicate uncertainty or a publication limit. See <a href="about-data.html">coverage</a> '
+            'and the <a href="evidence.html">evidence guide</a> for details.</p>'
         )
 
     def chunks(self) -> str:
@@ -1791,12 +1814,13 @@ class Reader:
         )
 
     def dna(self, branches, dna_people) -> None:
+        self.branch_model = []
         if not branches:
             return
         from .haplogroups import children, reading_order
 
         below = children(branches)
-        data, timeline, priorities = [], [], []
+        data, timeline, priorities = self.branch_model, [], []
         for bid, depth in reading_order(below):
             row = branches[bid]
             parent = row.get("parent_id")
@@ -1943,9 +1967,9 @@ class Reader:
         self.library()
         self.geography()
         self.about(download_table)
+        self.dna(dna_branches, dna_people)
         self.profiles(profiles)
         self.documents(published_files)
-        self.dna(dna_branches, dna_people)
         self.search_rows.extend(
             {"t": self.label(bid), "k": "page", "u": self.urls[bid], "s": self.config.dna_heading}
             for bid in sorted(dna_branches)
