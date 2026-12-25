@@ -86,6 +86,11 @@ def add_example(project):
                 participants=[("person:" + uid, "principal")],
                 access="public",
             )
+        # One unattached record and one bibliography entry exercise the
+        # reference library without suggesting a connection to a person.
+        research.register_source(
+            tx, id="src:handbook", title="Fennwick pilot's handbook (invented)", kind="handbook", access="public"
+        )
         source = research.register_source(
             tx,
             id="src:book",
@@ -93,6 +98,14 @@ def add_example(project):
             originality="original",
             kind="accounts",
             access="public",
+        )
+        unassigned = research.add_record(
+            tx, id="record:quay-repairs", title="Repairs to the East Quay",
+            source_id=source, summary="The account gives the cost of lime for the quay wall. It names no worker.",
+            date_original="1821", date_start="1821", date_kind="exact", place_id="place:quay", access="public",
+        )
+        research.add_citation(
+            tx, id="cite:quay-repairs", source_id=source, record_id=unassigned, locator="entry 9", access="public"
         )
         record = research.add_record(
             tx,

@@ -335,6 +335,25 @@ class ReaderTests(unittest.TestCase):
             self.assertFalse(_owned("browse/editor.html"))
             self.assertFalse(_owned("data/dossiers/my-notes.json"))
 
+    def test_collected_references_include_unattached_and_uncited_sources_once(self):
+        case = ResearchCase("fictional-references", "Fictional reference library")
+        case.add(Source("book", "Public book", "accounts", sensitivity=A.PUBLIC))
+        case.add(Source("bibliography", "Bibliography only", "handbook", sensitivity=A.PUBLIC))
+        case.add(Source("private-book", "Restricted text", "ledger", sensitivity=A.PRIVATE))
+        case.add(Citation("r1", "book", locator="entry 1", record_date="1810", sensitivity=A.PUBLIC))
+        case.add(Citation("r2", "book", locator="entry 2", record_date="1811", sensitivity=A.PUBLIC))
+        case.add(Citation("secret", "book", locator="restricted entry", sensitivity=A.PRIVATE))
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
+            rows = script(paths["data/references-directory.js"])["rows"]
+            self.assertEqual([1810, 1811, None], [r.get("year") for r in rows])
+            self.assertEqual(["No person linked", "No person linked", "Bibliography only"],
+                             [r["tags"]["use"] for r in rows])
+            self.assertEqual(3, len(set(r["url"] for r in rows)))
+            self.assertNotIn("restricted", str(rows).casefold())
+            self.assertIn('data-references="other"', paths["records.html"].read_text())
+            self.assertEqual("references.html", json.loads(paths["data/entry-points.json"].read_text())["sources/browse/"])
+
     def test_one_register_with_many_entries_keeps_every_citation_reachable(self):
         count = 252
         case = ResearchCase("fictional", "Fictional")

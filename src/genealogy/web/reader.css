@@ -593,3 +593,27 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .geo-checks label input[type=checkbox] {flex-shrink:0;width:16px;height:16px;accent-color:var(--forest)}
 .geo-checks .reader-links {margin:10px 0;gap:8px}
 .geo-checks .reader-links button {padding:5px 10px;font-size:13px}
+
+/* The collected-reference table is independent of the person's record search. */
+.collected {margin-block:26px;border-block:1px solid var(--line);padding:22px 0}
+.collected h2 {margin:0}
+.collected h2 span {font-family:inherit;font-size:16px;font-weight:600;color:#506347}
+.reference-search label:first-child {flex:2 1 280px}
+.reference-search :is(input,select) {min-width:0}
+.reference-table {table-layout:fixed;width:100%}
+.reference-table :is(th,td) {overflow-wrap:anywhere;vertical-align:top}
+.reference-table th:first-child {width:13%;min-width:70px}
+.reference-table th:nth-child(2) {width:40%}
+.reference-table p {font-size:13px;margin:5px 0}
+.reference-table button.reference-sort {display:inline-flex;align-items:center;gap:4px;color:inherit;font:inherit;background:transparent;border:0;padding:0;text-align:left}
+.reference-table [aria-sort=ascending] button::after {content:"↑"}
+.reference-table [aria-sort=descending] button::after {content:"↓"}
+@media(max-width:760px){
+ .reference-table,.reference-table :is(tbody,tr,td) {display:block;min-width:0}
+ .reference-table thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .reference-table thead:focus-within {position:static;clip-path:none;width:auto;height:auto}
+ .reference-table caption {display:block;text-align:left}
+ .reference-table tr {border-block-start:1px solid #bbc8b8;padding:12px 0}
+ .reference-table td {padding:6px 0;border:0}
+ .reference-table td::before {content:attr(data-label);display:block;font-size:12px;font-weight:650;color:var(--muted);margin-bottom:3px}
+}

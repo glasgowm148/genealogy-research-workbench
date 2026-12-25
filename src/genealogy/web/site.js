@@ -1348,7 +1348,12 @@ function records(){
   const f=form.elements,controls=[['q',f.q],['type',f.type],['year_from',f.year_from],['year_to',f.year_to],['evidence',f.evidence],['sort',$('[data-records-sort]',bar)]];
   const facets=window.GENEALOGY_RECORD_FACETS||{};
   const extra=[];
-  for(const [i,label,key] of [[0,'Country or region','region'],[1,'Source quality','quality'],[2,'Citation status','citation']]){
+  const placeText=el('input');placeText.type='search';placeText.name='place';placeText.placeholder='Town, parish or region';
+  $('.toolbar',form).append(field('Recorded place',placeText));controls.push(['place',placeText]);
+  const citation=select([['','All citations'],['explicit','Cited in research'],['candidate','Claim still open'],
+    ['unresolved','No person linked'],['maintained_reading','Transcription available'],['unattached','Unattached']]);
+  citation.name='citation';$('.toolbar',form).append(field('Citation status',citation));controls.push(['citation',citation]);
+  for(const [i,label,key] of [[0,'Country or region','region'],[1,'Source quality','quality']]){
    const values=[...new Set(rows.map(r=>facets[r.u]?.[i]).filter(Boolean))].sort();
    if(!values.length)continue;
    const menu=select([['','All'],...values.map(v=>[v,v])]);menu.name=key;
@@ -1375,7 +1380,12 @@ function records(){
   const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');prev.type=next.type='button';buttons.append(prev,next);pager.append(info,buttons);host.after(pager);
   function render(){const words=fold(c.q.value).trim().split(/\s+/).filter(Boolean),lo=c.year_from.value?Number(c.year_from.value):null,hi=c.year_to.value?Number(c.year_to.value):null,e=c.evidence.value;
    personNote.hidden=!person.value;placeNote.hidden=!placeID.value;
-   const found=rows.filter(r=>(!placeID.value||facets[r.u]?.[5]?.includes(placeID.value))&&(!person.value||facets[r.u]?.[3]?.includes(person.value))&&extra.every(([menu,i])=>!menu.value||facets[r.u]?.[i]===menu.value)&&words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi))&&(!e||(e==='assessed')===!!r.e));
+   const loc=fold(placeText.value).trim().split(/\s+/).filter(Boolean);
+   const found=rows.filter(r=>{
+    const f=facets[r.u]||[];
+    if(loc.length&&!(f[7]||[r.l?.[0]]).some(p=>loc.every(t=>fold(p).includes(t))))return false;
+    if(citation.value&&!(citation.value==='unattached'?f[2]==='Unattached':f[6]?.includes(citation.value)))return false;
+    return (!placeID.value||facets[r.u]?.[5]?.includes(placeID.value))&&(!person.value||facets[r.u]?.[3]?.includes(person.value))&&extra.every(([menu,i])=>!menu.value||facets[r.u]?.[i]===menu.value)&&words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi))&&(!e||(e==='assessed')===!!r.e);});
    const order=by[c.sort.value]||by.year;found.sort((a,b)=>order(a,b)||a.i-b.i);
    const pages=Math.max(1,Math.ceil(found.length/size));page=Math.min(page,pages-1);const first=page*size,current=found.slice(first,first+size);
    tbody.replaceChildren(...current.map(rowFor));host.hidden=!found.length;
@@ -1383,16 +1393,31 @@ function records(){
    pager.hidden=pages<2;info.textContent=`Page ${page+1} of ${pages}`;prev.disabled=page===0;next.disabled=page===pages-1;}
   const defaults=new Map(controls.map(([,n])=>[n,n.value]));
   const put=(n,v)=>{if(n.tagName!=='SELECT'||[...n.options].some(o=>o.value===v))n.value=v;};
-  const params=new URLSearchParams(location.search);for(const [key,n] of controls){const v=params.get(key);if(v!==null)put(n,v);}
+  const params=new URLSearchParams(location.search);
+  const aliases={category:'type',from:'year_from',to:'year_to',country:'region',location:'place'};
+  for(const [k,key] of Object.entries(aliases))if(params.has(k)&&!params.has(key))params.set(key,params.get(k));
+  for(const [key,n] of controls){
+   let v=params.get(key);if(v===null)continue;
+   if(key==='sort')v=({'date-asc':'year','date-desc':'year-desc',name:'person'})[v]||v;
+   if(key==='citation')v=({'Cited in research':'explicit',Unattached:'unattached'})[v]||v;
+   if(key==='type')v=Object.keys(types).find(k=>fold(types[k])===fold(v))||v;
+   if(n.tagName==='SELECT')v=[...n.options].find(o=>fold(o.value).replaceAll('_',' ')===fold(v).replaceAll('_',' '))?.value||v;
+   put(n,v);
+  }
+  if(/^\d+$/.test(params.get('page')))page=Math.max(0,Number(params.get('page'))-1);
   const idle=()=>controls.every(([key,n])=>key==='sort'||n.value.trim()===defaults.get(n));
-  const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);controls.forEach(([key])=>u.searchParams.delete(key));for(const [key,n] of controls){if(n.value.trim()!==''&&n.value!==defaults.get(n))u.searchParams.append(key,n.value);}if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* file:// pages may refuse a new address; the filters still work */}};
+  const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);
+   for(const k of [...Object.keys(aliases),'page'])u.searchParams.delete(k);
+   controls.forEach(([key])=>u.searchParams.delete(key));
+   for(const [key,n] of controls){if(n.value.trim()!==''&&n.value!==defaults.get(n))u.searchParams.append(key,n.value);}
+   if(page>0)u.searchParams.set('page',String(page+1));if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* file:// pages may refuse a new address; the filters still work */}};
   const changed=()=>{page=0;render();keep();};
   controls.forEach(([,n])=>n.addEventListener(n.tagName==='INPUT'?'input':'change',changed));
   form.addEventListener('submit',ev=>ev.preventDefault());
   clear.addEventListener('click',()=>{controls.forEach(([key,n])=>{if(key!=='sort')n.value=defaults.get(n);});changed();c.q.focus();});
-  prev.addEventListener('click',()=>{page--;render();});next.addEventListener('click',()=>{page++;render();});
+  prev.addEventListener('click',()=>{page--;render();keep();});next.addEventListener('click',()=>{page++;render();keep();});
   form.hidden=bar.hidden=false;$('[data-records-static]')?.setAttribute('hidden','');$('[data-records-pages]')?.setAttribute('hidden','');
-  clear.hidden=idle();render();
+  clear.hidden=idle();render();keep();
  }
 }
 // After tree, comparison and connections, which fill and preselect these menus.

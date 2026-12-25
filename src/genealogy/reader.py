@@ -1060,7 +1060,7 @@ class Reader:
         indexed = {r["u"]: r for r in records_index["rows"]}
         by_source = defaultdict(list)
         locations = {self.urls[pid]: p for pid, p in self.places.items()}
-        transcripts, early, events, enquiries = [], [], [], []
+        transcripts, early, events, enquiries, references = [], [], [], [], []
         record_facets = {}
         locations_index = []
         for cid, row in self.citations.items():
@@ -1088,8 +1088,32 @@ class Reader:
             detail = joined(quality, place and place["name"], short(row.get("abstract")))
             tag = "Cited in research" if self.findings[cid] or self.cited_by[cid] else "Unattached"
             self.record_people[cid] = name_ids
-            record_facets[url] = [area, words(row.get("quality")), tag, name_ids, self.references[cid], sorted(self.record_locations[cid])]
+            readings = ["explicit"] if self.findings[cid] or self.cited_by[cid] else []
+            if not name_ids:
+                readings.append("unresolved")
+            if row.get("transcription"):
+                readings.append("maintained_reading")
+            if any(self.claims.get(claim_id, {}).get("status") in {"asserted", "disputed"}
+                   for claim_id in self.cited_by[cid]):
+                readings.append("candidate")
+            location_ids = sorted(self.record_locations[cid])
+            record_facets[url] = [
+                area, words(row.get("quality")) or "Unknown", tag, name_ids, self.references[cid], location_ids,
+                readings, [self.places[i]["name"] for i in location_ids if i in self.places],
+            ]
             self.record_page(cid, kind, quality, year, place)
+            references.append(
+                Entry(
+                    short(row.get("record_title") or self.label(cid), 170), self.references[cid],
+                    short(joined(source["title"], row.get("locator"), place and place["name"], row.get("abstract")), 270),
+                    {"type": kind, "repository": source.get("repository") or "", "area": area,
+                     "use": "Linked to people" if name_ids else "No person linked",
+                     "quality": words(row.get("quality")), "status": tag,
+                     "reading": "Transcribed" if row.get("transcription") else "",
+                     "copy": "Published copy" if self.copies[cid] else ""},
+                    participants, year, terms=joined(names, source.get("author"), source.get("publication"), row.get("record_date")),
+                )
+            )
             url = self.references[cid]
             self.search_rows.append(
                 {
@@ -1213,6 +1237,15 @@ class Reader:
         sources = []
         for sid, source in self.sources.items():
             cited = by_source[sid]
+            if not cited:
+                references.append(
+                    Entry(
+                        source["title"], self.urls[sid],
+                        short(joined(source.get("author"), source.get("publication"), source.get("access_note"))),
+                        {"type": words(source.get("source_type")), "repository": source.get("repository") or "",
+                         "use": "Bibliography only", "status": "No citations"},
+                    )
+                )
             locators = " ".join(str(self.citations[r].get("locator") or "") for r in cited)
             sources.append(
                 Entry(
@@ -1237,6 +1270,16 @@ class Reader:
         sources.sort(key=lambda e: e.title.casefold())
         add = self.indexes.add
         enquiries.sort(key=lambda r: (r.tags["repository"].casefold(), r.title.casefold()))
+        references.sort(key=lambda e: (e.year is None, e.year or 0, e.title.casefold(), e.url))
+        add(
+            "references", "Records & sources", "Browse source references",
+            "Dated and undated citations, including records with no person attached and sources awaiting their first citation.",
+            references, {"type": "Collection", "repository": "Repository", "area": "Region", "use": "People",
+                         "quality": "Source quality", "status": "Citation status", "reading": "Text", "copy": "Image or document"},
+            before='<p class="reader-links"><a href="sources.html">Explore all sources</a> · '
+                   '<a href="records.html">Records linked to people</a></p>',
+            years=True,
+        )
         add(
             "source-copies",
             "Records & sources",
@@ -1293,6 +1336,23 @@ class Reader:
         )
         for path in ("records.html", "sources.html", "timeline.html"):
             self.pages[path] = tools + self.pages[path]
+        if references:
+            other = sum(row.tags["use"] != "Linked to people" for row in references)
+            self.pages["sources.html"] = self.pages["sources.html"].replace(
+                "</h1>", '</h1><section class="collected" data-references="all" aria-labelledby="all-refs">'
+                f'<h2 id="all-refs">All collected references <span>{len(references):,}</span></h2>'
+                '<p><a href="references.html">Browse every citation and uncited source in date order →</a></p></section>', 1)
+            if other:
+                self.pages["records.html"] += (
+                    '<section class="collected" data-references="other" aria-labelledby="other-refs">'
+                    f'<h2 id="other-refs">Other collected references <span>{other:,}</span></h2>'
+                    '<p>These references have no direct link to a person. '
+                    '<a href="references.html">Browse the full reference index</a>.</p></section>'
+                )
+                self.pages["records.html"] = self.pages["records.html"].replace(
+                    '</h1>', '</h1><p class="reader-links"><a href="#other-refs">Other collected references</a></p>', 1)
+            if not other:
+                self.pages["records.html"] += '<p><a href="references.html">Browse all collected references</a></p>'
 
     def about(self, download_table: str, way_in: str) -> None:
         overview = [

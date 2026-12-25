@@ -25,6 +25,7 @@ ROUTES = {
     "map.html": ("record-map", "Records on the map"),
     "advanced-map.html": ("advanced-map", "Compare places and journeys"),
     "source-copies.html": ("source-copies", "Source copies to obtain"),
+    "references.html": ("references", "Browse source references"),
     "collections.html": ("collections", "Source collections"),
     "transcriptions.html": ("transcriptions", "Transcriptions"),
     "candidate-matches.html": ("candidate-matches", "Candidate matches"),

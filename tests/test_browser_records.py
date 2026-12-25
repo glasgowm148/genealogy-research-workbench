@@ -117,6 +117,25 @@ class RecordsBrowserTests(unittest.TestCase):
         self.assertEqual({'sort': 'person', 'evidence': 'assessed'}, self.query())
         self.axe()
 
+    def test_library_search_sort_more_and_export_include_all_matching_references(self):
+        import json
+        page = self.page
+        page.goto(self.base + 'large/sources.html', wait_until='networkidle')
+        rows = page.locator('.reference-table tbody tr')
+        self.assertEqual(40, rows.count())
+        page.get_by_role('button', name='Show more references').click()
+        self.assertEqual(80, rows.count())
+        with page.expect_download() as event:
+            page.get_by_role('button', name='Export references').click()
+        self.assertEqual(401, len(json.loads(event.value.path().read_text())))
+        page.get_by_label('Search references', exact=True).fill('volume 0390')
+        self.assertEqual(1, rows.count())
+        page.locator('[name=ref_sort]').select_option('-date')
+        page.reload(wait_until='networkidle')
+        self.assertEqual(1, rows.count())
+        self.assertEqual('-date', page.locator('[name=ref_sort]').input_value())
+        self.assertIn('0390', rows.first.inner_text())
+
     def test_a_large_site_searches_and_pages_every_record(self):
         self.open('large')
         self.assertEqual('1–50 of 401 cited records', self.count())
