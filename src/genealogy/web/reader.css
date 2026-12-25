@@ -68,7 +68,7 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
   }
   .site-sidebar::-webkit-scrollbar {height:0;width:0}
   .site-sidebar .nav-disclosure {min-height:36px}
-  #main-content {padding:40px var(--inset) 64px;max-width:calc(1360px + 2 * var(--inset));margin-inline:auto}
+  #main-content {padding:40px var(--inset) 64px;max-width:calc(var(--page-measure,1360px) + 2 * var(--inset));margin-inline:auto}
   .site-footer {margin-inline:var(--inset)}
 }
 @media screen and (min-width:761px) and (max-width:1199px) {
@@ -172,6 +172,49 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
   .home-hero h1 {font-size:42px;max-width:13ch}
   .home-preview {padding:13px;min-height:360px}
   .home-canopy {min-height:260px}
+}
+
+/* Section measures and title scales in the shared reader shell. */
+@media screen {
+  body:is([data-view=person-index],[data-view=family-groups],[data-view=map],[data-view=candidate-matches],
+    [data-view=research-tools],[data-view=transcriptions],[data-view^=findings],[data-view=evidence],
+    [data-view=about],[data-view=privacy],[data-view=resources],[data-view=changes],[data-view=corrections],
+    [data-view=sitemap],[data-view=status]) {--page-measure:1390px}
+  body[data-view=data] {--page-measure:1120px}
+  body[data-view=record-map] #main-content {padding:22px 26px 35px;max-width:none}
+  body[data-view=record-map] main h1 {font:400 34px/1.16 var(--serif)}
+  body[data-view=statistics] #main-content {max-width:1480px;padding:24px clamp(20px,3vw,46px) 56px}
+  body[data-view=ydna] #main-content {max-width:1340px;padding:30px 38px 40px}
+  body[data-view=paternal-timeline] #main-content {max-width:1304px;padding:35px 27px 0}
+  body[data-view=paternal-timeline] main h1 {font:400 clamp(2.5rem,7vw,5.5rem)/1.04 var(--serif);letter-spacing:-.035em}
+  body:is([data-view=person-index],[data-view=family-groups],[data-view=candidate-matches],[data-view=research-tools],
+    [data-view=about],[data-view=privacy],[data-view=changes],[data-view=corrections],[data-view=sitemap],
+    [data-view=status],[data-view=data]) main h1 {font:400 clamp(34px,4vw,54px)/1.08 var(--serif)}
+  body[data-view=evidence] main h1 {font:400 clamp(32px,4.3vw,52px)/1.08 var(--serif)}
+  body[data-view=resources] main h1 {font:500 clamp(44px,6vw,76px)/1.04 var(--serif);letter-spacing:-.05em}
+  body[data-view=map] main h1 {font:500 clamp(2.3rem,6vw,4.8rem)/.98 var(--serif)}
+  body[data-view^=findings] main h1 {font:500 clamp(36px,4vw,58px)/1.08 var(--serif);letter-spacing:-.035em}
+  body[data-view=records] main h1 {font:400 clamp(32px,3.5vw,48px)/1.1 var(--serif);letter-spacing:-.025em}
+  body[data-view=records] main:has(.reference-facts) h1 {font:400 30px/1.2 var(--serif);letter-spacing:0}
+  body[data-view=records] main:has([data-reading=transcription]) h1 {font-size:clamp(34px,4.2vw,53px);line-height:1.04}
+  body[data-view=transcriptions] main h1 {font:500 clamp(44px,5.2vw,76px)/1.02 var(--serif);letter-spacing:-.045em}
+  .tree-intro h1 {font:400 25px/1.15 var(--serif);letter-spacing:0}
+}
+@media screen and (max-width:760px) {
+  #main-content {--page-measure:100%}
+  main>h1,.research-head h1,.catalogue-links+h1 {font-size:35px;line-height:1.2}
+  body[data-view=record-map] #main-content {padding:20px 15px}
+  body[data-view=record-map] main h1 {font-size:23px}
+  body[data-view=statistics] #main-content {padding:20px 16px 38px}
+  body[data-view=statistics] main h1,.tree-intro h1 {font-size:22px}
+  body[data-view=ydna] #main-content {padding:21px 18px 28px}
+  body[data-view=ydna] main h1 {font-size:48px}
+  body[data-view=paternal-timeline] #main-content {padding:35px 15px 0}
+  body[data-view=paternal-timeline] main h1 {font-size:42px}
+  body[data-view=resources] main h1 {font-size:46px}
+  body[data-view=records] main:has(.reference-facts) h1 {font-size:26px}
+  body[data-view=transcriptions] main h1 {font-size:clamp(40px,13.4vw,52px)}
+  body[data-view=data] #main-content {padding-inline:16px}
 }
 
 /* Search directories, source readers and local decisions. */
@@ -538,7 +581,7 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 }
 @media(max-width:760px) {
  .dossier-hero {padding:19px 17px;gap:16px}
- .dossier-hero h1 {font-size:34px}
+ .dossier-hero h1 {font-size:2rem}
  .dossier-hero .vitals {grid-template-columns:minmax(0,1fr)}
  .profile-section {padding:20px 0}
  .profile-records li {grid-template-columns:1fr;gap:5px}
