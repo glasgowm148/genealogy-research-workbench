@@ -124,6 +124,7 @@ class DossierHeroTests(unittest.TestCase):
         self.assertEqual("connected", links[-1])
         for key in links:
             self.assertIn(f'<h2 id="{key}">', page)
+        self.assertIn(">Research material</a>", page.split('<h2 id="connected">')[1].split('<div class="connected-pages">')[0])
         # The grid closes the body: nothing but the closing tags follows it.
         self.assertRegex(page, r'<h2 id="connected">Connected pages</h2>.*</div></div></div></main>')
 

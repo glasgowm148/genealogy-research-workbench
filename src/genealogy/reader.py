@@ -865,6 +865,14 @@ class Reader:
         )
         self.pages["catalogue.html"] = content + page_end
 
+    def add_profile_actions(self, url: str, actions: str) -> None:
+        """Keep the public downloads and notes inside the dossier's reading column."""
+        page = self.pages[url]
+        pos = page.find('<div class="connected-pages">')
+        if pos < 0:
+            pos = page.rfind("</div></div>")
+        self.pages[url] = page[:pos] + actions + page[pos:]
+
     def profile_records(self, pid: str, groups) -> str:
         """Show a dated source separately from an event inferred from it."""
         def order(cid):
@@ -938,6 +946,7 @@ class Reader:
                 pos = next((page.index(mark) for mark in ('<h2 id="claims">', '<h2 id="studies">', '<h2 id="research">',
                            '<h2 id="relationships">', '<h2 id="connected">') if mark in page), page.rfind("</div></div>"))
                 self.pages[person_url] = page[:pos] + records + page[pos:]
+            actions = ""
             if profiles:
                 path = "data/dossiers/" + person_url.split("/")[1].removesuffix(".html") + ".json"
                 legacy = {
@@ -950,7 +959,7 @@ class Reader:
                 }
                 self.files[path] = script_data(legacy) + "\n"
                 identity = profiles.write(pid, groups, legacy)
-                self.pages[person_url] += (
+                actions = (
                     f'<p class="dossier-data"><a download href="../{identity["json_url"]}">Download this public profile (JSON)</a>'
                     f' · <a download href="../{identity["network_url"]}">Immediate family (JSON)</a></p>'
                 )
@@ -960,6 +969,8 @@ class Reader:
                 for r in groups.get(kind, [])
             ]
             if not refs:
+                if actions:
+                    self.add_profile_actions(person_url, actions)
                 continue
             detail = joined(
                 *(
@@ -973,7 +984,8 @@ class Reader:
                 "Questions" if groups.get("questions") else "Findings" if groups.get("findings") else "Other research"
             )
             material = research_pages.subject(self, pid, groups, detail)
-            self.pages[person_url] += '<p class="reader-links">' + link("../" + material, "Research material") + "</p>"
+            actions += '<p class="reader-links">' + link("../" + material, "Research material") + "</p>"
+            self.add_profile_actions(person_url, actions)
             rows.append(
                 Entry(
                     self.label(pid),
