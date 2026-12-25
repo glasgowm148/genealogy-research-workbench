@@ -129,3 +129,57 @@ def breadcrumb(path: str, prefix: str, view: str, title: str, routes: dict[str, 
         crumbs.append(f'<a href="{prefix}{current}">{escape(routes[current][1])}</a>')
     crumbs.append(f'<span aria-current="page">{escape(title if path != "index.html" else "Home")}</span>')
     return '<nav class="site-breadcrumb" aria-label="Breadcrumb"><ol>' + "".join(f"<li>{c}</li>" for c in crumbs) + "</ol></nav>"
+
+
+def reader_sections(routes, catalogue, source_links, pages):
+    """Navigation labels and views for the interactive edition, in reading order.
+
+    Keep primary destinations and the fallback HTML links independent of a
+    project's size. Only include an optional document or anchor if it exists.
+    """
+    searches = [("catalogue.html?" + query, title) for title, query in catalogue]
+    saved = {path for path, _ in searches}
+    for query, label in (("no_external=1", "No external profile"), ("needs_update=1", "Tree updates")):
+        path = "catalogue.html?" + query
+        if path not in saved:
+            searches.append((path, label))
+    families = [("branches.html", "All families")]
+    if 'id="family-studies"' in pages["branches.html"]:
+        families.append(("branches.html#family-studies", "Family studies"))
+    tree = [
+        ("tree.html#view=atlas", "Whole tree"),
+        ("tree.html#view=branches", "Branch cards"),
+        ("tree.html#view=timeline", "Timeline"),
+    ]
+    if "dna.html" in routes:
+        tree.append(("tree.html#view=dna", routes["dna.html"][1]))
+    links = {
+        "people": [
+            ("catalogue.html", "People catalogue"), ("statistics.html", "Statistics"), *searches,
+            ("queue.html", "Held & pending research"), ("notables.html", "Notables"),
+            ("early-records.html", "Early records"), ("candidate-matches.html", "Candidate matches"),
+            ("duplicates.html", "Possible duplicates"), ("profile-matches.html", "Profile matching audit"),
+        ],
+        "places": [*families, ("family-groups.html", "Browse family groups"), ("places.html", "Places A–Z")],
+        "family": [*tree, ("map.html", "Map"), ("advanced-map.html", "Compare places and journeys"),
+                   ("family-list.html", "Readable family list"), ("timeline.html", "Life events")],
+        "dna": [("dna.html", "Overview"), ("branch-comparison.html", "Compare branches"),
+                ("branch-priorities.html", "Priorities"), ("paternal-timeline.html", "Paternal timeline")],
+        "records": [("sources.html", "All source types"), *list(source_links)[:8],
+                    ("collections.html", "Browse source collections"), ("records.html", "Records by person"),
+                    ("source-copies.html", "Source copies to obtain"), ("transcriptions.html", "Transcriptions"),
+                    ("documents.html", "Documents")],
+        "research": [("research.html", "Open questions"), ("connections.html", "Find a relationship"),
+                     ("compare.html", "Compare two people"), ("library.html", "Study collections"),
+                     ("studies.html", "Research studies"), ("events.html", "Events and mentions"),
+                     ("subjects.html", "Research subjects"), ("queue.html", "Held & pending research"),
+                     ("review.html", "Review decisions"), ("relationship-audit.html", "Relationship changes"),
+                     ("progress.html", "Research progress")],
+        "about": [("about.html", "About this project"), ("evidence.html", "How to read the evidence"),
+                  ("about-data.html", "About the data"), ("data.html", "Data & downloads"),
+                  ("resources.html", "Resources"), ("changes.html", "Change log"), ("privacy.html", "Privacy"),
+                  ("corrections.html", "Report a correction"), ("status.html", "Catalogue status"),
+                  ("explore.html", "Explore"), ("sitemap.html", "Site index")],
+    }
+    return {key: [(path, title) for path, title in group if path.split("#")[0].split("?")[0] in pages]
+            for key, group in links.items() if key != "dna" or "dna.html" in routes}

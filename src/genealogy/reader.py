@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from typing import Any, Callable
 from urllib.parse import quote
 
-from .shell import ICONS, NAV_GROUPS, NAV_LABELS
+from .shell import ICONS, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
 from .directories import Directories, Entry, cards, header, link, script_data, short, text
@@ -1385,6 +1385,7 @@ class Reader:
         reference_pages,
         dossiers,
         record_locations,
+        source_links,
     ) -> None:
         self.references = reference_pages
         self.copies = defaultdict(list)
@@ -1420,11 +1421,7 @@ class Reader:
             "window.GENEALOGY_SEARCH_RECORDS=" + script_data(self.search_rows) + ";\n"
         )
         navigation = [{"t": title, "u": path, "k": "page", "v": view} for path, (view, title) in self.routes.items()]
-        sections = {
-            key: [[path, NAV_LABELS.get(path, self.routes[path][1])] for path in paths if path in self.routes]
-            for key, _, paths in NAV_GROUPS
-        }
-        sections["people"][1:1] = [["catalogue.html?" + query, title] for title, query in self.config.catalogue_views]
+        sections = reader_sections(self.routes, self.config.catalogue_views, source_links, self.pages)
         self.files["data/navigation.js"] = (
             "window.GENEALOGY_ICONS=" + script_data(ICONS) + ";\n"
             "window.GENEALOGY_SECTIONS=" + script_data(sections) + ";\n"

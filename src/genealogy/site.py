@@ -2960,20 +2960,26 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                  'A label such as “Documented” or “Possible” says how well the records support a link or claim. <a href="evidence.html">Reading the evidence</a> explains every label; <a href="about-data.html">About the data</a> says where the records came from, and the <a href="changes.html">change log</a> what has changed since.',
                  last_step)
         newest = sorted(project["findings"], key=lambda f: (str(f.get("recorded_on") or ""), f["id"]), reverse=True)[:10]
-        return ('<div class="home-hero"><div class="home-intro"><p class="eyebrow">An evidence-led family history</p><h1>' + _text(config.name) + '</h1>'
+        guide = ('<aside class="reader-start"><h2>Reading a biography</h2>'
+                 '<p>Follow the citations to check a date or family link. An unassessed link still needs checking against a record. '
+                 '<a href="evidence.html">How to read the evidence</a></p>'
+                 + (f'<p>{last_step} · <a href="about.html">About the research</a></p>' if "corrections.html" in routes else
+                    '<p><a href="about.html">About the research</a> · <a href="resources.html">Community and research resources</a></p>')
+                 + '<details><summary>Step-by-step guide</summary><h2>How to read this site</h2><ol class="home-steps" role="list">'
+                 + "".join(f'<li>{s}</li>' for s in steps) + '</ol></details></aside>')
+        return ('<div class="home-hero"><div class="home-intro"><h1>' + _text(config.name) + '</h1>'
                 + f'<p class="lead">{_text(description or "A public collection of people, records and research.")}</p>'
                 + '<nav class="reader-ways" aria-label="Search and browse">'
                 + f'<a href="catalogue.html"><strong>Find a person</strong><span>Search {len(people):,} public profiles by name, date, place or relative.</span></a>'
                 + '<a href="branches.html"><strong>Browse families by place</strong><span>Explore family groups and the places they shared.</span></a>'
                 + '<a href="records.html"><strong>Search records</strong><span>Look up a name, place or year in the cited records.</span></a></nav>'
-                + '<p class="home-reliability"><strong>How reliable is it?</strong> Every link carries its evidence label: how well the records cited for it support it. '
-                'A link taken from a family tree and not yet checked against a record says so. <a href="evidence.html">How to read the labels →</a></p>'
+                + '<p class="home-reliability"><strong>How reliable is it?</strong> Every link carries its evidence label. '
+                'Imported links may still need checking. <a href="evidence.html">How to read the labels →</a></p>'
                 + '<p class="reader-way-more"><a href="findings.html">Latest findings</a> · <a href="explore.html">Explore the site</a>'
                 + (f' · <a href="dna.html">{_text(config.dna_heading)}</a>' if dna_branches else "") + '</p></div>'
-                + home_preview() + '</div>'
-                + '<h2>Start with a question</h2><ul class="home-questions" role="list">' + cards + '</ul>'
-                + '<h2>How to read this site</h2><ol class="home-steps" role="list">' + "".join(f'<li>{s}</li>' for s in steps) + '</ol>'
-                + priority_studies + home_question() + home_studies()
+                + home_preview() + '</div>' + guide + priority_studies + home_question()
+                + '<nav class="home-routes" aria-label="Start with a question"><h2 class="sr-only">Start with a question</h2>'
+                + '<ul class="home-questions" role="list">' + cards + '</ul></nav>' + home_studies()
                 + '<h2>Latest findings</h2>' + empty([f'<li>{ref(f["id"], label=f["conclusion"])}{metadata(f)}</li>' for f in newest])
                 + (f'<p><a href="findings.html">All {len(project["findings"]):,} findings</a></p>' if len(project["findings"]) > 10 else "")
                 + home_leads())
@@ -3856,7 +3862,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name)
     reader.build(records_index=records_index, parent_kinds=PARENT_KINDS, download_table=download_table(downloads),
                  way_in=way_in(), dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
-                 reference_pages=reference_pages, dossiers=directory_urls, record_locations=record_locations)
+                 reference_pages=reference_pages, dossiers=directory_urls, record_locations=record_locations,
+                 source_links=[(target, type_label(slug)) for slug, target in source_sections.items() if target != "sources.html"])
     shared = browser_data(project, people_urls, {sid: route for sid, route in record_routes.items() if sid in sources} if compact_sources else None,
                           config.grades, study_urls if compact_studies else None, name_variants)
     catalogue_facets(shared)

@@ -180,67 +180,87 @@
     const sidebar = document.querySelector('.site-sidebar');
     const header = document.querySelector('.site-header');
     const links = sidebar.querySelector('nav');
-    const group = key => links.querySelector(`[data-group="${key}"]`);
-    const block = key => group(key).closest('.nav-section') || group(key);
-    const home = links.querySelector('.nav-home');
-    const rename = (a, label, path) => {
-      a.title = label;
-      a.setAttribute('aria-label', label);
-      a.replaceChildren(icon(a.dataset.group || 'home', path), node('span', label));
-    };
-    rename(home, 'Home');
-    for (const [key, title] of [['people','People'],['family','Family tree'],['places','Families & places'],
-                                ['records','Records & sources'],['research','Research'],['about','About']]) {
-      rename(group(key), title);
+    const sections = window.GENEALOGY_SECTIONS || {};
+    const pageInfo = new Map(nav.map(row=>[row.u,row]));
+    const here = links.querySelector('.nav-section a[aria-current]')?.dataset.view || view;
+    const sectionFor = new Map();
+    for (const [key, entries] of Object.entries(sections)) {
+      for (const [url] of entries) {
+        const route = pageInfo.get(url.split(/[?#]/)[0]);
+        if (route) sectionFor.set(route.v,key);
+      }
     }
-    group('places').setAttribute('href', root + 'branches.html');
-    group('records').setAttribute('href', root + 'sources.html');
-    group('about').setAttribute('href', root + 'about.html');
-    block('family').before(block('places'));
-    const quick = (path, after, drawing) => {
-      const record = nav.find(r => r.u === path);
-      if (!record) return;
-      const a = anchor(root + path, record.t, 'nav-group nav-direct');
-      rename(a, record.t, drawing);
-      if (view === record.v || (record.v === 'dna' && ['branch-comparison','branch-priorities','paternal-timeline'].includes(view))) {
-        a.classList.add('is-active');
-      }
-      block(after).after(a);
-    };
-    quick('dna.html', 'family', 'M5 2c0 9 10 7 10 16M15 2C15 11 5 9 5 18M6 4h8M7 7h6M7 13h6M6 16h8');
-    quick('findings.html', 'research', 'M4 4h12v13H4zM7 2v4M13 2v4M4 8h12M7 11h3M7 14h6');
-    // The page already includes its current section. Keep those links and
-    // generate other menus only when opened, including saved catalogue views.
+    // Each page belongs to one section even when it has several shortcuts.
+    const currentSection = here.startsWith('findings') ? 'findings' : sectionFor.get(here);
+    const shortcuts = links.querySelector('.nav-shortcuts');
+    const phone = matchMedia('(max-width:760px)');
+    const primary = [
+      ['home', 'Home','index.html'],
+      ['people', 'People','catalogue.html'],
+      ['places', 'Families & places','branches.html'],
+      ['family', 'Family tree','tree.html'],
+      ['dna', pageInfo.get('dna.html')?.t,'dna.html','M5 2c0 9 10 7 10 16M15 2C15 11 5 9 5 18M6 4h8M7 7h6M7 13h6M6 16h8'],
+      ['records', 'Records & sources','sources.html'],
+      ['research','Research','research.html'],
+      ['findings','Latest findings','findings.html','M4 4h12v13H4zM7 2v4M13 2v4M4 8h12M7 11h3M7 14h6'],
+      ['about', 'About','about.html']
+    ];
     const disclosures = [];
-    for (const [key, entries] of Object.entries(window.GENEALOGY_SECTIONS || {})) {
-      const link = group(key);
-      if (!link || !entries.length) continue;
-      const here = link.closest('.nav-section');
-      const section = here || node('div');
-      if (!here) {
-        link.before(section);
-        section.append(link);
+    const menu = document.createDocumentFragment();
+    for (const [key,label,path,drawing] of primary) {
+      if (!pageInfo.has(path)) continue;
+      const active = currentSection===key;
+      const link = anchor(root+path,null,key==='home'?'nav-home':'nav-group');
+      link.append(icon(key,drawing),node('span',label));
+      link.setAttribute('aria-label',label);
+      if (key==='home') link.dataset.view='overview';
+      else link.dataset.group=key;
+      if (key==='home' && view==='overview') link.setAttribute('aria-current','page');
+      const entries = sections[key];
+      if (!entries?.length) {
+        if (active) link.setAttribute('aria-current',current===path?'page':'true');
+        menu.append(link);
+        continue;
       }
-      section.classList.add('nav-cluster');
-      const open = node('button', null, 'nav-disclosure');
-      const list = section.querySelector('ul') || node('ul');
+      const section = node('div',null,'nav-cluster'+(active?' nav-section':''));
+      const open = node('button',null,'nav-disclosure');
+      const list = node('ul');
       list.id = 'nav-' + key;
       open.type = 'button';
-      open.setAttribute('aria-controls', list.id);
+      open.setAttribute('aria-controls',list.id);
       open.append(icon('', 'M5 8l5 5 5-5'));
-      link.after(open);
-      if (!here) section.append(list);
-      function display(expanded) {
-        if (expanded && !list.children.length) for (const [url,title] of entries) {
+      section.append(link,open,list);
+      menu.append(section);
+      function populate() {
+        for (const [url,title] of entries) {
           const li = node('li');
-          li.append(anchor(root + url, title));
-          list.append(li);
+          const a = anchor(root + url, title);
+          const [doc] = url.split(/[?#]/);
+          const info = pageInfo.get(doc);
+          if (url.startsWith('catalogue.html?')) {
+            a.dataset.catalogueView = url.slice(url.indexOf('?')+1);
+            li.className = 'nav-view';
+          } else if (url.startsWith('tree.html#view=')) {
+            a.dataset.jumpView = url.split('=')[1];
+            if (here==='tree' && a.dataset.jumpView==='atlas') {
+              a.dataset.view = 'tree';
+              a.setAttribute('aria-current','page');
+            }
+          } else if (info && !url.includes('#')) {
+            a.dataset.view=info.v;
+            if (active && info.v===here) a.setAttribute('aria-current',current===doc?'page':'true');
+          }
+          if (current===doc && url.includes('#')) a.setAttribute('href',url.slice(url.indexOf('#')));
+          li.append(a);list.append(li);
         }
-        list.hidden = !expanded;
-        open.setAttribute('aria-expanded', String(expanded));
-        open.setAttribute('aria-label', (expanded ? 'Hide ' : 'Show ') + link.title + ' links');
       }
-      open.onclick = () => display(list.hidden);
+      function display(expanded) {
+        if (expanded && !list.children.length) populate();
+        list.hidden=!expanded;
+        open.setAttribute('aria-expanded',String(expanded));
+        open.setAttribute('aria-label',(expanded?'Hide ':'Show ')+label+' links');
+      }
+      open.onclick=()=>display(list.hidden);
       open.onkeydown = event => {
         if (event.key === 'ArrowDown') {
           event.preventDefault(); display(true); list.querySelector('a')?.focus();
@@ -251,33 +271,27 @@
           event.preventDefault(); display(false); open.focus();
         }
       });
-      display(Boolean(here));
-      disclosures.push(() => display(Boolean(here)));
+      if (active) populate();
+      const reset = () => display(active && !phone.matches);
+      disclosures.push(reset);
+      reset();
     }
-    const resetSections = () => disclosures.forEach(reset => reset());
-    matchMedia('(max-width:640px)').addEventListener('change',resetSections);
+    if (shortcuts) menu.append(shortcuts);
+    links.replaceChildren(menu);
+    const resetSections = () => disclosures.forEach(reset=>reset());
+    phone.addEventListener('change',resetSections);
     sidebar.addEventListener('menuclosed',resetSections);
-    const toggle = node('button', null, 'rail-toggle');
-    toggle.type = 'button';
-    toggle.setAttribute('aria-controls', 'site-sidebar');
-    toggle.append(icon('', 'M2 5h16M2 10h16M2 15h16'));
-    header.prepend(toggle);
-    const tablet = matchMedia('(max-width:1199px)');
-    function apply(collapsed) {
-      document.body.classList.toggle('rail-folded', collapsed);
-      const title = collapsed ? 'Expand site navigation' : 'Collapse site navigation';
-      toggle.setAttribute('aria-expanded', String(!collapsed));
-      toggle.setAttribute('aria-label', title);
-      toggle.title = title;
-    }
-    function sync() {apply(storage.get('narrow-rail', tablet.matches) === true);}
-    toggle.onclick = () => {
-      const collapsed = !document.body.classList.contains('rail-folded');
-      apply(collapsed);
-      storage.set('narrow-rail', collapsed);
-    };
-    sync();
-    tablet.addEventListener('change', sync);
+    const close = node('button','×','nav-close');
+    close.type='button';
+    close.setAttribute('aria-label','Close navigation');
+    const scrim = node('button',null,'nav-scrim');
+    scrim.type='button';scrim.tabIndex=-1;
+    scrim.setAttribute('aria-label','Close navigation');
+    sidebar.prepend(close);
+    sidebar.after(scrim);
+    const button = header.querySelector('#menu-toggle');
+    button.prepend(icon('', 'M2 5h16M2 10h16M2 15h16'));
+    document.body.classList.add('reader-ready');
     const stamp = header.querySelector('.build-stamp');
     if (stamp) {
       const a = anchor(root + 'status.html', null);

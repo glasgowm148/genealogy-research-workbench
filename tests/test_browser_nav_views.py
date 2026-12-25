@@ -95,7 +95,7 @@ class CatalogueViewsBrowserTests(unittest.TestCase):
 
     def test_other_people_pages_mark_no_view(self):
         self.page.goto(self.base + 'branches.html?no_external=1', wait_until='networkidle')
-        self.assertEqual([['Families & branches', 'page']], self.current())
+        self.assertEqual([['All families', 'page']], self.current())
 
     def test_axe_with_a_view_current(self):
         if not os.environ.get('GENEALOGY_AXE_PATH'):

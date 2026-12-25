@@ -107,17 +107,23 @@ const select=(items)=>{const n=el('select');items.forEach(([v,t])=>n.append(opti
 const menu=$('#menu-toggle');
 const sidebar=$('#site-sidebar');
 if(menu&&sidebar){
- const phone=window.matchMedia('(max-width: 640px)');
+ const phone=window.matchMedia('(max-width: 760px)');
  let openedBy=null;
  const setMenu=(open,{focus=false}={})=>{
   const value=Boolean(open&&phone.matches);
   const wasOpen=sidebar.classList.contains('menu-open');
   menu.setAttribute('aria-expanded',String(value));
   sidebar.classList.toggle('menu-open',value);
+  document.body.classList.toggle('menu-shown',value);
+  if(document.body.classList.contains('reader-ready')){
+   sidebar.inert=phone.matches&&!value;
+   $('.site-content').inert=value;
+  }
   if(value&&!wasOpen)sidebar.querySelector('.nav-home')?.focus();
   if(!value&&wasOpen)sidebar.dispatchEvent(new Event('menuclosed'));
   if(focus&&value===false&&openedBy){openedBy.focus();openedBy=null;}
  };
+ for(const closer of $$('.nav-close,.nav-scrim'))closer.onclick=()=>setMenu(false,{focus:true});
  menu.addEventListener('click',()=>{
   const open=menu.getAttribute('aria-expanded')!=='true';
   if(open)openedBy=menu;
@@ -125,10 +131,11 @@ if(menu&&sidebar){
  });
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){event.preventDefault();setMenu(false,{focus:true});}});
  document.addEventListener('pointerdown',event=>{
-  if(menu.getAttribute('aria-expanded')==='true'&&!sidebar.contains(event.target)&&event.target!==menu)setMenu(false);
+  if(menu.getAttribute('aria-expanded')==='true'&&!sidebar.contains(event.target)&&!menu.contains(event.target)&&!event.target.closest('.nav-scrim'))setMenu(false);
  });
  sidebar.addEventListener('click',event=>{if(event.target.closest('a')&&phone.matches)setMenu(false);});
  const sync=()=>setMenu(menu.getAttribute('aria-expanded')==='true');
+ sync();
  phone.addEventListener?.('change',sync);
  window.addEventListener('resize',sync,{passive:true});
 }
@@ -479,13 +486,13 @@ function tree(){
  const toolbar=$('.tree-toolbar'),workspace=$('.tree-workspace');
  const controls=el('div',undefined,'tree-controls'),out=el('button','−'),inn=el('button','+'),reset=el('button','Fit tree'),help=el('span','Drag to pan · wheel or buttons to zoom','hint');out.setAttribute('aria-label','Zoom out');inn.setAttribute('aria-label','Zoom in');controls.append(out,inn,reset,help);
  let tx=0,ty=0,scale=1,group,svg,initial,mode=new URLSearchParams(location.search).get('person')&&personBy.has(new URLSearchParams(location.search).get('person'))?'family':'atlas',wholeController;
- const modes=el('div',undefined,'tree-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Tree view');const modeButtons=new Map;for(const [value,label] of [['atlas','Atlas'],['whole','Whole tree'],['family','Focus family'],['branches','Branch cards'],['timeline','Timeline'],...(TREE_VIEWS.dna?[['dna','DNA']]:[]),['hourglass','Hourglass'],['sun','Family sun'],['lanes','Lanes']]){const button=el('button');button.append(viewIcon(value),label);button.dataset.treeView=value;button.setAttribute('aria-pressed',String(mode===value));button.addEventListener('click',()=>{mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));if(value!=='atlas'&&location.hash)history.replaceState(history.state,'',location.pathname+location.search);draw();});modes.append(button);modeButtons.set(value,button);}if(toolbar)toolbar.append(modes,controls);else{output.before(controls);controls.before(modes);}
+ const modes=el('div',undefined,'tree-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Tree view');const modeButtons=new Map;for(const [value,label] of [['atlas','Whole tree'],['branches','Branch cards'],['timeline','Timeline'],...(TREE_VIEWS.dna?[['dna','Y-DNA']]:[]),['whole','Network'],['family','Focus family'],['hourglass','Hourglass'],['sun','Family sun'],['lanes','Lanes']]){const button=el('button');button.append(viewIcon(value),label);button.dataset.treeView=value;button.setAttribute('aria-pressed',String(mode===value));button.addEventListener('click',()=>{mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));if(value!=='atlas'&&location.hash)history.replaceState(history.state,'',location.pathname+location.search);draw();});modes.append(button);modeButtons.set(value,button);}if(toolbar)toolbar.append(modes,controls);else{output.before(controls);controls.before(modes);}
  // The selected person: a band above the title links to their other pages, and a drawer beside the drawing
  // holds their profile (atlas.js draws it). The atlas keeps its own panel, so neither shows there.
  const drawer=el('aside',undefined,'atlas-panel tree-drawer');drawer.hidden=true;drawer.setAttribute('aria-labelledby','tree-person');workspace?.append(drawer);
  const band=el('div',undefined,'tree-context');band.hidden=true;$('.tree-intro')?.before(band);
  let closedFor=null,drawerTab='overview';
- const hasPage=page=>!!document.querySelector(`.site-sidebar a[href$="${page}"]`);
+ const hasPage=page=>window.GenealogyReader.nav.some(r=>r.u===page)||!!document.querySelector(`.site-sidebar a[href$="${page}"]`);
  function selection(){const id=root.value,p=mode!=='atlas'&&personBy.get(id);toolbar?.classList.toggle('tree-toolbar-atlas',mode==='atlas');
   const drawn=!!(p&&workspace&&closedFor!==id&&typeof window.GenealogyPersonPanel==='function');workspace?.classList.toggle('has-drawer',drawn);
   if(drawn)window.GenealogyPersonPanel(drawer,id,atlasHelpers(),{uid:'tree-person',tab:()=>drawerTab,setTab:key=>{drawerTab=key;},select:pid=>{root.value=pid;draw();drawer.querySelector('h3')?.focus();},
@@ -506,7 +513,26 @@ function tree(){
  // The atlas's "Explore this family" opens another view on its person.
  openTreeView=(value,id)=>{root.value=id;mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));history.replaceState(history.state,'',location.pathname+location.search);draw();modes.scrollIntoView?.({block:'nearest'});};
  function transform(){group?.setAttribute('transform',`translate(${tx} ${ty}) scale(${scale})`);}
+ for(const link of $$('.site-sidebar [data-jump-view]'))link.addEventListener('click',e=>{
+  if(e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button!==0)return;
+  const button=modeButtons.get(link.dataset.jumpView);
+  if(!button)return;
+  e.preventDefault();
+  button.click();button.focus({preventScroll:true});
+  toolbar?.scrollIntoView({block:'nearest'});
+ });
+ window.addEventListener('hashchange',()=>{
+  const next=({all:'atlas',ydna:'dna'})[asked('view')]||asked('view');
+  if(!modeButtons.has(next))return;
+  const id=asked('person');
+  if(personBy.has(id))root.value=id;
+  modeButtons.get(next).click();
+ });
  function draw(){drawView();selection();
+  for(const a of $$('.site-sidebar [data-jump-view]')){
+   if(mode===a.dataset.jumpView)a.setAttribute('aria-current','page');
+   else a.removeAttribute('aria-current');
+  }
   if(!['atlas','branches'].includes(mode)){
    const hash=new URLSearchParams({view:mode});if(root.value)hash.set('person',root.value);
    try{history.replaceState(history.state,'',location.pathname+location.search+'#'+hash);}catch(_){}
@@ -1029,6 +1055,8 @@ function bookmarks(){
   $$('[data-notebook-id]').forEach(syncPerson);
   toggle.textContent=`Saved people and pages${saved.size?` (${saved.size})`:''}`;
   toggle.title=toggle.textContent;
+  toggle.setAttribute('aria-label',toggle.textContent);
+  toggle.dataset.total=String(saved.size);
   if(star){
    star.textContent=saved.has(id)?(storageOK?'★ Saved on this device':'★ Saved for this visit'):(current?'☆ Save on this device':'☆ Save this page');
    star.setAttribute('aria-pressed',String(saved.has(id)));
@@ -1073,7 +1101,7 @@ function bookmarks(){
   download('saved-people.json',JSON.stringify(rows,null,2)+'\n');
  };
  window.addEventListener('storage',e=>{if(e.key===storage.key(key)||e.key===null){read();render();}});
- $('.site-sidebar').append(toggle);document.body.append(panel);render();
+ $('.site-header').append(toggle);document.body.append(panel);render();
 }
 // Site search in the top bar: people, places, studies, sources, findings and questions by title.
 // The index (a title and one short line per record) loads on first use as a script, which works from file:// as well.

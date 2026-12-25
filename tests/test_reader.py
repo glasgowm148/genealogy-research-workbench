@@ -138,6 +138,29 @@ class ReaderTests(unittest.TestCase):
             self.assertIn(target.split("#")[0], self.paths)
             self.assertIn(f"{section}/index.html", self.paths)
 
+    def test_section_shortcuts_follow_their_reader_and_only_link_to_available_views(self):
+        source = self.paths["data/navigation.js"].read_text()
+        sections = json.loads(source.split("window.GENEALOGY_SECTIONS=", 1)[1].split(";\n", 1)[0])
+        self.assertEqual(
+            [href for href, _ in sections["family"][:5]],
+            [
+                "tree.html#view=atlas",
+                "tree.html#view=branches",
+                "tree.html#view=timeline",
+                "tree.html#view=dna",
+                "map.html",
+            ],
+        )
+        self.assertTrue({"evidence.html", "corrections.html", "changes.html"} <= dict(sections["about"]).keys())
+        self.assertIn("statistics.html", dict(sections["people"]))
+        self.assertNotIn("documents.html", dict(sections["records"]))
+        for links in sections.values():
+            for href, _ in links:
+                url = urlsplit(href)
+                self.assertIn(url.path, self.paths)
+                if url.fragment and not url.fragment.startswith("view="):
+                    self.assertIn(unquote(url.fragment), Targets(self.paths[url.path]).targets)
+
     def test_manifest_checksums_and_dossiers_describe_the_published_bytes(self):
         manifest = json.loads(self.paths["data/manifest.json"].read_bytes())
         health = json.loads(self.paths["health.json"].read_bytes())

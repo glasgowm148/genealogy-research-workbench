@@ -105,6 +105,7 @@ class BrowserShellTests(unittest.TestCase):
         self.page.locator('#menu-toggle').click()
         self.assertTrue(nav.locator('a[data-group="records"]').is_visible())
         self.assertTrue(nav.get_by_role('link', name='Site map').is_visible())
+        self.page.locator('.nav-close').click()
         self.box().fill('Alder')
         self.page.locator('.site-search-results:not([hidden])').wait_for()
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 391)
@@ -137,7 +138,7 @@ class BrowserShellTests(unittest.TestCase):
 
     def test_phone_menu_closes_on_outside_interaction(self):
         toggle = self.open_phone_menu()
-        self.page.locator('#main-content').click(position={'x': 8, 'y': 8})
+        self.page.locator('.nav-scrim').click(position={'x': 380, 'y': 8})
         self.assertEqual('false', toggle.get_attribute('aria-expanded'))
         self.assertTrue(self.page.locator('.site-sidebar').evaluate("i => !i.classList.contains('menu-open')"))
 
