@@ -894,7 +894,7 @@ class Reader:
             + f'<p>{link("../records.html?person=" + quote(pid, safe=""), f"See all linked records ({count:,})")}</p></section>'
         )
 
-    def profiles(self, *, dossiers: bool) -> None:
+    def profiles(self, profiles) -> None:
         """Index public subjects once, including events attended and research on a family link."""
         self.dossier_paths = {}
         related = defaultdict(lambda: defaultdict(list))
@@ -929,24 +929,21 @@ class Reader:
                 pos = next((page.index(mark) for mark in ('<h2 id="claims">', '<h2 id="studies">', '<h2 id="research">',
                            '<h2 id="relationships">', '<h2 id="connected">') if mark in page), page.rfind("</div></div>"))
                 self.pages[person_url] = page[:pos] + records + page[pos:]
-            if dossiers:
+            if profiles:
                 path = "data/dossiers/" + person_url.split("/")[1].removesuffix(".html") + ".json"
-                self.dossier_paths[pid] = path
-                self.files[path] = (
-                    script_data(
-                        {
-                            "person": person,
-                            "url": person_url,
-                            "references": {
-                                kind: [{"id": rid, "url": self.references.get(rid, self.urls[rid])} for rid in ids]
-                                for kind, ids in groups.items()
-                            },
-                        }
-                    )
-                    + "\n"
-                )
+                legacy = {
+                    "person": person,
+                    "url": person_url,
+                    "references": {
+                        kind: [{"id": rid, "url": self.references.get(rid, self.urls[rid])} for rid in ids]
+                        for kind, ids in groups.items()
+                    },
+                }
+                self.files[path] = script_data(legacy) + "\n"
+                identity = profiles.write(pid, groups, legacy)
                 self.pages[person_url] += (
-                    f'<p class="dossier-data"><a download href="../{path}">Download this public profile (JSON)</a></p>'
+                    f'<p class="dossier-data"><a download href="../{identity["json_url"]}">Download this public profile (JSON)</a>'
+                    f' · <a download href="../{identity["network_url"]}">Immediate family (JSON)</a></p>'
                 )
             refs = [
                 r
@@ -987,8 +984,13 @@ class Reader:
             before='<p class="reader-links"><a href="profile-matches.html">Profile matching audit</a> · '
             '<a href="queue.html">Held and pending research</a></p>',
         )
-        if dossiers:
+        if profiles:
             from .public_index import INDEX_FILES
+
+            profiles.finish()
+            self.profile_summaries = profiles.summary
+            self.network_paths = profiles.networks
+            self.lookup_paths = profiles.lookups
 
             self.pages["data.html"] += (
                 '<h2>Research indexes</h2><p>Start with the <a href="data/manifest.json">data manifest</a> for '
@@ -1001,11 +1003,29 @@ class Reader:
                 + "</ul>"
             )
             self.pages["status.html"] += '<p><a href="health.json">Download the checks for this edition (JSON)</a></p>'
-        if dossiers and self.people:
+        if profiles and self.people:
             self.pages["data.html"] += (
                 '<h2>Individual profiles</h2><p>Each <a href="catalogue.html">person’s page</a> '
                 "offers a JSON file with the profile and links to related records.</p>"
+                + self.profile_endpoints()
             )
+
+    def profile_endpoints(self) -> str:
+        person = next(iter(self.profile_summaries.values()))
+        entries = [
+            (person["json_url"], "One public dossier", "Vitals, family links, reported claims and findings."),
+            (person["network_url"], "One family network", "Immediate relatives with the assessment for each link."),
+            ("data/resolve/index.json", "Name lookup index", "Find every profile listed under a recorded name."),
+            ("data/schema/person.schema.json", "Profile schema", "Validate the fields in an individual dossier."),
+        ]
+        if person["resolve_url"]:
+            entries.append((person["resolve_url"], "Name lookup example", "Check every candidate and the reason for the match."))
+        return (
+            '<h2>Predictable endpoints</h2><p>Follow the <code>json_url</code>, <code>network_url</code> and '
+            '<code>resolve_url</code> in the people index. Resolve links from the site root. '
+            'An exact match on spelling alone cannot identify a person.</p>'
+            + cards(entries)
+        )
 
     def record_page(self, cid: str, kind: str, quality: str, year: int | None, place: Row | None) -> None:
         """One stable reading address for a citation and the assessments that use it."""
@@ -1903,7 +1923,7 @@ class Reader:
         dna_people,
         published_files,
         reference_pages,
-        dossiers,
+        profiles,
         record_locations,
         source_links,
     ) -> None:
@@ -1923,7 +1943,7 @@ class Reader:
         self.library()
         self.geography()
         self.about(download_table)
-        self.profiles(dossiers=dossiers)
+        self.profiles(profiles)
         self.documents(published_files)
         self.dna(dna_branches, dna_people)
         self.search_rows.extend(

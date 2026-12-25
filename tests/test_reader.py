@@ -274,6 +274,43 @@ class ReaderTests(unittest.TestCase):
             digest.update(f"{url}\t{hashlib.sha256(content).hexdigest()}\n".encode())
         self.assertEqual(digest.hexdigest(), manifest["resolved_dossiers"]["sha256"])
 
+    def test_name_lookups_retain_distinct_candidates_and_omit_withheld_people(self):
+        case = ResearchCase("fictional-names", "Fictional names")
+        for pid, names, access in (
+            ("one", ["Áda Fable"], A.PUBLIC), ("two", ["Anna Fable", "Ada Fable"], A.PUBLIC),
+            ("three", ["Ada Fable"], A.PUBLIC), ("secret", ["Ada Fable", "Private Alias"], A.PRIVATE),
+        ):
+            case.add(Person(pid, names=[Name(n) for n in names], sensitivity=access, living=L.DECEASED))
+        with tempfile.TemporaryDirectory() as temp:
+            paths = build_site(case, ProjectConfig(), Path(temp), directory_urls=True)
+            data = json.loads(paths["data/resolve/ada-fable.json"].read_text())
+            self.assertEqual(3, data["candidate_count"])
+            self.assertEqual(["one", "three", "two"], [p["id"] for p in data["candidates"]])
+            self.assertNotIn("data/resolve/private-alias.json", paths)
+            self.assertNotIn("secret", str(data))
+            self.assertEqual([2, 2, 1], [p["score"] for p in data["candidates"]])
+            build_site(ResearchCase("empty", "Empty"), ProjectConfig(), Path(temp), directory_urls=True)
+            self.assertFalse(paths["data/resolve/ada-fable.json"].exists())
+            self.assertFalse(list((Path(temp)/"people").glob("*.network.json")))
+
+    def test_networks_match_both_ends_and_dossier_schema(self):
+        index = json.loads(self.paths["data/people-index.json"].read_text())
+        schema = json.loads(self.paths["data/schema/person.schema.json"].read_text())
+        people = {p["id"]: p for p in index}
+        for p in index:
+            profile = json.loads(self.paths[p["json_url"]].read_text())
+            self.assertFalse(set(schema["required"]) - profile.keys())
+            self.assertEqual(profile["canonical_url"], "https://example.invalid/family/" + p["url"])
+            self.assertEqual(p["url"][:-5] + ".json", p["json_url"])
+            network = json.loads(self.paths[p["network_url"]].read_text())
+            self.assertEqual(1, network["depth"])
+            self.assertEqual(p["id"], network["person"]["id"])
+            self.assertIn(p["resolve_url"], self.paths)
+            for edge in network["relationships"]:
+                self.assertIn(edge, profile["relationships"][edge["relationship"]])
+                self.assertEqual(edge["json_url"], people[edge["id"]]["json_url"])
+                self.assertEqual({p["id"], edge["id"]}, {edge["subject_id"], edge["object_id"]})
+
     def test_each_dynamic_target_exists_and_every_html_id_is_unique(self):
         targets = {}
         for name, path in self.paths.items():

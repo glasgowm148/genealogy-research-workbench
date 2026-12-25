@@ -16,6 +16,9 @@ if TYPE_CHECKING:
     from .reader import Reader
 
 INDEX_FILES = {
+    "data/schema/person.schema.json": "Validation schema for a public profile",
+    "data/resolve/index.json": "Names with candidate counts and lookup URLs",
+    "data/people.json": "People with family and location associations",
     "data/people-index.json": "Profile names, public identifiers and dossier links",
     "data/records-index.json": "Citations, sources and public readings",
     "data/families-index.json": "Connected family groups",
@@ -68,6 +71,7 @@ def indexes(
         person = reader.people[pid]
         people.append(
             {
+                **reader.profile_summaries[pid],
                 "id": pid,
                 "name": name,
                 "given": given,
@@ -196,12 +200,18 @@ def discover(
             (d for d in candidates if d and re.fullmatch(r"\d{4}(?:-\d{2}(?:-\d{2})?)?", d)), default=None
         )
     latest = max(filter(None, dates.values()), default=None)
-    dossiers = hashlib.sha256()
-    for path in sorted(reader.dossier_paths.values()):
-        dossiers.update((path + "\t" + describe(path)["sha256"] + "\n").encode())
-    fingerprint = dossiers.hexdigest()
     bulk = [{**describe(path), "scope": scope} for path, scope in BULK.items() if path in outputs]
-    build_id = hashlib.sha256(encode([datasets, bulk, fingerprint]).encode()).hexdigest()
+
+    def fingerprint_group(paths):
+        digest = hashlib.sha256()
+        for path in sorted(paths):
+            digest.update((path + "\t" + describe(path)["sha256"] + "\n").encode())
+        return {"count": len(paths), "sha256": digest.hexdigest()}
+
+    fingerprint = fingerprint_group(reader.dossier_paths.values())["sha256"]
+    networks = fingerprint_group(reader.network_paths.values())
+    lookups = fingerprint_group(reader.lookup_paths)
+    build_id = hashlib.sha256(encode([datasets, bulk, fingerprint, networks, lookups]).encode()).hexdigest()
     manifest = {
         "schema_version": "1.0",
         "scope": "Public research. Resolve URLs from the root of this site.",
@@ -215,14 +225,18 @@ def discover(
             "count": len(reader.dossier_paths),
             "sha256": fingerprint,
             "fingerprint_basis": "Sorted UTF-8 lines of URL, tab, SHA-256 hex digest and newline.",
-            "url_template": "data/dossiers/p-{hash}.json",
+            "url_template": "people/p-{hash}.json",
+            "schema_url": "data/schema/person.schema.json",
             "scope": "Use json_url in the people index.",
         },
+        "family_networks": {**networks, "depth": 1, "url_template": "people/p-{hash}.network.json"},
+        "name_lookups": {**lookups, "index_url": "data/resolve/index.json"},
     }
     outputs["data/manifest.json"] = encode(manifest)
     checks = {
         "living_people_withheld": all(person.get("living") == "deceased" for person in reader.people.values()),
         "person_dossiers_generated": len(reader.dossier_paths) == len(groups["people"]) == len(reader.people),
+        "family_networks_generated": len(reader.network_paths) == len(reader.people),
         "record_search_generated": "data/records-index.js" in outputs and "records.html" in outputs,
         "place_pages_generated": all(reader.urls[p].split("#")[0] in outputs for p in reader.places),
     }

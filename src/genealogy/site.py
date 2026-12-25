@@ -15,6 +15,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 from . import cohorts, directories, editorial, exports, progress, public_index, routes as web_routes
 from .reader import Reader, document_target, family_path
+from .public_profiles import PublicProfiles
 from . import statistics as stats
 from . import shell
 from . import haplogroups
@@ -226,6 +227,7 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_ur
 
 def _owned(name: str) -> bool:
     return (web_routes.owned(name) or name in ROUTES or name in OPTIONAL_ROUTES or name in DATA_FILES or name in {f"assets/{asset}" for asset in ASSETS}
+            or bool(re.fullmatch(r"people/p-[0-9a-f]{64}(?:\.network)?\.json|data/resolve/[a-z0-9]+(?:-[a-z0-9]+)+\.json", name))
             or bool(re.fullmatch(r"(?:data/dossiers/p-[0-9a-f]{64}\.json|(?:references/r|branches/g|sources/c)-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
             or bool(re.fullmatch(r"data/chunks/(?:(?:people|records|families)-index|people|names|events|places|relationships|sources|citations|claims|evidence|hypotheses|questions|findings|studies|searches|haplogroups)-[1-9][0-9]*\.json", name))
             or any(re.fullmatch(rf"browse/{route[:-5]}-[1-9][0-9]*\.html", name) for route in directories.DIRECTORY_ROUTES)
@@ -3933,9 +3935,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                     directories.Directories(pages, extra_titles, reader_files))
     reader.finding_indexes(finding_groups, newest_finding)
     reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS)
+    profiles = PublicProfiles(reader, PARENT_KINDS, PARTNER_KINDS, SIBLING_KINDS, base_url) if directory_urls else None
     reader.build(records_index=records_index, parent_kinds=PARENT_KINDS, download_table=download_table(downloads),
                  dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
-                 reference_pages=reference_pages, dossiers=directory_urls, record_locations=record_locations,
+                 reference_pages=reference_pages, profiles=profiles, record_locations=record_locations,
                  source_links=[(target, type_label(slug)) for slug, target in source_sections.items() if target != "sources.html"])
     pages["candidate-matches.html"] += duplicate_preview
     shortcuts = shell.reader_sections(routes, config.catalogue_views,
