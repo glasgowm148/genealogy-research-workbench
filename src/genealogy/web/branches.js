@@ -1,7 +1,7 @@
 /* Tree timeline and published branch placements. No private test or sample data. */
 (() => {
   'use strict';
-  const {node, anchor, field, select, saveQuery, pager, fold} = window.GenealogyReader;
+  const {node, anchor, field, select, saveQuery, pager, fold, download} = window.GenealogyReader;
   const branches = window.GENEALOGY_BRANCHES || [];
   const branchById = new Map(branches.map(b => [b.id, b]));
   const placements = new Map();
@@ -16,6 +16,15 @@
       id = b.parent;
     }
     return result;
+  }
+
+  function downloadCSV(name, rows) {
+    const cell = value => {
+      const raw = String(value ?? '');
+      const safe = /^\s*[=+\-@]/.test(raw) ? "'"+raw : raw;
+      return '"'+safe.replaceAll('"','""')+'"';
+    };
+    download(name+'.csv',rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n','text/csv;charset=utf-8');
   }
 
   function branchCard(branch, common, choose) {
@@ -68,8 +77,12 @@
     status.setAttribute('role','status');
     const list = node('ul', '', 'reader-list public-lines');
     const reset = node('button','Reset');
+    const exportLines = node('button','Download lines CSV');
+    exportLines.onclick = () => downloadCSV('documentary-lines',
+      [['id','name','branch','placement','places','profile'],
+       ...matches.map(r=>[r.id,r.name,r.branch.name,r.note,r.places,r.url])]);
     controls.append(field('Find a documentary line',query), field('Branch and subbranches',group),
-                    field('Evidence notes',attachment), reset);
+                    field('Evidence notes',attachment), reset, exportLines);
     let matches = [];
     const pages = pager('Documentary lines',render);
     function render(n) {
@@ -96,6 +109,7 @@
         }
         return (!attachment.value || !!row.note === (attachment.value==='noted')) && terms.every(t=>row.search.includes(t));
       });
+      exportLines.disabled = !matches.length;
       status.textContent = matches.length+' of '+lines.length+' documentary placements';
       render(0);
       if (save) saveQuery({line:query.value,branch:group.value,notes:attachment.value});
@@ -112,7 +126,8 @@
     const bar = node('div', '', 'reader-filters');
     const branch = select(branches.map(r => [r.id,r.name]));
     const params = new URLSearchParams(location.search);
-    const supplied = branchById.get(params.get('branch'));
+    const key = linesBox ? 'stage' : 'branch';
+    const supplied = branchById.get(params.get(key));
     const deepest = branches.reduce((a,b) => a.depth>b.depth?a:b);
     branch.value = (supplied || deepest).id;
     const deep = node('button');
@@ -132,7 +147,7 @@
         for (const [,name,url] of r.people) li.append(anchor(url,name,'placement-link'));
         return li;
       }));
-      if (save) saveQuery({branch:branch.value,ancestry:full?'all':''});
+      if (save) saveQuery({[key]:branch.value,ancestry:full?'all':''});
     }
     deep.onclick = () => {full=!full; trace(true);};
     branch.onchange = () => trace(true);
@@ -157,12 +172,41 @@
     const message = node('p', '', 'branch-result');
     message.setAttribute('role', 'status');
     const grid = node('div', null, 'branch-pair');
-    host.append(bar, message, grid);
+    const share = node('button', 'Copy comparison link');
+    const exportPair = node('button', 'Download comparison');
+    const confirmation = node('span');
+    confirmation.setAttribute('role','status');
+    const actions = node('div',null,'reader-links');
+    actions.append(share, exportPair, confirmation);
+    host.append(bar, message, actions, grid);
+    const pairURL = () => {
+      const url = new URL(location.href);
+      url.search = new URLSearchParams({a:a.value,b:b.value});
+      url.hash = document.querySelector('.line-reader') ? 'compare' : '';
+      return url.href;
+    };
+    share.onclick = async () => {
+      const link = pairURL();
+      try {
+        await navigator.clipboard.writeText(link);
+        confirmation.textContent = 'Comparison link copied.';
+      } catch (_) {
+        const copy = node('input');
+        copy.value = link; copy.readOnly = true;
+        confirmation.replaceChildren(field('Select and copy this link', copy));
+        copy.select();
+      }
+    };
+    exportPair.onclick = () => download('comparison.json',JSON.stringify({
+      first:a.value, second:b.value, firstPath:chain(branchFor(a.value).id),
+      secondPath:chain(branchFor(b.value).id), url:pairURL()
+    },null,2));
     function compare() {
       const left = branchFor(a.value), right = branchFor(b.value);
       const first = chain(left.id), second = new Set(chain(right.id));
       const common = first.find(row => second.has(row));
       message.replaceChildren();
+      confirmation.replaceChildren();
       if (left === right) message.append('Both selections are on the same branch.');
       else if (!common) message.append('These branches have separate roots in this published model.');
       else message.append('Nearest shared branch · ', anchor(common.url, common.name),
@@ -178,6 +222,10 @@
     swap.onclick = () => {const previous = a.value; a.value = b.value; b.value = previous; compare();};
     a.onchange = b.onchange = compare;
     compare();
+  }
+
+  if (document.querySelector('.line-reader')) {
+    window.GenealogyLines = {branches, branchById, lines, chain, placements, downloadCSV};
   }
 
   const views = window.GENEALOGY_TREE_VIEWS = window.GENEALOGY_TREE_VIEWS || {};

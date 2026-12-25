@@ -35,7 +35,10 @@ INDEX_FILES = {
     "data/source-gaps.csv": "Citations without a linked public copy",
 }
 TEXT_FILES = {path + ".txt": scope + " (plain text)" for path, scope in INDEX_FILES.items() if path.endswith(".csv")}
-OPTIONAL_FILES = {"map/data/ydna-timeline.json": "Reported dates and documentary placements by branch"}
+OPTIONAL_FILES = {
+    "map/data/ydna-timeline.json": "Reported dates and documentary placements by branch",
+    "ydna/lines.json": "Paternal lines, interpreted studies and recorded fathers",
+}
 DISCOVERY = {
     "health.json", "llms.txt", "robots.txt", "data/manifest.json", *INDEX_FILES, *TEXT_FILES, *OPTIONAL_FILES,
 }

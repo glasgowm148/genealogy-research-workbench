@@ -13,7 +13,7 @@ import unicodedata
 from urllib.parse import quote, urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
-from . import cohorts, directories, editorial, exports, progress, public_index, routes as web_routes
+from . import cohorts, directories, editorial, exports, paternal, progress, public_index, routes as web_routes
 from .reader import Reader, document_target, family_path
 from .public_profiles import PublicProfiles
 from . import statistics as stats
@@ -105,7 +105,7 @@ DATA_FILES = {"data/site.json", "data/site.csv", "data/places.geojson", "data/ro
               "data/public-tree.ged", "sitemap.xml", "findings.xml", "data/redirects.json", "_redirects"}
 DATA_FILES.update(public_index.DISCOVERY)
 DATA_FILES.update({"data/dna-branches.csv", "data/navigation.js", "data/chunks.json", "data/entry-points.json", "data/search-records.js",
-                   "data/record-facets.js", "data/record-places.js", "data/family-places.js", "data/branch-model.js", "data/cohorts.js"})
+                   "data/record-facets.js", "data/record-places.js", "data/family-places.js", "data/branch-model.js", "data/paternal.js", "ydna/lines.json", "data/cohorts.js"})
 DATA_FILES.update(f"data/{route[:-5]}-directory.js" for route in directories.DIRECTORY_ROUTES)
 DATA_FILES.add("data/progress-history.json")  # kept between builds: the progress page appends to it
 # The counts a progress snapshot keeps; a previous build's file is read back only for these.
@@ -137,7 +137,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "references.js")
-ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "branches.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "branches.js", "paternal.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -3739,7 +3739,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         drawn_note = (f' The first {haplogroups.CHAIN_DRAWN} of {len(order):,} branches are drawn; the list names them all.' if len(order) > haplogroups.CHAIN_DRAWN else "")
         lines = [f'<tr><td>{person_cell(pid, "")}</td><td>{branch_label(bid, "", False)}</td><td>{attached(pid)}</td></tr>' for bid, _ in order for pid in dna_people[bid]]
         kept, more = capped_rows(lines, "people", haplogroups.LIST_BYTES)
-        dna_studies = [sid for sid in studies_newest if str(studies[sid].get("kind") or "").casefold() == "dna"]
+        dna_studies = [sid for sid in studies_newest if paternal.chapter(studies[sid])]
         pages["dna.html"] = (
             '<p class="eyebrow">Genetic branches · documentary lines · interpretation</p>' f'<h1>{_text(heading)}</h1>'
             '<p class="lead">Three ways of reading the same line of descent: the branch tree gives the genetic structure, the records identify the people '
@@ -3940,6 +3940,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                  dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
                  reference_pages=reference_pages, profiles=profiles, record_locations=record_locations,
                  source_links=[(target, type_label(slug)) for slug, target in source_sections.items() if target != "sources.html"])
+    if dna_branches:
+        paternal.build(reader, parent_links, sex, rejected)
     pages["candidate-matches.html"] += duplicate_preview
     shortcuts = shell.reader_sections(routes, config.catalogue_views,
                                      [(url, type_label(slug)) for slug, url in source_sections.items()], pages)
@@ -4029,11 +4031,13 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             data_script += '<script defer src="data/record-facets.js"></script>'
         if path in {"sources.html", "records.html"} and "data-references=" in content:
             data_script += '<script defer src="data/references-directory.js"></script><script defer src="assets/references.js"></script>'
-        branch_views = {"tree.html", "branch-comparison.html", "paternal-timeline.html", "dna.html"}
+        branch_views = {"tree.html", "branch-comparison.html", "paternal-timeline.html", "dna.html", "ydna.html"}
         if (path in branch_views or path == "advanced-map.html") and dna_branches:
             data_script += '<script defer src="data/branch-model.js"></script>'
         if path in branch_views:
             data_script += '<script defer src="assets/branches.js"></script>'
+        if path == "ydna.html":
+            data_script += '<script defer src="data/paternal.js"></script><script defer src="assets/paternal.js"></script>'
         payload = {"project": project["project"], "site": {"root": prefix}}
         corrections_link = f' · <a href="{prefix}corrections.html">Corrections</a>' if "corrections.html" in routes else ""
         canonical = f'<link rel="canonical" href="{_text(base_url + quote(path))}">' if base_url else ""

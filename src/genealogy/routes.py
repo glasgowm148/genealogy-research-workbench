@@ -53,8 +53,8 @@ ENTRY_POINTS = {
     "feedback/": "corrections.html",
     "sitemap/": "sitemap.html",
     "status/": "status.html",
-    "dna/": "dna.html",
-    "ydna/": "dna.html",
+    "dna/": "ydna.html",
+    "ydna/": "ydna.html",
     "timeline/": "paternal-timeline.html",
     "compare/advanced.html": "compare.html",
     "branches/browse/": "family-groups.html",
@@ -63,7 +63,6 @@ ENTRY_POINTS = {
     "records/source-copies/": "source-copies.html",
     "documents/": "documents.html",
     "feedback.html": "corrections.html",
-    "ydna.html": "dna.html",
 }
 
 

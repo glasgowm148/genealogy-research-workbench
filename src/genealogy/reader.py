@@ -1818,6 +1818,7 @@ class Reader:
         if not branches:
             return
         from .haplogroups import children, reading_order
+        from .paternal import chapter
 
         below = children(branches)
         data, timeline, priorities = self.branch_model, [], []
@@ -1887,14 +1888,14 @@ class Reader:
                 + "</p>"
             )
         for study in self.studies.values():
-            if str(study.get("kind")).casefold() == "dna":
+            if chapter(study):
                 for question in study.get("next_records", []):
                     priorities.append(
                         Entry(short(question), self.urls[study["id"]], study["title"], {"type": "Next record"})
                     )
         self.files["data/branch-model.js"] = "window.GENEALOGY_BRANCHES=" + script_data(data) + ";\n"
         crosslinks = (
-            '<p class="reader-links"><a href="dna.html">Branch model</a> · <a href="branch-comparison.html">Compare branches</a> · '
+            '<p class="reader-links"><a href="ydna.html">Paternal lines</a> · <a href="dna.html">Branch model</a> · <a href="branch-comparison.html">Compare branches</a> · '
             '<a href="paternal-timeline.html">Paternal-line timeline</a> · <a href="branch-priorities.html">Research priorities</a> · '
             '<a href="tree.html#view=dna">Tree view</a></p>'
         )

@@ -199,7 +199,7 @@
       ['people', 'People','catalogue.html'],
       ['places', 'Families & places','branches.html'],
       ['family', 'Family tree','tree.html'],
-      ['dna', pageInfo.get('dna.html')?.t,'dna.html','M5 2c0 9 10 7 10 16M15 2C15 11 5 9 5 18M6 4h8M7 7h6M7 13h6M6 16h8'],
+      ['dna', pageInfo.get('dna.html')?.t,'ydna.html','M5 2c0 9 10 7 10 16M15 2C15 11 5 9 5 18M6 4h8M7 7h6M7 13h6M6 16h8'],
       ['records', 'Records & sources','sources.html'],
       ['research','Research','research.html'],
       ['findings','Latest findings','findings.html','M4 4h12v13H4zM7 2v4M13 2v4M4 8h12M7 11h3M7 14h6'],

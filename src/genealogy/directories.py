@@ -49,6 +49,7 @@ FINDING_ROUTES = {
     "findings-by-place.html": ("findings-by-place", "Findings by place"),
 }
 DNA_ROUTES = {
+    "ydna.html": ("ydna", "Paternal lines"),
     "branch-comparison.html": ("branch-comparison", "Compare DNA branches"),
     "paternal-timeline.html": ("paternal-timeline", "Paternal-line timeline"),
     "branch-priorities.html": ("branch-priorities", "DNA research priorities"),

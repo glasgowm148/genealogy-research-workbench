@@ -83,6 +83,32 @@ class BrowserDnaPageTests(unittest.TestCase):
         self.page.wait_for_url(f'**/people/p-{_key("ada")}.html')
         self.assertIn('Y-DNA: R-FABLE3 · reported root', self.page.locator('.dna-line').inner_text())
 
+    def test_paternal_chapters_copy_comparisons_and_export_the_visible_matrix(self):
+        page = self.page
+        page.goto(self.base + "ydna.html?a=ada&b=cora#compare", wait_until="networkidle")
+        self.assertIn("R-FABLE2", page.locator(".branch-result").inner_text())
+        page.get_by_role("button", name="Swap branches").click()
+        self.assertIn("a=cora", page.url)
+        page.locator(".line-nav").get_by_text("Branch matrix").click()
+        first = page.locator("[data-line-matrix] tbody tr").first
+        self.assertEqual(["0", "1", "2", "1"], first.locator("td").all_inner_texts())
+        with page.expect_download() as value:
+            page.get_by_role("button", name="Download matrix CSV").click()
+        self.assertEqual("branch-steps.csv", value.value.suggested_filename)
+        self.assertIn('"R-FABLE1","0","1","2","1"', value.value.path().read_text())
+        page.set_viewport_size({"width": 390, "height": 840})
+        chapters = page.locator('.line-nav a[href^="#"]')
+        self.assertEqual(10, chapters.count())
+        for chapter in chapters.all():
+            chapter.click()
+            page.locator(chapter.get_attribute("href")).wait_for(state="visible")
+            self.assertEqual("location", chapter.get_attribute("aria-current"))
+            self.assertEqual(1, page.locator(".line-chapter:visible").count())
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        page.locator(".line-nav").get_by_text("People and placements").click()
+        page.get_by_label("Find a documentary line").fill("Cora")
+        self.assertEqual(["Cora Fable · R-FABLE2"], page.locator(".public-lines h3").all_inner_texts())
+
     def test_readable_without_javascript(self):
         context = self.browser.new_context(java_script_enabled=False)
         try:

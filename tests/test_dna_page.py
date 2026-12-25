@@ -10,7 +10,7 @@ import unittest
 from genealogy.case import ResearchCase, validate_case
 from genealogy.config import ProjectConfig
 from genealogy.exports import project_for_public_export
-from genealogy.models import (AccessLevel as A, Event, Haplogroup, LivingStatus as L, Name, Person, Study, record_from_dict)
+from genealogy.models import (AccessLevel as A, Event, Haplogroup, LivingStatus as L, Name, Person, Relationship, Study, record_from_dict)
 from genealogy.shell import NAV_GROUPS
 from genealogy.site import ROUTES, _key, build_site
 from genealogy.sitecheck import check_site
@@ -218,6 +218,44 @@ class DnaPageTests(unittest.TestCase):
         self.assertIn("data/dna-branches.csv", self.text("sitemap.html"))
         self.assertIn("data/dna-branches.csv", self.text(".genealogy-site-manifest.json"))
 
+    def test_paternal_reader_retains_only_published_branches_and_interpretations(self):
+        page = self.text("ydna.html")
+        for key in ("overview", "origins", "mutation-tree", "compare", "str-network",
+                    "snp-splits", "sapp-model", "roots", "next-steps", "sources"):
+            self.assertIn(f'id="{key}"', page)
+            self.assertIn(f'href="#{key}"', page)
+        payload = self.text("ydna/lines.json")
+        self.assertNotIn("SECRET", payload)
+        model = json.loads(payload)
+        self.assertEqual({b["id"] for b in model["branches"]}, {"h-root", "h-mid", "h-tip", "h-side"})
+        self.assertEqual([s["title"] for s in model["studies"]], ["Reading the Fable branches"])
+        for study in model["studies"]:
+            for ref in study["references"]:
+                self.assertIn(ref["url"].split("#")[0], self.routes)
+
+    def test_father_review_keeps_alternatives_and_stops_on_overlapping_lines(self):
+        case = dna_case()
+        case.add_many([
+            Relationship("r1", "ada", "eli", "father", sensitivity=A.PUBLIC),
+            Relationship("r2", "ada", "bram", "father", sensitivity=A.PUBLIC),
+            Relationship("r3", "bram", "eli", "father", sensitivity=A.PUBLIC),
+            Relationship("r4", "ada", "cora", "mother", sensitivity=A.PUBLIC),
+            Relationship("r5", "bram", "secret", "father", sensitivity=A.PRIVATE),
+            Study("s-origins", "Competing origins", kind="dna-origins", related_ids=["h-mid"],
+                  groups=[{"id": "first", "title": "Group one", "member_ids": ["bram"]}],
+                  sensitivity=A.PUBLIC),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
+            lines = json.loads(paths["ydna/lines.json"].read_text())
+            self.assertEqual([("ada", "bram"), ("ada", "eli"), ("bram", "eli")],
+                             sorted((r["child"], r["parent"]) for r in lines["parents"]))
+            story = next(s for s in lines["studies"] if s["chapter"] == "origins")
+            self.assertEqual(story["groups"][0]["members"][0][1], "Bram Fable")
+            shortcuts = json.loads(paths["data/entry-points.json"].read_text())
+            self.assertEqual(shortcuts["dna/"], "ydna.html")
+            self.assertEqual(shortcuts["ydna/"], "ydna.html")
+
     def test_no_branches_no_page_and_a_rebuild_removes_the_old_pages(self):
         case = dna_case()
         case.record_sets["Haplogroup"] = []
@@ -230,7 +268,8 @@ class DnaPageTests(unittest.TestCase):
             self.assertTrue((out / "dna/r-fable3.html").is_file())
             build_site(case, ProjectConfig(name="Fictional DNA"), out)
             self.assertFalse((out / "dna.html").exists())
-            self.assertFalse((out / "data/dna-branches.csv").exists())
+            for path in ("data/dna-branches.csv", "ydna/lines.json", "ydna.html", "data/paternal.js"):
+                self.assertFalse((out / path).exists(), path)
             self.assertEqual([], list((out / "dna").glob("*.html")) if (out / "dna").exists() else [])
             self.assertNotIn("dna.html", (out / "index.html").read_text())
             self.assertNotIn('class="dna-line"', (out / f"people/p-{_key('ada')}.html").read_text())
