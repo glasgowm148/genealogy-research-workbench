@@ -1,0 +1,45 @@
+"""The developer comparison reports layout features, never project data."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from tools.compare_reader import classify, compare
+
+
+class CompareReaderTests(unittest.TestCase):
+    def test_grouped_comparison_excludes_names_and_skips_symlinks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            old, new = (Path(temp, name) for name in ("old", "new"))
+            for root in (old, new):
+                (root / "people").mkdir(parents=True)
+                (root / "index.html").write_text("<main><h1>Fictional</h1></main>")
+            (new / "data").mkdir()
+            (new / "data/entry-points.json").write_text('{"people/":"catalogue.html"}')
+            (old / "people/index.html").write_text("<main><h1>Search</h1><form></form></main>")
+            (new / "people/index.html").write_text('<meta http-equiv="refresh" content="0">')
+            (old / "people/made-up-index.html").write_text('<meta http-equiv="refresh" content="0">')
+            (old / "people/made-up-example.html").write_text(" " * 65532 + "<h1>Made Up</h1><canvas></canvas>")
+            (new / "people/p-000.html").write_text("<h1>Made Up</h1><svg></svg>")
+            (new / "catalogue.html").write_text("<h1>Browse</h1><form></form>")
+            (old / "ignored.html").symlink_to(old / "index.html")
+            result = compare(old, new)
+            self.assertEqual([], result["missing"])
+            self.assertEqual(4, result["reference_files"])
+            rows = {row["section"]: row for row in result["comparison"]}
+            self.assertEqual(2, rows["People"]["reference"]["files"])
+            self.assertEqual(1, rows["People"]["reference"]["redirects"])
+            self.assertEqual(["canvas"], rows["People"]["static_tags_to_review"])
+            self.assertEqual(1, rows["people/"]["workbench"]["files_with"]["form"])
+            self.assertNotIn("Made Up", json.dumps(result))
+            self.assertNotIn("made-up", json.dumps(result))
+            (new / "people/index.html").unlink()
+            self.assertEqual(["people/"], compare(old, new)["missing"])
+
+    def test_unknown_groups_do_not_get_credit_for_an_unrelated_page(self):
+        self.assertEqual(("Unclassified documents", None), classify("uncatalogued/example.html", {}))
+        self.assertEqual("Source collections", classify("sources/example/sub/index.html", {})[0])
+        self.assertEqual("Source copies", classify("sources/example/sub/copy/index.html", {})[0])
+        self.assertEqual("Research by person", classify("research/subjects/example/index.html", {})[0])

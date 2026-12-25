@@ -1,0 +1,199 @@
+"""Compare two already-built public readers without importing their records.
+
+Run with --reference /path/to/www --site output/alderwick-parity. Stream each
+HTML document, group data-dependent routes and record structural differences.
+No HTML, record names, record paths or database contents go into the report.
+The counts flag areas for review, they cannot establish visual or interactive
+equivalence. Browser contracts and viewport checks are separate.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from dataclasses import dataclass, field
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT / "src"))
+
+from genealogy.routes import ENTRY_POINTS, entry_path
+
+# Only fixed public routes are reportable. Never use a record slug as a key.
+SECTIONS = {entry_path(alias): alias for alias in ENTRY_POINTS}
+SECTIONS["index.html"] = "/"
+LEGACY = {
+    "catalogue.html": "catalogue.html",
+    "changes.html": "changes.html",
+    "compare.html": "compare.html",
+    "candidate-matches.html": "candidate-matches.html",
+    "timeline.html": "paternal-timeline.html",
+    "status.html": "status.html",
+    "people/early-bearers/index.html": "early-records.html",
+}
+# Reference pattern, report heading, portable counterpart. Patterns do not
+# match path separators unless a nested segment is explicitly present.
+TEMPLATES = [
+    (r"people/by-name/[^/]+\.html", "Name indexes", "person-index.html"),
+    (r"people/locations/[^/]+\.html", "Regional indexes", "places.html"),
+    (r"people/clusters/[^/]+\.html", "Possible groups", "family-groups.html"),
+    (r"people/research-material/[^/]+/index\.html", "Profile research material", "people/p-*.html"),
+    (r"people/[^/]+\.html", "People", "people/p-*.html"),
+    (r"places/[^/]+\.html", "Places", "places/pl-*.html"),
+    (r"branches/browse/page-\d+\.html", "Family index pages", "family-groups.html"),
+    (r"branches/[^/]+/index\.html", "Family groups", "branches/g-*.html"),
+    (r"catalogue/browse/page-\d+\.html", "People index pages", "person-index.html"),
+    (r"sources/browse/page-\d+\.html", "Source index pages", "collections.html"),
+    (r"sources/[^/]+/[^/]+/index\.html", "Source collections", "collections.html"),
+    (r"sources/[^/]+/[^/]+/[^/]+/index\.html", "Source copies", "source-copies.html"),
+    (r"sources/[^/]+/index\.html", "Record and source pages", "references/r-*.html"),
+    (r"research/queue/[^/]+/index\.html", "Queue items", "queue.html"),
+    (r"research/transcriptions/[^/]+/index\.html", "Transcription reviews", "transcriptions.html"),
+    (r"research/subjects/[^/]+/index\.html", "Research by person", "subjects.html"),
+    (r"free-space/[^/]+/index\.html", "Studies", "studies/s-*.html"),
+    (r"latest-findings/page/[^/]+/index\.html", "Finding pages", "findings.html"),
+    (r"latest-findings/studies/[^/]+/index\.html", "Findings by study", "findings-by-study.html"),
+    (r"latest-findings/places/[^/]+/index\.html", "Findings by place", "findings-by-place.html"),
+    (r"dna/[^/]+/index\.html", "Public branches", "dna/*.html"),
+    (r"ydna/[^/]+/[^/]+/[^/]+\.html", "Paternal-line readings", "dna.html"),
+    (r"ydna/[^/]+/index\.html", "Embedded paternal-line explorer", "dna.html"),
+    (r"onetree/[^/]+/template\.html", "Atlas page template", "tree.html"),
+    (r"onetree/[^/]+/index\.html", "Older atlas addresses", "tree.html"),
+    (r"assets/(?:research|unified)/atlas-standalone\.html", "Embedded atlas", "tree.html"),
+    (r"assets/research/fragments/[^/]+\.html", "Embedded readings", "references/r-*.html"),
+]
+FEATURES = re.compile(rb"<(h1|h2|form|input|select|textarea|button|table|details|nav|canvas|svg|iframe|dialog|audio|video|script)\b", re.I)
+REDIRECT = re.compile(rb"<meta\b[^>]*http-equiv\s*=\s*['\"]?refresh", re.I)
+
+
+@dataclass
+class Counts:
+    files: int = 0
+    redirects: int = 0
+    features: Counter = field(default_factory=Counter)
+    missing_title: int = 0
+
+    def add(self, path: Path):
+        self.files += 1
+        # Only structural tag names are counted. Limit working memory even on
+        # a standalone page containing several megabytes of inline data.
+        seen = set()
+        refresh = False
+        with path.open("rb") as stream:
+            tail = b""
+            while block := stream.read(65536):
+                chunk = tail + block
+                seen.update(match[1].lower().decode("ascii") for match in FEATURES.finditer(chunk))
+                refresh |= bool(REDIRECT.search(chunk))
+                tail = chunk[-128:]
+        self.redirects += int(refresh)
+        self.missing_title += int("h1" not in seen and not refresh)
+        self.features.update(seen)
+
+    def report(self):
+        return {"files": self.files, "redirects": self.redirects, "without_h1": self.missing_title,
+                "files_with": dict(sorted(self.features.items()))}
+
+
+def documents(root):
+    for parent, dirs, files in os.walk(root):
+        base = Path(parent)
+        dirs[:] = [name for name in dirs if not name.startswith(".") and not (base / name).is_symlink()]
+        for name in files:
+            if not name.startswith(".") and name.endswith(".html"):
+                path = base / name
+                if not path.is_symlink() and path.is_file():
+                    yield path
+
+
+def classify(key, entries):
+    if key in SECTIONS:
+        alias = SECTIONS[key]
+        return alias, "index.html" if alias == "/" else entries.get(alias, ENTRY_POINTS.get(alias))
+    if key in LEGACY:
+        return key, LEGACY[key]
+    for pattern, heading, target in TEMPLATES:
+        if re.fullmatch(pattern, key):
+            return heading, target
+    return "Unclassified documents", None
+
+
+def compare(reference: Path, site: Path):
+    for root in (reference, site):
+        if not (root / "index.html").is_file():
+            raise ValueError("Each build needs an index.html at its root")
+    routes = json.loads((site / "data/entry-points.json").read_text(encoding="utf-8"))
+    groups = {}
+    total = 0
+    for path in documents(reference):
+        name, target = classify(path.relative_to(reference).as_posix(), routes)
+        if name not in groups:
+            groups[name] = (target, Counts())
+        groups[name][1].add(path)
+        total += 1
+    comparisons = []
+    samples = {}
+    for name, (target, counts) in sorted(groups.items()):
+        # Never follow a path given by a project's generated manifest outside
+        # this small set of known portable pages.
+        allowed = {*ENTRY_POINTS.values(), *LEGACY.values(), *(pattern for _, _, pattern in TEMPLATES),
+                   "index.html", "timeline.html"}
+        if target not in allowed:
+            target = None
+        if target not in samples:
+            workbench = Counts()
+            if target:
+                for path in site.glob(target.split("#", 1)[0]):
+                    if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(site.resolve()):
+                        workbench.add(path)
+            samples[target] = workbench
+        workbench = samples[target]
+        entry = name in SECTIONS.values() and name != "/"
+        route = site / entry_path(name) if entry else None
+        available = bool(workbench.files and (not entry or name in routes and route.is_file()))
+        comparisons.append({
+            "section": name,
+            "target": target,
+            "available": available,
+            "reference": counts.report(),
+            "workbench": workbench.report(),
+            "static_tags_to_review": sorted(counts.features.keys() - workbench.features.keys()),
+        })
+    return {
+        "reference_files": total,
+        "workbench_files": sum(1 for _ in documents(site)),
+        "missing": [row["section"] for row in comparisons if not row["available"]],
+        "comparison": comparisons,
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reference", type=Path, required=True)
+    parser.add_argument("--site", type=Path, required=True)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args(argv)
+    report = compare(args.reference.resolve(), args.site.resolve())
+    if args.output:
+        if args.output.suffix != ".json":
+            parser.error("Use a .json path outside the published site")
+        if any(args.output.resolve().is_relative_to(root.resolve()) for root in (args.site, args.reference)):
+            parser.error("Save the comparison outside both public readers")
+        args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    for row in report["comparison"]:
+        print(f"{row['section']:<36} {row['reference']['files']:>6}  "
+              f"{row['target'] or '—':<32} {'ready' if row['available'] else 'MISSING'}  "
+              + " ".join(row["static_tags_to_review"]))
+    print(f"{report['reference_files']:,} reference files and {report['workbench_files']:,} workbench files. "
+          f"{len(report['missing'])} unmapped groups.")
+    print("Static HTML inventory only. Dynamic and visual behaviour need separate tests.")
+    return int(bool(report["missing"]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
