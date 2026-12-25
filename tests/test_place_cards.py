@@ -107,7 +107,9 @@ class PlaceCardTests(unittest.TestCase):
 
     def test_the_place_page_lists_its_events_as_a_table(self):
         mill = main((self.out / page("mill")).read_text())
-        self.assertNotIn("People recorded here", mill)
+        names = mill.split("<h2>People recorded here</h2>", 1)[1].split("</section>", 1)[0]
+        self.assertEqual([str(n) for n in range(9)], re.findall(r">Person (\d+) ", names))
+        self.assertIn('href="../records.html?place_id=mill"', mill)
         self.assertIn('<h2 id="place-events">Events recorded here</h2>', mill)
         self.assertIn('<table class="place-events" data-place-events>', mill)
         rows = re.findall(r'<tr data-year="(\d*)">(.*?)</tr>', mill)

@@ -180,7 +180,11 @@ class BusyPlaceTests(unittest.TestCase):
             html = (out / page("city")).read_text()
             self.assertLess(len(html.encode("utf-8")), 100_000)
             body = main(html)
-            listed = re.findall(r'<a href="\.\./people/[^"]+">Person (\d{4})', body)
+            names = body.split("<h2>People recorded here</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertEqual(18, names.count('href="../people/'))
+            self.assertIn("catalogue.html?place=", names)
+            events = body.split('<table class="place-events" data-place-events>', 1)[1].split("</table>", 1)[0]
+            listed = re.findall(r'<a href="\.\./people/[^"]+">Person (\d{4})', events)
             self.assertEqual(listed, sorted(listed))  # date order
             self.assertLessEqual(len(listed), PLACE_LIST_LIMIT)
             self.assertIn(f"and {people - len(listed):,} more events", body)  # one event a person here

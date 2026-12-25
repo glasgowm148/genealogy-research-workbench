@@ -103,7 +103,7 @@ DATA_FILES = {"data/site.json", "data/site.csv", "data/places.geojson", "data/ro
               "data/public-tree.ged", "sitemap.xml", "findings.xml", "data/redirects.json", "_redirects"}
 DATA_FILES.update(public_index.DISCOVERY)
 DATA_FILES.update({"data/dna-branches.csv", "data/navigation.js", "data/chunks.json", "data/entry-points.json", "data/search-records.js",
-                   "data/record-facets.js", "data/record-places.js", "data/branch-model.js", "data/cohorts.js"})
+                   "data/record-facets.js", "data/record-places.js", "data/family-places.js", "data/branch-model.js", "data/cohorts.js"})
 DATA_FILES.update(f"data/{route[:-5]}-directory.js" for route in directories.DIRECTORY_ROUTES)
 DATA_FILES.add("data/progress-history.json")  # kept between builds: the progress page appends to it
 # The counts a progress snapshot keeps; a previous build's file is read back only for these.
@@ -3880,7 +3880,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     reader = Reader(project, config, routes, record_routes, readable, place_region_of,
                     directories.Directories(pages, extra_titles, reader_files))
     reader.finding_indexes(finding_groups, newest_finding)
-    reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name)
+    reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS)
     reader.build(records_index=records_index, parent_kinds=PARENT_KINDS, download_table=download_table(downloads),
                  way_in=way_in(), dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
                  reference_pages=reference_pages, dossiers=directory_urls, record_locations=record_locations,
@@ -3945,7 +3945,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         # data script rather than embedding the whole collection in each page.
         # The paged pages of a large site are plain lists and need no data.
         interactive = "/" not in path and view in {"people", "tree", "timeline", "map", "compare", "connections", "sources", "studies", "findings", "record-map", "advanced-map"}
-        data_script = f'<script defer src="{prefix}data/site-data.js"></script>' if interactive else ""
+        family_map = path == "branches.html" and "data/family-places.js" in reader_files
+        data_script = f'<script defer src="{prefix}data/site-data.js"></script>' if interactive or family_map else ""
+        if family_map:
+            data_script += '<script defer src="data/family-places.js"></script><script defer src="assets/geography.js"></script>'
         if path == "catalogue.html":
             data_script += '<script defer src="assets/catalogue-tree.js"></script><script defer src="assets/catalogue-filters.js"></script>'
         if f"data/{view}-directory.js" in reader_files and "/" not in path:

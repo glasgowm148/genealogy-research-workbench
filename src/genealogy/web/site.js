@@ -1033,6 +1033,12 @@ function map(){
  if(geography){
   host.replaceChildren(controls,panel,instructions);
   const routes=svgEl('g',{'pointer-events':'none'});svg.insertBefore(routes,markers[0].group);
+  const basemap=el('button','Base map');basemap.type='button';basemap.setAttribute('aria-pressed','true');
+  basemap.onclick=()=>{
+   const show=basemap.getAttribute('aria-pressed')!=='true';
+   basemap.setAttribute('aria-pressed',String(show));$('image',svg).style.display=show?'':'none';
+  };
+  controls.append(basemap);
   for(const [symbol,dir] of [['←','Left'],['↑','Up'],['↓','Down'],['→','Right']]){
    const pan=el('button',symbol);pan.type='button';pan.setAttribute('aria-label','Pan '+dir.toLowerCase());
    pan.onclick=()=>svg.dispatchEvent(new KeyboardEvent('keydown',{key:'Arrow'+dir}));controls.append(pan);
@@ -1350,6 +1356,9 @@ function records(){
   }
   const requested=new URLSearchParams(location.search).get('person');
   const person=el('input');person.type='hidden';controls.push(['person',person]);
+  const placeID=el('input');placeID.type='hidden';controls.push(['place_id',placeID]);
+  const placeNote=el('strong','Showing records linked to the selected place.','active-person');
+  if(new URLSearchParams(location.search).has('place_id'))form.prepend(placeNote);
   const personNote=el('strong','Showing records linked to the selected person.','active-person');
   if(requested)form.prepend(personNote);
   const c=Object.fromEntries(controls),count=$('[data-records-count]',bar),clear=$('[data-records-clear]',form);
@@ -1365,8 +1374,8 @@ function records(){
   const by={year:(a,b)=>(a.y??Infinity)-(b.y??Infinity),'year-desc':(a,b)=>(a.y==null)-(b.y==null)||(b.y??0)-(a.y??0),person:(a,b)=>(!a.who)-(!b.who)||a.who.localeCompare(b.who),type:(a,b)=>a.kind.localeCompare(b.kind)};
   const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');prev.type=next.type='button';buttons.append(prev,next);pager.append(info,buttons);host.after(pager);
   function render(){const words=fold(c.q.value).trim().split(/\s+/).filter(Boolean),lo=c.year_from.value?Number(c.year_from.value):null,hi=c.year_to.value?Number(c.year_to.value):null,e=c.evidence.value;
-   personNote.hidden=!person.value;
-   const found=rows.filter(r=>(!person.value||facets[r.u]?.[3]?.includes(person.value))&&extra.every(([menu,i])=>!menu.value||facets[r.u]?.[i]===menu.value)&&words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi))&&(!e||(e==='assessed')===!!r.e));
+   personNote.hidden=!person.value;placeNote.hidden=!placeID.value;
+   const found=rows.filter(r=>(!placeID.value||facets[r.u]?.[5]?.includes(placeID.value))&&(!person.value||facets[r.u]?.[3]?.includes(person.value))&&extra.every(([menu,i])=>!menu.value||facets[r.u]?.[i]===menu.value)&&words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi))&&(!e||(e==='assessed')===!!r.e));
    const order=by[c.sort.value]||by.year;found.sort((a,b)=>order(a,b)||a.i-b.i);
    const pages=Math.max(1,Math.ceil(found.length/size));page=Math.min(page,pages-1);const first=page*size,current=found.slice(first,first+size);
    tbody.replaceChildren(...current.map(rowFor));host.hidden=!found.length;

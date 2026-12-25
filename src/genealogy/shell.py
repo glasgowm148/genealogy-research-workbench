@@ -11,7 +11,7 @@ from typing import Any, Iterable
 NAV_GROUPS = (
     ("people", "People", ("catalogue.html", "duplicates.html", "early-records.html", "notables.html", "candidate-matches.html", "profile-matches.html", "person-index.html")),
     ("family", "Family", ("tree.html", "family-list.html", "timeline.html", "connections.html", "compare.html", "branch-comparison.html", "paternal-timeline.html", "branch-priorities.html")),
-    ("places", "Places", ("places.html", "branches.html", "family-groups.html", "map.html", "advanced-map.html", "statistics.html")),
+    ("places", "Places", ("places.html", "branches.html", "family-groups.html", "map.html", "advanced-map.html", "statistics.html", "place-index.html")),
     ("records", "Records", ("records.html", "sources.html", "collections.html", "source-copies.html", "documents.html", "transcriptions.html", "events.html", "evidence.html")),
     ("research", "Research", ("research.html", "studies.html", "library.html", "findings.html", "findings-by-study.html", "findings-by-place.html", "progress.html", "queue.html", "subjects.html", "review.html", "relationship-audit.html", "dna.html")),
     ("about", "About", ("sitemap.html", "about.html", "explore.html", "about-data.html", "data.html", "status.html", "changes.html", "resources.html", "privacy.html", "corrections.html")),
@@ -161,7 +161,7 @@ def reader_sections(routes, catalogue, source_links, pages):
             ("early-records.html", "Early records"), ("candidate-matches.html", "Candidate matches"),
             ("duplicates.html", "Possible duplicates"), ("profile-matches.html", "Profile matching audit"),
         ],
-        "places": [*families, ("family-groups.html", "Browse family groups"), ("places.html", "Places A–Z")],
+        "places": [*families, ("family-groups.html", "Browse family groups"), ("places.html", "Research places"), ("place-index.html", "Places A–Z")],
         "family": [*tree, ("map.html", "Map"), ("advanced-map.html", "Compare places and journeys"),
                    ("family-list.html", "Readable family list"), ("timeline.html", "Life events")],
         "dna": [("dna.html", "Overview"), ("branch-comparison.html", "Compare branches"),

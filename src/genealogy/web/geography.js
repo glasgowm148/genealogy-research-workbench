@@ -9,11 +9,79 @@ window.GenealogyGeography = api => {
   const urls = {...site.place_urls, ...site.place_routes};
   const area = place => place ? regionOfPlace(place, 'Places without a broader jurisdiction') : '';
   const located = p => p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude);
+  if (geography.dataset.geography==='families') {
+    const params=new URLSearchParams(location.search), selectors=node('div',null,'reader-filters');
+    const list=node('ul',null,'family-map-key'),detail=node('section',null,'place-inspector');
+    const intro=node('p',null,'reader-count');intro.setAttribute('role','status');
+    const q=node('input');q.type='search';q.placeholder='Place, family or study';q.value=params.get('place')||'';
+    const points=new Map();
+    for (const [id,total,groups,studies,records,pages] of window.GENEALOGY_FAMILY_PLACES||[]) {
+      const p=placeBy.get(id);
+      if (!p) continue;
+      const text=fold([p.name,area(p),...pages.map(entry=>entry[1])].join(' '));
+      points.set(id,{p,total,groups,studies,records,pages,text});
+    }
+    const areas=[...new Set([...points.values()].map(row=>area(row.p)))].sort();
+    const filter=select([['','All regions'],...areas.map(name=>[name,name])]);
+    if (areas.includes(params.get('region'))) filter.value=params.get('region');
+    const reset=node('button','Reset map');reset.type='button';
+    selectors.append(field('Find a study area',q),field('Region',filter),reset);
+    detail.hidden=true;
+    list.setAttribute('aria-label','Study areas');
+    host.before(selectors,intro);host.after(detail,list);
+    const summary=row=>`${row.total} people · ${row.groups} family groups · ${row.studies} studies · ${row.records} records`;
+    function inspect(p,focus) {
+      const row=points.get(p.id);
+      if (!row) return;
+      const heading=node('h3');heading.tabIndex=-1;
+      heading.append(anchor(urls[p.id],p.name));
+      const entries=node('ul');
+      for (const [url,label] of row.pages) {
+        const li=node('li');li.append(anchor(url,label));entries.append(li);
+      }
+      const more=node('p',null,'reader-links');
+      more.append(anchor('family-groups.html?q='+encodeURIComponent(p.name),'All matching families'),
+                  anchor('map.html?q='+encodeURIComponent(p.name),'Explore the records'));
+      const close=node('button','Close place');close.type='button';
+      close.onclick=()=>{detail.hidden=true;(host.querySelector('svg')||q).focus();};
+      detail.replaceChildren(heading,node('p',summary(row)),entries,more,close);
+      detail.hidden=false;
+      const caption=host.querySelector('.map-caption');
+      if (caption) caption.textContent=p.name+' · '+summary(row);
+      if (focus) heading.focus();
+    }
+    let limit=12;
+    const more=node('button','Show more study areas');more.type='button';list.after(more);
+    function show(save,resetPage=true) {
+      if (resetPage) limit=12;
+      const terms=fold(q.value).trim().split(/\s+/).filter(Boolean);
+      const chosen=[...points.values()].filter(r=>(!filter.value||area(r.p)===filter.value)&&terms.every(t=>r.text.includes(t)))
+        .sort((a,b)=>b.studies-a.studies||b.total-a.total||a.p.name.localeCompare(b.p.name));
+      const markers=new Map(chosen.filter(r=>located(r.p)).map(r=>[r.p.id,[r]]));
+      if (draw) draw(markers,[],resetPage);
+      intro.textContent=`${chosen.length} study areas · ${markers.size} with a mapped location`;
+      detail.hidden=true;
+      list.replaceChildren(...chosen.slice(0,limit).map(r=>{
+        const li=node('li'),button=node('button',r.p.name);
+        button.type='button';button.onclick=()=>inspect(r.p,true);
+        li.append(button,node('span',summary(r),'meta'));return li;
+      }));
+      more.hidden=chosen.length<=limit;
+      if (save) saveQuery({place:q.value.trim(),region:filter.value});
+    }
+    host.addEventListener('placepicked',e=>inspect(e.detail,false));
+    q.oninput=filter.onchange=()=>show(true);
+    reset.onclick=()=>{q.value=filter.value='';show(true);q.focus();};
+    more.onclick=()=>{limit+=12;show(false,false);list.children[limit-12]?.firstElementChild.focus();};
+    if (!draw) host.append(node('p','No public coordinates supplied. Choose a place in the list.'));
+    show(false);
+    return;
+  }
   const owners = new Map(events.map(e => [e.id,new Set(e.participant_ids || [])]));
   for (const p of people) for (const eid of p.event_ids || []) owners.get(eid)?.add(p.id);
   const records = events.map(e => ({
     place:placeBy.get(e.place_id), y:year(e.date), date:e.date || 'Undated', type:e.kind.replaceAll('_', ' '),
-    title:e.description || '', ids:[...owners.get(e.id)], source:'event'
+    title:e.description || '', ids:[...owners.get(e.id)], source:'event', precision:e.date_precision
   }));
   for (const row of window.GENEALOGY_RECORD_PLACES || []) {
     records.push({place:placeBy.get(row.p), y:row.y, date:row.y || 'Undated', type:row.k,
@@ -63,7 +131,48 @@ window.GenealogyGeography = api => {
   ]), more);
   const precision = control('precision','Location precision',menu(places.map(p=>p.precision)),more);
   const nameInputs = new Map();
-  let sex, study, familyIndex;
+  const collectionChoices = new Map();
+  const studyNames=new Map((window.GENEALOGY_SITE_DATA.studies||[]).map(s=>[s.id,s.title]));
+  // A multi-selection remains distinct from a single-region bookmark.
+  function checklist(key,label,options) {
+    if (options.length<2) return;
+    const section=node('details',null,'geo-checks');
+    const header=node('summary',label), choices=node('div'),entries=new Map();
+    const actions=node('div',null,'reader-links');
+    section.append(header,actions,choices);refinements.append(section);
+    let preset;
+    try {preset=JSON.parse(params.get(key));} catch {preset=null;}
+    for (const [id,title] of options) {
+      const input=node('input');input.type='checkbox';input.checked=!Array.isArray(preset)||preset.includes(id);
+      entries.set(id,input);
+      const item=node('label');item.append(input,title);choices.append(item);
+      input.onchange=()=>filter();
+    }
+    for (const [title,checked] of [['All',true],['None',false]]) {
+      const button=node('button',title);button.type='button';button.setAttribute('aria-label',title+' · '+label);
+      button.onclick=()=>{for (const el of entries.values()) el.checked=checked;filter();};
+      actions.append(button);
+    }
+    collectionChoices.set(key,{entries,header,label});
+    const restricted=[...entries.values()].some(el=>!el.checked);
+    if (restricted) {section.open=true;refinements.open=true;}
+  }
+  function checked(key) {
+    const group=collectionChoices.get(key);
+    if (!group) return null;
+    const ids=[...group.entries].filter(([,input])=>input.checked).map(([id])=>id);
+    group.header.textContent=group.label+' · '+ids.length+' of '+group.entries.size;
+    return ids.length===group.entries.size?null:new Set(ids);
+  }
+  let sex, study, familyIndex, missing, vital, estimated, excluded, exactPlace;
+  const vitalPlaces=new Map();
+  if (advanced) for (const row of records) {
+    if (row.source!=='event'||!['birth','death'].includes(row.type)) continue;
+    for (const id of row.ids) {
+      if (!vitalPlaces.has(id)) vitalPlaces.set(id,{birth:[],death:[]});
+      if (row.place) vitalPlaces.get(id)[row.type].push(fold(row.place.name));
+    }
+  }
   if (advanced) {
     const sexLabels = {M:'Male', F:'Female', U:'Unknown', X:'Other', '?':'Unrecorded'};
     const sexes = [...new Set(people.map(p=>p.sex || '?'))].sort();
@@ -72,6 +181,15 @@ window.GenealogyGeography = api => {
     const choices = (window.GENEALOGY_SITE_DATA.studies||[]).filter(s=>studies.has(s.id))
       .sort((a,b)=>a.title.localeCompare(b.title)).map(s=>[s.id,s.title]);
     if (choices.length) study = control('study','Study or group',select([['','All'],...choices]),more);
+    checklist('regions','Include regions',[...new Set(places.map(area))].sort().map(v=>[v,v]));
+    checklist('groups','Include study groups',choices);
+    missing=control('missingParents','Missing parents',select([['','Any family'],['one','At least one parent missing'],
+      ['both','Both parents missing'],['father','Father missing'],['mother','Mother missing']]),more);
+    vital=control('missingVital','Missing vital location',select([['','Any vital places'],['any','Birth or death place missing'],
+      ['birth','Birth place missing'],['death','Death place missing']]),more);
+    estimated=control('estimated','Date certainty',select([['','All dates'],['only','Estimated dates'],['exclude','Exclude estimated dates']]),more);
+    excluded=control('excludeDeath','Exclude death places',node('input'),more);excluded.type='search';excluded.placeholder='Separate places with commas';
+    exactPlace=control('locationSearch','Recorded place contains',node('input'),more);exactPlace.type='search';
     for (const [key, label] of [['first','Given name'],['last','Surname'],['spouse','Partner’s name'],
         ['father','Father’s name'],['mother','Mother’s name'],['child','Child’s name'],['sibling','Sibling’s name']]) {
       const input = control(key, label, node('input'), more);
@@ -81,24 +199,34 @@ window.GenealogyGeography = api => {
     refinements.append(node('p','All person filters must match the same participant. Each relative is matched separately. Disproved links are excluded.','meta'));
   }
   const extraInputs = [...more.querySelectorAll('input,select')];
-  refinements.open = extraInputs.some(f=>f.value);
-  function peopleMatching(a,b,branch) {
+  refinements.open ||= extraInputs.some(f=>f.value);
+  function peopleMatching(a,b,branch,includedStudies) {
+    const omit=fold(excluded?.value||'').split(/[,;]+/).map(s=>s.trim()).filter(Boolean);
     const active = new Map([...nameInputs].filter(([,el])=>el.value.trim())
       .map(([k,el])=>[k,fold(el.value.trim()).split(/\s+/)]));
-    if (!active.size && !sex?.value && !study?.value && !a.size && !b.size && !branch) return null;
+    if (!active.size && !sex?.value && !study?.value && !a.size && !b.size && !branch &&
+        !omit.length && !vital?.value && !missing?.value && !includedStudies) return null;
     const relatives = [...active.keys()].filter(k=>k!=='first' && k!=='last');
     const hasWords = (words, text) => words.every(w=>text.includes(w));
-    if (relatives.length && !familyIndex) familyIndex=relativeIndex();
+    if ((relatives.length||missing?.value) && !familyIndex) familyIndex=relativeIndex();
     const kept = new Set();
     for (const p of people) {
       if ((a.size || b.size) && !a.has(p.id) && !b.has(p.id)) continue;
       if (branch && !branch.has(p.id)) continue;
       if (sex?.value && (p.sex||'?')!==sex.value) continue;
       if (study?.value && !p.study_ids?.includes(study.value)) continue;
+      if (includedStudies&&!p.study_ids?.some(id=>includedStudies.has(id))) continue;
+      const locations=vitalPlaces.get(p.id);
+      if (omit.length&&locations?.death.some(d=>omit.some(x=>d.includes(x)))) continue;
+      if (vital?.value&&(vital.value==='any'?locations?.birth.length&&locations?.death.length:locations?.[vital.value].length)) continue;
       if (active.has('first') && !hasWords(active.get('first'),givenPart(p.names||[]))) continue;
       if (active.has('last') && !hasWords(active.get('last'),surnamePart(p.names||[]))) continue;
-      if (relatives.length) {
+      if (relatives.length||missing?.value) {
         const rel=familyIndex.relatives(p.id, active.has('sibling'));
+        if (missing?.value) {
+          const f=rel.father.length,m=rel.mother.length;
+          if (missing.value==='one'?f&&m:missing.value==='both'?f||m:rel[missing.value].length) continue;
+        }
         if (!relatives.every(role=>rel[role].some(id=>
           (personBy.get(id)?.names||[]).some(n=>hasWords(active.get(role),fold(n.value)))))) continue;
       }
@@ -208,6 +336,11 @@ window.GenealogyGeography = api => {
   const views = node('div',null,'reader-filters geo-display');
   const display = control('view', 'View', select([['','Map and table'],['table','Table only'],['map','Map only']]), views);
   const grouping = control('group', 'Rows', select([['','Records'],['place','Locations'],['person','Individuals'],['region','Regions']]), views);
+  if (advanced) {
+    grouping.add(new Option('County or district','county'));
+    if (studyNames.size) grouping.add(new Option('Study groups','study'));
+    if (['county','study'].includes(params.get('group'))&&[...grouping.options].some(o=>o.value===params.get('group'))) grouping.value=params.get('group');
+  }
   const exportButton = node('button','Export visible data'); exportButton.type='button'; views.append(exportButton);
   const csvButton = node('button','Download table CSV'); csvButton.type='button'; views.append(csvButton);
   const detail = node('section', null, 'place-inspector'); detail.hidden=true;
@@ -235,7 +368,7 @@ window.GenealogyGeography = api => {
   }
   function buildTable() {
     const by = grouping.value;
-    const headings = by ? [by === 'region' ? 'Region' : by === 'place' ? 'Location' : 'Person',
+    const headings = by ? [({region:'Region',place:'Location',person:'Person',county:'County or district',study:'Study group'})[by],
                            'Events','Citations','First year','Last year'] : ['Date','Record','Place','People','Precision'];
     head.replaceChildren();
     const tr = head.insertRow();
@@ -244,7 +377,11 @@ window.GenealogyGeography = api => {
     else {
       const groups = new Map();
       for (const row of found) {
-        const keys = by === 'region' ? [row.region] : by === 'place' ? [row.place?.id] : row.matched;
+        const parts=row.place?.name.split(',').map(p=>p.trim()).filter(Boolean)||[];
+        const county=['county','district'].includes(row.place?.precision)?row.place.name:parts.length>=3?parts.slice(-2).join(', '):'';
+        const keys = by==='study'?[...new Set(row.matched.flatMap(id=>personBy.get(id)?.study_ids||[]))]:
+          by==='county'?[county]:by==='region'?[row.region]:by==='place'?[row.place?.id]:row.matched;
+        if (by==='study'&&!keys.length) keys.push('');
         for (const key of keys) {
           if (!groups.has(key)) groups.set(key,{key,events:0,cited:0});
           const x = groups.get(key);
@@ -263,7 +400,8 @@ window.GenealogyGeography = api => {
     for (const row of tableData.slice(page*size,page*size+size)) {
       const tr = body.insertRow();
       const cells = by ? [
-        by === 'region' ? row.key || 'Unknown' : by === 'person' ? personLink(row.key) : placeLink(placeBy.get(row.key)),
+        by==='study'?studyNames.get(row.key)||'No study':by==='person'?personLink(row.key):
+          by==='place'?placeLink(placeBy.get(row.key)):row.key||'Unknown',
         row.events, row.cited, row.first || '—', row.last || '—'
       ] : [row.date, row.url ? anchor(row.url,row.title) : row.type, placeLink(row.place), names(row.matched), row.place?.precision || 'Unstated'];
       for (const cell of cells) tr.insertCell().append(cell);
@@ -292,8 +430,10 @@ window.GenealogyGeography = api => {
     const a = advanced ? family(first.picker.value) : new Set();
     const b = advanced ? family(other.picker.value) : new Set();
     const branch = dna && dna.value && new Set(branches.find(r=>r.id===dna.value).people.map(p=>p[0]));
-    const selected = peopleMatching(a,b,branch);
-    const activeCount = extraInputs.filter(f=>f.value).length;
+    const regions=checked('regions'),groups=checked('groups');
+    const selected = peopleMatching(a,b,branch,groups);
+    const placeTerms=fold(exactPlace?.value||'').trim().split(/\s+/).filter(Boolean);
+    const activeCount = extraInputs.filter(f=>f.value).length+Number(!!regions)+Number(!!groups);
     summaryFilters.textContent = (advanced ? 'People, relatives and locations' : 'Dates and locations') +
       (activeCount ? ' · ' + activeCount + ' active' : '');
     const onlyUndated = time.value==='only';
@@ -307,6 +447,13 @@ window.GenealogyGeography = api => {
       if ((mode.value && mode.value !== r.source) || (kind.value && r.type !== kind.value) ||
           (region.value && r.region !== region.value) || (precision.value && r.place?.precision!==precision.value) ||
           !terms.every(t=>r.search.includes(t))) return false;
+      if (regions&&!regions.has(r.region)) return false;
+      if (placeTerms.length&&!placeTerms.every(t=>fold(r.place?.name).includes(t))) return false;
+      if (estimated?.value) {
+        const approximate=['approximate','estimated','about','circa','decade'].includes(r.precision)||
+          /^(?:c\.?|circa|est|abt|about|cal|estimated)\b/i.test(String(r.date));
+        if (approximate!==(estimated.value==='only')) return false;
+      }
       if (r.y == null) {
         if (time.value==='dated' || (!time.value && (from.value || to.value))) return false;
       } else if (onlyUndated || (from.value && r.y < +from.value) || (to.value && r.y > +to.value)) return false;
@@ -363,7 +510,8 @@ window.GenealogyGeography = api => {
     buildTable();
     exportButton.disabled=!found.length;
     csvButton.disabled=!tableData.length;
-    if (save) saveQuery(Object.fromEntries([...fields].map(([key,f])=>[key,f.value])));
+    if (save) saveQuery({...Object.fromEntries([...fields].map(([key,f])=>[key,f.value])),
+      regions:regions?JSON.stringify([...regions]):'',groups:groups?JSON.stringify([...groups]):''});
   }
   // Export all matching rows, including pages beyond the one shown in the table.
   csvButton.onclick = () => {
@@ -378,7 +526,7 @@ window.GenealogyGeography = api => {
     for (const r of tableData) {
       if (by) {
         const title = by==='person' ? name(personBy.get(r.key)) :
-          by==='place' ? placeBy.get(r.key)?.name || 'No place supplied' : r.key || 'Unknown';
+          by==='place' ? placeBy.get(r.key)?.name || 'No place supplied' : by==='study'?studyNames.get(r.key)||'No study':r.key || 'Unknown';
         rows.push([title,r.events,r.cited,r.first,r.last,by==='region'?'':r.key]);
       } else {
         rows.push([r.date,r.type,r.title,r.place?.name,r.matched.map(id=>name(personBy.get(id))).join(' | '),
@@ -395,6 +543,7 @@ window.GenealogyGeography = api => {
   tools.onreset = e => {
     e.preventDefault();
     fields.forEach(f=>{f.value='';});
+    for (const {entries} of collectionChoices.values()) for (const el of entries.values()) el.checked=true;
     if (advanced) {first.reset(); other.reset();}
     filter();
   };

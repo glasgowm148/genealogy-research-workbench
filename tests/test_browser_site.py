@@ -1,6 +1,7 @@
 """Opt-in browser contract: installed site, mobile navigation, tools and real uploads."""
 from __future__ import annotations
 
+import csv
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -874,8 +875,31 @@ class BrowserSiteTests(unittest.TestCase):
         saved.click()
         self.assertEqual('false', saved.get_attribute('aria-pressed'))
 
+    def test_family_map_and_advanced_region_groups_share_the_filtered_export(self):
+        page = self.page
+        page.goto(self.base + 'branches.html')
+        page.locator('.family-map-key button').first.click()
+        self.assertTrue(page.locator('.place-inspector h3 a').is_visible())
+        page.goto(self.base + 'advanced-map.html?missingParents=one&group=county')
+        rows = page.locator('[data-geography] table tbody tr')
+        self.assertGreater(rows.count(), 0)
+        page.locator('.geo-checks summary').first.click()
+        page.get_by_role('button', name='None · Include regions').click()
+        self.assertEqual(0, rows.count())
+        page.reload()
+        self.assertEqual(0, rows.count())
+        page.get_by_role('button', name='All · Include regions').click()
+        self.assertGreater(rows.count(), 0)
+        page.locator('[name=group]').select_option('study')
+        with page.expect_download() as saved:
+            page.get_by_role('button', name='Download table CSV').click()
+        with saved.value.path().open(encoding='utf-8', newline='') as stream:
+            self.assertEqual([row['study'] for row in csv.DictReader(stream)],
+                             rows.locator('td:first-child').all_text_contents())
+        page.locator('.geography-filters [type=reset]').click()
+        self.assertFalse(urlsplit(page.url).query)
+
     def test_map_person_filters_share_one_participant_and_export_the_matching_table(self):
-        import csv
 
         page = self.page
         page.goto(self.base + 'advanced-map.html?first=Ada&spouse=Bram&group=person')

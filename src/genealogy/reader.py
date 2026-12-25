@@ -464,7 +464,10 @@ class Reader:
             kind = words(study.get("kind")) or "Study"
             by_type[kind] += 1
             ids = self.study_people[sid]
-            terms = " ".join(self.label(pid) for pid in ids)
+            locations = set(study.get("related_ids", ())) & self.places.keys()
+            for person in ids:
+                locations.update(self.event_places[person])
+            terms = " ".join(self.label(pid) for pid in [*ids, *sorted(locations)])
             entry = Entry(
                 study["title"],
                 self.urls[sid],
@@ -557,9 +560,13 @@ class Reader:
             + self.pages["studies.html"]
         )
 
-    def families(self, groups, earliest_of, cohorts, events_by_person, studies_by_subject, group_name) -> None:
+    def families(self, groups, earliest_of, cohorts, events_by_person, studies_by_subject, group_name, parent_kinds) -> None:
         """Every connected group is readable without canvas or an interactive map."""
         self.family_index = []
+        parent_links = defaultdict(list)
+        for rel in self.rels.values():
+            if rel["kind"].lower() in parent_kinds and rel.get("confidence") != "disproved":
+                parent_links[rel["subject_id"]].append(rel)
         years = {p[0]: p[3] for p in cohorts}
         entries = []
         for members in groups:
@@ -633,6 +640,48 @@ class Reader:
                     for start in range(0, len(ids), 24)
                 ]
 
+            # A person can have several candidate parents. Use the shortest
+            # path to a head for placement and show each recorded alternative.
+            family = set(members)
+            children = defaultdict(list)
+            parents = {}
+            for pid in ordered:
+                parents[pid] = [r for r in parent_links.get(pid, ()) if r["object_id"] in family]
+                for rel in parents[pid]:
+                    children[rel["object_id"]].append(pid)
+            queue = [pid for pid in ordered if not parents[pid]]
+            depth = dict.fromkeys(queue, 0)
+            for pid in queue:
+                for child in children[pid]:
+                    if child not in depth:
+                        depth[child] = depth[pid] + 1
+                        queue.append(child)
+            outline = []
+            if children:
+                lead += (
+                    '<p class="reader-links">'
+                    + link("../advanced-map.html?person=" + quote(root, safe="") + "&depth=all&lines=family", "Trace family locations")
+                    + " · " + link("../tree.html#view=hourglass&person=" + quote(root, safe=""), "Ancestors and descendants")
+                    + '</p><p>Each person appears once. Indentation follows the shortest recorded line to a family head. '
+                      'Read each link alongside its assessment, especially when more than one parent is proposed.</p>'
+                )
+                for pid in [*queue, *(p for p in ordered if p not in depth)]:
+                    generation = depth.get(pid)
+                    label = f"Generation {generation + 1}" if generation is not None else "Placement unresolved"
+                    related = [
+                        link("../" + self.urls[r["object_id"]], self.label(r["object_id"])) +
+                        ' · ' + link("../" + self.urls[r["id"]], relationship_label(r, self.config.grades))
+                        for r in parents[pid][:8]
+                    ]
+                    if len(parents[pid]) > 8:
+                        related.append(link("../" + self.urls[pid] + "#relationships", "All parent links"))
+                    outline.append(
+                        f'<div class="family-row generation-{min(generation or 0, 5)}">'
+                        f'<span class="meta">{label}</span><strong>{link("../" + self.urls[pid], self.label(pid))}</strong>'
+                        + (f' <span class="meta">{years[pid]}</span>' if years.get(pid) else "")
+                        + ('<p>Parents · ' + ' / '.join(related) + '</p>' if related else "")
+                        + '</div>'
+                    )
             self.indexes.article(
                 path,
                 "family-groups",
@@ -640,7 +689,7 @@ class Reader:
                 lead,
                 [
                     ("Linked studies", listing(studies)),
-                    ("People in the group", listing(ordered)),
+                    ("Family tree", outline) if outline else ("People in the group", listing(ordered)),
                     ("Recorded places", listing([p for p, _ in places.most_common()])),
                 ],
             )
@@ -1039,7 +1088,7 @@ class Reader:
             detail = joined(quality, place and place["name"], short(row.get("abstract")))
             tag = "Cited in research" if self.findings[cid] or self.cited_by[cid] else "Unattached"
             self.record_people[cid] = name_ids
-            record_facets[url] = [area, words(row.get("quality")), tag, name_ids, self.references[cid]]
+            record_facets[url] = [area, words(row.get("quality")), tag, name_ids, self.references[cid], sorted(self.record_locations[cid])]
             self.record_page(cid, kind, quality, year, place)
             url = self.references[cid]
             self.search_rows.append(
@@ -1407,7 +1456,121 @@ class Reader:
         for route in ("sources.html", "records.html", "data.html", "transcriptions.html", "source-copies.html"):
             self.pages[route] = self.pages[route].replace("</h1>", "</h1>" + browse, 1)
 
+    def place_views(self) -> None:
+        """Join public families, events, studies and citations at their recorded places."""
+        people = defaultdict(set)
+        events = defaultdict(list)
+        groups = defaultdict(list)
+        citations = defaultdict(list)
+        studies = defaultdict(set)
+        for eid, event in self.events.items():
+            pid = event.get("place_id")
+            if pid in self.places:
+                events[pid].append(eid)
+                people[pid].update(self.participants[eid] & self.people.keys())
+        for group in self.family_index:
+            if len(group["people"]) > 1:
+                for pid in group["places"]:
+                    groups[pid].append(group)
+        for cid, locations in self.record_locations.items():
+            for pid in locations:
+                if pid in self.places:
+                    citations[pid].append(cid)
+        for sid, study in self.studies.items():
+            places = set(study.get("related_ids", [])) & self.places.keys()
+            for rid in self.study_people[sid]:
+                places.update(self.event_places[rid])
+            for pid in places:
+                studies[pid].add(sid)
+        letters = Counter()
+        regions = Counter()
+        studies_by_region = defaultdict(set)
+        index, points = [], []
+        for pid in sorted(self.places, key=lambda p: (self.places[p]["name"].casefold(), p)):
+            p = self.places[pid]
+            name, area, url = p["name"], self.region(p), self.urls[pid]
+            letters[name[:1].upper()] += 1
+            regions[area] += 1
+            studies_by_region[area].update(studies[pid])
+            members = sorted(people[pid], key=lambda person: (self.label(person).casefold(), person))
+            related = sorted(studies[pid], key=lambda i: (self.label(i).casefold(), i))
+            families = groups[pid]
+            refs = sorted(set(citations[pid]))
+            year = min((y for i in events[pid] if (y := year_of(self.events[i].get("date")))), default=None)
+            details = joined(f"{len(members):,} people", f"{len(events[pid]):,} events", f"{len(refs):,} linked records")
+            index.append(Entry(name, url, details, {"initial": name[:1].upper(), "area": area},
+                               self.links(related, 3), year, terms=" ".join(self.label(i) for i in members)))
+            connections = [(g["url"], g["title"]) for g in families[:4]] + self.links(related, 4)
+            if members or connections or refs:
+                points.append([pid, len(members), len(families), len(related), len(refs), connections])
+            if not url.startswith("places/pl-") or url not in self.pages:
+                continue
+            query = quote(name, safe="")
+            parts = [
+                '<nav aria-label="Explore this place" class="reader-links">'
+                + link("../catalogue.html?place=" + query, "Find people here")
+                + " · " + link("../map.html?q=" + query, "Show on map")
+                + " · " + link("../place-index.html?area=" + quote(area, safe=""), "More places in this region") + "</nav>",
+                '<dl class="profile-facts place-totals">'
+                + "".join(f'<div><dt>{title}</dt><dd>{n:,}</dd></div>' for title, n in (
+                    ("People", len(members)), ("Families", len(families)), ("Events", len(events[pid])), ("Records", len(refs))))
+                + "</dl>",
+            ]
+
+            def links(title, items, total, more):
+                if not total:
+                    return ""
+                body = "".join(f"<li>{link('../' + href, short(label, 105))}</li>" for href, label in items)
+                extra = f'<p>{link("../" + more, f"Browse all {total:,} entries")}</p>' if total > len(items) else ""
+                return f'<section class="place-directory"><h2>{title}</h2><ul>{body}</ul>{extra}</section>'
+
+            parts.extend((
+                links("People recorded here", self.links(members, 18), len(members), "catalogue.html?place=" + query),
+                links("Families studied here", [(g["url"], g["title"]) for g in families[:8]],
+                      len(families), "family-groups.html?q=" + query),
+                links("Related studies", self.links(related, 8), len(related), "library.html?q=" + query),
+                links("Sources", [(self.references[cid], self.citations[cid].get("record_title") or self.label(cid))
+                                  for cid in refs[:8]], len(refs), "records.html?place_id=" + quote(pid, safe="")),
+                '<p class="reader-links">' + link("../records.html?place_id=" + quote(pid, safe=""), "Find more in the source library")
+                + " · " + link("../places.html?placeOrder=az", "All places A–Z") + "</p>",
+            ))
+            part = "".join(parts)
+            self.pages[url] = self.pages[url].replace('<h2>Places within it</h2>', part + '<h2>Places within it</h2>', 1)
+        jump = '<nav class="place-letters" aria-label="Browse places by letter">' + "".join(
+            link("place-index.html?initial=" + quote(k, safe=""), k) for k in sorted(letters)
+        ) + "</nav>"
+        self.indexes.add(
+            "place-index", "Families & places", "All places A–Z",
+            "Search the place names as recorded, including locations without a map point.",
+            index, {"initial": "First letter", "area": "Country or region"}, before=jump, years=True,
+        )
+        if not index:
+            return
+        self.pages["places.html"] += '<h2 id="places-az">All places A–Z</h2>' + jump + '<p>' + link(
+            "place-index.html", "Browse all places with their families and studies") + "</p>"
+        self.files["data/family-places.js"] = "window.GENEALOGY_FAMILY_PLACES=" + script_data(points) + ";\n"
+        cards_by_region = []
+        for area, n in regions.most_common(36):
+            items = sorted(studies_by_region[area], key=lambda i: (self.label(i).casefold(), i))
+            cards_by_region.append(
+                '<li><h3>' + link("place-index.html?area=" + quote(area, safe=""), area)
+                + f'</h3><p>{n:,} places · {len(items):,} studies</p>'
+                + "".join(f'<p>{link(self.urls[i], short(self.label(i), 80))}</p>' for i in items[:3]) + '</li>'
+            )
+        feature = (
+            '<section class="family-locations" aria-labelledby="family-map-title">'
+            '<h2 id="family-map-title">Study areas</h2><p>Choose a marker to see the families and studies linked to a place.</p>'
+            '<div data-geography="families"><div id="map-output"></div></div></section>'
+            '<h2>Start with a region</h2><ul class="reader-cards family-regions" role="list">'
+            + "".join(cards_by_region) + '</ul><h2>Places A–Z</h2>' + jump
+            + '<p><a href="place-index.html">View every region and place →</a></p>'
+        )
+        page = self.pages["branches.html"]
+        pos = page.find('<form action="family-groups.html"')
+        self.pages["branches.html"] = page[:pos] + feature + page[pos:]
+
     def geography(self) -> None:
+        self.place_views()
         counts = Counter()
         for row in self.events.values():
             if row.get("place_id") in self.places:
