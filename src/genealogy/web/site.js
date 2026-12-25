@@ -181,14 +181,31 @@ function catalogueFacets(records,surname){
  const target=surname?norm(canonical(surname)):'',isTarget=s=>!!target&&norm(canonical(s))===target;
  // Family branch: the earliest-born ancestor up the parent links (the person themselves when none is recorded).
  const roots=new Map,born=id=>{const e=pe(personBy.get(id)).find(x=>x.kind==='birth'&&year(x.date)!==null);return e?year(e.date):Infinity;};
- const root=(id,seen=new Set)=>{if(roots.has(id))return roots.get(id);seen.add(id);const up=(parentsOf.get(id)||[]).map(r=>r.object_id).filter(x=>!seen.has(x)).map(x=>root(x,seen));
-  const best=up.length?up.sort((a,b)=>born(a)-born(b)||codeOrder(name(personBy.get(a)),name(personBy.get(b)))||codeOrder(a,b))[0]:id;roots.set(id,best);return best;};
+ const root=id=>{
+  const path=new Set(),stack=[];
+  const push=here=>{path.add(here);stack.push({id:here,next:0,parents:parentsOf.get(here)||[],up:[]});};
+  if(!roots.has(id))push(id);
+  while(stack.length){
+   const frame=stack[stack.length-1];
+   if(frame.next<frame.parents.length){
+    const key=frame.parents[frame.next++].object_id;
+    if(path.has(key))continue;
+    if(roots.has(key))frame.up.push(roots.get(key));else push(key);
+    continue;
+   }
+   const best=frame.up.sort((a,b)=>born(a)-born(b)||codeOrder(name(personBy.get(a)),name(personBy.get(b)))||codeOrder(a,b))[0]||frame.id;
+   roots.set(frame.id,best);stack.pop();path.delete(frame.id);
+   if(stack.length)stack[stack.length-1].up.push(best);
+  }
+  return roots.get(id);
+ };
  const confidence=v=>data.site?.grade_confidence?.[v]||v;
  for(const r of records){const p=r.p;if(!p)continue;const id=p.id,ev=pe(p).sort(byDate),nm=p.names||[],placeOf=e=>placeBy.get(e.place_id)?.name||'';
   const at=test=>[...new Set(ev.filter(test).map(placeOf).filter(Boolean))],recorded=at(()=>true);
   const rel=relatives(id);
   const birthNames=atBirth(p),firstYear=k=>{const e=ev.find(x=>x.kind===k&&year(x.date)!==null);return e?year(e.date):null;};
   Object.assign(r,{sex:p.sex||'',birth:firstYear('birth'),death:firstYear('death'),
+   birthLabel:eventDate(ev.find(e=>e.kind==='birth'&&year(e.date)!==null),''),deathLabel:eventDate(ev.find(e=>e.kind==='death'&&year(e.date)!==null),''),
    first:givenPart(nm),last:surnamePart(nm),lastBirth:fold(birthNames.join(' ')),lastCurrent:fold(current(p).join(' ')),full:fold(nm.map(n=>n.value).join(' ')),
    relatives:Object.fromEntries(Object.entries(rel).map(([k,ids])=>[k,ids.map(names)])),
    where:{record:recorded.map(norm),birth:at(e=>e.kind==='birth').map(norm),death:at(e=>e.kind==='death').map(norm),marriage:at(e=>/^marriage/.test(e.kind||'')).map(norm),bio:p.notes?[norm(p.notes)]:[]},
@@ -360,6 +377,12 @@ function catalogue(){
  // The result toolbar: the total, Table / Map, Group (location, family branch, surname), the location detail and Sort results.
  const check=label=>{const box=el('input'),l=el('label',undefined,'check');box.type='checkbox';box.value='1';l.append(box,label);return[l,box];};
  const [locationLabel,byLocation]=check('Location'),[branchLabel,byBranch]=check('Family branch'),[surnameLabel,bySurname]=check('Surname'),grouping=el('fieldset',undefined,'catalogue-group');grouping.append(el('legend','Group'),locationLabel,branchLabel,surnameLabel);
+ const [treeLabel,byTree]=check('One tree'),treeBox=el('section',undefined,'catalogue-one-tree');
+ byTree.name='groupTree';treeBox.id='catalogue-one-tree';treeBox.hidden=true;treeBox.setAttribute('aria-label','Family tree of catalogue matches');
+ byTree.setAttribute('aria-controls',treeBox.id);
+ const treeModule=window.GenealogyCatalogueTree;
+ if(treeModule)grouping.append(treeLabel);
+ let lineage;
  const detail=select([['1','Country'],['2','County / area'],['3','Townland / locality']]),detailLabel=field('Location detail',detail),sortLabel=field('Sort results',sort);detailLabel.className='catalogue-detail';sortLabel.className='catalogue-sort';
  const placeAt=(r,level)=>{const parts=facts(r).birth.place.split(',').map(s=>s.trim()).filter(Boolean);return parts.slice(-level).join(', ');};
  const branchName=id=>{const p=personBy.get(id),span=lifespan(p);return `Descendants of ${name(p)}${span?` (${span})`:''}`;};
@@ -396,7 +419,7 @@ function catalogue(){
  const count=el('p',undefined,'result-count');count.setAttribute('role','status');
  const clear=el('button','Clear');clear.type='button';clear.className='filter-clear';clear.setAttribute('aria-label','Clear search and filters');pillRow.append(clear);
  host.before(count,tools);
- const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');buttons.append(prev,next);pager.append(info,buttons);host.after(mapBox,pager);
+ const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');buttons.append(prev,next);pager.append(info,buttons);host.after(treeBox,mapBox,pager);
  const words=v=>fold(v||'').trim().split(/\s+/).filter(Boolean),val=k=>F(k)?.value||'',on=k=>!!F(k)?.checked;
  const num=k=>{const v=val(k).trim();return v&&Number.isFinite(Number(v))?Number(v):null;};
  // Built once per render from the controls: one test for each record, every filter set having to match.
@@ -438,28 +461,54 @@ function catalogue(){
   const out=[],sizes=new Map;let last=null;if(grouped)filtered.forEach(r=>{const k=groupName(r);sizes.set(k,(sizes.get(k)||0)+1);});
   for(const r of current){if(grouped){const k=groupName(r);if(k!==last){last=k;const tr=el('tr',undefined,'group'),th=el('th',k),n=sizes.get(k);th.colSpan=heads.length||8;th.scope='colgroup';th.append(el('span',` · ${n.toLocaleString()} ${n===1?'person':'people'}`,'meta'));tr.append(th);out.push(tr);}}out.push(r.row);}
   if(compact)tbody.replaceChildren(...out);else{const shown=new Set(current);records.forEach(r=>r.row.hidden=!shown.has(r));tbody.replaceChildren(...out,...records.filter(r=>!shown.has(r)).map(r=>r.row));}
-  const everyone=records.length.toLocaleString(),n=filtered.length,range=view.value==='map'?'shown on the map':n?`${(page*size+1).toLocaleString()}–${(page*size+current.length).toLocaleString()} shown`:'none shown';
+  const everyone=records.length.toLocaleString(),n=filtered.length,range=view.value==='map'?'shown on the map':byTree.checked?'shown in one tree':n?`${(page*size+1).toLocaleString()}–${(page*size+current.length).toLocaleString()} shown`:'none shown';
   count.textContent=idle()?`Browsing all ${everyone} people · ${range}`:`${n.toLocaleString()} ${n===1?'match':'matches'} of ${everyone} people · ${range}`;
   total.textContent=idle()?`All ${everyone} people`:`${n.toLocaleString()} result${n===1?'':'s'}`;
   info.textContent=`Page ${page+1} of ${pages}`;prev.disabled=page===0;next.disabled=page===pages-1;
   pills.forEach(g=>{const n=state.filter(([key,c])=>!KEEP.has(key)&&key!=='q'&&inside(c,g.d)&&value(c).trim()!==defaults.get(c)).length;g.badge.textContent=n?String(n):'';g.sr.textContent=n?` (${n} on)`:'';g.d.classList.toggle('active',n>0);});
   showName();detailLabel.hidden=!byLocation.checked;
-  const map=view.value==='map';host.hidden=map;pager.hidden=map;mapBox.hidden=!map;grouping.hidden=map;detailLabel.hidden||=map;for(const [tab,on] of [[asTable,!map],[asMap,map]]){tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;}if(map)drawMap(filtered);}
+  const map=view.value==='map',tree=!map&&byTree.checked;
+  host.hidden=map||tree;pager.hidden=map||tree;mapBox.hidden=!map;treeBox.hidden=!tree;
+  grouping.hidden=map;detailLabel.hidden||=map||tree;
+  if(toggle.isConnected){
+   asTable.setAttribute('aria-controls',tree?treeBox.id:host.id);
+   if(tree)treeBox.setAttribute('role','tabpanel');else treeBox.removeAttribute('role');
+  }
+  for(const label of [locationLabel,branchLabel,surnameLabel])label.hidden=tree;
+  if(tree){
+   if(!lineage){
+    const role=r=>{
+     const k=String(r.kind||'').toLowerCase();
+     if(PARTNER_KINDS.includes(k))return 'partner';
+     if(SIBLING_KINDS.includes(k))return 'sibling';
+     if(!PARENT_KINDS.includes(k))return '';
+     if(k==='father'||k==='mother')return k;
+     return ({M:'father',F:'mother'})[personBy.get(r.object_id)?.sex]||'parent';
+    };
+    lineage=treeModule.mount(treeBox,{records,links,name,relationships,assess,role,save:keep});
+   }
+   lineage.show(filtered);
+  }
+  for(const [tab,on] of [[asTable,!map],[asMap,map]]){tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;}if(map)drawMap(filtered);}
  // Every control lives in the page address under its form name (?q=&first=&sex=&year_from=…), so a filtered view can be shared; other parameters are kept.
  const named=['q','first','last','last_scope','name','exact',...RELATIONS,'date_type','year_from','year_to','place_type','place','region','exclude_place','study','record_type','quality','evidence',
   'born_surname','married_surname','suffix','missing_father','missing_mother','has_children','no_spouse','no_external','needs_update','change_relationship','change_action','change_confidence'];
- const state=[...named.filter(F).map(k=>[k,F(k)]),['sex',gender],['surname',surnameLink],['sort',sort],['group_location',byLocation],['group_branch',byBranch],['group_surname',bySurname],['location_detail',detail],['view',view]];
+ const state=[...named.filter(F).map(k=>[k,F(k)]),['sex',gender],['surname',surnameLink],['sort',sort],['group_location',byLocation],['group_branch',byBranch],['group_surname',bySurname],['groupTree',byTree],['location_detail',detail],['view',view]];
  // How the people are shown, not which: kept by Clear. Older addresses' keys are read once and rewritten.
- const KEEP=new Set(['sort','group_location','group_branch','group_surname','location_detail','view']),LEGACY=['birth_from','birth_to','death_from','death_to','no_parent'];
+ const KEEP=new Set(['sort','group_location','group_branch','group_surname','groupTree','location_detail','view']),LEGACY=['birth_from','birth_to','death_from','death_to','no_parent'];
  const inside=(c,d)=>c===surnameLink?d.contains(namePanel):c===gender?d.contains(radios[0]):c.nodeType===1&&d.contains(c);
  const value=n=>n.type==='checkbox'?(n.checked?'1':''):n.value,defaults=new Map(state.map(([,n])=>[n,value(n)]));
  const put=(n,v)=>{if(n===surnameLink)n.put(v);else if(n.type==='checkbox')n.checked=v==='1';else if(n.tagName!=='SELECT'||[...n.options].some(o=>o.value===v))n.value=v;};
  const params=new URLSearchParams(location.search);
+ if(treeModule)LEGACY.push(...treeModule.translate(params));
+ else params.delete('groupTree');
+ if(params.get('view')==='map'&&!places.some(locatedPlace))params.delete('view');
  for(const kind of ['death','birth'])if(!params.has('year_from')&&!params.has('year_to')&&(params.get(`${kind}_from`)||params.get(`${kind}_to`))){params.set('date_type',kind);params.set('year_from',params.get(`${kind}_from`)||'');params.set('year_to',params.get(`${kind}_to`)||'');}
  if(params.get('no_parent')==='1')for(const k of ['missing_father','missing_mother'])params.set(k,'1');
  for(const [key,n] of state){const v=params.get(key);if(v!==null)put(n,v);}
  const idle=()=>state.every(([key,n])=>KEEP.has(key)||value(n).trim()===defaults.get(n));
- const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);[...state.map(([key])=>key),...LEGACY].forEach(key=>u.searchParams.delete(key));for(const [key,n] of state){const v=value(n);if(v.trim()!==''&&v!==defaults.get(n))u.searchParams.append(key,v);}if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* file:// pages may refuse a new address; the filters still work */}};
+ const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);[...state.map(([key])=>key),...LEGACY].forEach(key=>u.searchParams.delete(key));for(const [key,n] of state){const v=value(n);if(v.trim()!==''&&v!==defaults.get(n))u.searchParams.append(key,v);}lineage?.write(u.searchParams,byTree.checked);
+  if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* file:// pages may refuse a new address; the filters still work */}};
  const changed=()=>{page=0;render();keep();};
  for(const [,n] of state){if(n===surnameLink)continue;for(const c of n.radios||[n])c.addEventListener(c.tagName==='INPUT'&&!['checkbox','radio'].includes(c.type)?'input':'change',changed);}
  // Search (or Enter) closes the menus and, with a query, orders by best match; without the script the form is submitted.

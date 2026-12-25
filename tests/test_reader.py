@@ -61,6 +61,10 @@ class Targets(HTMLParser):
 
 
 class ReaderScriptTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the tree check")
+    def test_catalogue_tree_handles_competing_parents_cycles_paths_and_gedcom(self):
+        subprocess.run(["node", str(Path(__file__).with_name("catalogue-tree.cjs"))], check=True, timeout=20)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for the worker test")
     def test_search_worker_matches_fallback_and_prefers_exact_ids(self):
         subprocess.run(["node", str(Path(__file__).with_name("reader-search.cjs"))], check=True, timeout=20)

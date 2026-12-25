@@ -420,3 +420,42 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .cohort-baseline table th:first-child {text-align:left}
 .cohort-baseline table button {background:none;border:1px solid transparent;color:var(--ink);text-decoration:underline}
 .cohort-baseline table button[aria-pressed=true] {background:var(--soft);border-color:#71917a;text-decoration:none}
+
+/* One tree in the catalogue. The table and map retain the selected filters. */
+.catalogue-one-tree {border-radius:10px;border:1px solid #d8ddd5;background:#eef1f0;padding:14px;min-width:0}
+.catalogue-one-tree h2 {font-size:26px;margin:0 0 12px}
+.catalogue-one-tree .tree-refine {gap:8px;align-items:end;background:var(--surface);padding:10px;border-radius:8px}
+.tree-refine label {min-width:0;max-width:100%}
+.tree-refine label:has([type=checkbox]) {display:flex;align-items:center;flex-direction:row-reverse;gap:6px;padding:8px 5px}
+.tree-refine input[type=checkbox] {width:16px;height:16px;min-height:0;margin:0}
+.catalogue-one-tree .lineage {list-style:none;max-height:70vh;overflow:auto;overscroll-behavior:contain;margin:12px 0;padding:0 2px}
+.lineage>li {
+  --indent:clamp(6px,1.5vw,22px);
+  margin:3px 0 3px calc(var(--generation) * var(--indent));padding:8px 10px;
+  display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;
+  border-left:3px solid #97ab9d;background:#fffef9;border-radius:4px
+}
+.lineage>li.lineage-mark {background:#fff4cc;border-left-color:#997327}
+.lineage>li>div>a {font:500 17px/1.3 var(--serif)}
+.lineage .meta {font-size:12px;margin:2px 0 0}
+.lineage button,.lineage-downloads button {font-size:13px;background:var(--surface);padding:7px 10px;border:1px solid #abbcae}
+.lineage .lineage-toggle,.lineage .lineage-leaf {padding:0;height:30px;text-align:center;font-size:18px}
+.lineage .lineage-context {display:inline-block;background:#e3eadf;color:#38593e;font-size:11px;padding:1px 5px;margin-inline:8px;border-radius:4px}
+.lineage-year {display:block;height:6px;background:#e5ebdf;position:relative;margin-top:6px}
+.lineage-year::before {content:"";position:absolute;left:calc((100% - 6px) * var(--when));height:6px;width:6px;background:#2c5942;border-radius:50%}
+.lineage.lineage-small>li {margin-block:1px;padding-block:2px}
+.lineage-small li>div>a {font-size:13px;font-weight:600;line-height:1.35}
+.lineage-small li .meta:not(:focus-within) {font-size:11px;margin:0}
+.lineage-downloads {display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
+.catalogue-one-tree textarea {width:100%;min-width:0}
+@media(max-width:640px){
+  .catalogue-one-tree {padding:9px}
+  .lineage>li {--indent:4px;grid-template-columns:30px minmax(0,1fr);gap:4px;padding:6px}
+  .lineage .lineage-focus {grid-column:2;justify-self:start}
+  .tree-refine label:has(select) {flex:1 1 125px}
+}
+@media print {
+  .catalogue-one-tree .lineage {overflow:visible;max-height:none}
+  .catalogue-one-tree .lineage>li {break-inside:avoid}
+  .catalogue-one-tree button,.lineage-downloads {display:none}
+}

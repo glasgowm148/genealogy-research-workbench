@@ -242,6 +242,30 @@ class BrowserSiteTests(unittest.TestCase):
                     self.assertEqual([], violations)
         self.assertEqual([], self.errors)
 
+    def test_catalogue_one_tree_restores_filters_and_exports_expanded_matches(self):
+        page = self.page
+        page.goto(self.base + 'catalogue.html?groupTree=1&first=Elara&treeAncestors=1')
+        tree = page.locator('.catalogue-one-tree')
+        self.assertTrue(tree.is_visible())
+        self.assertEqual(2, tree.locator('[data-tree-person]').count())
+        self.assertIn('Elara Cairn', tree.locator('[data-tree-person="person:05"]').inner_text())
+        tree.get_by_role('button', name='Collapse descendants of Ada Alder').click()
+        self.assertIn('treeCollapsed=', page.url)
+        page.reload()
+        self.assertEqual(1, tree.locator('[data-tree-person]').count())
+        tree.get_by_role('button', name='Expand descendants of Ada Alder').click()
+        with page.expect_download() as saved:
+            tree.get_by_role('button', name='GEDCOM').click()
+        text = saved.value.path().read_text()
+        self.assertIn('Ada Alder', text)
+        self.assertIn('Elara Cairn', text)
+        self.assertNotIn('Bram Alder', text)
+        self.assertEqual(2, text.count(' INDI'))
+        page.locator('[name=groupTree]').uncheck()
+        self.assertTrue(tree.is_hidden())
+        self.assertNotIn('treeAncestors', page.url)
+        self.assertIn('first=Elara', page.url)
+
     def test_large_site_catalogue_and_timeline_search_everyone_from_the_data(self):
         large = self.base.replace('/nested/', '/large/')
         people = self.large_people

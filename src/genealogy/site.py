@@ -130,11 +130,11 @@ BROWSER_FIELDS = {
 }
 # Added per person by the build: the catalogue's recorded sex and external id, and the facets its
 # Evidence and tree menus filter on (studies naming them, cited record types and qualities, pending changes).
-BROWSER_FIELDS["people"] += ("sex", "external_id", "study_ids", "record_types", "qualities", "changes")
+BROWSER_FIELDS["people"] += ("sex", "external_id", "study_ids", "record_types", "qualities", "changes", "open_question")
 BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approximate"}
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
-# The tree page's reading room (the Branch cards view), loaded by tree.html alone; the tree page adds its script tag.
-ASSETS += ("reading_room.js",)
+# The branch cards and the catalogue tree each load on their own page.
+ASSETS += ("reading_room.js", "catalogue-tree.js")
 ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "branches.js", "route.js", "cohorts.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
@@ -3583,6 +3583,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if config.tree_name:
             shared["site"]["tree_name"] = config.tree_name
         used: set[str] = set()
+        open_people = {rid for q in project["questions"] if str(q.get("status", "open")).casefold() in OUTSTANDING
+                       for rid in q.get("related_ids", []) if rid in people}
         group_studies = {sid for sid, row in studies.items() if str(row.get("kind") or "").casefold() == "group"}
         for row in shared["people"]:
             pid = row["id"]
@@ -3590,7 +3592,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             kinds = sorted({_slug(str(sources.get(c["source_id"], {}).get("source_type") or "")) or "unknown" for c in cited.values() if c["source_id"] in sources})
             used.update(kinds)
             # "Possible group": the project's group studies when it has any (Study.kind == "group"), else every study naming the person.
-            facets = {"study_ids": [s["id"] for s in studies_by_subject.get(pid, []) if not group_studies or s["id"] in group_studies], "record_types": kinds,
+            facets = {"open_question": pid in open_people, "study_ids": [s["id"] for s in studies_by_subject.get(pid, []) if not group_studies or s["id"] in group_studies], "record_types": kinds,
                       "qualities": sorted({c["quality"] if c.get("quality") in SOURCE_QUALITY else "unknown" for c in cited.values()}), "changes": pending.get(pid, [])}
             row.update({key: value for key, value in facets.items() if value})
         if used:
@@ -3924,6 +3926,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         # The paged pages of a large site are plain lists and need no data.
         interactive = "/" not in path and view in {"people", "tree", "timeline", "map", "compare", "connections", "sources", "studies", "findings", "record-map", "advanced-map"}
         data_script = f'<script defer src="{prefix}data/site-data.js"></script>' if interactive else ""
+        if path == "catalogue.html":
+            data_script += '<script defer src="assets/catalogue-tree.js"></script>'
         if f"data/{view}-directory.js" in reader_files and "/" not in path:
             data_script += f'<script defer src="data/{view}-directory.js"></script><script defer src="assets/directory.js"></script>'
         has_cohorts = path in {"statistics.html", "progress.html", "findings.html"} and bool(cohort_rows)
