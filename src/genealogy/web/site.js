@@ -1076,6 +1076,7 @@ function map(){
  const host=$('#map-output');if(!host)return;
  const located=places.filter(p=>typeof p.latitude==='number'&&typeof p.longitude==='number'&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180);
  const geography=host.closest('[data-geography]');
+ const familyMap=geography?.dataset.geography==='advanced-map';
  const startGeography=draw=>window.GenealogyGeography?.({geography,host,draw,people,personBy,places,placeBy,
   events,relationships,links,name,year,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,svgEl});
  if(!located.length){if(geography)startGeography(null);return;}
@@ -1091,7 +1092,7 @@ function map(){
  for(const e of events){const here=atPlace.get(e.place_id);if(!here)continue;const surnames=new Set;for(const pid of who.get(e.id)||[]){const s=surnameOf(personBy.get(pid)),c=canonical(s);if(!c)continue;surnames.add(c);if(!surnamePlaces.has(c)){surnamePlaces.set(c,new Set);spellings.set(c,new Set);}surnamePlaces.get(c).add(e.place_id);if(s!==c)spellings.get(c).add(s);}here.push({e,y:year(e.date),surnames});}
  let filtered=false,version=0,listed='';const list=el('ul',undefined,'map-cluster-places');list.hidden=true;
  const coordinate=v=>String(v);
- located.forEach(p=>{const [cx,cy]=xy(p.longitude,p.latitude),coords=`${coordinate(p.latitude)}, ${coordinate(p.longitude)}`,label=`${p.name} · ${coords}${p.precision?` · located to ${p.precision} level`:''}`,group=svgEl('g',{class:'map-marker'}),hit=svgEl('circle',{cx,cy,r:12,fill:'transparent','pointer-events':'all'}),node=svgEl('circle',{cx,cy,r:5,class:`map-point${BROAD.has(p.precision)?' broad':''}`,tabindex:0,role:'button','aria-label':label});const title=svgEl('title');title.textContent=label;node.append(title);const m={p,group,node,hit,x:cx,y:cy,on:true,text:fold(p.name),all:atPlace.get(p.id),matched:atPlace.get(p.id)};const inspect=()=>{if(geography){host.dispatchEvent(new CustomEvent('placepicked',{detail:p}));return;}const n=m.matched.length,total=m.all.length;listed='';list.hidden=true;list.replaceChildren();info.textContent=`${p.name} · ${filtered&&n!==total?`${n} of ${total} recorded events match the filters`:`${total} recorded event${total===1?'':'s'}`} · ${coords}${p.precision?` · located to ${p.precision} level`:''}`;};group.addEventListener('click',inspect);node.addEventListener('focus',inspect);node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect();}});group.append(hit,node);svg.append(group);markers.push(m);});
+ located.forEach(p=>{const [cx,cy]=xy(p.longitude,p.latitude),coords=`${coordinate(p.latitude)}, ${coordinate(p.longitude)}`,label=`${p.name} · ${coords}${p.precision?` · located to ${p.precision} level`:''}`,group=svgEl('g',{class:'map-marker'}),hit=svgEl('circle',{cx,cy,r:12,fill:'transparent','pointer-events':'all'}),node=svgEl('circle',{cx,cy,r:5,class:`map-point${BROAD.has(p.precision)?' broad':''}`,tabindex:0,role:'button','aria-label':label});const title=svgEl('title');title.textContent=label;node.append(title);const m={p,group,node,hit,label,x:cx,y:cy,on:true,text:fold(p.name),all:atPlace.get(p.id),matched:atPlace.get(p.id)};const inspect=()=>{if(geography){host.dispatchEvent(new CustomEvent('placepicked',{detail:p}));return;}const n=m.matched.length,total=m.all.length;listed='';list.hidden=true;list.replaceChildren();info.textContent=`${p.name} · ${filtered&&n!==total?`${n} of ${total} recorded events match the filters`:`${total} recorded event${total===1?'':'s'}`} · ${coords}${p.precision?` · located to ${p.precision} level`:''}`;};group.addEventListener('click',inspect);node.addEventListener('focus',inspect);node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect();}});group.append(hit,node);svg.append(group);markers.push(m);});
  // Places closer than about 12 screen pixels merge into one counted marker, regrouped whenever the zoom or the filters change.
  const layer=svgEl('g',{class:'map-clusters'});svg.append(layer);let grouping='';
  function cluster(factor){const key=`${factor}|${version}`;if(key===grouping)return;grouping=key;const active=document.activeElement,inside=active!==svg&&svg.contains(active),reach=12*factor,cells=new Map,shown=markers.filter(m=>m.on),groups=[];
@@ -1110,11 +1111,26 @@ function map(){
   if(inside&&(!active.isConnected||active.closest('.map-marker')?.style.display==='none'))svg.focus();}
  // Screen radius in pixels: a place's own marker, or a cluster's badge growing slowly with its count.
  const markerRadius=g=>g.length>1?9+Math.min(6,Math.log2(g.length)*1.5):g[0].node.classList.contains('broad')?10:5;
+ function mapLayers(group,node,label,rows){
+  const early=rows.some(r=>r.overlay==='early'), timeline=rows.some(r=>r.overlay==='timeline');
+  const key=early&&timeline?'both':early?'early':timeline?'timeline':'';
+  if(key)group.dataset.layer=key;else delete group.dataset.layer;
+  const description=label+(early?' · early documentary records':'')+(timeline?' · Y-DNA timeline context':'');
+  node.setAttribute('aria-label',description);node.querySelector('title').textContent=description;
+ }
  function clusterMarker({g,x:cx,y:cy},factor){const sorted=[...g].sort((a,b)=>a.p.name.localeCompare(b.p.name)||a.p.id.localeCompare(b.p.id)),LIMIT=50;
   const label=`${g.length} places: ${sorted.slice(0,5).map(m=>m.p.name).join('; ')}${g.length>5?` and ${g.length-5} more`:''}`;
   const group=svgEl('g',{class:'map-marker map-cluster'}),hit=svgEl('circle',{cx,cy,r:16*factor,fill:'transparent','pointer-events':'all'}),node=svgEl('circle',{cx,cy,r:markerRadius(g)*factor,class:'map-cluster-point',tabindex:0,role:'button','aria-label':label,'stroke-width':1.5*factor}),badge=svgEl('text',{x:cx,y:cy,class:'map-cluster-count','font-size':10*factor,'aria-hidden':'true'}),title=svgEl('title');title.textContent=label;node.append(title);badge.textContent=String(g.length);
-  const inspect=()=>{const n=g.reduce((s,m)=>s+m.matched.length,0);info.textContent=`${g.length} places close together at this zoom · ${n} ${filtered?'matching ':''}event${n===1?'':'s'}. Zoom in to separate them${g.length>LIMIT?`; the first ${LIMIT} by name are listed`:''}.`;
-   list.replaceChildren(...sorted.slice(0,LIMIT).map(m=>{const li=el('li'),url=placeUrls[m.p.id];if(url){const a=el('a',m.p.name);a.href=url;li.append(a);}else li.append(m.p.name);li.append(` · ${m.matched.length} event${m.matched.length===1?'':'s'}`);return li;}));list.hidden=false;listed=JSON.stringify(g.map(m=>m.p.id).sort());};
+  if(geography)mapLayers(group,node,label,g.flatMap(m=>m.matched));
+  const unit=geography?'record':'event';
+  const inspect=()=>{const n=g.reduce((s,m)=>s+m.matched.length,0);info.textContent=`${g.length} places close together at this zoom · ${n} ${filtered?'matching ':''}${unit}${n===1?'':'s'}. Zoom in to separate them${g.length>LIMIT?`; the first ${LIMIT} by name are listed`:''}.`;
+   list.replaceChildren(...sorted.slice(0,LIMIT).map(m=>{const li=el('li'),url=placeUrls[m.p.id];if(url){const a=el('a',m.p.name);a.href=url;li.append(a);}else li.append(m.p.name);li.append(` · ${m.matched.length} ${unit}${m.matched.length===1?'':'s'}`);
+   if(geography){
+    const button=el('button','Inspect');button.type='button';button.setAttribute('aria-label','Inspect '+m.p.name);
+    button.onclick=()=>{host.dispatchEvent(new CustomEvent('placepicked',{detail:m.p}));geography.querySelector('.place-inspector h2, .place-inspector h3')?.scrollIntoView({block:'nearest'});};
+    li.append(' ',button);
+   }
+   return li;}));list.hidden=false;listed=JSON.stringify(g.map(m=>m.p.id).sort());};
   group.addEventListener('click',inspect);node.addEventListener('focus',inspect);node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect();}});group.append(hit,node,badge);return group;}
  // Filters: a place stays on the map while one of its events falls in the year range, is of the chosen type and names someone of the chosen surname.
  const search=el('input'),from=el('input'),to=el('input');search.type='search';search.placeholder='Place name';for(const [n,hint] of [[from,'e.g. 1750'],[to,'e.g. 1900']]){n.type='number';n.min='1';n.max='9999';n.placeholder=hint;}
@@ -1129,11 +1145,12 @@ function map(){
  let box={x:0,y:0,w:900,h:470};
  function render(){svg.setAttribute('viewBox',`${box.x} ${box.y} ${box.w} ${box.h}`);const factor=box.w/(svg.clientWidth||900);markers.forEach(({node,hit})=>{node.setAttribute('r',(node.classList.contains('broad')?10:5)*factor);node.style.strokeWidth=String(1.5*factor);hit.setAttribute('r',12*factor);});cluster(factor);}
  const point=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=svg.getScreenCTM();return matrix?p.matrixTransform(matrix.inverse()):{x:box.x+box.w/2,y:box.y+box.h/2};};
- function zoom(factor,center={x:box.x+box.w/2,y:box.y+box.h/2}){const w=Math.min(1800,Math.max(12.5,box.w*factor)),ratio=w/box.w;box={x:center.x-(center.x-box.x)*ratio,y:center.y-(center.y-box.y)*ratio,w,h:box.h*ratio};render();}
- const controls=el('div',undefined,'tree-controls map-controls'),minus=el('button','−'),plus=el('button','+'),fit=el('button','Fit places'),world=el('button','World');minus.setAttribute('aria-label','Zoom map out');plus.setAttribute('aria-label','Zoom map in');fit.setAttribute('aria-label','Fit map to places shown');world.setAttribute('aria-label','Reset map to world view');world.title='Reset map to world view';fit.dataset.mapFit='';world.dataset.mapWorld='';controls.append(minus,plus,fit,world);minus.addEventListener('click',()=>zoom(1.3));plus.addEventListener('click',()=>zoom(1/1.3));world.addEventListener('click',()=>{box={x:0,y:0,w:900,h:470};render();});fit.addEventListener('click',()=>{const on=markers.filter(m=>m.on),positions=(on.length?on:markers).map(m=>[m.x,m.y]),xs=positions.map(p=>p[0]),ys=positions.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),w=Math.min(900,Math.max(35,(maxX-minX)*1.3,(maxY-minY)*1.3*900/470));box={x:(minX+maxX-w)/2,y:(minY+maxY-w*470/900)/2,w,h:w*470/900};render();});
+ function zoom(factor,center={x:box.x+box.w/2,y:box.y+box.h/2}){const w=Math.min(1800,Math.max(familyMap ? .0025 : 12.5,box.w*factor)),ratio=w/box.w;box={x:center.x-(center.x-box.x)*ratio,y:center.y-(center.y-box.y)*ratio,w,h:box.h*ratio};render();}
+ const controls=el('div',undefined,'tree-controls map-controls'),minus=el('button','−'),plus=el('button','+'),fit=el('button','Fit places'),world=el('button','World');minus.setAttribute('aria-label','Zoom map out');plus.setAttribute('aria-label','Zoom map in');fit.setAttribute('aria-label','Fit map to places shown');world.setAttribute('aria-label','Reset map to world view');world.title='Reset map to world view';fit.dataset.mapFit='';world.dataset.mapWorld='';controls.append(minus,plus,fit,world);minus.addEventListener('click',()=>zoom(1.3));plus.addEventListener('click',()=>zoom(1/1.3));world.addEventListener('click',()=>{box={x:0,y:0,w:900,h:470};render();});fit.addEventListener('click',()=>{const on=markers.filter(m=>m.on),positions=(on.length?on:markers).map(m=>[m.x,m.y]),xs=positions.map(p=>p[0]),ys=positions.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),w=Math.min(900,Math.max(familyMap ? .5 : 35,(maxX-minX)*1.3,(maxY-minY)*1.3*900/470));box={x:(minX+maxX-w)/2,y:(minY+maxY-w*470/900)/2,w,h:w*470/900};render();});
  let drag;svg.addEventListener('pointerdown',e=>{if(e.target.closest('.map-marker'))return;const p=point(e);drag={p};svg.setPointerCapture(e.pointerId);});svg.addEventListener('pointermove',e=>{if(!drag)return;const p=point(e);box.x+=drag.p.x-p.x;box.y+=drag.p.y-p.y;render();});svg.addEventListener('pointerup',()=>drag=null);svg.addEventListener('pointercancel',()=>drag=null);svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,point(e));},{passive:false});svg.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','Home'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')box.x-=box.w*.08;if(e.key==='ArrowRight')box.x+=box.w*.08;if(e.key==='ArrowUp')box.y-=box.h*.08;if(e.key==='ArrowDown')box.y+=box.h*.08;if(e.key==='+'||e.key==='=')zoom(1/1.3);if(e.key==='-')zoom(1.3);if(e.key==='Home')box={x:0,y:0,w:900,h:470};render();});
  const instructions=el('p','Drag to pan; use the wheel or +/− to zoom. Keyboard: arrows pan, +/− zoom, Home returns to the world. Markers keep their screen size; places closer together than a marker merge into one counted marker until you zoom in. The filters keep a place while one of its events matches; Fit places frames the places shown, keeping a minimum regional span. Coordinates are the supplied values.','hint');instructions.id='map-instructions';panel.append(svg,info,list);
  if(geography){
+  if(familyMap)instructions.textContent='Drag or use the arrow keys to pan. Zoom with + and −. Home returns to the world. Choose a counted pin to inspect nearby places. Fit places frames all visible pins.';
   host.replaceChildren(controls,panel,instructions);
   const routes=svgEl('g',{'pointer-events':'none'});svg.insertBefore(routes,markers[0].group);
   const basemap=el('button','Base map');basemap.type='button';basemap.setAttribute('aria-pressed','true');
@@ -1149,14 +1166,20 @@ function map(){
   const draw=(at,paths,refit)=>{
    for(const m of markers){
     m.matched=at.get(m.p.id)||[];m.on=m.matched.length>0;
+    mapLayers(m.group,m.node,m.label,m.matched);
     const groups=new Set(m.matched.map(r=>r.group).filter(Boolean));
     m.node.setAttribute('data-line',groups.size>1?'both':[...groups][0]||'');
    }
    routes.replaceChildren();list.hidden=true;list.replaceChildren();listed='';
    info.textContent='Select a marker to inspect its records.';
-   for(const [colour,points] of paths){
+   for(const [colour,points,assessment,words] of paths){
     const coords=points.map(p=>xy(p.longitude,p.latitude).join(',')).join(' ');
-    routes.append(svgEl('polyline',{points:coords,fill:'none',stroke:colour,'stroke-width':2,'vector-effect':'non-scaling-stroke',opacity:.82}));
+    const line=svgEl('polyline',{points:coords,fill:'none',stroke:colour,'stroke-width':2,'vector-effect':'non-scaling-stroke',opacity:.82});
+    if(assessment){
+     line.dataset.assessment=assessment;
+     const title=svgEl('title');title.textContent=words;line.append(title);
+    }
+    routes.append(line);
    }
    version++;if(refit&&at.size)fit.click();else render();
   };

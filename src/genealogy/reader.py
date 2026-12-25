@@ -1258,8 +1258,12 @@ class Reader:
                         terms=joined(names, place and place["name"]),
                     )
                 )
-            for place_id in self.record_locations[cid]:
-                locations_index.append({"p": place_id, "y": year, "t": title, "u": url, "k": kind, "ids": name_ids})
+            # A citation with no place still belongs in the map's unresolved-record table.
+            for place_id in location_ids or [None]:
+                locations_index.append({
+                    "p": place_id, "y": year, "date": row.get("record_date"), "t": title,
+                    "u": url, "k": kind, "ids": name_ids,
+                })
             if row.get("transcription"):
                 transcripts.append(
                     Entry(
@@ -1844,6 +1848,21 @@ class Reader:
 
         below = children(branches)
         data, timeline, priorities = self.branch_model, [], []
+        anchors = defaultdict(list)
+        for study in self.studies.values():
+            if str(study.get("kind") or "").strip().casefold() != "dna-timeline":
+                continue
+            # Only an explicit, unambiguous public study can locate a reported stage.
+            related = set(study.get("related_ids", []))
+            ids, places = related & branches.keys(), related & self.places.keys()
+            if len(ids) != 1 or len(places) != 1:
+                continue
+            place = self.places[places.pop()]
+            anchors[ids.pop()].append({
+                "place_id": place["id"], "place": place["name"], "latitude": place.get("latitude"),
+                "longitude": place.get("longitude"), "precision": place.get("precision"),
+                "title": study["title"], "url": self.urls[study["id"]], "summary": study.get("summary"),
+            })
         for bid, depth in reading_order(below):
             row = branches[bid]
             parent = row.get("parent_id")
@@ -1865,6 +1884,7 @@ class Reader:
                     "parent": parent,
                     "date": row.get("date"),
                     "people": names,
+                    "anchors": anchors[bid],
                     "url": self.urls[bid],
                     "depth": depth,
                     "note": row.get("note") or "",

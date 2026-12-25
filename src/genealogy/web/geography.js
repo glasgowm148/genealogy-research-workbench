@@ -8,7 +8,7 @@ window.GenealogyGeography = api => {
   const site = window.GENEALOGY_SITE_DATA.site;
   const urls = {...site.place_urls, ...site.place_routes};
   const area = place => place ? regionOfPlace(place, 'Places without a broader jurisdiction') : '';
-  const located = p => p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude);
+  const located = p => p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && Math.abs(p.latitude)<=90 && Math.abs(p.longitude)<=180;
   if (geography.dataset.geography==='families') {
     const params=new URLSearchParams(location.search), selectors=node('div',null,'reader-filters');
     const list=node('ul',null,'family-map-key'),detail=node('section',null,'place-inspector');
@@ -84,7 +84,7 @@ window.GenealogyGeography = api => {
     title:e.description || '', ids:[...owners.get(e.id)], source:'event', precision:e.date_precision
   }));
   for (const row of window.GENEALOGY_RECORD_PLACES || []) {
-    records.push({place:placeBy.get(row.p), y:row.y, date:row.y || 'Undated', type:row.k,
+    records.push({place:placeBy.get(row.p), y:row.y, date:row.date || row.y || 'Undated', type:row.k,
                   title:row.t, url:row.u, ids:row.ids, source:'record'});
   }
   for (const r of records) {
@@ -102,7 +102,8 @@ window.GenealogyGeography = api => {
   const fields = new Map();
   function control(key, label, input, container = tools) {
     input.name = key;
-    if (input.tagName === 'SELECT') input.value = params.has(key) &&
+    if (input.type === 'checkbox') input.checked = params.get(key) === '1';
+    else if (input.tagName === 'SELECT') input.value = params.has(key) &&
       [...input.options].some(o => o.value === params.get(key)) ? params.get(key) : input.options[0].value;
     else input.value = params.get(key) || '';
     fields.set(key, input);
@@ -205,7 +206,7 @@ window.GenealogyGeography = api => {
     const active = new Map([...nameInputs].filter(([,el])=>el.value.trim())
       .map(([k,el])=>[k,fold(el.value.trim()).split(/\s+/)]));
     if (!active.size && !sex?.value && !study?.value && !a.size && !b.size && !branch &&
-        !omit.length && !vital?.value && !missing?.value && !includedStudies) return null;
+        !omit.length && !vital?.value && !missing?.value && !includedStudies && !heads?.checked) return null;
     const relatives = [...active.keys()].filter(k=>k!=='first' && k!=='last');
     const hasWords = (words, text) => words.every(w=>text.includes(w));
     if ((relatives.length||missing?.value) && !familyIndex) familyIndex=relativeIndex();
@@ -213,6 +214,8 @@ window.GenealogyGeography = api => {
     for (const p of people) {
       if ((a.size || b.size) && !a.has(p.id) && !b.has(p.id)) continue;
       if (branch && !branch.has(p.id)) continue;
+      if (heads?.checked && (hasParent.has(p.id) || !children.has(p.id) ||
+          (minimum.value && descendantCount(p.id) < +minimum.value))) continue;
       if (sex?.value && (p.sex||'?')!==sex.value) continue;
       if (study?.value && !p.study_ids?.includes(study.value)) continue;
       if (includedStudies&&!p.study_ids?.some(id=>includedStudies.has(id))) continue;
@@ -259,14 +262,16 @@ window.GenealogyGeography = api => {
     }
   }
   const peopleByName = [...people].sort((a,b)=>name(a).localeCompare(name(b)));
-  const children = new Map();
+  const children = new Map(), parentLinks = [];
+  // The map retains the public assessment for each line, including disputed alternatives.
   for (const r of relationships) {
     if (!PARENT_KINDS.includes(r.kind.toLowerCase()) || assess(r).level === 'disproved') continue;
     if (!children.has(r.object_id)) children.set(r.object_id, new Set());
     children.get(r.object_id).add(r.subject_id);
+    parentLinks.push([r.subject_id, r.object_id, assess(r)]);
   }
   const origins = node('div','','reader-filters journey-controls');
-  const parents = [...children].flatMap(([p,kids]) => [...kids].map(k => [k,p]));
+  const parents = parentLinks;
   const hasParent = new Set(parents.map(([c])=>c));
   const descendantCount = window.GenealogyGraph.descendants(parents);
   const roots = advanced && control('roots','People to choose from',select([
@@ -316,6 +321,40 @@ window.GenealogyGeography = api => {
   const dna = advanced && branches.length && control('branch','DNA placement',
     select([['','All branches'], ...branches.map(r => [r.id,r.name])]), origins);
   const lines = advanced && control('lines','Connections',select([['','Connect dated places'],['family','Parent and child locations'],['off','Hide lines']]),origins);
+  const layers = node('section', null, 'geo-layers');
+  const context = node('div', null, 'geo-context');
+  const modeButtons = node('div', null, 'geo-switch');
+  const legend = node('div', null, 'geo-line-key');
+  const firstYear = years.reduce((min, y) => Math.min(min, y), Infinity);
+  const cutoff = firstYear < 1700 ? 1699 : firstYear + 49;
+  const early = records.filter(r => located(r.place) && r.y != null && r.y <= cutoff);
+  const stages = branches.flatMap(b => (b.anchors || []).filter(a => located(placeBy.get(a.place_id)))
+    .map(a => ({place:placeBy.get(a.place_id), date:b.date || 'Undated', title:b.name + ' · ' + a.title,
+      type:'Timeline context', url:a.url, matched:[], overlay:'timeline', summary:a.summary})));
+  let timelineLayer, earlyLayer, pinMode, heads;
+  if (advanced) {
+    function toggle(key, text, container) {
+      const input = node('input'); input.type = 'checkbox';
+      return control(key, text, input, container);
+    }
+    pinMode = control('pins', 'Map pins', select([['','Locations'],['people','Individuals']]), layers);
+    heads = toggle('major','Only family heads with children',layers);
+    if (stages.length) {
+      timelineLayer = toggle('timeline', 'Y-DNA timeline · ' + stages.length + ' stages', layers);
+      timelineLayer.parentElement.classList.add('timeline-key');
+      layers.append(node('p','Interpretive places from published studies. These points do not locate a genetic ancestor.','hint'),
+        anchor('paternal-timeline.html','Read the timeline'));
+    }
+    if (early.length) {
+      earlyLayer = toggle('early', 'Early mentions through ' + cutoff + ' · ' + early.length, layers);
+      earlyLayer.parentElement.classList.add('early-key');
+      layers.append(anchor('early-records.html?to=' + cutoff, 'Read early records'));
+    }
+    if (early.length || stages.length) layers.append(node('p','Context layers stay visible when you filter records. Exports contain only filtered rows.','hint'));
+    for (const [key,label] of [['documented','Documented'],['uncertain','Uncertain'],['unassessed','Unassessed'],['conflict','In conflict']]) {
+      const mark = node('span', label); mark.dataset.assessment = key; legend.append(mark);
+    }
+  }
   function family(id) {
     const seen = new Set();
     if (!id) return seen;
@@ -351,12 +390,41 @@ window.GenealogyGeography = api => {
   const nav = pager('Map results', next => {page = next; tableRows(); caption.focus();});
   caption.tabIndex = -1;
   results.append(wrap,nav.element);
-  host.before(tools);
   if (advanced) {
-    host.before(origins,node('p','The first line is green and the second is purple. Descendant groups include uncertain parent links. Each journey connects one person’s dated events.','hint'));
+    const panel = node('section',null,'geo-side'), explorer = node('div',null,'geo-workspace');
+    const primary = node('div',null,'geo-primary'), top = node('div',null,'geo-bar');
+    const open = node('button','Show filters'), close = node('button','Hide filters');
+    panel.id = 'map-sidebar';
+    panel.setAttribute('aria-label','Map filters');
+    for (const button of [open,close]) {
+      button.type='button'; button.setAttribute('aria-controls',panel.id);
+    }
+    function showPanel(show, focus=true) {
+      panel.hidden= !show; open.hidden=show;
+      explorer.classList.toggle('geo-wide', !show);
+      for (const button of [open,close]) button.setAttribute('aria-expanded',String(show));
+      if (focus) (show ? close : open).focus();
+    }
+    open.onclick=()=>showPanel(true); close.onclick=()=>showPanel(false);
+    modeButtons.setAttribute('role','group'); modeButtons.setAttribute('aria-label','Display mode');
+    for (const [value,label] of [['map','Map'],['table','Table'],['','Both']]) {
+      const button=node('button',label);button.type='button';button.dataset.view=value;
+      button.onclick=()=>{display.value=value;filter();}; modeButtons.append(button);
+    }
+    modeButtons.hidden= !draw;
+    top.append(open,modeButtons,summary);
+    const panelTitle=node('div',null,'geo-bar');panelTitle.append(node('h2','Family map'),close);
+    panel.append(panelTitle,layers,node('h3','Search and dates'),tools,options,refinements,
+      node('h3','People and movements'),origins,legend,
+      node('p','The first line is green and the second is purple. Descendant groups include uncertain parent links. Each journey connects one person’s dated events.','hint'),
+      node('h3','Table and downloads'),views);
+    host.before(explorer); explorer.append(panel,primary);
+    primary.append(top,host,detail,context,results);
+    showPanel(!window.matchMedia?.('(max-width: 760px)').matches || !!location.search, false);
+  } else {
+    host.before(tools,options,refinements,views,summary);
+    host.after(detail,results);
   }
-  host.before(options,refinements,views,summary);
-  host.after(detail,results);
   if (!draw) {host.append(node('p','No public coordinates supplied. The table includes unlocated records.','empty-state')); display.disabled=true;}
   let page = 0, found = [], byPlace, tableData = [];
   function personLink(id) {return anchor(links[id], name(personBy.get(id)));}
@@ -415,7 +483,9 @@ window.GenealogyGeography = api => {
     const ul = node('ul');
     for (const row of rows.slice(0,20)) {
       const li = node('li', row.date + ' · ');
-      li.append(row.url ? anchor(row.url,row.title) : row.type, ' · ', names(row.matched));
+      li.append(row.url ? anchor(row.url,row.title) : row.type);
+      if (row.matched.length) li.append(' · ', names(row.matched));
+      if (row.overlay) li.append(row.overlay==='early' ? ' · Early mention' : ' · Timeline context');
       ul.append(li);
     }
     const close = node('button','Close place'); close.onclick = () => {detail.hidden=true; host.querySelector('svg')?.focus();};
@@ -425,6 +495,42 @@ window.GenealogyGeography = api => {
     detail.hidden=false;
     host.querySelector('.map-caption').textContent=`${p.name} · ${rows.length} matching records. Details below the map.`;
   });
+  function addContext() {
+    context.replaceChildren();
+    const overlays = [];
+    if (timelineLayer?.checked) overlays.push(...stages);
+    if (earlyLayer?.checked) {
+      const visible = new Set(found);
+      for (const r of early) {
+        if (visible.has(r) && pinMode.value !== 'people') r.overlay='early';
+        else overlays.push({...r,matched:r.ids,overlay:'early'});
+      }
+    }
+    for (const row of overlays) {
+      if (!byPlace.has(row.place.id)) byPlace.set(row.place.id, []);
+      byPlace.get(row.place.id).push(row);
+    }
+    if (timelineLayer?.checked || earlyLayer?.checked) {
+      const show = (rows,label) => {
+        const group = node('details'), list = node('ul');
+        group.append(node('summary',label + ' · ' + rows.length),list);
+        const more = node('button','Show more places');more.type='button';
+        let next = 0;
+        function advance() {
+          for (const row of rows.slice(next,next+30)) {
+            const li=node('li',row.date + ' · ');
+            li.append(row.url ? anchor(row.url,row.title) : row.type,' · ',placeLink(row.place));
+            if (row.summary) li.append(' — ' + row.summary);
+            list.append(li);
+          }
+          next += 30; more.hidden = next >= rows.length;
+        }
+        more.onclick=advance; group.append(more); advance(); context.append(group);
+      };
+      if (timelineLayer?.checked) show(stages,'Y-DNA timeline context');
+      if (earlyLayer?.checked) show(early,'Early documentary context');
+    }
+  }
   function filter(save = true) {
     const terms=fold(q.value.trim()).split(/\s+/);
     const a = advanced ? family(first.picker.value) : new Set();
@@ -442,6 +548,8 @@ window.GenealogyGeography = api => {
     sliders.forEach(sync => sync());
     const journeys = new Map(), persons = new Set(), earliestPlace = new Map(), sourceUrls = new Set();
     byPlace = new Map();
+    const pinned = new Set(), individuals = pinMode?.value === 'people';
+    for (const row of early) delete row.overlay;
     let citations=0, mapped=0;
     found = records.filter(r => {
       if ((mode.value && mode.value !== r.source) || (kind.value && r.type !== kind.value) ||
@@ -469,8 +577,12 @@ window.GenealogyGeography = api => {
       r.matched.forEach(id=>persons.add(id));
       if (located(r.place)) {
         mapped++;
-        if (!byPlace.has(r.place.id)) byPlace.set(r.place.id,[]);
-        byPlace.get(r.place.id).push(r);
+        const pins = individuals ? r.matched.filter(id=>!pinned.has(id)) : r.matched;
+        if (!individuals || pins.length) {
+          if (!byPlace.has(r.place.id)) byPlace.set(r.place.id,[]);
+          if (individuals) pins.forEach(id=>pinned.add(id));
+          byPlace.get(r.place.id).push(individuals ? {...r,matched:pins} : r);
+        }
         if (advanced && lines.value==='family' && r.source==='event' && r.y) {
           for (const pid of r.matched) {
             if ((a.size || b.size) && !a.has(pid) && !b.has(pid)) continue;
@@ -491,13 +603,14 @@ window.GenealogyGeography = api => {
     const paths = [...journeys].filter(([,p])=>p.length>1).map(([id,p])=>[a.has(id)?'#20684d':'#824783',p]);
     if (advanced && lines.value==='family') {
       const connections = new Set();
-      for (const [c,p] of parents) {
+      for (const [c,p,assessment] of parents) {
         const start=earliestPlace.get(p), end=earliestPlace.get(c);
         if (!start || !end || start===end) continue;
-        const key=JSON.stringify([start.id,end.id].sort());
+        const status = ['possible','probable'].includes(assessment.family) ? 'uncertain' : assessment.family;
+        const key=JSON.stringify([[start.id,end.id].sort(),status]);
         if (connections.has(key)) continue;
         connections.add(key);
-        paths.push([b.has(c)?'#824783':'#20684d',[start,end]]);
+        paths.push([b.has(c)?'#824783':'#20684d',[start,end],status,assessment.words]);
       }
     }
     summary.textContent = `${found.length-citations} events · ${sourceUrls.size} citations · ${persons.size} people · ${byPlace.size} mapped places · ${found.length-mapped} without coordinates`;
@@ -506,11 +619,18 @@ window.GenealogyGeography = api => {
     detail.hidden = true;
     host.hidden = display.value==='table' && Boolean(draw);
     results.hidden = display.value==='map' && Boolean(draw);
+    if (advanced) {
+      if (individuals) summary.textContent += ' · ' + pinned.size + ' people at their earliest matching mapped place.';
+      legend.hidden=lines.value!=='family';
+      context.hidden=host.hidden;
+      for (const button of modeButtons.children) button.setAttribute('aria-pressed',String(button.dataset.view===display.value));
+      addContext();
+    }
     if (draw) draw(byPlace, paths, true);
     buildTable();
     exportButton.disabled=!found.length;
     csvButton.disabled=!tableData.length;
-    if (save) saveQuery({...Object.fromEntries([...fields].map(([key,f])=>[key,f.value])),
+    if (save) saveQuery({...Object.fromEntries([...fields].map(([key,f])=>[key,f.type==='checkbox'?(f.checked?'1':''):f.value])),
       regions:regions?JSON.stringify([...regions]):'',groups:groups?JSON.stringify([...groups]):''});
   }
   // Export all matching rows, including pages beyond the one shown in the table.
@@ -539,10 +659,10 @@ window.GenealogyGeography = api => {
     date:r.date, kind:r.type, description:r.title, source:r.url, people:r.matched,
     place:r.place?.name, latitude:r.place?.latitude, longitude:r.place?.longitude, precision:r.place?.precision
   })),null,2)+'\n');
-  fields.forEach(f=>f.addEventListener(f.tagName==='SELECT'?'change':'input',()=>filter()));
+  fields.forEach(f=>f.addEventListener(f.tagName==='SELECT'||f.type==='checkbox'?'change':'input',()=>filter()));
   tools.onreset = e => {
     e.preventDefault();
-    fields.forEach(f=>{f.value='';});
+    fields.forEach(f=>{if (f.type==='checkbox') f.checked=false;else f.value='';});
     for (const {entries} of collectionChoices.values()) for (const el of entries.values()) el.checked=true;
     if (advanced) {first.reset(); other.reset();}
     filter();

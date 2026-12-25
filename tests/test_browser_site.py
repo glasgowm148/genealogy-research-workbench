@@ -1024,6 +1024,27 @@ class BrowserSiteTests(unittest.TestCase):
         page.locator('.geography-filters [type=reset]').click()
         self.assertFalse(urlsplit(page.url).query)
 
+    def test_map_context_and_pin_modes_do_not_add_records_to_the_filtered_table(self):
+        page = self.page
+        page.goto(self.base + 'advanced-map.html?q=not-a-registered-name&early=1')
+        page.locator('.geo-context summary').first.wait_for()
+        self.assertEqual(0, page.locator('.journey-table tbody tr').count())
+        self.assertTrue(page.get_by_role('button', name='Download table CSV').is_disabled())
+        self.assertTrue(page.locator('.map-marker[data-layer=early]').count())
+        page.locator('.geo-side [name=early]').uncheck()
+        self.assertEqual(0, page.locator('.map-marker[data-layer=early]').count())
+        page.locator('.geography-filters [type=reset]').click()
+        page.locator('[name=pins]').select_option('people')
+        self.assertIn('earliest matching mapped place', page.locator('.geo-primary .reader-count').inner_text())
+        page.locator('[name=lines]').select_option('family')
+        self.assertTrue(page.locator('.geo-line-key').is_visible())
+        page.locator('.geo-side [aria-controls=map-sidebar]').click()
+        self.assertFalse(page.locator('.geo-side').is_visible())
+        page.locator('.geo-switch [data-view=table]').click()
+        self.assertFalse(page.locator('#map-output').is_visible())
+        page.locator('.geo-primary [aria-controls=map-sidebar]').click()
+        self.assertTrue(page.locator('.geo-side').is_visible())
+
     def test_map_person_filters_share_one_participant_and_export_the_matching_table(self):
 
         page = self.page

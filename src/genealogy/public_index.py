@@ -127,10 +127,15 @@ def map_indexes(reader: Reader, outputs: dict[str, str]) -> None:
         })
     outputs["map/data/early-bearers.json"] = encode(mentions)
     if reader.branch_model:
-        # A documentary placement does not locate a genetic ancestor.
+        # Only unambiguous, explicitly written geographic context supplies a map position.
+        def position(branch):
+            points = branch["anchors"]
+            single = points[0] if len(points) == 1 else {}
+            return {key: single.get(key) for key in ("place", "latitude", "longitude", "precision")}
+
         outputs["map/data/ydna-timeline.json"] = encode([{
             "haplogroup": branch["name"], "date": branch["date"], "title": branch["name"], "url": branch["url"],
-            "place": None, "latitude": None, "longitude": None, "precision": None,
+            **position(branch), "anchors": branch["anchors"],
             "phase": branch["depth"], "summary": branch["note"], "parent_id": branch["parent"], "id": branch["id"],
             "sources": [{"title": name, "url": url, "note": note} for _, name, url, note, *_ in branch["people"]],
         } for branch in reader.branch_model])

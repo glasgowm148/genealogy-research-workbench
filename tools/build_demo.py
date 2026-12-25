@@ -201,6 +201,17 @@ def add_example(project):
         )
         research.add_study(
             tx,
+            id="study:timeline",
+            title="A possible setting for the Alderwick line",
+            kind="dna-timeline",
+            summary="Thimble Cross is an invented reference point for this stage. Its position is illustrative.",
+            status="draft",
+            links=["haplo:fable2", "place:cross"],
+            access="public",
+            updated_on="2026-10-29",
+        )
+        research.add_study(
+            tx,
             id="study:placement",
             title="How to check a documentary placement",
             kind="dna",

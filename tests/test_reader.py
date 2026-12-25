@@ -28,6 +28,7 @@ from genealogy.models import (
     Person,
     Relationship,
     Source,
+    Study,
 )
 from genealogy.reader import document_target
 from genealogy.routes import entry_path
@@ -331,6 +332,33 @@ class ReaderTests(unittest.TestCase):
             self.assertIn(row["url"], self.paths)
             self.assertIsNone(row["latitude"])
             self.assertIsNone(row["longitude"])
+
+    def test_only_explicit_public_study_anchors_may_locate_a_branch(self):
+        config = ProjectConfig.load(DEMO / "genealogy.toml")
+        case = CaseStore(DEMO / "cases").load(config.default_case)
+        for key, kind, visibility, related in (
+            ("mapped", "dna-timeline", A.PUBLIC, ["haplo:fable2", "place:lantern"]),
+            ("private", "dna-timeline", A.PRIVATE, ["haplo:fable2", "place:willow"]),
+            ("general", "dna", A.PUBLIC, ["haplo:fable3", "place:willow"]),
+            ("ambiguous", "dna-timeline", A.PUBLIC, ["haplo:fable3", "place:willow", "place:lantern"]),
+        ):
+            case.add(Study("study:" + key, title=key, kind=kind, sensitivity=visibility, related_ids=related))
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, config, Path(tmp), directory_urls=True)
+            stages = {r["id"]: r for r in json.loads(paths["map/data/ydna-timeline.json"].read_text())}
+            stage = stages["haplo:fable2"]
+            self.assertEqual(["mapped"], [p["title"] for p in stage["anchors"]])
+            self.assertIsNotNone(stage["latitude"])
+            self.assertIn(stage["anchors"][0]["url"], paths)
+            self.assertIsNone(stages["haplo:fable3"]["latitude"])
+            self.assertEqual([], stages["haplo:fable3"]["anchors"])
+            self.assertEqual(
+                {s["id"]: s["anchors"] for s in stages.values()},
+                {s["id"]: s["anchors"] for s in script(paths["data/branch-model.js"])},
+            )
+            rows = script(paths["data/record-places.js"])
+            self.assertEqual(set(r["url"] for r in script(paths["data/references-directory.js"])["rows"]),
+                             {r["u"] for r in rows})
 
     def test_manifest_checksums_and_dossiers_describe_the_published_bytes(self):
         manifest = json.loads(self.paths["data/manifest.json"].read_bytes())

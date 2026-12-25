@@ -24,7 +24,7 @@ CHAPTERS = {
     "sources": "Sources and methods",
 }
 STUDY_TYPES = {
-    "dna": "overview", "dna-origins": "origins", "dna-inheritance": "mutation-tree",
+    "dna": "overview", "dna-origins": "origins", "dna-timeline": "origins", "dna-inheritance": "mutation-tree",
     "dna-matches": "roots", "dna-comparison": "compare", "dna-str": "str-network",
     "dna-snp": "snp-splits", "dna-sapp": "sapp-model", "dna-priorities": "next-steps",
     "dna-methods": "sources",
