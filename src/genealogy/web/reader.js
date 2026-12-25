@@ -615,6 +615,48 @@
       apply();
     }
   }
+  function researchExtract() {
+    const target = document.querySelector('[data-research-extract]');
+    if (!target) return;
+    const area = node('details',null,'research-extract');
+    area.append(node('summary','Copy research notes and source links'));
+    const reading = node('textarea');
+    reading.readOnly=true;
+    reading.rows=12;
+    const copy = node('button','Copy notes');
+    const file = node('button','Download notes');
+    const status = node('span');
+    status.setAttribute('role','status');
+    const actions = node('div',null,'reader-links');
+    actions.append(copy,file,status);
+    area.addEventListener('toggle',()=>{
+      if (!area.open || reading.value) return;
+      const blocks = document.querySelectorAll('main h1,main h2,main h3,main p,main li,main tr');
+      const parts=[];
+      for (const block of blocks) {
+        if (block.closest('nav,.research-extract,.back-link,.reader-links,.note-controls') ||
+            block.querySelector('p,li,tr,h2,h3')) continue;
+        const value = block.textContent.replace(/\s+/g,' ').trim();
+        if (!value) continue;
+        const links = [...block.querySelectorAll('a[href]')].map(a=>a.getAttribute('href'));
+        parts.push([value,...links].join('\n'));
+      }
+      reading.value=parts.join('\n\n')+'\n';
+    });
+    copy.onclick=async()=>{
+      try {
+        await navigator.clipboard.writeText(reading.value);
+        status.textContent='Notes copied.';
+      } catch (_) {
+        reading.select();
+        status.textContent='Copy the selected notes with your keyboard.';
+      }
+    };
+    file.onclick=()=>download('research-notes.txt',reading.value,'text/plain;charset=utf-8');
+    area.append(field('Public text on this page and links relative to it',reading),actions);
+    target.append(area);
+  }
+  researchExtract();
   locators();
   rail();
   selectedPerson();

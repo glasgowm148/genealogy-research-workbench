@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 from typing import Any, Callable
 from urllib.parse import quote
 
+from . import research_pages
 from .editorial import explore, maintainer, research_tools
 from .shell import ICONS, reader_sections
 from .config import ProjectConfig, home_settings
@@ -307,6 +308,7 @@ class Reader:
         # A proposal is only a local draft. Nothing here writes an assessment or calls a provider.
         self.pending = pending
         pending.sort(key=lambda e: (e.tags.get("priority") != "High", -(e.year or 0), e.title.casefold()))
+        self.queue_paths = research_pages.queue(self)
         audit.sort(key=lambda e: e.title.casefold())
         audit.sort(key=lambda e: e.reviewed_on, reverse=True)
         matches.sort(
@@ -968,13 +970,15 @@ class Reader:
             status = (
                 "Questions" if groups.get("questions") else "Findings" if groups.get("findings") else "Other research"
             )
+            material = research_pages.subject(self, pid, groups, detail)
+            self.pages[person_url] += '<p class="reader-links">' + link("../" + material, "Research material") + "</p>"
             rows.append(
                 Entry(
                     self.label(pid),
-                    person_url,
+                    material,
                     detail,
                     {"focus": status, "profile": "Linked" if external else "No external link"},
-                    self.links(refs),
+                    [(person_url, "Biography and family"), *self.links(refs)],
                     terms=joined(external, *(short(self.label(r), 80) for r in refs[:12])),
                 )
             )

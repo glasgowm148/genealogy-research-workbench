@@ -231,6 +231,24 @@ class ReaderTests(unittest.TestCase):
             self.assertIn(target.split("#")[0], self.paths)
             self.assertIn(f"{section}/index.html", self.paths)
 
+    def test_research_subjects_and_queue_have_individual_readings(self):
+        work = json.loads(self.paths["data/research-queue.json"].read_text())
+        self.assertTrue(work)
+        for entry in work:
+            self.assertEqual(entry["url"], f'queue/q-{entry["key"]}.html')
+            reading = self.paths[entry["url"]].read_text()
+            self.assertIn('href="../review.html?item=' + entry["key"] + '"', reading)
+            self.assertIn("Original entry", reading)
+            self.assertIn("data-research-extract", reading)
+        subjects = script(self.paths["data/subjects-directory.js"])["rows"]
+        self.assertTrue(subjects)
+        for entry in subjects:
+            self.assertTrue(entry["url"].startswith("subjects/s-"))
+            profile = entry["links"][0][0]
+            self.assertIn('href="../' + profile + '"', self.paths[entry["url"]].read_text())
+            self.assertIn('href="../' + entry["url"] + '"', self.paths[profile].read_text())
+        self.assertTrue(any("../queue/q-" in self.paths[e["url"]].read_text() for e in subjects))
+
     def test_section_shortcuts_follow_their_reader_and_only_link_to_available_views(self):
         source = self.paths["data/navigation.js"].read_text()
         sections = json.loads(source.split("window.GENEALOGY_SECTIONS=", 1)[1].split(";\n", 1)[0])

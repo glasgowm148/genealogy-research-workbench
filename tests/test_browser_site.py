@@ -159,6 +159,19 @@ class BrowserSiteTests(unittest.TestCase):
         finally:
             nojs.close()
 
+    def test_open_one_question_from_the_queue_and_return_to_all_review_items(self):
+        page = self.page
+        page.goto(self.base + "queue.html", wait_until="networkidle")
+        page.locator(".reader-list h2 a").first.click()
+        page.locator(".research-extract summary").click()
+        self.assertIn(page.locator("h1").inner_text(), page.locator(".research-extract textarea").input_value())
+        page.get_by_role("link", name="Review this item").click()
+        page.locator("details.review-editor[open]").wait_for()
+        self.assertEqual(1, page.locator(".review-editor").count())
+        page.get_by_role("button", name="Show all items").click()
+        self.assertGreater(page.locator(".review-editor").count(), 1)
+        self.assertNotIn("?item=", page.url)
+
     def test_search_full_transcript_step_through_words_and_inspect_approved_copy(self):
         page = self.page
         page.goto(urljoin(self.base, "../reading/transcriptions.html"), wait_until="networkidle")

@@ -63,6 +63,14 @@
   const nav = pager('Result pages', next => {page = next; render(true); summary.focus();});
   summary.tabIndex = -1;
   const params = new URLSearchParams(location.search);
+  let selected = data.review ? params.get('item') || '' : '';
+  const focusBar = node('div',null,'reader-links');
+  const release = node('button','Show all items');
+  release.onclick = () => {
+    selected=''; page=0; render(true); summary.focus();
+  };
+  focusBar.append(node('p','Opened from an individual item.'),release);
+  if (selected) box.before(focusBar);
   const aliases = view === 'candidate-matches'
     ? {maxYear:'to', max_year:'to', minScore:'minimum', min_score:'minimum', parentRole:'role', parent_role:'role'}
     : view === 'queue' ? {match:'profiles'} : {};
@@ -275,7 +283,8 @@
     const terms = fold(query.q).split(/\s+/).filter(Boolean);
     const locations = fold(query.location).split(/\s+/).filter(Boolean);
     const active = Object.keys(data.facets).filter(k => query[k]);
-    const found = rows.filter(r => terms.every(t => r.search.includes(t)) &&
+    focusBar.hidden = !selected;
+    const found = rows.filter(r => (!selected || r.key === selected) && terms.every(t => r.search.includes(t)) &&
       active.every(k => r.tags?.[k] === query[k]) &&
       locations.every(term => fold(r.terms).includes(term)) &&
       (!query.draft || drafts.has(r.key) === (query.draft === 'staged')) &&
@@ -318,12 +327,16 @@
         return [chunk];
       }));
     } else results.replaceChildren(...batch.map(entry=>item(entry)));
+    if (selected && found.length===1) {
+      const form = results.querySelector('.review-editor');
+      if (form) form.open=true;
+    }
     summary.textContent = found.length ? `${found.length.toLocaleString()} of ${rows.length.toLocaleString()} entries` :
       query.from && query.to && +query.from > +query.to ? 'The start year is later than the end year.' : 'No entries match these filters.';
     nav.update(page, count);
     if (save) saveQuery({...Object.fromEntries(Object.keys(aliases).map(k => [k,''])),
       ...(view === 'candidate-matches' ? {malesOnly:'',males_only:''} : {}),
-      ...(view === 'queue' ? {review:''} : {}), ...query, ...(view==='library'?{category:''}:{}),
+      ...(data.review ? {item:selected} : {}), ...(view === 'queue' ? {review:''} : {}), ...query, ...(view==='library'?{category:''}:{}),
       ...(['library','notables'].includes(view)?{sort:''}:{}), page: page ? page + 1 : ''});
   }
   controls.addEventListener('submit', e => e.preventDefault());
@@ -332,6 +345,7 @@
   }));
   controls.addEventListener('reset', e => {
     e.preventDefault();
+    selected='';
     fields.forEach(input => {input.value = '';});
     page = 0; render(true); search.focus();
   });
