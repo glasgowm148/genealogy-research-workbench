@@ -503,3 +503,49 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 @media print {
  .catalogue-statistics,.catalogue-chips,.catalogue-featured,.catalogue-browse,.catalogue-about,.catalogue-map-filters {display:none}
 }
+
+/* Biography reading order and dossier-specific typography. */
+.dossier-hero {background:#234a3e;border-radius:10px;padding:26px 30px;border:0;box-shadow:none;gap:24px}
+.dossier-hero h1 {font-size:2.65rem;line-height:1.12;color:#fffaf0;margin:0 0 8px}
+.dossier-hero .dossier-actions {margin-top:18px;gap:8px}
+.dossier-hero .vitals {grid-template-columns:repeat(2,minmax(0,1fr))}
+.dossier-body,.dossier-hero-main,.profile-section,.profile-records li>div {min-width:0}
+.dossier-layout .page-sections [aria-current] {text-decoration:underline;text-underline-offset:4px;font-weight:700}
+.profile-section {padding:27px 0;border-bottom:1px solid var(--line)}
+.profile-section:last-child {border:0}
+.profile-section>h2:first-child,.profile-section .family-summary>h2:first-child,.profile-section #profile-source-heading {margin-top:0}
+.profile-section :is(h2,h3,h4) {text-wrap:pretty}
+.profile-section,.profile-section [id],body[data-view=person] main h2[id] {scroll-margin-top:calc(var(--bar-height) + 13px)}
+.profile-facts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:22px 0 0;background:#eeeede;border-radius:6px;color:#243f35}
+.profile-facts>div {min-width:0;padding:11px 13px}
+.profile-facts dt {font-size:13px}
+.profile-facts dd {margin:0;font-family:var(--serif);font-size:22px;font-weight:600}
+.profile-tools {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.profile-tools :is(button,a) {font-size:14px;line-height:1.4;padding:7px 10px}
+.profile-tools+.hint textarea {width:100%;min-height:130px}
+.profile-records {list-style:none;padding:0}
+.profile-records li {display:grid;grid-template-columns:minmax(90px,22%) minmax(0,1fr);gap:16px;padding:16px 4px;border-top:1px solid var(--line)}
+.profile-records .profile-date {font-variant-numeric:tabular-nums;font-size:14px;color:#52614e}
+.profile-records p {margin:4px 0 0}
+.profile-section#timeline li[data-event-id] {position:relative;padding:0 0 18px 22px;margin:0;border:0;border-left:2px solid #c3ceba}
+.profile-section#timeline li[data-event-id]::before {position:absolute;content:"";width:10px;height:10px;background:#38634c;border:3px solid var(--paper);border-radius:50%;top:4px;left:-9px}
+.profile-section#timeline :is(time,.date) {font-weight:650;letter-spacing:.02em;color:#375742}
+.profile-section#timeline li p {margin:6px 0 0}
+@media(min-width:1100px) {
+ .dossier-hero:has(.latest-finding) {display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,320px)}
+ .dossier-layout {grid-template-columns:190px minmax(0,1fr);gap:32px}
+ .dossier-layout>.page-sections {padding-top:calc(var(--bar-height) + 10px);margin-top:0}
+}
+@media(max-width:760px) {
+ .dossier-hero {padding:19px 17px;gap:16px}
+ .dossier-hero h1 {font-size:34px}
+ .dossier-hero .vitals {grid-template-columns:minmax(0,1fr)}
+ .profile-section {padding:20px 0}
+ .profile-records li {grid-template-columns:1fr;gap:5px}
+ .profile-tools :is(a,button) {min-height:40px}
+}
+@media print {
+ .profile-tools,.profile-tools+.hint {display:none}
+ .profile-section {break-inside:auto}
+ .profile-records li,.profile-facts {break-inside:avoid}
+}

@@ -104,6 +104,16 @@ class ReaderTests(unittest.TestCase):
         self.assertIn("browse/person-index-2.html", self.paths["person-index.html"].read_text())
         self.assertIn("catalogue.html?region=", html)
 
+    def test_source_links_in_the_biography_use_record_dates_and_preserve_the_citation(self):
+        profile = next(path for key, path in self.paths.items()
+                       if key.startswith("people/") and 'data-person-id="person:05"' in path.read_text())
+        sources = profile.read_text().split('<section id="sources"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('class="profile-records"', sources)
+        self.assertIn('class="profile-date"', sources)
+        self.assertIn('Date unrecorded', sources)
+        self.assertIn('../references/r-', sources)
+        self.assertIn('../records.html?person=person%3A05', sources)
+
     def test_entry_points_stay_local_and_work_under_a_base_path(self):
         redirects = json.loads(self.paths["data/entry-points.json"].read_text())
         for path in (

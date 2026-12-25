@@ -2345,10 +2345,29 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         content += '<h2 id="names">Names</h2>' + empty(name_items)
         if person.get("notes"):
             content += '<h2 id="biography">Biography and notes</h2><p class="preserve-lines">' + _text(person["notes"]) + '</p>'
-        content += family(pid)
-        content += '<h2 id="events">Events</h2>' + empty([event(e, "../") for e in related_events]) + '<h2 id="claims">Claims, citations and evidence</h2>' + ("".join(claim(c, "../") for c in personal_claims) or '<p>No public claims recorded for this person.</p>')
-        content += '<h2 id="studies">Studies</h2>' + empty([f'<li><a href="../{study_urls[s["id"]]}">{_text(s["title"])}</a> {study_meta(s, "../")}</li>' for s in studies_by_subject[pid]], "No public studies mention this person.")
-        content += '<h2 id="research">Research</h2>' + empty(research_items(pid)) + research_log(pid) + updates + '<h2 id="relationships">All recorded relationships</h2>' + empty([relationship(r, "../") for r in related_rels]) + '<h2 id="external">External identifiers</h2>' + empty(external)
+        if family_rows or not compact_people:
+            content += family(pid)
+        else:
+            content += '<h2 id="family-heading">Family</h2><p class="empty-state">No public family links recorded.</p>'
+        content += '<h2 id="events">Events</h2>' + empty([event(e, "../") for e in related_events])
+        # Avoid repeating the same empty lists thousands of times. The menu and
+        # linked sections still use the same tests for public content.
+        if personal_claims or not compact_people:
+            content += '<h2 id="claims">Claims, citations and evidence</h2>' + (
+                "".join(claim(c, "../") for c in personal_claims) or '<p>No public claims recorded for this person.</p>')
+        if studies_by_subject[pid] or not compact_people:
+            content += '<h2 id="studies">Studies</h2>' + empty([
+                f'<li><a href="../{study_urls[s["id"]]}">{_text(s["title"])}</a> {study_meta(s, "../")}</li>'
+                for s in studies_by_subject[pid]], "No public studies mention this person.")
+        if research_by_subject[pid] or not compact_people:
+            content += '<h2 id="research">Research</h2>' + empty(research_items(pid))
+        if searches_by_subject[pid] or not compact_people:
+            content += research_log(pid)
+        content += updates
+        if related_rels or not compact_people:
+            content += '<h2 id="relationships">All recorded relationships</h2>' + empty([relationship(r, "../") for r in related_rels])
+        if external or not compact_people:
+            content += '<h2 id="external">External identifiers</h2>' + empty(external)
         content += linked_pages + "</div></div>"
         pages[people_urls[pid]] = content
 

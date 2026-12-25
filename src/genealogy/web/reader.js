@@ -304,7 +304,15 @@
 
   function selectedPerson() {
     const id = document.body.dataset.personId;
-    const from = new URLSearchParams(location.search).get('fromPerson');
+    const previous = storage.key('previous-profile');
+    let from = new URLSearchParams(location.search).get('fromPerson');
+    // Preserve existing bookmarks and the original browser back stack. A
+    // return link only follows a click in this tab to this exact reader page.
+    try {
+      const recent=JSON.parse(sessionStorage.getItem(previous));
+      sessionStorage.removeItem(previous);
+      if (!from&&recent?.path===current&&Date.now()-recent.time<60000) from=recent.id;
+    } catch { /* Direct links also work with browser storage disabled. */ }
     const crumb = document.querySelector('.site-breadcrumb ol');
     if (!id && from && /^[0-9a-f]{64}$/.test(from)) {
       const back = node('li');
@@ -320,17 +328,144 @@
     tabs.setAttribute('aria-label', 'Explore this person');
     const query = encodeURIComponent(id);
     const origin = current.slice('people/p-'.length, -5);
+    document.querySelector('main').addEventListener('click',e=>{
+      const a=e.target.closest('a[href]');
+      if (!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||a.download||a.target) return;
+      const url=new URL(a.href);
+      if (url.origin!==base.origin||!url.pathname.startsWith(base.pathname)||url.pathname===location.pathname||
+          !url.pathname.endsWith('.html')) return;
+      try {sessionStorage.setItem(previous,JSON.stringify({path:url.pathname.slice(base.pathname.length),time:Date.now(),id:origin}));}
+      catch { /* Optional navigation history. */ }
+    });
     const entries = [['#main-content','Overview'],['#family-heading','Family'],
       ['advanced-map.html?person=' + query,'Map'],['timeline.html?person=' + query,'Life events'],
       ['records.html?person=' + query,'Records'],['tree.html#view=hourglass&person=' + query,'Family tree']];
     if (document.querySelector('.dossier-hero a[href*="/dna/"]')) entries.push(['tree.html#view=dna&person=' + query,'DNA']);
     for (const [href, text] of entries) {
-      const url = href.startsWith('#') ? href : root + href + (href.includes('?') ? '&fromPerson=' + origin : '');
+      const url = href.startsWith('#') ? href : (()=>{
+        const [path,hash]=href.split('#');
+        return root+path+(path.includes('?')?'&':'?')+'fromPerson='+origin+(hash?'#'+hash:'');
+      })();
       tabs.append(anchor(url, text));
     }
     const all = anchor(root + 'catalogue.html', 'Show everyone', 'button');
     band.append(label, all, tabs);
     document.querySelector('.site-header').after(band);
+  }
+
+  // Give the long, linear fallback biography the same reading order and
+  // deep links as its sectioned edition. Move original elements so evidence
+  // tables, navigation and correction links keep their handlers.
+  function biography() {
+    const profile = document.querySelector('.dossier-body');
+    if (!profile) return;
+    const title = document.querySelector('main h1').textContent.trim();
+    const tabs = document.querySelector('.dossier-layout .page-sections ol');
+    const active = new Set([...tabs?.querySelectorAll('a')||[]].map(a=>a.hash.slice(1)));
+    const groups = new Map();
+    let group;
+    for (const child of [...profile.children]) {
+      if (child.matches('h2[id],section.family-summary,section#sources')) {
+        group = child.matches('section.family-summary')?'family-heading':child.id;
+        groups.set(group,[]);
+      }
+      if (group) groups.get(group).push(child);
+    }
+    const outline = [];
+    function section(id,keys,label,navTitle,anchorId=id) {
+      const entries=keys.filter(k=>groups.has(k));
+      if (id!=='family'&&id!=='overview'&&!entries.some(k=>active.has(k)||k==='sources')&&
+          !entries.includes(location.hash.slice(1))) {
+        for (const k of entries) {
+          for (const child of groups.get(k)) child.remove();
+          groups.delete(k);
+        }
+        return;
+      }
+      if (!entries.length) return;
+      const wrapper=node('section',null,'profile-section');
+      // #sources already belongs to the original citation list.
+      if (!entries.includes(id)) wrapper.id=id;
+      const first=groups.get(entries[0])[0];
+      const heading=first.matches('h2')?first:first.querySelector('h2');
+      if (label&&heading) heading.textContent=label;
+      if (heading) wrapper.setAttribute('aria-labelledby',heading.id);
+      for (const key of entries) {
+        wrapper.append(...groups.get(key));
+        groups.delete(key);
+      }
+      profile.append(wrapper);
+      if (keys.some(k=>active.has(k)||k==='sources')) outline.push([anchorId,navTitle]);
+      return wrapper;
+    }
+    const overview=section('overview',['names','biography'],'About '+title,'About');
+    section('connected-pages',['connected'],'Connected pages','Connected pages');
+    section('research-findings',['research','studies'],'What the research found','Findings and studies');
+    section('family',['family-heading','relationships'],'Family and relationships','Family');
+    const timeline=section('timeline',['events'],'Life and records','Events','events');
+    const sources=section('source-reading',['sources','claims'],'','Sources and evidence');
+    section('suggested-update',['updates'],'','Suggested update');
+    const archive=section('archive-tools',['research-log','external'],'','Archive tools')||node('section',null,'profile-section');
+    if (!archive.id) {
+      archive.id='archive-tools';profile.append(archive);
+    }
+    for (const blocks of groups.values()) profile.append(...blocks);
+    const tools=node('div',null,'profile-tools'),records=[...sources?.querySelectorAll('.profile-records li')||[]];
+    const add=(label,fn)=>{
+      const b=node('button',label);b.type='button';b.addEventListener('click',fn);tools.append(b);return b;
+    };
+    const data=document.querySelector('.dossier-data a[download]');
+    if (data) {tools.append(data);document.querySelector('.dossier-data').remove();}
+    const msg=node('p',null,'hint');msg.setAttribute('role','status');
+    async function copy(value,label) {
+      try {await navigator.clipboard.writeText(value);msg.textContent=label+' copied.';}
+      catch {
+        const area=node('textarea');area.setAttribute('aria-label',label);area.value=value;area.readOnly=true;
+        msg.replaceChildren(area);area.focus();area.select();
+      }
+    }
+    const canonical=document.querySelector('link[rel=canonical]')?.href;
+    add('Copy profile link',()=>copy(canonical||location.href.split(/[?#]/)[0],'Profile link'));
+    if (records.length) {
+      const reading=records.map(item=>[...item.querySelectorAll('.profile-date,strong,p')].map(n=>n.textContent).join(' · '));
+      add('Copy listed citations',()=>copy([title,...reading].join('\n'),'Citations'));
+    }
+    add('Print biography',()=>window.print());
+    const h=node('h2','Archive tools');h.id='profile-tools-title';
+    archive.setAttribute('aria-labelledby',h.id);archive.prepend(h,tools,msg);
+    if (!outline.some(([k])=>k==='archive-tools')) outline.push(['archive-tools','Archive tools']);
+    if (overview) {
+      const stats=node('dl',null,'profile-facts');
+      const collect=(label,n,url)=>{
+        if (!n) return;
+        const cell=node('div'),value=node('dd');
+        value.append(anchor(url,String(n)));cell.append(node('dt',label),value);stats.append(cell);
+      };
+      collect('Life events',timeline?.querySelectorAll('[data-event-id]').length,'#events');
+      collect('Listed sources',records.length,'#sources');
+      collect('Connected collections',profile.querySelectorAll('.connected-group').length,'#connected-pages');
+      collect('Family links',profile.querySelectorAll('#relationships + ul > li').length,'#family');
+      if (stats.children.length) overview.append(stats);
+    }
+    if (tabs) {
+      tabs.replaceChildren(...outline.map(([id,label])=>{
+        const li=node('li');li.append(anchor('#'+id,label));return li;
+      }));
+    }
+    const aliases={'wikitree-update':'updates',sources:'source-reading',family:'family-heading',about:'overview'};
+    const move=()=>{
+      const key=location.hash.slice(1),resolved=document.getElementById(key)||document.getElementById(aliases[key]);
+      if (resolved&&profile.contains(resolved)) {
+        if (!document.getElementById(key)) resolved.scrollIntoView();
+        const section=resolved.closest('.profile-section');
+        for (const a of tabs?.querySelectorAll('a')||[]) {
+          if (section?.contains(document.getElementById(a.hash.slice(1)))) a.setAttribute('aria-current','location');
+          else a.removeAttribute('aria-current');
+        }
+      }
+    };
+    window.addEventListener('hashchange',move);
+    move();
   }
 
   function corrections() {
@@ -455,6 +590,7 @@
   locators();
   rail();
   selectedPerson();
+  biography();
   corrections();
   siteMap();
 })();

@@ -409,6 +409,20 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertIn('Ada Alder', self.page.locator('#connection-result').inner_text())
         self.assertIn('Bram Alder', self.page.locator('#connection-result').inner_text())
 
+    def test_biography_organises_linked_records_and_returns_to_the_right_person(self):
+        dossier = next(p for p in (self.root / 'nested' / 'people').glob('*.html') if 'data-person-id="person:05"' in p.read_text())
+        page = self.page
+        page.goto(self.base + 'people/' + dossier.name + '#timeline')
+        self.assertTrue(page.locator('#timeline #events').is_visible())
+        self.assertTrue(page.locator('#family #family-heading').is_visible())
+        self.assertIn('Elara Cairn', page.locator('#overview h2').first.inner_text())
+        self.assertTrue(page.get_by_role('button', name='Copy listed citations').is_visible())
+        page.locator('#sources .profile-records a').first.click()
+        self.assertIn('/references/r-', page.url)
+        page.get_by_role('link', name='Back to biography').click()
+        self.assertIn(dossier.name, page.url)
+        self.assertEqual('Elara Cairn', page.locator('main h1').inner_text())
+
     def test_dossier_menu_and_explore_links_prefill_the_tools(self):
         dossier = next(p for p in (self.root / 'nested' / 'people').glob('*.html') if 'data-person-id="person:01"' in p.read_text())
         self.page.goto(self.base + 'people/' + dossier.name)

@@ -696,6 +696,44 @@ class Reader:
         )
         self.pages["catalogue.html"] = content + page_end
 
+    def profile_records(self, pid: str, groups) -> str:
+        """Show a dated source separately from an event inferred from it."""
+        def order(cid):
+            return year_of(self.citations[cid].get("record_date")) or 10_000, self.label(cid).casefold(), cid
+
+        citations = sorted(set(groups.get("citations", [])), key=order)
+        if not citations:
+            return ""
+        items = []
+        for cid in citations[:24]:
+            row = self.citations[cid]
+            source = self.sources[row["source_id"]]
+            date = display_date(row.get("record_date"))
+            place = self.places.get(row.get("place_id"), {})
+            caption = joined(short(source["title"], 90), short(row.get("locator"), 72),
+                             place.get("name"), words(row.get("quality")))
+            title = row.get("record_title") or self.label(cid)
+            evidence = len(self.cited_by[cid])
+            research = len(self.findings[cid])
+            context = joined(("1 assessment or claim" if evidence == 1 else f"{evidence:,} assessments or claims") if evidence else "",
+                             ("1 finding" if research == 1 else f"{research:,} findings") if research else "")
+            items.append(
+                f'<li><span class="profile-date">{text(date or "Date unrecorded")}</span><div>'
+                f'<strong>{link("../" + self.references[cid], short(title, 150))}</strong>'
+                f'<p class="meta">{text(caption)}</p>'
+                + (f'<p class="meta">{text(context)}</p>' if context else "")
+                + '</div></li>'
+            )
+        count = len(citations)
+        return (
+            '<section id="sources" aria-labelledby="profile-source-heading">'
+            '<h2 id="profile-source-heading">Sources</h2>'
+            '<p>These records are cited for the person, their family or a finding about them. '
+            'The dates below belong to the records and can differ from the dates of life events.</p>'
+            '<ol class="profile-records">' + "".join(items) + '</ol>'
+            + f'<p>{link("../records.html?person=" + quote(pid, safe=""), f"See all linked records ({count:,})")}</p></section>'
+        )
+
     def profiles(self, *, dossiers: bool) -> None:
         """Index public subjects once, including events attended and research on a family link."""
         self.dossier_paths = {}
@@ -725,6 +763,12 @@ class Reader:
         for pid, person in self.people.items():
             groups = related[pid]
             person_url = self.urls[pid]
+            records = self.profile_records(pid, groups)
+            if records:
+                page = self.pages[person_url]
+                pos = next((page.index(mark) for mark in ('<h2 id="claims">', '<h2 id="studies">', '<h2 id="research">',
+                           '<h2 id="relationships">', '<h2 id="connected">') if mark in page), page.rfind("</div></div>"))
+                self.pages[person_url] = page[:pos] + records + page[pos:]
             if dossiers:
                 path = "data/dossiers/" + person_url.split("/")[1].removesuffix(".html") + ".json"
                 self.dossier_paths[pid] = path
