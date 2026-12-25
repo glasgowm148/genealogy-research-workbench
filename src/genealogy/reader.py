@@ -458,6 +458,7 @@ class Reader:
 
     def finding_indexes(self, groups: dict[str, Counter[str]], newest: dict[str, Row]) -> None:
         """Make the full groups browsable beyond the most frequent subjects on the log."""
+        self.finding_groups = groups
         for key, counts in groups.items():
             if not counts:
                 continue
@@ -801,6 +802,7 @@ class Reader:
         )
         for row in facets:
             groups.update(row.get("study_ids", []))
+        self.initials, self.areas, self.catalogue_studies = letters, areas, groups
         located = sum(p.get("latitude") is not None and p.get("longitude") is not None for p in self.places.values())
         families = [g for g in self.family_index if len(g["people"]) > 1]
         linked = sum(len(g["people"]) for g in families)

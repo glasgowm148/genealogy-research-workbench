@@ -81,6 +81,10 @@ def manuscript_example(root):
 
 
 class ReaderScriptTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the directory route check")
+    def test_shortcuts_merge_their_filter_with_supplied_search_parameters(self):
+        subprocess.run(["node", str(Path(__file__).with_name("reader-routes.cjs"))], check=True, timeout=20)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for the tree check")
     def test_catalogue_tree_handles_competing_parents_cycles_paths_and_gedcom(self):
         subprocess.run(["node", str(Path(__file__).with_name("catalogue-tree.cjs"))], check=True, timeout=20)
@@ -217,6 +221,21 @@ class ReaderTests(unittest.TestCase):
         check = check_site(self.root)
         self.assertEqual([], check["broken"])
         self.assertEqual([], check["missing_anchors"])
+
+    def test_nested_shortcuts_match_their_own_content_and_can_be_retired(self):
+        entries = json.loads(self.paths["data/entry-points.json"].read_text())
+        self.assertEqual(entries["people/by-name/a.html"], "person-index.html?initial=A")
+        self.assertIn("people/early-bearers/", entries)
+        self.assertIn("people/locations/", " ".join(entries))
+        for path in entries:
+            self.assertTrue(_owned(entry_path(path)), path)
+        for view, folder in (("subjects", "research/subjects/"), ("queue", "research/queue/"),
+                             ("transcriptions", "research/transcriptions/"),
+                             ("findings-by-study", "latest-findings/studies/")):
+            rows = script(self.paths[f"data/{view}-directory.js"])["rows"]
+            self.assertEqual({r["url"] for r in rows}, {v for k,v in entries.items() if k.startswith(folder) and k!=folder})
+        self.assertFalse(_owned("research/subjects/editor/index.html"))
+        self.assertFalse(_owned("people/by-name/../my-notes.html"))
 
     def test_all_glasgow_sections_have_a_local_entry_when_enabled(self):
         # Section names are the contract. Each project supplies its own records.
@@ -433,11 +452,16 @@ class ReaderTests(unittest.TestCase):
             keep.write_text("Editor copy")
             second = root / "browse/profile-matches-2.html"
             self.assertTrue(second.is_file())
+            page_two = root / "catalogue/browse/page-2.html"
+            self.assertIn("../../browse/person-index-2.html", page_two.read_text())
+            self.assertTrue((root / "people/by-name/e.html").is_file())
             self.assertIn("../people/", second.read_text())
             self.assertEqual(len(script(root / "data/profile-matches-directory.js")["rows"]), PAGE_SIZE + 1)
             self.assertEqual("timeline.html", json.loads((root / "data/entry-points.json").read_text())["timeline/"])
             build_site(ResearchCase("empty", "Empty"), ProjectConfig(), root)
             self.assertFalse(second.exists())
+            self.assertFalse(page_two.exists())
+            self.assertFalse((root / "people/by-name/e.html").exists())
             self.assertFalse((root / "map/index.html").exists())
             for name in (
                 "llms.txt",

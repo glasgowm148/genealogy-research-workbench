@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 from html import escape
 import json
 import posixpath
 import re
+import unicodedata
+from urllib.parse import quote, urlsplit
 
 # The permanent documents and their canonical URLs remain the flat portable files.
 # The shared reader also understands older bookmarks to the surname project's sections.
 ENTRY_POINTS = {
     "catalogue/": "catalogue.html",
     "people/": "catalogue.html",
+    "people/early-bearers/": "early-records.html",
     "catalogue/advanced.html": "catalogue.html",
     "catalogue/browse/": "person-index.html",
     "branches/": "branches.html",
@@ -73,6 +77,7 @@ def entry_path(alias: str) -> str:
 def owned(alias: str) -> bool:
     return (
         alias in ENTRY_FILES
+        or bool(ITEM_ALIAS.fullmatch(alias))
         or alias == "latest-findings/feed.xml"
         or bool(re.fullmatch(r"(?:dna|sources)/[a-z0-9-]+/index\.html", alias))
     )
@@ -81,11 +86,83 @@ def owned(alias: str) -> bool:
 ENTRY_FILES = frozenset(entry_path(alias) for alias in ENTRY_POINTS)
 
 
+# Only these generated paths can be retired on a later build.
+ITEM_ALIAS = re.compile(
+    r"(?:people/(?:by-name|locations)/[a-z0-9-]+\.html"
+    r"|people/clusters/s-[0-9a-f]{64}\.html"
+    r"|(?:sources|branches|catalogue)/browse/page-[1-9][0-9]*\.html"
+    r"|latest-findings/page/[1-9][0-9]*/index\.html"
+    r"|(?:research/queue/q|research/subjects/p|people/research-material/p|research/transcriptions/r"
+    r"|branches/g|free-space/s|latest-findings/studies/s|latest-findings/places/pl"
+    r"|sources/collections/c|sources/collections/c-[0-9a-f]{64}/r)-[0-9a-f]{64}/index\.html)"
+)
+
+
+def _names(values):
+    """Readable ASCII shortcuts with disambiguation for folded and non-Latin names."""
+    used = set()
+    for value in sorted(values):
+        ascii_name = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode()
+        name = re.sub("[^a-z0-9]+", "-", ascii_name.lower()).strip("-")[:72]
+        if not name or name in used:
+            name = (name or "other") + "-" + sha256(value.encode()).hexdigest()
+        used.add(name)
+        yield name, quote(value, safe="")
+
+
+def item_routes(reader, outputs):
+    """Resolve each nested directory to the exact public record, filter or archive page."""
+    targets = {}
+    for slug, initial in _names(reader.initials):
+        targets[f"people/by-name/{slug}.html"] = "person-index.html?initial=" + initial
+    for slug, area in _names(reader.areas):
+        targets[f"people/locations/{slug}.html"] = "catalogue.html?region=" + area
+    for sid in reader.catalogue_studies:
+        key = "s-" + sha256(sid.encode()).hexdigest()
+        targets[f"people/clusters/{key}.html"] = "catalogue.html?study=" + quote(sid, safe="")
+    for subject, ids in reader.finding_groups.items():
+        for rid in ids:
+            key = ("s-" if subject == "study" else "pl-") + sha256(rid.encode()).hexdigest()
+            group = "studies" if subject == "study" else "places"
+            targets[f"latest-findings/{group}/{key}/"] = f"findings.html?{subject}=" + quote(rid, safe="")
+    for sid in reader.sources:
+        key = sha256(sid.encode()).hexdigest()
+        targets[f"sources/collections/c-{key}/"] = reader.urls[sid]
+    for cid, row in reader.citations.items():
+        target = reader.references[cid]
+        key = posixpath.basename(target).removesuffix(".html")
+        targets[f"sources/{key}/"] = target
+        if row.get("transcription"):
+            targets[f"research/transcriptions/{key}/"] = target
+        if reader.copies[cid]:
+            source = sha256(row["source_id"].encode()).hexdigest()
+            targets[f"sources/collections/c-{source}/{key}/"] = target
+    for file in outputs:
+        match = re.fullmatch(r"(studies/s|queue/q|subjects/s|branches/g)-([0-9a-f]{64})\.html", file)
+        if match:
+            route, key = match.groups()
+            if route == "subjects/s":
+                targets[f"people/research-material/p-{key}/"] = file
+                targets[f"research/subjects/p-{key}/"] = file
+            else:
+                prefix = {"branches/g": "branches/g", "studies/s": "free-space/s", "queue/q": "research/queue/q"}[route]
+                targets[f"{prefix}-{key}/"] = file
+        if page := re.fullmatch(r"browse/(person-index|family-groups|references)-(\d+)\.html", file):
+            section = {"person-index": "catalogue", "family-groups": "branches", "references": "sources"}[page[1]]
+            targets[f"{section}/browse/page-{page[2]}.html"] = file
+        if page := re.fullmatch(r"findings/page-(\d+)\.html", file):
+            targets[f"latest-findings/page/{page[1]}/"] = file
+    for key in ("catalogue", "branches", "sources"):
+        targets[key + "/browse/page-1.html"] = ENTRY_POINTS[key + "/browse/"]
+    targets.setdefault("latest-findings/page/1/", "findings.html")
+    return dict(sorted(targets.items()))
+
+
 def directory_routes(
-    outputs: dict[str, str], routes: dict[str, tuple[str, str]], base: str | None, source_types: dict[str, str]
+    outputs: dict[str, str], routes: dict[str, tuple[str, str]], base: str | None, source_types: dict[str, str], reader
 ) -> None:
     """Add redirects only to documents produced in this build, never to upstream sites."""
-    aliases = dict(ENTRY_POINTS)
+    aliases = {**item_routes(reader, outputs), **ENTRY_POINTS}
     for slug, target in source_types.items():
         if re.fullmatch(r"[a-z0-9-]+", slug):
             aliases.setdefault(f"sources/{slug}/", target)
@@ -96,15 +173,17 @@ def directory_routes(
             aliases[target[:-5] + "/"] = target
     built = {}
     for alias, target in aliases.items():
-        document, _, fragment = target.partition("#")
+        url = urlsplit(target)
+        document, fragment = url.path, url.fragment
         path = entry_path(alias)
         if document not in outputs or path in outputs:
             continue
         title = escape(routes.get(document, ("", "Open this section"))[1])
         relative = posixpath.relpath(document, posixpath.dirname(path))
-        href = escape(relative + ("#" + fragment if fragment else ""))
+        query = "?" + url.query if url.query else ""
+        href = escape(relative + query + ("#" + fragment if fragment else ""))
         script = posixpath.relpath("assets/route.js", posixpath.dirname(path))
-        canonical = f'<link rel="canonical" href="{escape(base + document)}">' if base else ""
+        canonical = f'<link rel="canonical" href="{escape(base + document + query)}">' if base else ""
         outputs[path] = (
             '<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'

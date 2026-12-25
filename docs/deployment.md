@@ -114,6 +114,8 @@ Upload the whole output directory together, including `assets/`, `data/` and all
 
 Use `data/chunks.json` to find public data by collection, with up to 250 rows per file. Individual dossiers have a matching `data/dossiers/p-<hash>.json` in normal builds. Browser bookmarks and review drafts are local to a browser and site root. They are excluded from builds and server-side exports. A browser may restrict storage on local files.
 
+The shortcut index also lists generated routes for each public family, study, pending item, subject, transcription, source reading and findings group. For example, `people/by-name/a.html` opens the name index filtered to A when that initial exists. Adding `?q=Ann` keeps the initial. An explicit `?initial=B` overrides it. The people, source and branch browse pages use `page-<n>.html`. Retired items lose their shortcuts at the next publication.
+
 ### Public data and verification
 
 Start at `data/manifest.json` for the public index. Read URLs relative to the site root. For example, if the site is hosted at `https://example.org/family/`, a `json_url` of `data/dossiers/p-…json` lives under `/family/data/dossiers/`.
