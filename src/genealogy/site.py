@@ -132,7 +132,7 @@ BROWSER_FIELDS = {
 }
 # Added per person by the build: the catalogue's recorded sex and external id, and the facets its
 # Evidence and tree menus filter on (studies naming them, cited record types and qualities, pending changes).
-BROWSER_FIELDS["people"] += ("sex", "external_id", "study_ids", "record_types", "qualities", "changes", "open_question")
+BROWSER_FIELDS["people"] += ("sex", "external_id", "alternate_ids", "study_ids", "record_types", "qualities", "changes", "open_question")
 BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approximate"}
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
@@ -218,10 +218,13 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_ur
         if value:
             row["sex"] = {"f": "F", "female": "F", "m": "M", "male": "M"}.get(value.casefold(), value)
     # The catalogue shows a person's first external identifier in place of the record id, as the dossier lists it.
-    external = {p["id"]: next((i["value"] for i in p.get("external_ids", []) if i.get("value")), None) for p in project.get("people", [])}
-    for row in data["people"]:
-        if external.get(row["id"]):
-            row["external_id"] = external[row["id"]]
+    for row, person in zip(data["people"], project.get("people", []), strict=True):
+        ids = list(dict.fromkeys(i["value"] for i in person.get("external_ids", []) if i.get("value")))
+        if ids:
+            row["external_id"] = ids[0]
+        other = list(dict.fromkeys([*ids[1:], *person.get("former_ids", [])]))
+        if other:
+            row["alternate_ids"] = other
     return data
 
 

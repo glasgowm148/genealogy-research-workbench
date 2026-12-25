@@ -187,6 +187,12 @@ The reader uses local assets and relative links. Use ⌘K, Ctrl+K or `/` to open
 
 Pages name every record in words. Dates read as a reader writes them ("24 May 1731", "c. 1801", "1754" for a date recorded to the year; see [Date precision](research.md#date-precision)), with the recorded value kept in the markup. A family link reads the right way round ("Ada Fable is the mother of Cara Fable", "Ada Fable and Bram Fable are spouses"), as does each step of a connection ("Cara Fable is the daughter of Ada Fable"). A reference to a place, event, source, claim or finding shows its name ("Death of Ada Fable, c. 1808"), never its record ID; the record ID stays on each dossier and place page as small "Record ID: …" text. Connected groups on **Families & branches** and **Research progress** are named after their earliest-born person ("Group of 42 people around Ada Fable"), and short lists of places, events, names or relatives are shown as pills.
 
+### Atlas and connection links
+
+In the atlas, **Family directory** searches across the members of a family and orders groups by earliest year, size or name. **Visible records** lists the points within the current frame after zoom and filtering. **Early roots** uses the first fifty years in the data, or years through 1699 if the dates span 1700. Select a person to follow only their recorded ancestors or descendants. **Back to view** restores an earlier selection. These lists can be downloaded separately.
+
+An older tree link using `view=all`, `layout=gen`, `colour=branch`, `filter=grandparents` or `era=early` opens its corresponding atlas settings. `sun` selects a person for the family sun. The tree, comparison and connection forms accept a public person ID, an unambiguous external or former identifier, or an unambiguous complete name. An exact current public ID has priority. A connection address can set `policy=documented`, `partners=0` or `proposed=1`.
+
 ### Paternal-line studies
 
 Use a public study with kind `dna` for the main account. Each other kind puts a study in its corresponding chapter. The reader retains the status, source links, rationale, conclusions and next records. Groups and proposed connections carry the author’s labels and cited evidence.

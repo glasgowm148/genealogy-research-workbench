@@ -886,3 +886,16 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .research-extract {margin-block:24px}
 .research-extract label,.research-extract textarea {display:block;width:100%;max-width:100%}
 .research-extract textarea {margin:12px 0;background:var(--surface);color:var(--ink);padding:16px;border:1px solid var(--line);font:15px/1.6 var(--serif)}
+
+/* Atlas lists share the current time, family and geographic selection. */
+.atlas-shortcuts,.atlas-scope {display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:8px 0}
+.atlas-shortcuts button,.atlas-scope button {font-size:12px;font-weight:600;line-height:1.4;color:var(--forest);background:var(--surface);border:1px solid var(--line);padding:7px 12px}
+.atlas-shortcuts button:is(:hover,[aria-expanded=true]),.atlas-scope button:is(:hover,[aria-pressed=true]) {background:var(--forest);color:var(--surface)}
+.atlas-focus {font:400 18px/1.25 var(--serif);margin-right:12px}
+.atlas-directory {min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.atlas-directory h3 {margin:0}
+.atlas-directory-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;list-style:none;padding:0}
+.atlas-directory-list li {margin:0;padding:10px 0;border-top:1px solid var(--line)}
+.atlas-directory-list li p {margin:5px 0}
+.atlas-directory-list li button {display:block;background:none;color:var(--forest);padding:5px 0;font:400 18px/1.2 var(--serif);border:none;text-decoration:underline;text-align:left;overflow-wrap:anywhere;white-space:normal}
+.atlas:fullscreen {overflow:auto;background:var(--paper);padding:clamp(15px,2vw,32px)}

@@ -78,7 +78,7 @@ class AtlasBrowserTests(unittest.TestCase):
 
     def test_atlas_is_the_default_view_with_its_controls(self):
         page = self.open('atlas/tree.html')
-        self.assertEqual('Atlas', page.locator('[data-tree-view]').first.inner_text())
+        self.assertEqual('Whole tree', page.locator('[data-tree-view]').first.inner_text())
         self.assertEqual('true', page.locator('[data-tree-view="atlas"]').get_attribute('aria-pressed'))
         canvas = page.locator('[data-atlas-canvas]')
         self.assertTrue(canvas.is_visible())
@@ -142,6 +142,42 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertEqual('false', tools.get_attribute('aria-expanded'))
         self.assertTrue(page.locator('.atlas-tools').is_hidden())
         self.assertNotIn(SECRET, page.content())
+
+    def test_atlas_directory_and_family_focus_use_the_drawn_graph(self):
+        page = self.open("atlas/tree.html#view=all&person=p0003")
+        def button(label):
+            return page.get_by_role("button", name=label, exact=True)
+        button("Ancestors").click()
+        self.assertIn("3 people shown of 7", page.locator(".atlas-count").inner_text())
+        self.assertIn("line=ancestors", self.hash())
+        button("Descendants").click()
+        self.assertIn("2 people shown of 7", page.locator(".atlas-count").inner_text())
+        button("Back to view").click()
+        self.assertIn("line=ancestors", self.hash())
+        button("Close family").click()
+        button("Family directory").click()
+        page.get_by_label("Order by").select_option("large")
+        self.assertIn("6 people", page.locator(".atlas-directory-list li").first.inner_text())
+        page.get_by_label("Search this list").fill("Dora")
+        self.assertEqual(1, page.locator(".atlas-directory-list li").count())
+        page.keyboard.press("Escape")
+        self.assertTrue(page.locator(".atlas-directory").is_hidden())
+        button("Visible records").click()
+        self.assertGreater(page.locator(".atlas-directory-list li").count(), 0)
+        button("Return to atlas").click()
+        button("Early roots").click()
+        page.locator(".atlas-directory-list li button").first.click()
+        self.assertEqual(page.locator("[data-atlas-panel] h3").inner_text(),
+                         page.locator(".tree-toolbar [role=combobox]").input_value())
+
+    def test_old_atlas_layout_filter_and_person_addresses_open_the_same_views(self):
+        page = self.open("atlas/tree.html#view=all&filter=grandparents&layout=gen&colour=branch")
+        self.assertIn("2 people shown of 7", page.locator(".atlas-count").inner_text())
+        self.assertIn("arrange=generation", self.hash())
+        self.assertIn("colour=family", self.hash())
+        page.goto(self.base + "atlas/tree.html#view=all&sun=p0003", wait_until="networkidle")
+        self.assertEqual("true", page.locator('[data-tree-view="sun"]').get_attribute("aria-pressed"))
+        self.assertEqual("p0003", page.locator("#tree-root").input_value())
 
     def test_person_panel_from_the_address_tabs_and_relatives(self):
         page = self.open('atlas/tree.html#view=atlas&person=p0003')

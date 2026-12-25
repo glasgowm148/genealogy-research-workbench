@@ -144,8 +144,31 @@ const view=document.body.dataset.view;
 // Catalogue: retain the complete server-rendered table and filter its rows.
 // A large site writes only a placeholder into its person menus; fill them from the data.
 function fillPeople(menu){if(menu.options.length>1)return;const sorted=[...people].sort((x,y)=>name(x).localeCompare(name(y))||x.id.localeCompare(y.id));const fragment=document.createDocumentFragment();sorted.forEach(p=>fragment.append(option(p.id,name(p))));menu.append(fragment);}
+// Older addresses can carry a public external ID or a complete name.
+// Never collapse namesakes or assign a shared identifier to the first profile.
+let addressIndex;
+function personId(value){
+ if(!value)return null;
+ if(personBy.has(value))return value;
+ const key=fold(value.trim());
+ if(!addressIndex){
+  const identifiers=new Map(),names=new Map();
+  const add=(index,k,id)=>{
+   if(!k)return;
+   const word=fold(k.trim());
+   index.set(word,index.has(word)&&index.get(word)!==id?null:id);
+  };
+  for(const p of people){
+   for(const id of [p.id,p.external_id,...(p.alternate_ids||[])])add(identifiers,id,p.id);
+   for(const n of p.names||[])add(names,n.value,p.id);
+  }
+  addressIndex={identifiers,names};
+ }
+ const {identifiers,names}=addressIndex;
+ return (identifiers.has(key)?identifiers.get(key):names.get(key))||null;
+}
 // ?a= and ?b= (a dossier's explore links) preselect people once the menus are filled; with only one chosen, the other menu takes focus.
-function preselect(a,b){const params=new URLSearchParams(location.search);for(const [menu,key] of [[a,'a'],[b,'b']]){const id=params.get(key);if(id&&personBy.has(id))menu.value=id;}if(!a.value!==!b.value)(a.value?b:a).focus();}
+function preselect(a,b){const params=new URLSearchParams(location.search);for(const [menu,key] of [[a,'a'],[b,'b']]){const id=personId(params.get(key)||(key==='a'?params.get('person'):null));if(id)selectPerson(menu,id);}if(!a.value!==!b.value)(a.value?b:a).focus();}
 // Family link kinds, as site.py groups them.
 const PARENT_KINDS=['parent','father','mother','biological_parent','adoptive_parent','parent_child'],PARTNER_KINDS=['spouse','partner','husband','wife','marriage'];
 // What each catalogue record is filtered on, from the shared data in one pass: name parts, relatives' names by
@@ -220,7 +243,10 @@ function catalogueFacets(records,surname){
 // Type-to-find over a person menu (combobox and listbox). The menu stays the real control: a choice sets it and fires change.
 // Past 300 people (site.py's INLINE_LIMIT) a full menu is a long scroll, so it folds away under a details.
 let pickerCount=0;
-const VALUE=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
+const pickerSync=new WeakMap();
+// A drawing may select a person without firing a change event and redrawing
+// the entire workspace. Keep the native select's value property intact.
+function selectPerson(menu,id){menu.value=id;pickerSync.get(menu)?.();}
 function picker(menu,label,{hide=false,placeholder='Type a name or ID'}={}){
  if(!menu||'picker' in menu.dataset||!people.length)return;menu.dataset.picker='';fillPeople(menu);
  const n=++pickerCount,large=people.length>300,focused=document.activeElement===menu,holder=menu.closest('label')||menu;
@@ -233,10 +259,9 @@ function picker(menu,label,{hide=false,placeholder='Type a name or ID'}={}){
  if(focused)(large||hide?input:menu).focus();
  // Names, the ID and each name's canonical surname, folded, so any listed spelling finds the person.
  let index,matches=[],active=-1;
- const entries=()=>index||(index=[...people].sort((x,y)=>name(x).localeCompare(name(y))||x.id.localeCompare(y.id)).map(p=>({p,first:fold(name(p)),text:fold([...(p.names||[]).map(x=>x.value),name(p),p.id,...(p.names||[]).map(x=>canonical(x.surname))].join(' '))})));
- const sync=()=>{const p=personBy.get(VALUE.get.call(menu));input.value=p?name(p):'';};
- // The tree sets the menu directly when a person is chosen in the drawing; keep the box in step.
- Object.defineProperty(menu,'value',{configurable:true,get(){return VALUE.get.call(this);},set(v){VALUE.set.call(this,v);sync();}});
+ const entries=()=>index||(index=[...people].sort((x,y)=>name(x).localeCompare(name(y))||x.id.localeCompare(y.id)).map(p=>({p,first:fold(name(p)),text:fold([...(p.names||[]).map(x=>x.value),name(p),p.id,p.external_id,...(p.alternate_ids||[]),...(p.names||[]).map(x=>canonical(x.surname))].join(' '))})));
+ const sync=()=>{const p=personBy.get(menu.value);input.value=p?name(p):'';};
+ pickerSync.set(menu,sync);
  const close=()=>{list.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1;};
  const move=i=>{active=i;[...list.children].forEach((li,j)=>li.setAttribute('aria-selected',String(j===i)));const li=list.children[i];if(li){input.setAttribute('aria-activedescendant',li.id);li.scrollIntoView?.({block:'nearest'});}};
  const choose=p=>{menu.value=p.id;menu.dispatchEvent(new Event('change',{bubbles:true}));close();status.textContent=`${name(p)} chosen.`;};
@@ -552,11 +577,14 @@ function tree(){
  fillPeople(root);
  // The address can name the person and view in its query (?person=&view=) or its fragment (#view=branches&person=, a dossier's link).
  const asked=key=>new URLSearchParams(location.hash.slice(1)).get(key)||new URLSearchParams(location.search).get(key);
- const requested=asked('person');if(requested&&personBy.has(requested))root.value=requested;
+ const sun=()=>!asked('person')&&personId(asked('sun'));
+ const modeFromAddress=()=>sun()?'sun':asked('view')==='family'&&['ancestors','descendants'].includes(asked('lens'))?'atlas':
+  ({all:'atlas',ydna:'dna'})[asked('view')]||asked('view');
+ const requested=personId(asked('person'))||sun();if(requested)selectPerson(root,requested);
  // The page's workspace (site.py): a toolbar with the person search, the views and the zoom; the drawing; the person drawer.
  const toolbar=$('.tree-toolbar'),workspace=$('.tree-workspace');
  const controls=el('div',undefined,'tree-controls'),out=el('button','−'),inn=el('button','+'),reset=el('button','Fit tree'),help=el('span','Drag to pan · wheel or buttons to zoom','hint');out.setAttribute('aria-label','Zoom out');inn.setAttribute('aria-label','Zoom in');controls.append(out,inn,reset,help);
- let tx=0,ty=0,scale=1,group,svg,initial,mode=new URLSearchParams(location.search).get('person')&&personBy.has(new URLSearchParams(location.search).get('person'))?'family':'atlas',wholeController;
+ let tx=0,ty=0,scale=1,group,svg,initial,mode=personId(new URLSearchParams(location.search).get('person'))?'family':'atlas',wholeController;
  const modes=el('div',undefined,'tree-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Tree view');const modeButtons=new Map;for(const [value,label] of [['atlas','Whole tree'],['branches','Branch cards'],['timeline','Timeline'],...(TREE_VIEWS.dna?[['dna','Y-DNA']]:[]),['whole','Network'],['family','Focus family'],['hourglass','Hourglass'],['sun','Family sun'],['lanes','Lanes']]){const button=el('button');button.append(viewIcon(value),label);button.dataset.treeView=value;button.setAttribute('aria-pressed',String(mode===value));button.addEventListener('click',()=>{mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));if(value!=='atlas'&&location.hash)history.replaceState(history.state,'',location.pathname+location.search);draw();});modes.append(button);modeButtons.set(value,button);}if(toolbar)toolbar.append(modes,controls);else{output.before(controls);controls.before(modes);}
  // The selected person: a band above the title links to their other pages, and a drawer beside the drawing
  // holds their profile (atlas.js draws it). The atlas keeps its own panel, so neither shows there.
@@ -566,13 +594,13 @@ function tree(){
  const hasPage=page=>window.GenealogyReader.nav.some(r=>r.u===page)||!!document.querySelector(`.site-sidebar a[href$="${page}"]`);
  function selection(){const id=root.value,p=mode!=='atlas'&&personBy.get(id);toolbar?.classList.toggle('tree-toolbar-atlas',mode==='atlas');
   const drawn=!!(p&&workspace&&closedFor!==id&&typeof window.GenealogyPersonPanel==='function');workspace?.classList.toggle('has-drawer',drawn);
-  if(drawn)window.GenealogyPersonPanel(drawer,id,atlasHelpers(),{uid:'tree-person',tab:()=>drawerTab,setTab:key=>{drawerTab=key;},select:pid=>{root.value=pid;draw();drawer.querySelector('h3')?.focus();},
+  if(drawn)window.GenealogyPersonPanel(drawer,id,atlasHelpers(),{uid:'tree-person',tab:()=>drawerTab,setTab:key=>{drawerTab=key;},select:pid=>{selectPerson(root,pid);draw();drawer.querySelector('h3')?.focus();},
    selectLabel:who=>`Show ${who} in the tree`,close:()=>{closedFor=id;selection();},explore:pid=>openTreeView('branches',pid)});
   else{drawer.hidden=true;drawer.replaceChildren();}
   band.hidden=!p;band.replaceChildren();if(!p)return;
   const top=el('div',undefined,'tree-context-top'),title=el('div',undefined,'tree-context-title'),clear=el('button','Clear selection & show all','tree-context-clear');clear.type='button';
   title.append(el('span','Selected person','tree-context-label'),el('strong',name(p)),el('span',p.external_id||p.id,'tree-context-id'),el('p','The views below follow this selection. Use the links to read about this person elsewhere on the site.','tree-context-help'));
-  clear.addEventListener('click',()=>{root.value='';closedFor=null;modeButtons.get('atlas')?.click();});top.append(title,clear);
+  clear.addEventListener('click',()=>{selectPerson(root,'');closedFor=null;modeButtons.get('atlas')?.click();});top.append(title,clear);
   const tabs=el('nav',undefined,'tree-context-tabs');tabs.setAttribute('aria-label',`About ${name(p)}`);const link=(href,words)=>{const a=el('a',words);a.href=href;tabs.append(a);};
   const page=links[p.id];if(page)link(page,'Overview');const here=el('span','Family tree');here.setAttribute('aria-current','page');tabs.append(here);
   if(page){link(`${page}#events`,'Life events');link(`${page}#research`,'Research');}
@@ -580,9 +608,9 @@ function tree(){
   if(hasPage('connections.html'))link(`connections.html?a=${encodeURIComponent(p.id)}`,'Find a connection');
   band.append(top,tabs);}
  // ?view=hourglass, sun or lanes opens that view (with ?person=, around that person).
- {const view=({all:'atlas',ydna:'dna'})[asked('view')]||asked('view');if(modeButtons.has(view)){mode=view;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));}}
+ {const view=modeFromAddress();if(modeButtons.has(view)){mode=view;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));}}
  // The atlas's "Explore this family" opens another view on its person.
- openTreeView=(value,id)=>{root.value=id;mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));history.replaceState(history.state,'',location.pathname+location.search);draw();modes.scrollIntoView?.({block:'nearest'});};
+ openTreeView=(value,id)=>{selectPerson(root,id);mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));history.replaceState(history.state,'',location.pathname+location.search);draw();modes.scrollIntoView?.({block:'nearest'});};
  function transform(){group?.setAttribute('transform',`translate(${tx} ${ty}) scale(${scale})`);}
  for(const link of $$('.site-sidebar [data-jump-view]'))link.addEventListener('click',e=>{
   if(e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button!==0)return;
@@ -593,10 +621,10 @@ function tree(){
   toolbar?.scrollIntoView({block:'nearest'});
  });
  window.addEventListener('hashchange',()=>{
-  const next=({all:'atlas',ydna:'dna'})[asked('view')]||asked('view');
+  const next=modeFromAddress();
   if(!modeButtons.has(next))return;
-  const id=asked('person');
-  if(personBy.has(id))root.value=id;
+  const id=personId(asked('person'))||sun();
+  if(id)selectPerson(root,id);
   modeButtons.get(next).click();
  });
  function draw(){drawView();selection();
@@ -609,10 +637,10 @@ function tree(){
    try{history.replaceState(history.state,'',location.pathname+location.search+'#'+hash);}catch(_){}
   }
  }
- function drawView(){wholeController?.dispose();wholeController=null;output.replaceChildren();controls.hidden=['atlas','dna','timeline'].includes(mode);if(mode==='whole'){wholeController=wholeTree(output,root,()=>{mode='family';modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));draw();});return;}if(TREE_VIEWS[mode]){wholeController=TREE_VIEWS[mode](output,root,id=>{root.value=id;draw();});return;}const id=root.value||people[0]?.id;if(!personBy.has(id)){output.append(empty('No public people available to draw.'));return;}
+ function drawView(){wholeController?.dispose();wholeController=null;output.replaceChildren();controls.hidden=['atlas','dna','timeline'].includes(mode);if(mode==='whole'){wholeController=wholeTree(output,root,()=>{mode='family';modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));draw();});return;}if(TREE_VIEWS[mode]){wholeController=TREE_VIEWS[mode](output,root,id=>{selectPerson(root,id);draw();});return;}const id=root.value||people[0]?.id;if(!personBy.has(id)){output.append(empty('No public people available to draw.'));return;}
  const nodes=new Map([[id,{id,depth:0}]]),edges=[];let frontier=[id];for(let depth=0;depth<3;depth++){const next=[];for(const n of frontier){for(const r of relationships){const sibling=SIBLING_KINDS.includes(r.kind);if(r.confidence==='disproved'||!(sibling||['parent','father','mother','parent_child','child','biological_parent','adoptive_parent'].includes(r.kind)))continue;if(r.subject_id!==n&&r.object_id!==n)continue;const other=r.subject_id===n?r.object_id:r.subject_id;if(!personBy.has(other))continue;const d=nodes.get(n).depth+(sibling?0:r.subject_id===n?-1:1);if(!nodes.has(other)&&nodes.size<70){nodes.set(other,{id:other,depth:d});next.push(other);}if(nodes.has(other)&&!edges.some(e=>e.id===r.id))edges.push(r);}}frontier=next;}
  const columns=new Map;nodes.forEach(n=>{if(!columns.has(n.depth))columns.set(n.depth,[]);columns.get(n.depth).push(n);});let minD=Math.min(...columns.keys());columns.forEach((col,depth)=>col.forEach((n,i)=>{n.x=(depth-minD)*235+25;n.y=i*82+30;}));const width=(Math.max(...columns.keys())-minD+1)*235+25,height=Math.max(1,...[...columns.values()].map(c=>c.length))*82+30;
- const viewport=el('div',undefined,'tree-viewport');svg=svgEl('svg',{viewBox:`0 0 ${width} ${Math.max(height,270)}`,role:'img','aria-label':`Family connections around ${name(personBy.get(id))}`});group=svgEl('g');svg.append(group);edges.forEach(r=>{const a=nodes.get(r.subject_id),b=nodes.get(r.object_id);if(!a||!b)return;const side=a.x===b.x;group.append(svgEl('path',{d:side?`M${a.x+200},${a.y+27} C${a.x+228},${a.y+27} ${b.x+228},${b.y+27} ${b.x+200},${b.y+27}`:`M${a.x+100},${a.y+25} C${(a.x+b.x)/2+100},${a.y+25} ${(a.x+b.x)/2+100},${b.y+25} ${b.x+100},${b.y+25}`,class:`tree-edge ${SIBLING_KINDS.includes(r.kind)?'sibling':''} ${['documented','probable'].includes(r.confidence)?'':'uncertain'}`}));});nodes.forEach(n=>{const p=personBy.get(n.id),g=svgEl('g',{class:`tree-node ${n.id===id?'focus':''}`,transform:`translate(${n.x} ${n.y})`,tabindex:0,role:'button','aria-label':`Focus on ${name(p)}`});g.append(svgEl('rect',{width:200,height:55,rx:6}));const t=svgEl('text',{x:12,y:23});t.textContent=name(p).length>25?name(p).slice(0,24)+'…':name(p);const m=svgEl('text',{x:12,y:42,class:'node-meta'});m.textContent=dates(p).join(' – ');g.append(t,m);const focus=()=>{root.value=p.id;draw();};g.addEventListener('click',focus);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focus();}});group.append(g);});viewport.append(svg);output.append(viewport);const note=el('p',`Showing ${nodes.size} people within three connection steps. Dashed lines mark uncertain relationships. Recorded connections are not proof.`,'hint');output.append(note);
+ const viewport=el('div',undefined,'tree-viewport');svg=svgEl('svg',{viewBox:`0 0 ${width} ${Math.max(height,270)}`,role:'img','aria-label':`Family connections around ${name(personBy.get(id))}`});group=svgEl('g');svg.append(group);edges.forEach(r=>{const a=nodes.get(r.subject_id),b=nodes.get(r.object_id);if(!a||!b)return;const side=a.x===b.x;group.append(svgEl('path',{d:side?`M${a.x+200},${a.y+27} C${a.x+228},${a.y+27} ${b.x+228},${b.y+27} ${b.x+200},${b.y+27}`:`M${a.x+100},${a.y+25} C${(a.x+b.x)/2+100},${a.y+25} ${(a.x+b.x)/2+100},${b.y+25} ${b.x+100},${b.y+25}`,class:`tree-edge ${SIBLING_KINDS.includes(r.kind)?'sibling':''} ${['documented','probable'].includes(r.confidence)?'':'uncertain'}`}));});nodes.forEach(n=>{const p=personBy.get(n.id),g=svgEl('g',{class:`tree-node ${n.id===id?'focus':''}`,transform:`translate(${n.x} ${n.y})`,tabindex:0,role:'button','aria-label':`Focus on ${name(p)}`});g.append(svgEl('rect',{width:200,height:55,rx:6}));const t=svgEl('text',{x:12,y:23});t.textContent=name(p).length>25?name(p).slice(0,24)+'…':name(p);const m=svgEl('text',{x:12,y:42,class:'node-meta'});m.textContent=dates(p).join(' – ');g.append(t,m);const focus=()=>{selectPerson(root,p.id);draw();};g.addEventListener('click',focus);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focus();}});group.append(g);});viewport.append(svg);output.append(viewport);const note=el('p',`Showing ${nodes.size} people within three connection steps. Dashed lines mark uncertain relationships. Recorded connections are not proof.`,'hint');output.append(note);
  const branches=el('div',undefined,'branch-grid');relativeIds(id).forEach(rid=>{const p=personBy.get(rid);if(!p)return;const r=relationships.find(r=>(r.subject_id===id&&r.object_id===rid)||(r.object_id===id&&r.subject_id===rid));const c=el('div',undefined,'card');const m=el('p',`${relKind(r)} `,'meta');m.append(...relBadges(r));c.append(personLink(p),m);branches.append(c);});output.append(branches);if(mode==='branches'){viewport.hidden=true;note.textContent=`${branches.childElementCount} recorded relatives of ${name(personBy.get(id))}. Follow a dossier to inspect its sources and relationships.`;if(!branches.childElementCount)branches.append(empty('No public relatives are recorded for this person.'));}
  initial={tx:0,ty:0,scale:1};({tx,ty,scale}=initial);transform();let drag;svg.addEventListener('pointerdown',e=>{if(e.target.closest('.tree-node'))return;drag={x:e.clientX,y:e.clientY,tx,ty};svg.setPointerCapture(e.pointerId);});svg.addEventListener('pointermove',e=>{if(!drag)return;const rect=svg.getBoundingClientRect();tx=drag.tx+(e.clientX-drag.x)*width/rect.width;ty=drag.ty+(e.clientY-drag.y)*Math.max(height,270)/rect.height;transform();});svg.addEventListener('pointerup',()=>drag=null);svg.addEventListener('wheel',e=>{e.preventDefault();scale=Math.min(4,Math.max(.3,scale*(e.deltaY>0?.9:1.1)));transform();},{passive:false});
  }
@@ -634,7 +662,7 @@ function wholeTree(output,root,focusFamily){
  let selected=byId.get(root.value)||nodes[0],scale=1,tx=0,ty=0,width=0,height=0,frame=0,dead=false;
  const context=canvas.getContext('2d');if(!context){viewport.replaceChildren(empty('Canvas is unavailable. Use Focus family or the recorded lists below.'));return{dispose(){},zoom(){},fit(){}};}
  const visible=n=>n.birth===null||n.birth<=cutoff;
- function inspect(n){selected=n;root.value=n.id;detail.replaceChildren();const c=el('div',undefined,'connection-person');c.append(personLink(n.p),el('span',` · ${shownDates(n.p).join(' – ')}`,'meta'));const button=el('button','Focus this family');button.addEventListener('click',focusFamily);detail.append(c,button);schedule();}
+ function inspect(n){selected=n;selectPerson(root,n.id);detail.replaceChildren();const c=el('div',undefined,'connection-person');c.append(personLink(n.p),el('span',` · ${shownDates(n.p).join(' – ')}`,'meta'));const button=el('button','Focus this family');button.addEventListener('click',focusFamily);detail.append(c,button);schedule();}
  function paint(){frame=0;if(dead)return;const dpr=Math.min(window.devicePixelRatio||1,2);width=viewport.clientWidth||800;height=viewport.clientHeight||520;if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);}context.setTransform(dpr,0,0,dpr,0,0);context.clearRect(0,0,width,height);context.save();context.translate(tx,ty);context.scale(scale,scale);
  for(const uncertain of [false,true]){context.beginPath();context.strokeStyle=uncertain?'#a9b09c':'#7d9581';context.lineWidth=.7/Math.max(scale,.4);context.setLineDash(uncertain?[4/scale,3/scale]:[]);for(const r of edges){if((!['documented','probable'].includes(r.confidence))!==uncertain)continue;const a=byId.get(r.subject_id),b=byId.get(r.object_id);if(!visible(a)||!visible(b))continue;context.moveTo(a.x,a.y);context.lineTo(b.x,b.y);}context.stroke();}context.setLineDash([]);
  for(const n of nodes){if(!visible(n))continue;const x=n.x*scale+tx,y=n.y*scale+ty;if(x< -100||x>width+100||y< -25||y>height+25)continue;context.beginPath();context.fillStyle=n===selected?'#8e5e19':n.birth===null?'#af934f':'#234f3b';context.arc(n.x,n.y,(n===selected?5:3)/Math.max(.7,scale),0,Math.PI*2);context.fill();if(scale>2.2||n===selected){context.font=`${11/scale}px system-ui,sans-serif`;context.fillStyle='#233b32';context.fillText(name(n.p),n.x+7/scale,n.y-6/scale);}}
@@ -818,7 +846,7 @@ let openTreeView=null;
 // One helper object for the atlas and the tree page's person drawer, both drawn by atlas.js.
 let atlasH=null;
 const atlasHelpers=()=>{if(atlasH)return atlasH;const studyUrls=data.site?.study_urls||{};
- return atlasH={data,people,personBy,placeBy,kin,name,lifespan,shownDates,pe,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year,byDate,prefix:root,
+ return atlasH={data,people,personBy,placeBy,kin,name,selectPerson,personId,lifespan,shownDates,pe,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year,byDate,prefix:root,
   studies:list('studies'),claimsOf:id=>claimsByPerson.get(id)||[],studyUrl:id=>root+(studyUrls[id]||`studies/s-${sha256(id)}.html`),open:(value,id)=>openTreeView?.(value,id)};};
 TREE_VIEWS.atlas=(output,menu)=>{if(typeof window.GenealogyAtlas!=='function'){output.append(empty('The atlas could not be loaded. Choose another view.'));return NO_VIEW;}
  return window.GenealogyAtlas(output,menu,atlasHelpers());};
@@ -884,7 +912,12 @@ function connections(){
  const a=$('[data-connection-a]'),b=$('[data-connection-b]'),out=$('#connection-result');if(!a||!b||!out)return;fillPeople(a);fillPeople(b);preselect(a,b);
  const level=$('[data-connection-evidence]'),partners=$('[data-connection-partners]'),uncertain=$('[data-connection-uncertain]'),params=new URLSearchParams(location.search);
  // ?evidence= comes from the form, where an unticked box is simply absent; a dossier's ?a= link keeps the defaults.
- if(level&&params.has('evidence')){if([...level.options].some(o=>o.value===params.get('evidence')))level.value=params.get('evidence');partners.checked=params.has('partners');uncertain.checked=params.has('uncertain');}
+ if(level&&params.has('evidence')){if([...level.options].some(o=>o.value===params.get('evidence')))level.value=params.get('evidence');partners.checked=params.has('partners')&&params.get('partners')!=='0';uncertain.checked=params.has('uncertain')&&params.get('uncertain')!=='0';}
+ else if(level){
+  if(params.get('policy')==='documented')level.value='documented';
+  if(params.has('partners'))partners.checked=params.get('partners')!=='0';
+  uncertain.checked=params.get('proposed')==='1';
+ }
  const settings=()=>({level:level?.value||'any',partners:partners?partners.checked:true,uncertain:uncertain?uncertain.checked:true});
  const allowed=(r,s)=>r.confidence!=='disproved'&&(s.level==='any'||(s.level==='documented'?r.confidence==='documented':firm(r)))&&(s.partners||!PARTNER_KINDS.includes(String(r.kind||'').toLowerCase()))&&(s.uncertain||!uncertainLink(r));
  // Breadth-first over the links the settings allow: the fewest steps, each with the relationship that made it.
@@ -895,7 +928,7 @@ function connections(){
   if(!pa||!pb){out.append(empty(pa||pb?'Choose a second person to find the connection.':'Choose two people to explore their recorded connections.'));return;}
   if(pa===pb){out.append(empty('Choose two different people.'));return;}
   const s=settings(),path=route(pa.id,pb.id,s),changed=s.level!=='any'||!s.partners||s.uncertain;
-  keepAddress([['a',pa.id],['b',pb.id],['evidence',changed?s.level:''],['partners',changed&&s.partners?'1':''],['uncertain',changed&&s.uncertain?'1':'']]);
+  keepAddress([['a',pa.id],['b',pb.id],['evidence',changed?s.level:''],['partners',changed&&s.partners?'1':''],['uncertain',changed&&s.uncertain?'1':''],['policy',''],['proposed',''],['person','']]);
   if(!path){const loose=route(pa.id,pb.id,{level:'any',partners:true,uncertain:true});out.append(empty(loose?`No connection with these settings. A ${loose.length}-step route exists if you lower the evidence threshold or include partnerships or uncertain relationships.`:'No connection found in the public records in this project. This does not establish that the people are unrelated.'));return;}
   const steps=path.map(st=>({...st,...stepWords(st.relation,st.from)})),line=steps.every(x=>x.dir===1)||steps.every(x=>x.dir===-1);
   // Up to parents and then down to children: the turning point is an ancestor they share.
@@ -913,7 +946,7 @@ function connections(){
 function personForms(){
  for(const form of $$('[data-person-form]')){const a=$('select[name=a]',form),b=$('select[name=b]',form),swap=$('[data-person-swap]',form);if(!a||!b)continue;
   const box=menu=>menu.closest('.person-picker')?.querySelector('[role=combobox]')||menu;
-  if(swap){swap.hidden=false;swap.addEventListener('click',()=>{const x=a.value;a.value=b.value;b.value=x;a.dispatchEvent(new Event('change',{bubbles:true}));});}
+  if(swap){swap.hidden=false;swap.addEventListener('click',()=>{const x=a.value;selectPerson(a,b.value);selectPerson(b,x);a.dispatchEvent(new Event('change',{bubbles:true}));});}
   form.addEventListener('submit',e=>{e.preventDefault();a.dispatchEvent(new Event('change',{bubbles:true}));if(!a.value||!b.value)box(a.value?b:a).focus();});}
 }
 function timeline(){
