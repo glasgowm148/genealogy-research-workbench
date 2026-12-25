@@ -3656,6 +3656,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         pending = {pid: [trim([c["relation"], c["action"], c["after"], c["significance"], c["estimate"]]) for c in changes] for pid, changes in pending_updates().items()}
         if config.tree_name:
             shared["site"]["tree_name"] = config.tree_name
+        if catalogue_surname:
+            shared["site"]["catalogue_surname"] = catalogue_surname
         used: set[str] = set()
         open_people = {rid for q in project["questions"] if str(q.get("status", "open")).casefold() in OUTSTANDING
                        for rid in q.get("related_ids", []) if rid in people}

@@ -987,6 +987,15 @@ body[data-view=advanced-map] #main-content>:is(.lead,.reader-links) {font:400 14
 .geo-side .geo-options input[type=range] {min-width:0;flex:1;padding:0}
 .geo-side .hint,.geo-side .meta {font-size:12px;line-height:1.45;margin:5px 0 8px}
 .geo-side .journey-controls {padding:10px}
+.geo-side .geo-flags {grid-column:1/-1;display:grid;gap:6px}
+.geo-side .geo-flags label {display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer}
+.geo-side .geo-flags input[type=checkbox] {order:-1;flex-shrink:0;width:17px;height:17px;min-height:0;accent-color:var(--forest);margin:0}
+.geo-primary .geo-columns {margin-bottom:12px;background:#edf0e9}
+.geo-columns summary {cursor:pointer;font-weight:600}
+.geo-order label {display:flex;align-items:center;gap:10px;font-weight:600}
+.geo-order select {width:auto;min-width:0;flex:1}
+.geo-primary .journey-table th {white-space:nowrap}
+.geo-primary .journey-table td {min-width:7rem}
 .geo-layers label {display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:600;cursor:pointer}
 .geo-layers select {flex:1}
 .geo-layers [type=checkbox] {order:-1;width:17px;height:17px;accent-color:var(--forest);flex-shrink:0;margin:0}

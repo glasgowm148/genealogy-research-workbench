@@ -237,6 +237,7 @@ def main():
             upgrade_cases(project)
             config = project.config
             config.name = "Alderwick Family Study"
+            config.names = {"surname": "Alder"}
             config.raw["site"].update(
                 brand_name="Alderwick",
                 public_maintainer="Alderwick Family History Circle (fictional)",

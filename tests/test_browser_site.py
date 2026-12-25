@@ -1053,13 +1053,25 @@ class BrowserSiteTests(unittest.TestCase):
         rows.first.wait_for()
         self.assertEqual(1, rows.count())
         self.assertIn('Ada Alder', rows.first.inner_text())
+        columns = page.locator('.geo-columns')
+        self.assertEqual(18, rows.first.locator('td').count())
+        self.assertIn('Bram Alder', rows.first.locator('td').nth(3).inner_text())
+        columns.locator('summary').click()
+        columns.get_by_role('button', name='Essential columns').click()
+        self.assertEqual(7, rows.first.locator('td').count())
+        self.assertIn('columns=person', page.url)
+        page.reload()
+        self.assertEqual(7, rows.first.locator('td').count())
         export = page.get_by_role('button', name='Download table CSV')
         with page.expect_download() as event:
             export.click()
         download = event.value
         self.assertEqual('mapped-person.csv', download.suggested_filename)
         with download.path().open(encoding='utf-8', newline='') as stream:
-            self.assertEqual(['person:01'], [row['id'] for row in csv.DictReader(stream)])
+            csv_rows = csv.DictReader(stream)
+            self.assertEqual(['person', 'birth', 'death', 'recorded_location', 'descendants',
+                              'events', 'citations', 'id'], csv_rows.fieldnames)
+            self.assertEqual(['person:01'], [row['id'] for row in csv_rows])
         page.locator('.geo-refine [name=spouse]').fill('Ada')
         self.assertEqual(0, rows.count())  # Ada and Bram share the event, only Bram has Ada as partner.
         self.assertTrue(export.is_disabled())

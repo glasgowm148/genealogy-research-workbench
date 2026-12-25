@@ -194,14 +194,21 @@ function relativeIndex(){
 }
 const givenPart=names=>fold(names.map(n=>n.given||String(n.value||'').replace(n.surname||'\0','')).join(' '));
 const surnamePart=names=>fold(names.map(n=>n.surname).filter(Boolean).join(' '));
-function catalogueFacets(records,surname){
- const {parentsOf,relatives}=relativeIndex();
- const names=id=>fold((personBy.get(id)?.names||[]).map(n=>n.value).join(' '));
+function surnameFacets(surname){
  const surnames=list=>list.map(n=>n.surname||'').filter(Boolean);
  // At birth: the names recorded as birth names, else every name; current: the last name not recorded as a birth name.
  const atBirth=p=>{const n=p?.names||[],b=n.filter(x=>x.kind==='birth');return surnames(b.length?b:n);};
  const current=p=>{const n=p?.names||[],o=n.filter(x=>x.kind!=='birth');return surnames((o.length?o:n).slice(-1));};
  const target=surname?norm(canonical(surname)):'',isTarget=s=>!!target&&norm(canonical(s))===target;
+ const marriedInto=(p,partners)=>p.sex==='F'&&!atBirth(p).some(isTarget)&&
+  (p.names?.some(n=>n.kind==='married'&&isTarget(n.surname))||partners.some(s=>atBirth(personBy.get(s)).some(isTarget)));
+ const suffix=p=>(p.names||[]).map(n=>String(n.value||'').trim().match(SUFFIX)?.[0].replace(/^[\s,]+/,'')).find(Boolean)||'';
+ return {atBirth,current,isTarget,marriedInto,suffix};
+}
+function catalogueFacets(records,surname){
+ const {parentsOf,relatives}=relativeIndex();
+ const names=id=>fold((personBy.get(id)?.names||[]).map(n=>n.value).join(' '));
+ const {atBirth,current,isTarget,marriedInto,suffix}=surnameFacets(surname);
  // Family branch: the earliest-born ancestor up the parent links (the person themselves when none is recorded).
  const roots=new Map,born=id=>{const e=pe(personBy.get(id)).find(x=>x.kind==='birth'&&year(x.date)!==null);return e?year(e.date):Infinity;};
  const root=id=>{
@@ -236,8 +243,8 @@ function catalogueFacets(records,surname){
    studies:new Set(p.study_ids||[]),types:new Set(p.record_types||[]),qualities:new Set(p.qualities||[]),
    spouses:rel.spouse,missingFather:!rel.father.length,missingMother:!rel.mother.length,children:rel.child.length>0,partner:rel.spouse.length>0,
    bornSurname:birthNames.some(isTarget),
-   marriedSurname:p.sex==='F'&&!birthNames.some(isTarget)&&(nm.some(n=>n.kind==='married'&&isTarget(n.surname))||rel.spouse.some(s=>atBirth(personBy.get(s)).some(isTarget))),
-   suffix:nm.some(n=>SUFFIX.test(String(n.value||'').trim())),external:!!p.external_id,
+   marriedSurname:marriedInto(p,rel.spouse),
+   suffix:!!suffix(p),external:!!p.external_id,
    changes:(p.changes||[]).map(([relation,action,after,significance,estimate])=>({relation,action,after,significance:significance??null,estimate:estimate??null,rank:CHANGE_RANK[confidence(after)]??0})),branch:root(id)});}
 }
 // Type-to-find over a person menu (combobox and listbox). The menu stays the real control: a choice sets it and fires change.
@@ -1078,7 +1085,7 @@ function map(){
  const geography=host.closest('[data-geography]');
  const familyMap=geography?.dataset.geography==='advanced-map';
  const startGeography=draw=>window.GenealogyGeography?.({geography,host,draw,people,personBy,places,placeBy,
-  events,relationships,links,name,year,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,svgEl});
+  events,relationships,links,name,year,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,surnameFacets,svgEl});
  if(!located.length){if(geography)startGeography(null);return;}
  const panel=el('div',undefined,'map-panel'),svg=svgEl('svg',{viewBox:'0 0 900 470',role:'group',tabindex:0,'aria-label':'Interactive recorded places on a Natural Earth world overview','aria-describedby':'map-instructions'});const xy=(lon,lat)=>[(lon+180)*2.5,(90-lat)*2.5];
  for(let lon=-180;lon<=180;lon+=30){const [x]=xy(lon,0);svg.append(svgEl('path',{d:`M${x} 0V450`,class:'map-grid'}));}for(let lat=-60;lat<=60;lat+=30){const [,y]=xy(0,lat);svg.append(svgEl('path',{d:`M0 ${y}H900`,class:'map-grid'}));}

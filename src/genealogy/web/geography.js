@@ -2,7 +2,7 @@
 window.GenealogyGeography = api => {
   'use strict';
   const {geography, host, draw, people, personBy, places, placeBy, events, relationships, links,
-    name, year, regionOfPlace, assess, PARENT_KINDS, relativeIndex, givenPart, surnamePart} = api;
+    name, year, regionOfPlace, assess, PARENT_KINDS, relativeIndex, givenPart, surnamePart, surnameFacets} = api;
   const {node, anchor, fold, field, select, saveQuery, pager, download} = window.GenealogyReader;
   const advanced = geography.dataset.geography === 'advanced-map';
   const site = window.GENEALOGY_SITE_DATA.site;
@@ -166,11 +166,14 @@ window.GenealogyGeography = api => {
     return ids.length===group.entries.size?null:new Set(ids);
   }
   let sex, study, familyIndex, missing, vital, estimated, excluded, exactPlace;
+  const {marriedInto,suffix}=surnameFacets(site.catalogue_surname);
+  const flags=new Map();
   const vitalPlaces=new Map();
   if (advanced) for (const row of records) {
     if (row.source!=='event'||!['birth','death'].includes(row.type)) continue;
     for (const id of row.ids) {
-      if (!vitalPlaces.has(id)) vitalPlaces.set(id,{birth:[],death:[]});
+      if (!vitalPlaces.has(id)) vitalPlaces.set(id,{birth:[],death:[],birthRows:[],deathRows:[]});
+      vitalPlaces.get(id)[row.type+'Rows'].push(row);
       if (row.place) vitalPlaces.get(id)[row.type].push(fold(row.place.name));
     }
   }
@@ -197,19 +200,31 @@ window.GenealogyGeography = api => {
       input.type = 'search';
       nameInputs.set(key,input);
     }
+    const choicesBox=node('div',null,'geo-flags');
+    for (const [key,label] of [['has_children','Has descendants'],['has_profile','Has an external profile'],
+        ['suffix','Has a name suffix'],['estimated_location','Approximate locations only'],
+        ['married_surname',site.catalogue_surname && 'Women who married a '+site.catalogue_surname]]) {
+      if (!label) continue;
+      const input=node('input');input.type='checkbox';
+      flags.set(key,control(key,label,input,choicesBox));
+    }
+    more.append(choicesBox);
     refinements.append(node('p','All person filters must match the same participant. Each relative is matched separately. Disproved links are excluded.','meta'));
   }
   const extraInputs = [...more.querySelectorAll('input,select')];
-  refinements.open ||= extraInputs.some(f=>f.value);
+  const engaged=f=>f.type==='checkbox'?f.checked:f.value;
+  const flag=key=>flags.get(key)?.checked;
+  refinements.open ||= extraInputs.some(engaged);
   function peopleMatching(a,b,branch,includedStudies) {
     const omit=fold(excluded?.value||'').split(/[,;]+/).map(s=>s.trim()).filter(Boolean);
     const active = new Map([...nameInputs].filter(([,el])=>el.value.trim())
       .map(([k,el])=>[k,fold(el.value.trim()).split(/\s+/)]));
     if (!active.size && !sex?.value && !study?.value && !a.size && !b.size && !branch &&
-        !omit.length && !vital?.value && !missing?.value && !includedStudies && !heads?.checked) return null;
+        !omit.length && !vital?.value && !missing?.value && !includedStudies && !heads?.checked &&
+        ![...flags].some(([key,input])=>key!=='estimated_location' && input.checked)) return null;
     const relatives = [...active.keys()].filter(k=>k!=='first' && k!=='last');
     const hasWords = (words, text) => words.every(w=>text.includes(w));
-    if ((relatives.length||missing?.value) && !familyIndex) familyIndex=relativeIndex();
+    if ((relatives.length||missing?.value||flag('married_surname')) && !familyIndex) familyIndex=relativeIndex();
     const kept = new Set();
     for (const p of people) {
       if ((a.size || b.size) && !a.has(p.id) && !b.has(p.id)) continue;
@@ -217,6 +232,9 @@ window.GenealogyGeography = api => {
       if (heads?.checked && (hasParent.has(p.id) || !children.has(p.id) ||
           (minimum.value && descendantCount(p.id) < +minimum.value))) continue;
       if (sex?.value && (p.sex||'?')!==sex.value) continue;
+      if (flag('has_profile') && !p.external_id) continue;
+      if (flag('has_children') && !children.get(p.id)?.size) continue;
+      if (flag('suffix') && !suffix(p)) continue;
       if (study?.value && !p.study_ids?.includes(study.value)) continue;
       if (includedStudies&&!p.study_ids?.some(id=>includedStudies.has(id))) continue;
       const locations=vitalPlaces.get(p.id);
@@ -224,8 +242,9 @@ window.GenealogyGeography = api => {
       if (vital?.value&&(vital.value==='any'?locations?.birth.length&&locations?.death.length:locations?.[vital.value].length)) continue;
       if (active.has('first') && !hasWords(active.get('first'),givenPart(p.names||[]))) continue;
       if (active.has('last') && !hasWords(active.get('last'),surnamePart(p.names||[]))) continue;
-      if (relatives.length||missing?.value) {
+      if (relatives.length||missing?.value||flag('married_surname')) {
         const rel=familyIndex.relatives(p.id, active.has('sibling'));
+        if (flag('married_surname')&&!marriedInto(p,rel.spouse)) continue;
         if (missing?.value) {
           const f=rel.father.length,m=rel.mother.length;
           if (missing.value==='one'?f&&m:missing.value==='both'?f||m:rel[missing.value].length) continue;
@@ -389,6 +408,37 @@ window.GenealogyGeography = api => {
   const wrap = node('div',null,'table-wrap'); wrap.append(table);
   const nav = pager('Map results', next => {page = next; tableRows(); caption.focus();});
   caption.tabIndex = -1;
+  const personColumns = [
+    ['person','Individual'],['suffix','Suffix'],['studies','Study groups'],['spouse','Spouse or partner'],
+    ['father','Father'],['mother','Mother'],['birth','Birth'],['birth_location','Birth place'],
+    ['death','Death'],['death_location','Death place'],['recorded_location','Recorded in'],
+    ['descendants','Descendants'],['evidence','Evidence'],['profile_id','External profile'],
+    ['events','Events'],['citations','Citations'],['first_year','First year'],['last_year','Last year']
+  ];
+  const essential=['person','birth','death','recorded_location','descendants','events','citations'];
+  const columnPicker=node('details',null,'geo-checks geo-columns'), columnList=node('div');
+  const actions=node('div',null,'reader-links'), columns=new Map();
+  const requested=new Set((params.get('columns')||'').split(','));
+  const visibleColumns=()=>personColumns.filter(([key])=>columns.get(key).checked);
+  const individualTable=()=>advanced && grouping.value==='person';
+  const chooseColumns=keys=>columns.forEach((input,key)=>{input.checked= !keys || keys.includes(key);});
+  const columnOrder = node('div',null,'reader-filters geo-order');
+  const order = advanced && control('personOrder','Order individuals',select([
+    ['','Most records'],['name','Name'],['earliest','First record'],['latest','Last record'],['descendants','Most descendants']
+  ]),columnOrder);
+  if (advanced) {
+    for (const [key,title] of personColumns) {
+      const input=node('input');input.type='checkbox';input.value=key;input.disabled=key==='person';
+      input.checked=input.disabled||!params.get('columns')||requested.has(key);
+      input.onchange=()=>filter();
+      const row=node('label');row.append(input,title);columnList.append(row);columns.set(key,input);
+    }
+    for (const [label,keys] of [['Show all',null],['Essential columns',essential]]) {
+      const b=node('button',label);b.type='button';b.onclick=()=>{chooseColumns(keys);filter();};actions.append(b);
+    }
+    columnPicker.append(node('summary','Columns'),actions,columnList);
+    results.append(columnOrder,columnPicker);
+  }
   results.append(wrap,nav.element);
   if (advanced) {
     const panel = node('section',null,'geo-side'), explorer = node('div',null,'geo-workspace');
@@ -434,9 +484,35 @@ window.GenealogyGeography = api => {
     ids.forEach((id,i) => {if (i) span.append(', '); span.append(personLink(id));});
     return ids.length ? span : '—';
   }
+  function personCells(row, csv=false) {
+    familyIndex ||= relativeIndex();
+    const person=personBy.get(row.key), rel=familyIndex.relatives(row.key,false), vital=vitalPlaces.get(row.key);
+    function labels(ids) {return csv ? ids.map(id=>name(personBy.get(id))).join(' | ') : names(ids);}
+    function placesFor(rows) {
+      const seen=new Map(rows.filter(r=>r.place).map(r=>[r.place.id,r.place]));
+      if (csv) return [...seen.values()].map(p=>p.name).join(' | ');
+      if (!seen.size) return '—';
+      const span=node('span');let n=0;
+      for (const p of seen.values()) {if (n++) span.append(', ');span.append(placeLink(p));}
+      return span;
+    }
+    const values={
+      person:()=>csv?name(person):personLink(row.key), suffix:()=>suffix(person),
+      studies:()=>(person.study_ids||[]).map(id=>studyNames.get(id)).filter(Boolean).join(' | '),
+      father:()=>labels(rel.father), mother:()=>labels(rel.mother), spouse:()=>labels(rel.spouse),
+      birth:()=>vital?.birthRows.map(r=>r.date).join(' | '), death:()=>vital?.deathRows.map(r=>r.date).join(' | '),
+      birth_location:()=>placesFor(vital?.birthRows||[]), death_location:()=>placesFor(vital?.deathRows||[]),
+      recorded_location:()=>placesFor(row.records), descendants:()=>descendantCount(row.key),
+      evidence:()=>[...new Set([...(person.qualities||[]),...row.records.map(r=>r.type)])].join(' | '),
+      profile_id:()=>person.external_id, events:()=>row.events, citations:()=>row.cited,
+      first_year:()=>row.first, last_year:()=>row.last
+    };
+    return visibleColumns().map(([key])=>{const v=values[key]();return v==null||v===''?(csv?'':'—'):v;});
+  }
   function buildTable() {
     const by = grouping.value;
-    const headings = by ? [({region:'Region',place:'Location',person:'Person',county:'County or district',study:'Study group'})[by],
+    columnPicker.hidden=columnOrder.hidden=!individualTable();
+    const headings = individualTable() ? visibleColumns().map(([,title])=>title) : by ? [({region:'Region',place:'Location',person:'Person',county:'County or district',study:'Study group'})[by],
                            'Events','Citations','First year','Last year'] : ['Date','Record','Place','People','Precision'];
     head.replaceChildren();
     const tr = head.insertRow();
@@ -453,21 +529,31 @@ window.GenealogyGeography = api => {
         for (const key of keys) {
           if (!groups.has(key)) groups.set(key,{key,events:0,cited:0});
           const x = groups.get(key);
+          if (individualTable()) (x.records??=[]).push(row);
           if (row.source === 'record') x.cited++; else x.events++;
           if (row.y) {x.first ??= row.y; x.last = row.y;}
         }
       }
       tableData = [...groups.values()].sort((a,b) => b.events + b.cited - a.events - a.cited);
+      if (individualTable() && order.value) {
+        const compare={
+          name:(a,b)=>name(personBy.get(a.key)).localeCompare(name(personBy.get(b.key))),
+          earliest:(a,b)=>(a.first??Infinity)-(b.first??Infinity),
+          latest:(a,b)=>(b.last??-Infinity)-(a.last??-Infinity),
+          descendants:(a,b)=>descendantCount(b.key)-descendantCount(a.key)
+        };
+        tableData.sort(compare[order.value]);
+      }
     }
     page = 0; tableRows();
   }
   function tableRows() {
     const by = grouping.value, size = 50;
-    caption.textContent = `${tableData.length.toLocaleString()} ${by ? 'groups' : 'records'}`;
+    caption.textContent = `${tableData.length.toLocaleString()} ${individualTable()?'individuals':by ? 'groups' : 'records'}`;
     body.replaceChildren();
     for (const row of tableData.slice(page*size,page*size+size)) {
       const tr = body.insertRow();
-      const cells = by ? [
+      const cells = individualTable() ? personCells(row) : by ? [
         by==='study'?studyNames.get(row.key)||'No study':by==='person'?personLink(row.key):
           by==='place'?placeLink(placeBy.get(row.key)):row.key||'Unknown',
         row.events, row.cited, row.first || '—', row.last || '—'
@@ -539,7 +625,7 @@ window.GenealogyGeography = api => {
     const regions=checked('regions'),groups=checked('groups');
     const selected = peopleMatching(a,b,branch,groups);
     const placeTerms=fold(exactPlace?.value||'').trim().split(/\s+/).filter(Boolean);
-    const activeCount = extraInputs.filter(f=>f.value).length+Number(!!regions)+Number(!!groups);
+    const activeCount = extraInputs.filter(engaged).length+Number(!!regions)+Number(!!groups);
     summaryFilters.textContent = (advanced ? 'People, relatives and locations' : 'Dates and locations') +
       (activeCount ? ' · ' + activeCount + ' active' : '');
     const onlyUndated = time.value==='only';
@@ -556,6 +642,7 @@ window.GenealogyGeography = api => {
           (region.value && r.region !== region.value) || (precision.value && r.place?.precision!==precision.value) ||
           !terms.every(t=>r.search.includes(t))) return false;
       if (regions&&!regions.has(r.region)) return false;
+      if (flag('estimated_location') && r.place?.precision !== 'approximate') return false;
       if (placeTerms.length&&!placeTerms.every(t=>fold(r.place?.name).includes(t))) return false;
       if (estimated?.value) {
         const approximate=['approximate','estimated','about','circa','decade'].includes(r.precision)||
@@ -631,6 +718,7 @@ window.GenealogyGeography = api => {
     exportButton.disabled=!found.length;
     csvButton.disabled=!tableData.length;
     if (save) saveQuery({...Object.fromEntries([...fields].map(([key,f])=>[key,f.type==='checkbox'?(f.checked?'1':''):f.value])),
+      columns:advanced&&visibleColumns().length<personColumns.length?visibleColumns().map(([key])=>key).join(','):'',
       regions:regions?JSON.stringify([...regions]):'',groups:groups?JSON.stringify([...groups]):''});
   }
   // Export all matching rows, including pages beyond the one shown in the table.
@@ -641,10 +729,12 @@ window.GenealogyGeography = api => {
       return '"'+s.replaceAll('"','""')+'"';
     };
     const by=grouping.value;
-    const rows = [by ? [by,'events','citations','first_year','last_year','id'] :
+    const rows = [individualTable() ? [...visibleColumns().map(([key])=>key),'id'] : by ? [by,'events','citations','first_year','last_year','id'] :
       ['date','kind','description','place','people','precision','latitude','longitude','public_ids','citation']];
     for (const r of tableData) {
-      if (by) {
+      if (individualTable()) {
+        rows.push([...personCells(r,true),r.key]);
+      } else if (by) {
         const title = by==='person' ? name(personBy.get(r.key)) :
           by==='place' ? placeBy.get(r.key)?.name || 'No place supplied' : by==='study'?studyNames.get(r.key)||'No study':r.key || 'Unknown';
         rows.push([title,r.events,r.cited,r.first,r.last,by==='region'?'':r.key]);
@@ -664,7 +754,7 @@ window.GenealogyGeography = api => {
     e.preventDefault();
     fields.forEach(f=>{if (f.type==='checkbox') f.checked=false;else f.value='';});
     for (const {entries} of collectionChoices.values()) for (const el of entries.values()) el.checked=true;
-    if (advanced) {first.reset(); other.reset();}
+    if (advanced) {first.reset(); other.reset(); chooseColumns(null);}
     filter();
   };
   filter(false);
