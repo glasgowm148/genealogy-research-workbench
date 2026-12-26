@@ -184,6 +184,7 @@ def archive(reader: Reader, pid, groups, originals, downloads: str) -> str:
     person = reader.people[pid]
     profile = reader.urls[pid]
     sections = []
+    excerpts = []
     if person.get("notes"):
         sections.append(("Research notes as originally written", paragraphs(person["notes"])))
     for key, title, fields in (
@@ -192,7 +193,7 @@ def archive(reader: Reader, pid, groups, originals, downloads: str) -> str:
         ("findings", "Findings", (("conclusion", ""), ("limitations", "Limitations"))),
         ("searches", "Search history", (("search", ""), ("result", "Result"), ("limitation", "Search limits"))),
     ):
-        blocks = []
+        blocks, lines = [], []
         for rid in dict.fromkeys(groups.get(key, [])):
             record = originals[rid]
             url = reader.queue_paths.get(rid) or reader.urls[rid]
@@ -205,6 +206,9 @@ def archive(reader: Reader, pid, groups, originals, downloads: str) -> str:
                         blocks.append(f"<p><strong>{label}</strong></p>")
                     for item in contents if isinstance(contents, list) else [contents]:
                         blocks.extend(paragraphs(item))
+                        lines.append((label, item))
+        if lines:
+            excerpts.append((title, lines))
         if blocks:
             sections.append((title, blocks))
     parents = []
@@ -222,6 +226,13 @@ def archive(reader: Reader, pid, groups, originals, downloads: str) -> str:
         sections.append(("Related studies", studies))
     if not sections:
         return ""
+    # A local script works from a downloaded site as well as over HTTP. Only
+    # the reader opening a disclosure loads this person's archived wording.
+    key = profile.removeprefix("people/").removesuffix(".html")
+    reader.files[f"data/dossiers/{key}.js"] = (
+        "window.GENEALOGY_ARCHIVE_" + key.replace("-", "_") + "="
+        + script_data({"person": person, "excerpts": excerpts}) + ";\n"
+    )
     path = "subjects/notes-" + profile.removeprefix("people/p-")
     title = reader.label(pid)
     lead = ('<p class="reader-links">' + link("../" + profile, "Back to biography") + "</p>"

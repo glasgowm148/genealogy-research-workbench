@@ -39,13 +39,13 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
     source.setAttribute('aria-label',row.kind+' · '+row.title);
     target.append(node('strong',row.kind),controls,source);
   }
-  function entry(row){
+  function entry(row, open){
     const item=node('li'),details=node('details');
     const summary=node('summary',[row.date,row.title].filter(Boolean).join(' · '));
     const links=node('p',null,'reader-links');
     links.append(anchor(root+row.url,'Source record'));
     if(row.reading)links.append(anchor(root+row.reading,'Guided reading'));
-    details.append(summary,node('p',row.source,'meta'),links);
+    details.append(summary,node('p',[row.collection,row.source].filter(Boolean).join(' · '),'meta'),links);
     const target=node('div');
     details.append(target);
     async function show(){
@@ -68,9 +68,29 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
       }finally{details.removeAttribute('aria-busy');}
     }
     details.addEventListener('toggle',show);
-    item.append(details);return item;
+    item.append(details);
+    if (open) details.open=true;
+    return item;
   }
   const search=node('input'),status=node('p',null,'meta'),list=node('ol'),bar=node('div',null,'notebook-controls');
+  const filters=node('div',null,'notebook-controls');
+  function menu(label, options) {
+    const el = node('select');
+    el.setAttribute('aria-label',label);
+    for (const [key,title] of options) el.add(new Option(title,key));
+    el.onchange=filter;
+    filters.append(el);
+    return el;
+  }
+  const collections = [...new Set(rows.map(row=>row.collection).filter(Boolean))].sort();
+  const collection = collections.length>1 ? menu('Source type', [
+    ['','All source types'], ...collections.map(value=>[value,value])
+  ]) : null;
+  const kinds = [
+    ['passage','With text',row=>row.passage], ['reading','With guided readings',row=>row.reading],
+    ['copies','With public copies',row=>row.copies?.length], ['citation','Citations only',row=>!row.passage&&!row.copies?.length]
+  ].filter(([, , check])=>rows.some(check) && !rows.every(check));
+  const format = kinds.length ? menu('Available material', [['','All records'], ...kinds]) : null;
   search.type='search';search.placeholder='Source, title, place or date';
   search.setAttribute('aria-label','Search the source notebook');
   status.setAttribute('role','status');
@@ -82,16 +102,26 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
     const end=Math.min(start+size,matches.length);
     status.textContent=matches.length?`Showing ${start+1}–${end} of ${matches.length}`:'No records match.';
     list.start=start+1;
-    list.replaceChildren(...matches.slice(start,end).map(entry));
+    // Short notebooks open directly into the first reading. A long
+    // register stays closed until the reader asks for an individual record.
+    const batch = matches.slice(start,end);
+    const first = batch.find(row=>row.passage || row.copies?.length);
+    list.replaceChildren(...batch.map(row=>entry(row, matches.length<=size && row===first)));
     back.disabled=start===0;next.disabled=end===matches.length;
     bar.hidden=matches.length<=size;
   }
-  search.oninput=()=>{
-    const query=fold(search.value.trim());
-    matches=rows.filter(r=>fold([r.title,r.date,r.source].join(' ')).includes(query));
+  function filter(){
+    const terms=fold(search.value).split(/\s+/).filter(Boolean);
+    const check=kinds.find(([key])=>key===format?.value)?.[2];
+    matches=rows.filter(row=>{
+      if ((collection?.value && collection.value!==row.collection) || (check && !check(row))) return false;
+      const text=fold([row.title,row.date,row.source,row.collection,row.kind].join(' '));
+      return terms.every(term=>text.includes(term));
+    });
     render(0);
-  };
+  }
+  search.oninput=filter;
   bar.append(back,next);
-  body.replaceChildren(search,status,bar,list);
+  body.replaceChildren(search,...(filters.childElementCount?[filters]:[]),status,bar,list);
   render(0);
 };

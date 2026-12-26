@@ -643,6 +643,60 @@
     }
   }
 
+  function archiveSections(body, resources, tools) {
+    const key = resources.find(row => row.dataset.archiveSource)?.dataset.archiveSource;
+    const downloads = node('div', null, 'profile-tools');
+    for (const row of resources) for (const link of row.querySelectorAll('a')) {
+      (link.hasAttribute('download') ? downloads : tools).append(link);
+    }
+    function disclosure(id, title, render) {
+      const panel = node('details', null, 'archive-panel'), preview = node('div');
+      panel.id = id;
+      panel.append(node('summary', title));
+      if (id==='research-data') panel.append(downloads);
+      panel.append(preview);
+      body.append(panel);
+      if (!key) return;
+      async function reveal() {
+        if (!panel.open || panel.hasAttribute('aria-busy')) return;
+        panel.setAttribute('aria-busy','true');
+        try {
+          const data = await loadScript('data/dossiers/'+key, 'GENEALOGY_ARCHIVE_'+key.replace('-','_'),
+            row => !!row?.person && Array.isArray(row.excerpts));
+          preview.replaceChildren();
+          render(preview, data);
+          panel.removeEventListener('toggle', reveal);
+        } catch {
+          preview.textContent = 'This preview could not be opened. Use the links above, or close and reopen to retry.';
+        } finally { panel.removeAttribute('aria-busy'); }
+      }
+      panel.addEventListener('toggle', reveal);
+    }
+    if (key) {
+      body.append(node('p','Earlier notes can differ from the current profile. Check each conclusion against its sources.','archive-note'));
+      disclosure('original-notes','Research notes as originally written',(el, {person, excerpts}) => {
+        if (person.notes) el.append(node('p',person.notes,'preserve-lines'));
+        for (const [heading, lines] of excerpts) {
+          el.append(node('h3',heading));
+          for (const [label, text] of lines) {
+            if (label) el.append(node('strong',label));
+            el.append(node('p',text,'preserve-lines'));
+          }
+        }
+        if (!el.childElementCount) el.append(node('p','Follow Original research notes for the linked studies and family comparisons.'));
+      });
+    }
+    if (downloads.childElementCount) {
+      disclosure('research-data','Research data and downloads',(el, {person}) => {
+        const data = node('pre', JSON.stringify(person,null,2), 'archive-json');
+        data.tabIndex = 0;
+        data.setAttribute('role','region');
+        data.setAttribute('aria-label','Public person fields');
+        el.append(node('p','Public person fields from the profile download','meta'),data);
+      });
+    }
+  }
+
   // Give the long, linear fallback biography the same reading order and
   // deep links as its sectioned edition. Move original elements so evidence
   // tables, navigation and correction links keep their handlers.
@@ -772,6 +826,12 @@
       for (const child of [...timeline.children]) if (child!==heading) dates.append(child);
       timeline.append(dates);
     }
+    for (const key of ['research-log','external']) {
+      if (!active.has(key) && location.hash!=='#'+key) {
+        for (const child of groups.get(key)||[]) child.remove();
+        groups.delete(key);
+      }
+    }
     const archive=section('archive-tools',['parent-candidates','similar-people','research-log','external'],'','Archive tools')||node('details',null,'profile-section');
     if (!archive.id) {
       archive.id='archive-tools';profile.append(archive);
@@ -781,7 +841,6 @@
     const add=(label,fn)=>{
       const b=node('button',label);b.type='button';b.addEventListener('click',fn);tools.append(b);return b;
     };
-    for (const row of resources) tools.append(...row.querySelectorAll('a'));
     const msg=node('p',null,'hint');msg.setAttribute('role','status');
     async function copy(value,label) {
       try {await navigator.clipboard.writeText(value);msg.textContent=label+' copied.';}
@@ -800,7 +859,9 @@
     const h=node('summary','Original notes and downloads');h.id='profile-tools-title';
     archive.classList.add('dossier-archive');
     const archiveBody=node('div',null,'archive-body');
-    archiveBody.append(tools,msg,...archive.children);
+    archiveBody.append(tools,msg);
+    archiveSections(archiveBody,resources,tools);
+    archiveBody.append(...archive.children);
     archive.setAttribute('aria-labelledby',h.id);archive.append(h,archiveBody);
     const openedForPrint=[];
     window.addEventListener('beforeprint',()=>{

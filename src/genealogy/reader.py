@@ -1121,6 +1121,7 @@ class Reader:
             path = self.references[cid]
             item = {
                 "title": record.get("record_title") or self.label(cid),
+                "collection": words(source.get("source_type")) or "Other",
                 "date": display_date(record.get("record_date")),
                 "source": joined(source["title"], record.get("locator"), self.places.get(record.get("place_id"), {}).get("name")),
                 "url": path,
@@ -1144,7 +1145,7 @@ class Reader:
         self.files[f"data/notebooks/{key}.js"] = "window.GENEALOGY_NOTEBOOK_" + key.replace('-', '_') + "=" + script_data(rows) + ";\n"
         return (
             f'<details class="source-notebook" id="source-notebook" data-notebook="{key}">'
-            f'<summary>Source notebook ({len(rows):,})</summary>'
+            f'<summary>Read the complete source notebook <span>({len(rows):,})</span></summary>'
             '<p class="meta">Read the linked records here or open a source for its full evidence and citations.</p>'
             '<div data-notebook-body></div></details>'
         )
@@ -1244,7 +1245,9 @@ class Reader:
                 )
                 archive = research_pages.archive(self, pid, groups, originals, actions)
                 if archive:
-                    actions += '<p class="dossier-material">' + link("../" + archive, "Original research notes") + "</p>"
+                    key = PurePosixPath(person_url).stem
+                    actions += (f'<p class="dossier-material" data-archive-source="{key}">'
+                                + link("../" + archive, "Original research notes") + "</p>")
             refs = [
                 r
                 for kind in ("questions", "hypotheses", "findings", "studies", "searches")

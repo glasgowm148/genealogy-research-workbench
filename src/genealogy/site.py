@@ -230,7 +230,7 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_ur
 def _owned(name: str) -> bool:
     return (web_routes.owned(name) or name in ROUTES or name in OPTIONAL_ROUTES or name in DATA_FILES or name in {f"assets/{asset}" for asset in ASSETS}
             or bool(re.fullmatch(r"(?:collections/copies|readings/families|browse/early-bearers)(?:-[1-9][0-9]*)?\.html", name))
-            or bool(re.fullmatch(r"data/(?:readings/r|notebooks/[pr]|study-history|studies/s)-[0-9a-f]{64}\.js", name))
+            or bool(re.fullmatch(r"data/(?:dossiers/p|readings/r|notebooks/[pr]|study-history|studies/s)-[0-9a-f]{64}\.js", name))
             or bool(re.fullmatch(r"people/p-[0-9a-f]{64}(?:\.network)?\.json|data/resolve/[a-z0-9]+(?:-[a-z0-9]+)+\.json", name))
             or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:(?:references|readings)/r|branches/(?:g|region)|findings/(?:s|pl)|collections/t|sources/c|queue/q|subjects/(?:s|notes)|studies/(?:timeline|locations)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
             or bool(re.fullmatch(r"data/chunks/(?:(?:people|records|families)-index|people|names|events|places|relationships|sources|citations|claims|evidence|hypotheses|questions|findings|studies|searches|haplogroups)-[1-9][0-9]*\.json", name))

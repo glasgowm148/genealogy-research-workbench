@@ -137,6 +137,18 @@ class RecordsBrowserTests(unittest.TestCase):
         self.assertEqual(1, notebook.locator('li').count())
         search.fill('Withheld')
         self.assertEqual(0, notebook.locator('li').count())
+        search.fill('')
+        format_filter = notebook.get_by_role('combobox', name='Available material')
+        format_filter.select_option('copies')
+        self.assertEqual(1, notebook.locator('li').count())
+        self.assertTrue(notebook.locator('details').evaluate("el=>el.open"))
+        self.assertIn('invented entry', notebook.locator('.notebook-passage').inner_text())
+        format_filter.select_option('citation')
+        self.assertEqual(24, notebook.locator('li').count())
+        self.assertEqual(0, notebook.locator('img').count())
+        search.fill('accounts 1819 older')
+        self.assertEqual(1, notebook.locator('li').count())
+        self.assertIn('Older register 19', notebook.locator('li').inner_text())
 
     def test_published_study_opens_an_earlier_copy_and_downloads_the_full_draft(self):
         from test_reader import edition_case

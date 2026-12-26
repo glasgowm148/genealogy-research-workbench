@@ -907,8 +907,11 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .profile-tools {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .profile-tools :is(button,a) {font-size:14px;line-height:1.4;padding:7px 10px}
 .profile-tools+.hint textarea {width:100%;min-height:130px}
-.source-notebook {margin:16px 0 0;border-block:1px solid var(--line);padding-block:12px;min-width:0}
+.source-notebook {margin:16px 0 0;min-width:0}
+.source-notebook>summary span {font-weight:400}
+.source-notebook li details[open]>summary {font:500 1.3rem/1.3 var(--serif)}
 .source-notebook summary {font-weight:600;color:var(--forest);cursor:pointer;padding:5px 0;overflow-wrap:anywhere}
+.source-notebook>summary {padding:16px;background:#eaf0e4;border:1px solid #d1ddc9;border-radius:6px}
 .source-notebook :is(ol,li,details) {min-width:0}
 .source-notebook ol {padding-left:2rem}
 .source-notebook li {margin:8px 0;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -2566,6 +2569,12 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
   .relation-group.rejected-links td:first-child {padding-left:.6rem}
 }
 .dossier-archive .archive-body {padding:0 16px 16px}
+.archive-body .archive-note {font-size:15px;line-height:1.55;margin:16px 0}
+.archive-body .archive-panel {border:1px solid var(--line);border-radius:6px;margin-top:10px;background:var(--surface);padding:0 16px}
+.archive-body .archive-panel>summary {padding:14px 0;font-weight:600;color:var(--forest);cursor:pointer}
+.archive-panel[open] {padding-bottom:12px}
+.archive-panel .archive-json {max-height:26rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#eef2e9;padding:14px;font-size:14px}
+.archive-panel .preserve-lines {overflow-wrap:anywhere;font:18px/1.6 var(--serif)}
 #parent-candidates details {padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #parent-candidates summary {cursor:pointer;font-weight:600}
 @media(max-width:640px) {

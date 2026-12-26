@@ -557,6 +557,14 @@ class ReaderTests(unittest.TestCase):
             self.assertIn("Harbour &lt;notes&gt;\nSee two entries.", page)
             self.assertIn("Entry under a variant.", page)
             self.assertNotIn("Private search", page)
+            preview, = [k for k in paths if k.startswith("data/dossiers/") and k.endswith(".js")]
+            self.assertTrue(_owned(preview))
+            raw = paths[preview].read_text()
+            self.assertNotIn("Private search", raw)
+            self.assertNotIn("<notes>", raw)
+            inline = script(paths[preview])
+            self.assertEqual("Harbour <notes>\nSee two entries.", inline["person"]["notes"])
+            self.assertIn("Entry under a variant.", str(inline["excerpts"]))
             self.assertIn("Original notes and downloads", page)
             self.assertEqual(3, page.count('<details class="archive-section" open>'))
             for heading in ("Research notes as originally written", "Search history", "Research data and downloads"):
