@@ -66,6 +66,7 @@ def reading(reader: Reader, study: dict) -> dict:
         "title": study["title"], "status": study["status"], "updated_on": study.get("updated_on"),
         "url": reader.urls[study["id"]], "chapter": chapter(study), "summary": study.get("summary"),
         "rationale": study.get("rationale"), "conclusion": study.get("conclusion"),
+        "kind": study.get("kind"), "limitations": study.get("limitations"),
         "next_records": study.get("next_records", []),
         "references": [{"url": reader.urls[key], "label": reader.label(key)}
                        for key in study.get("related_ids", []) if key in reader.urls],
@@ -73,6 +74,8 @@ def reading(reader: Reader, study: dict) -> dict:
                     "members": reader.links(g.get("member_ids", []), len(g.get("member_ids", [])))}
                    for g in study.get("groups", [])],
         "links": [{"from": edge["from"], "to": edge["to"], "status": edge.get("status"), "note": edge.get("note"),
+                   "confidence": reader.config.grades.get(edge["status"], {}).get("confidence", edge["status"]),
+                   **{k: edge[k] for k in ("reported_distance", "compared_markers") if k in edge},
                    "evidence": reader.links(edge.get("evidence_ids", []), len(edge.get("evidence_ids", [])))}
                   for edge in study.get("links", [])],
     }
@@ -88,12 +91,12 @@ def build(reader: Reader, parent_links, sex, rejected):
     placed = sum(len(row["people"]) for row in branches)
     dated = sum(bool(row["date"]) for row in branches)
     intro = (
-        '<header class="line-mast"><p class="eyebrow">' + text(reader.config.dna_heading) + ' · Paternal lines</p>'
+        '<header class="line-chapter line-mast" id="dna-overview"><p class="eyebrow">' + text(reader.config.dna_heading) + ' · Paternal lines</p>'
         '<div class="line-hero"><div><h1>The family behind the branches</h1>'
         '<p class="lead">Follow the reported branch dates, then check where family records connect a person to the tree.</p>'
         '<p>Family records help explain which person belongs on each branch. '
         'A shared label alone leaves the identity of a common ancestor open.</p>'
-        '<div class="reader-links"><a href="dna.html">Full branch list</a><a href="paternal-timeline.html">Timeline</a></div>'
+        '<div class="reader-links"><a href="dna.html">Full branch list</a><a href="paternal-timeline.html">Timeline</a><a href="tree.html#view=dna">Family atlas</a></div>'
         '</div><aside class="line-journey" aria-label="Steps through the evidence"><h2>Follow the evidence</h2>'
         + "".join(
             f'<a href="#{key}"><span>{n:02}</span><strong>{label}</strong><span aria-hidden="true">→</span></a>'
@@ -107,7 +110,7 @@ def build(reader: Reader, parent_links, sex, rejected):
         )) + '</ul></header>'
     )
     nav = (
-        '<nav class="line-nav" aria-label="Paternal line chapters">'
+        '<nav class="line-nav" aria-label="Paternal line chapters"><a href="#dna-overview">Overview</a>'
         + "".join(link("#" + key, label) for key, label in CHAPTERS.items())
         + '<a download href="ydna/lines.json">Export data ↓</a></nav>'
     )
@@ -135,12 +138,14 @@ def build(reader: Reader, parent_links, sex, rejected):
         "roots": (
             '<p>Search the historical people placed in this model and read the explanation for each attachment.</p>'
             + ('<div data-line-explorer></div>' if placed else '<p>No person has a public placement in this edition.</p>')
+            + '<div data-line-matches></div>'
         ),
         "compare": (
             '<p>Pick two branches or people. The highlighted step is their closest shared branch in this model.</p>'
-            '<div data-branch-comparison></div>'
+            '<div data-branch-comparison></div><div data-line-reported></div>'
         ),
         "str-network": (
+            '<div data-line-distances></div><h3>Branch steps</h3>'
             '<p>Each cell counts parent links between two published branches. These counts describe the diagram. '
             'Genetic distance would need separately assessed marker evidence.</p><div data-line-matrix></div>'
         ),
@@ -174,4 +179,6 @@ def build(reader: Reader, parent_links, sex, rejected):
         '<noscript><h2>Read the published studies</h2>' + (cards(reading_list) if reading_list else "")
         + '<p><a href="dna.html">Open the full model, placements and study index</a></p></noscript>'
     )
-    reader.pages["ydna.html"] = '<div class="line-reader" id="dna-overview">' + intro + nav + fallback + "".join(sections) + '</div>'
+    bar = ('<div class="line-bar"><strong>' + text(reader.config.dna_heading)
+           + ' · Paternal lines</strong><a href="#sources">Sources and methods</a></div>')
+    reader.pages["ydna.html"] = '<div class="line-reader">' + bar + nav + intro + fallback + "".join(sections) + '</div>'

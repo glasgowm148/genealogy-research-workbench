@@ -11,6 +11,7 @@ import unittest
 from urllib.parse import urlsplit
 
 from genealogy.config import ProjectConfig
+from genealogy.models import AccessLevel, Study
 from genealogy.site import _key, build_site
 from test_browser_site import QuietHandler  # tests/ is on the path under unittest discovery
 from test_dna_page import dna_case
@@ -25,6 +26,14 @@ class BrowserDnaPageTests(unittest.TestCase):
         cls.temp = tempfile.TemporaryDirectory()
         cls.root = Path(cls.temp.name)
         build_site(dna_case(), ProjectConfig(name='Fictional DNA', raw={'site': {'dna_heading': 'Y-DNA'}}), cls.root)
+        comparison = dna_case()
+        comparison.add(Study(
+            'study:reported', 'Published distance example', kind='dna-str', sensitivity=AccessLevel.PUBLIC,
+            groups=[{'id': item, 'title': item.title(), 'member_ids': []} for item in ('one', 'two', 'three')],
+            links=[{'from': a, 'to': b, 'status': 'possible', 'reported_distance': n, 'compared_markers': 37}
+                   for a, b, n in [('one', 'two', 0), ('two', 'three', 2), ('three', 'one', 4)]],
+        ))
+        build_site(comparison, ProjectConfig(name='Reported comparisons'), cls.root / 'summary')
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(cls.root)))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -98,7 +107,7 @@ class BrowserDnaPageTests(unittest.TestCase):
         self.assertIn('"R-FABLE1","0","1","2","1"', value.value.path().read_text())
         page.set_viewport_size({"width": 390, "height": 840})
         chapters = page.locator('.line-nav a[href^="#"]')
-        self.assertEqual(10, chapters.count())
+        self.assertEqual(11, chapters.count())
         for chapter in chapters.all():
             chapter.click()
             page.locator(chapter.get_attribute("href")).wait_for(state="visible")
@@ -108,6 +117,26 @@ class BrowserDnaPageTests(unittest.TestCase):
         page.locator(".line-nav").get_by_text("People and placements").click()
         page.get_by_label("Find a documentary line").fill("Cora")
         self.assertEqual(["Cora Fable · R-FABLE2"], page.locator(".public-lines h3").all_inner_texts())
+
+    def test_reported_network_keeps_zero_distances_and_links_to_the_pair(self):
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 840})
+        page.goto(self.base + 'summary/ydna.html#str-network')
+        self.assertEqual(2, page.locator('.line-network svg a').count())
+        self.assertEqual(['0', '2'], page.locator('.line-network svg a text').all_text_contents())
+        page.locator('.line-network svg a').first.focus()
+        page.keyboard.press('Enter')
+        page.locator('.distance-summary').wait_for()
+        self.assertIn('0 across 37 markers', page.locator('.distance-summary').inner_text())
+        page.get_by_role('button', name='Switch to dark theme').click()
+        page.reload()
+        self.assertTrue(page.get_by_role('button', name='Switch to light theme').is_visible())
+        page.locator('.line-nav a[href="#roots"]').click()
+        page.get_by_label('Search reference matches').fill('three')
+        self.assertEqual(2, page.locator('[data-line-matches] tbody tr').count())
+        page.get_by_role('button', name='Distance · low to high').click()
+        self.assertEqual('4', page.locator('[data-line-matches] tbody tr').first.locator('td').nth(1).inner_text())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
 
     def test_timeline_follows_the_selected_line_and_switches_mobile_readings(self):
         page = self.page

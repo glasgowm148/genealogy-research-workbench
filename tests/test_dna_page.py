@@ -233,6 +233,21 @@ class DnaPageTests(unittest.TestCase):
             for ref in study["references"]:
                 self.assertIn(ref["url"].split("#")[0], self.routes)
 
+    def test_distances_in_public_studies_retain_their_panel_and_source(self):
+        case = dna_case()
+        case.add(Study("study:markers", "Reported comparisons", kind="dna-str", sensitivity=A.PUBLIC,
+                       groups=[{"id": key, "title": key.title(), "member_ids": []} for key in ("one", "two")],
+                       links=[{"from": "one", "to": "two", "status": "possible",
+                               "reported_distance": 0, "compared_markers": 37}]))
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(name="Fictional comparison"), Path(tmp))
+            studies = json.loads(paths["ydna/lines.json"].read_text())["studies"]
+            row = next(s for s in studies if s["kind"] == "dna-str")
+            self.assertEqual(0, row["links"][0]["reported_distance"])
+            self.assertEqual(37, row["links"][0]["compared_markers"])
+            self.assertIn("Reported distance · 0 across 37 markers", paths[row["url"]].read_text())
+            self.assertIn('href="#dna-overview"', paths["ydna.html"].read_text())
+
     def test_father_review_keeps_alternatives_and_stops_on_overlapping_lines(self):
         case = dna_case()
         case.add_many([

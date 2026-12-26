@@ -7,6 +7,34 @@
   const {branches, branchById, lines, chain, placements, downloadCSV} = window.GenealogyLines;
   const {studies, parents} = window.GENEALOGY_PATERNAL;
   const query = new URLSearchParams(location.search);
+  const {storage}=window.GenealogyReader;
+  const {panels,forest}=window.GenealogyDistances;
+  const measurements=panels(studies);
+  const theme=node('button');theme.type='button';
+  root.querySelector('.line-bar').append(theme);
+  function applyTheme(dark) {
+    root.classList.toggle('line-dark',dark);
+    theme.textContent=dark?'Light theme':'Dark theme';
+    theme.setAttribute('aria-label','Switch to '+theme.textContent.toLowerCase());
+  }
+  applyTheme(storage.get('paternal-theme','light')==='dark');
+  theme.onclick=()=>{
+    const dark=!root.classList.contains('line-dark');applyTheme(dark);
+    storage.set('paternal-theme',dark?'dark':'light');
+  };
+  function copyAction(container,title,content) {
+    const button=node('button',title), status=node('div');
+    button.type='button';status.setAttribute('role','status');
+    button.onclick=async()=>{
+      const text=content();
+      try {await navigator.clipboard.writeText(text);status.textContent='Copied.';}
+      catch {
+        const area=node('textarea');area.value=text;area.readOnly=true;area.rows=6;
+        status.replaceChildren(field('Select and copy the text',area));area.select();
+      }
+    };
+    container.append(button,status);return button;
+  }
   const get = name => root.querySelector('[data-line-'+name+']');
   const children = new Map();
   const beneath = new Map();
@@ -74,6 +102,35 @@
       area.append(article);
     }
   }
+  function origins() {
+    const box=root.querySelector('[data-branch-history]');
+    const branch=choose(branches.map(r=>[r.id,r.name]),'stage',branches.reduce((a,b)=>a.depth>=b.depth?a:b).id);
+    const sequence=node('ol',null,'branch-sequence');
+    const more=anchor('paternal-timeline.html','Open the full timeline →');
+    const deep=node('button');deep.type='button';
+    const controls=node('div',null,'reader-filters');
+    let full=query.get('ancestry')==='all';
+    controls.append(field('Trace one branch',branch),deep,more);box.append(controls,sequence);
+    function draw(save) {
+      const path=chain(branch.value).reverse();
+      deep.hidden=path.length<=2;deep.textContent=full?'Show recent branches':'Show deep ancestry';
+      deep.setAttribute('aria-expanded',String(full));
+      more.href='paternal-timeline.html?'+new URLSearchParams({branch:branch.value,...(full?{ancestry:'all'}:{})});
+      sequence.replaceChildren(...(full?path:path.slice(-2)).map(r=>{
+        const li=node('li');li.append(node('strong',r.date||'Date unknown'),anchor(r.url,r.name));
+        if (r.note) li.append(node('p',r.note));
+        for (const point of r.anchors||[]) {
+          const context=node('p','Geographic context · ');context.append(anchor(point.url,point.place));
+          if (point.latitude!=null&&point.longitude!=null) context.append(' · ',anchor('advanced-map.html?timeline=1','View map'));
+          li.append(context);
+        }
+        for (const [,name,url] of r.people) li.append(anchor(url,name,'placement-link'));
+        return li;
+      }));
+      if (save) saveQuery({stage:branch.value,ancestry:full?'all':''});
+    }
+    deep.onclick=()=>{full=!full;draw(true);};branch.onchange=()=>draw(true);draw(false);
+  }
   function tree() {
     const box = get('tree');
     const branch = choose(branches.map(b=>[b.id,b.name]),'focus');
@@ -81,7 +138,11 @@
     const up = node('button','Parent branch');
     const path = node('ol',null,'line-path');
     const detail = node('article',null,'line-detail');
-    bar.append(field('Explore a branch',branch),up);
+    const back=node('button','Previous branch'), next=node('button','Next branch');
+    back.disabled=next.disabled=branches.length<2;
+    back.onclick=()=>jump(branches[(branch.selectedIndex+branches.length-1)%branches.length]);
+    next.onclick=()=>jump(branches[(branch.selectedIndex+1)%branches.length]);
+    bar.append(field('Explore a branch',branch),up,back,next);
     box.append(bar,path,detail);
     function jump(b) {branch.value=b.id; draw(true);}
     function branchButton(b) {
@@ -148,7 +209,198 @@
     draw(false);
   }
 
+  // Panels stay separate even when two studies use the same marker count.
+  function panelURL(panel,a,b) {
+    return 'ydna.html?'+new URLSearchParams({panel:panel.id,left:a,right:b})+'#compare';
+  }
+  function groupTitle(panel,id) {return panel.byId.get(id).title;}
+  function panelSection(key,title,render) {
+    if (!measurements.length) return;
+    const container=get(key);
+    const picker=choose(measurements.map(p=>[p.id,p.study.title+' · '+p.size+' markers']),'panel');
+    const area=node('div',null,'line-report'), source=node('p');
+    const bar=node('div',null,'reader-filters');
+    bar.append(field('Published comparison',picker));
+    container.append(node('h3',title),bar,source,area);
+    function draw(save) {
+      const panel=measurements.find(p=>p.id===picker.value);
+      source.replaceChildren(anchor(panel.study.url,panel.study.title),' · '+panel.size+' markers · '+panel.study.status);
+      if (panel.study.limitations) source.append(node('span',panel.study.limitations,'line-limit'));
+      area.replaceChildren();
+      if (save) saveQuery({panel:panel.id,left:'',right:''});
+      render(area,panel);
+    }
+    picker.onchange=()=>draw(true);draw(false);
+  }
+
+  function reportedPair(area,panel) {
+    const options=panel.groups.map(g=>[g.id,g.title]);
+    const a=choose(options,'left',panel.entries[0].from),b=choose(options,'right',panel.entries[0].to);
+    const swap=node('button','Swap reported groups'), bar=node('div',null,'reader-filters');
+    const content=node('div'), actions=node('div',null,'reader-links');content.setAttribute('aria-live','polite');
+    bar.append(field('First reported group',a),swap,field('Second reported group',b));
+    area.append(bar,content,actions);
+    function compare(save) {
+      const record=panel.lookup(a.value,b.value);
+      const title=groupTitle(panel,a.value)+' and '+groupTitle(panel,b.value);
+      content.replaceChildren(node('h4',title));actions.replaceChildren();
+      const summary=a.value===b.value?'Choose two different groups.':!record?'No comparison is published for this pair.':
+        record.conflict?'The published distances disagree.':record.distance==null?'The supplied comparison was rejected.':
+        'Reported genetic distance · '+record.distance+' across '+panel.size+' markers.';
+      content.append(node('p',summary,'distance-summary'));
+      if (record) {
+        for (const row of record.rows) {
+          const facts=node('p',[row.reported_distance,row.status,row.note].filter(v=>v!=null).join(' · '));
+          content.append(facts,links(row.evidence));
+        }
+        copyAction(actions,'Copy reported comparison',()=>[title,summary,panel.study.title,panel.study.limitations,
+          new URL(panelURL(panel,a.value,b.value),location.href).href].filter(Boolean).join('\n'));
+      }
+      if (save) saveQuery({panel:panel.id,left:a.value,right:b.value});
+    }
+    swap.onclick=()=>{const left=a.value;a.value=b.value;b.value=left;compare(true);};
+    a.onchange=b.onchange=()=>compare(true);compare(false);
+  }
+
+  function matches(area,panel) {
+    const search=node('input');search.type='search';search.value=query.get('matchSearch')||'';
+    const statuses=[...new Set(panel.entries.map(e=>e.status))].sort();
+    const status=choose([['','All assessments'],...statuses.map(value=>[value,value])],'matchStatus');
+    const sort=node('button'), exportRows=node('button','Download matches CSV');
+    const count=node('p',null,'reader-count'), results=node('div');count.setAttribute('role','status');
+    const bar=node('div',null,'reader-filters');
+    bar.append(field('Search reference matches',search),field('Match assessment',status),sort,exportRows);
+    let descending=query.get('matchSort')==='high', data=[];
+    const label=id=>groupTitle(panel,id);
+    const pages=pager('Reference matches',render);
+    area.append(bar,count,results,pages.element);
+    function render(n) {
+      const visible=data.slice(n*25,n*25+25);
+      results.replaceChildren(table('Reported comparisons',['First group','Second group','Distance','Assessment','Source','Open'],
+        visible.map(r=>[label(r.from),label(r.to),r.reported_distance,r.status,
+          r.evidence.length?links(r.evidence):anchor(panel.study.url,panel.study.title),anchor(panelURL(panel,r.from,r.to),'Compare')])));
+      pages.update(n,Math.ceil(data.length/25));
+    }
+    function filter(save) {
+      const terms=fold(search.value).trim().split(/\s+/);
+      data=panel.entries.filter(r=>(!status.value||status.value===r.status) &&
+        terms.every(t=>fold([label(r.from),label(r.to),r.note,r.status,r.reported_distance].join(' ')).includes(t)))
+        .sort((a,b)=>(a.reported_distance-b.reported_distance)*(descending?-1:1));
+      sort.textContent=descending?'Distance · high to low':'Distance · low to high';
+      count.textContent=data.length+' of '+panel.entries.length+' reported comparisons';
+      exportRows.disabled=!data.length;render(0);
+      if (save) saveQuery({panel:panel.id,matchSearch:search.value,matchStatus:status.value,matchSort:descending?'high':''});
+    }
+    exportRows.onclick=()=>downloadCSV('reported-matches',[['first','second','distance','markers','status','note','study'],
+      ...data.map(r=>[label(r.from),label(r.to),r.reported_distance,panel.size,r.status,r.note,panel.study.url])]);
+    search.oninput=status.onchange=()=>filter(true);sort.onclick=()=>{descending=!descending;filter(true);};
+    filter(false);
+  }
+
+  // Lay out the reported links without implying which group is ancestral.
+  function network(panel,graph) {
+    const figure=node('figure',null,'line-network');
+    const adjacency=new Map(panel.groups.map(g=>[g.id,[]]));
+    for (const {a,b,distance} of graph.edges) {
+      adjacency.get(a).push([b,distance]);adjacency.get(b).push([a,distance]);
+    }
+    const byDegree=[...adjacency.keys()].sort((a,b)=>adjacency.get(b).length-adjacency.get(a).length);
+    const points=new Map(), segments=[];
+    let leaves=0,maxDepth=0;
+    // Render a bounded diagram. The table below always lists the complete forest.
+    function arrange(id,depth) {
+      maxDepth=Math.max(depth,maxDepth);
+      const point={id,x:112+depth*224};
+      points.set(id,point);
+      const children=[];
+      for (const [other,distance] of adjacency.get(id)) {
+        if (points.size===40 || points.has(other)) continue;
+        const child=arrange(other,depth+1);
+        children.push(child);segments.push({point,child,distance});
+      }
+      point.y=children.length ? (children[0].y+children.at(-1).y)/2 : 44+leaves++*86;
+      return point;
+    }
+    for (const id of byDegree) {
+      if (points.size===40) break;
+      if (!points.has(id)) arrange(id,0);
+    }
+    const make=(tag,attributes,text)=>{
+      const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+      for (const [key,value] of Object.entries(attributes)) el.setAttribute(key,value);
+      if (text!=null) el.textContent=text;
+      return el;
+    };
+    const width=224*(maxDepth+1),height=86*leaves;
+    const svg=make('svg',{viewBox:`0 0 ${width} ${height}`,width,height,role:'group','aria-label':'Reported distance network'});
+    for (const {point:a,child:b,distance} of segments) {
+      const x=a.x+112;
+      const link=make('a',{href:panelURL(panel,a.id,b.id),
+        'aria-label':groupTitle(panel,a.id)+' and '+groupTitle(panel,b.id)+' · distance '+distance});
+      link.append(make('path',{d:`M${a.x} ${a.y} C${x-28} ${a.y} ${x-28} ${b.y} ${b.x} ${b.y}`}),
+        make('circle',{cx:x+28,cy:b.y,r:15}),make('text',{x:x+28,y:b.y+4},distance));
+      svg.append(link);
+    }
+    for (const p of points.values()) {
+      const label=groupTitle(panel,p.id),group=make('g',{transform:`translate(${p.x},${p.y})`});
+      group.append(make('title',{},label),make('circle',{r:7}),
+        make('text',{y:-15},label.length>25?label.slice(0,24)+'…':label));
+      svg.append(group);
+    }
+    const pane=node('div',null,'line-table');pane.tabIndex=0;pane.setAttribute('role','region');
+    pane.setAttribute('aria-label','Graph of reported comparisons');
+    pane.append(svg);
+    figure.append(pane,node('figcaption',(points.size<panel.groups.length?'First '+points.size+' groups. ':'')+
+      'Select a numbered link to inspect its published distance. Spacing is for legibility.'));
+    return figure;
+  }
+  function distances(area,panel) {
+    const label=id=>groupTitle(panel,id);
+    const cells=node('div'), csv=node('button','Download reported matrix CSV');
+    const info=node('p','A dash means no comparison is published. Conflicting or rejected distances are excluded from the network.');
+    const graph=forest(panel);
+    const navigation=pager('Reported matrix rows',renderRows);
+    const column=select(panel.groups.map(g=>[g.id,g.title]));
+    const bar=node('div',null,'reader-filters');bar.append(field('First matrix column',column),csv);
+    area.append(info,bar,cells,navigation.element);
+    let page=0;
+    function cell(a,b,raw) {
+      const entry=panel.lookup(a.id,b.id);
+      if (!entry) return raw?'':'—';
+      const text=entry.conflict?'Conflict':entry.distance??'Rejected';
+      return raw?text:anchor(panelURL(panel,a.id,b.id),String(text));
+    }
+    function renderRows(index) {
+      page=index;
+      const rows=panel.groups.slice(page*20,page*20+20), columns=panel.groups.slice(column.selectedIndex,column.selectedIndex+12);
+      cells.replaceChildren(table('Published distances · '+panel.size+' markers',['Group',...columns.map(c=>c.title)],
+        rows.map(a=>[a.title,...columns.map(b=>cell(a,b,false))])));
+      navigation.update(page,Math.ceil(panel.groups.length/20));
+    }
+    column.onchange=()=>renderRows(page);
+    csv.onclick=()=>{
+      const columns=panel.groups.slice(column.selectedIndex,column.selectedIndex+12);
+      downloadCSV('reported-distances',[['group',...columns.map(c=>c.title)],
+        ...panel.groups.map(a=>[a.title,...columns.map(b=>cell(a,b,true))])]);
+    };
+    renderRows(0);
+    area.append(node('h4','One minimum spanning arrangement'),
+      node('p',graph.edges.length+' links · '+graph.components+' connected groups. Equal distances can admit several arrangements. Lines show similarity, without a direction of descent.'));
+    if (graph.edges.length) {
+      area.append(network(panel,graph));
+      const result=node('div');
+      const pages=pager('Network links',draw);
+      function draw(n) {
+        result.replaceChildren(table('Shortest links connecting the reported groups',['First group','Distance','Second group','Source'],
+          graph.edges.slice(n*25,n*25+25).map(e=>[label(e.a),e.distance,label(e.b),anchor(panelURL(panel,e.a,e.b),'Check comparison')])));
+        pages.update(n,Math.ceil(graph.edges.length/25));
+      }
+      area.append(result,pages.element);draw(0);
+    }
+  }
+
   function matrix() {
+    panelSection('distances','Reported STR distances',distances);
     const container=get('matrix');
     const first = choose(branches.map(b=>[b.id,b.name]),'matrix');
     const bar = node('div',null,'reader-filters');
@@ -227,6 +479,7 @@
       if (study.summary) article.append(node('p',study.summary));
       if (study.rationale) article.append(node('p',study.rationale));
       if (study.conclusion) article.append(node('h4','Author’s conclusion'),node('p',study.conclusion));
+      if (study.limitations) article.append(node('p',study.limitations,'line-limit'));
       if (study.references.length) article.append(links(study.references.map(r=>[r.url,r.label])));
       box.append(article);
     }
@@ -271,6 +524,11 @@
     const button=node('button','Download priorities CSV');
     button.onclick=()=>downloadCSV('research-priorities',[['goal','subject','url','question'],...selected]);
     get('goals').append(field('Research goal',goal),status,area,nav.element,button);
+    const copy=copyAction(get('goals'),'Copy research request',()=>[
+      'I am checking the following published paternal-line questions.',
+      ...selected.map(([,name,url,question])=>name+' — '+question+' '+new URL(url,location.href).href),
+      'Could you share a public citation, the date of the assessment and its limitations? Please omit private details and raw test data.'
+    ].join('\n\n'));
     function render(n) {
       area.replaceChildren(...selected.slice(n*25,n*25+25).map(([,label,url,question])=>{
         const action=node('article',null,'line-study');
@@ -282,7 +540,7 @@
     function draw(save) {
       selected=questions.filter(([kind])=>!goal.value||kind===goal.value);
       status.textContent=selected.length ? selected.length+' leads' : 'No open leads for this selection.';
-      button.disabled=!selected.length;
+      copy.disabled=button.disabled=!selected.length;
       render(0);
       if (save) saveQuery({goal:goal.value});
     }
@@ -293,12 +551,19 @@
     const box=get('sources');
     const exportData=node('button','Export source-labelled research');
     exportData.onclick=downloadBundle;
+    copyAction(box,'Copy research summary',()=>[
+      'Published paternal-line studies',
+      ...studies.map(s=>[s.title,s.summary,s.limitations,new URL(s.url,location.href).href].filter(Boolean).join(' · ')),
+      'Published branch model · '+new URL('ydna/lines.json',location.href).href,
+    ].join('\n\n'));
     if (studies.length) box.append(table('Published interpretations',['Study','Status','Updated','Source material'],
       studies.map(s=>[anchor(s.url,s.title),s.status,s.updated_on||'Undated',links(s.references.map(r=>[r.url,r.label]))])));
     box.append(exportData);
   }
 
-  const init = {overview:story, 'mutation-tree':tree, 'str-network':matrix,
+  const init = {overview:story, origins, 'mutation-tree':tree, 'str-network':matrix,
+    roots:()=>panelSection('matches','Reference matches',matches),
+    compare:()=>panelSection('reported','Reported comparison',reportedPair),
     'snp-splits':forks, 'sapp-model':models, 'next-steps':goals, sources};
   const visited = new Set();
   const chapters = [...root.querySelectorAll('.line-chapter')];
@@ -307,13 +572,18 @@
     const active = chapters.find(c=>'#'+c.id===location.hash) || chapters[0];
     if (!visited.has(active.id)) {
       init[active.id]?.();
-      readings(active.id);
+      if (active.id!=='dna-overview') readings(active.id);
       visited.add(active.id);
     }
     for (const c of chapters) c.hidden=c!==active;
     for (const a of nav) {
       if (a.hash==='#'+active.id) a.setAttribute('aria-current','location');
       else a.removeAttribute('aria-current');
+    }
+    const mast=root.querySelector('.line-mast');
+    if (active!==mast) {
+      const title=active.querySelector(':scope > h2');
+      title.setAttribute('role','heading');title.setAttribute('aria-level','1');
     }
     if (move) {
       active.tabIndex=-1;

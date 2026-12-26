@@ -199,6 +199,21 @@ def add_example(project):
             access="public",
             links=["person:iona", citation],
         )
+        comparison = research.add_study(
+            tx, id="study:distances", title="Three teaching groups in the Alderwick model",
+            kind="dna-str", status="draft", access="public", updated_on="2026-10-29",
+            summary="Three invented pairwise distances illustrate how to read a reported matrix.",
+            limitations="All numbers are fictional. The edges describe similarity and establish no relationships.",
+            extra={"links": [
+                {"from": a, "to": b, "reported_distance": value, "compared_markers": 37, "status": "possible"}
+                for a, b, value in (("north", "quay", 1), ("quay", "hill", 3), ("north", "hill", 4))
+            ]},
+        )
+        for key, title in (("north", "North Field"), ("quay", "East Quay"), ("hill", "Lantern Hill")):
+            research.add_group(
+                tx, study_id=comparison, id="group:distances-" + key, title=title,
+                access="public", extra={"original_id": key},
+            )
         research.add_study(
             tx,
             id="study:timeline",

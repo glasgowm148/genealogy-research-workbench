@@ -75,6 +75,15 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(stored["next_records"], again.next_records)
         self.assertEqual([], Study("s-plain", "No groups").groups)
 
+    def test_reported_distances_have_a_panel_size_and_never_accept_raw_values(self):
+        pair = {"from": "mill", "to": "quay", "status": "possible", "reported_distance": 0, "compared_markers": 37}
+        self.assertEqual([], validate_case(research_case(kind="dna-str", links=[pair])))
+        self.assertTrue(validate_case(research_case(links=[pair])))
+        for key, item in (("reported_distance", -1), ("reported_distance", 1.1), ("compared_markers", 0),
+                          ("compared_markers", False), ("reported_distance", []), ("compared_markers", None)):
+            self.assertTrue(validate_case(research_case(kind="dna-matches", links=[{**pair, key: item}])))
+        self.assertTrue(validate_case(research_case(kind="dna-str", links=[{**pair, "calls": []}])))
+
     def test_malformed_groups_links_and_next_records_are_reported(self):
         bad_groups = [{"id": "mill", "title": "", "member_ids": ["ada", ""], "colour": "red"},
                       {"id": "mill", "title": "Again", "member_ids": [], "note": 3}, "not an object"]

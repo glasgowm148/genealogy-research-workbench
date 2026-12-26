@@ -267,7 +267,7 @@ NESTED_REFERENCES = ("changes[].record_id", "groups[].member_ids", "links[].evid
 GRADE_KEY = r"[a-z0-9][a-z0-9_-]*"
 CHANGE_KEYS = {"record_id", "before", "after", "note", "significance"}
 GROUP_KEYS = {"id", "title", "member_ids", "note"}
-LINK_KEYS = {"from", "to", "status", "note", "evidence_ids"}
+LINK_KEYS = {"from", "to", "status", "note", "evidence_ids", "reported_distance", "compared_markers"}
 
 
 def grade_errors(case: ResearchCase, grades: dict[str, dict[str, Any]]) -> list[str]:
@@ -527,6 +527,13 @@ def _study_group_errors(record: Record) -> list[str]:
             errors.append(f"{where}.status must be a confidence value or grade key")
         if not _string(link.get("note"), optional=True):
             errors.append(f"{where}.note must be a string or null")
+        if "reported_distance" in link or "compared_markers" in link:
+            if str(record.kind or "").strip().casefold() not in {"dna-str", "dna-matches"}:
+                errors.append(f"{where} reports a distance outside a dna-str or dna-matches study")
+            for key, minimum in (("reported_distance", 0), ("compared_markers", 1)):
+                value = link.get(key)
+                if type(value) is not int or not minimum <= value <= 2**53 - 1:
+                    errors.append(f"{where}.{key} must be a whole number between {minimum} and {2**53 - 1}")
         if not _string_list(link.get("evidence_ids", [])):
             errors.append(f"{where}.evidence_ids must be a list of non-empty ids")
     if not (isinstance(next_records, list) and all(isinstance(item, str) and item.strip() for item in next_records)):

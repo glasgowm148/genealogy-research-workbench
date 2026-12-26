@@ -137,7 +137,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "references.js")
-ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "branch-timeline.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -1654,6 +1654,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                            if eid in citations or ((e := evidence_by_id.get(eid)) and e["citation_id"] in citations)]
                 text.append(f'<li><a href="#{anchor[l["from"]]}">{_text(title[l["from"]])}</a> → <a href="#{anchor[l["to"]]}">{_text(title[l["to"]])}</a>'
                             + metadata({"confidence": counted, "grade": l["status"] if l["status"] in config.grades else None}, prefix)
+                            + (f'<p>Reported distance · {_text(l["reported_distance"])} across '
+                               f'{_text(l["compared_markers"])} markers</p>' if "reported_distance" in l else "")
                             + (f'<p>{_text(l["note"])}</p>' if l.get("note") else "")
                             + (f'<p class="meta">Records: {", ".join(records)}</p>' if records else "") + "</li>")
             out += ('<h3>How the groups connect</h3><figure class="groups-diagram"><div class="groups-plot">' + svg + '</div><figcaption>'
@@ -4049,7 +4051,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         elif path in branch_views:
             data_script += '<script defer src="assets/branches.js"></script>'
         if path == "ydna.html":
-            data_script += '<script defer src="data/paternal.js"></script><script defer src="assets/paternal.js"></script>'
+            data_script += '<script defer src="data/paternal.js"></script><script defer src="assets/reported-distances.js"></script><script defer src="assets/paternal.js"></script>'
         payload = {"project": project["project"], "site": {"root": prefix}}
         corrections_link = f' · <a href="{prefix}corrections.html">Corrections</a>' if "corrections.html" in routes else ""
         canonical = f'<link rel="canonical" href="{_text(base_url + quote(path))}">' if base_url else ""

@@ -82,6 +82,10 @@ def manuscript_example(root):
 
 
 class ReaderScriptTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the distance summary check")
+    def test_reported_distance_graph_uses_only_comparable_public_edges(self):
+        subprocess.run(["node", str(Path(__file__).with_name("reported-distances.cjs"))], check=True, timeout=20)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for the directory route check")
     def test_shortcuts_merge_their_filter_with_supplied_search_parameters(self):
         subprocess.run(["node", str(Path(__file__).with_name("reader-routes.cjs"))], check=True, timeout=20)

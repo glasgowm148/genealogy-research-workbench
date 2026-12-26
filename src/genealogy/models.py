@@ -355,6 +355,8 @@ class Study(Record):
     # How the groups connect, each {"from", "to", "status", "note",
     # "evidence_ids"}: from and to are group ids, status a confidence value
     # or project grade key, evidence_ids Evidence or Citation records.
+    # A dna-str or dna-matches study may include two published counts,
+    # reported_distance and compared_markers. No marker calls or kit IDs.
     links: list[dict[str, Any]] = field(default_factory=list)
     # Records still to inspect, as plain text.
     next_records: list[str] = field(default_factory=list)

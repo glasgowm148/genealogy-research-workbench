@@ -864,6 +864,50 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 
 /* Paternal line chapters */
 .line-reader {min-width:0;max-width:1260px;margin-inline:auto}
+.line-bar {display:flex;align-items:center;gap:14px;min-height:44px;background:#eef1e5;padding:5px clamp(16px,2.8vw,35px);font-size:13px}
+.line-bar strong {margin-right:auto}
+.line-bar button {padding:6px 11px;background:transparent;color:inherit;border:1px solid var(--line)}
+.line-reader .line-nav {display:flex;flex-wrap:wrap;align-items:center;gap:3px;background:#e6edde;padding:6px clamp(11px,2vw,28px);overflow:visible}
+.line-reader .line-nav a {padding:8px 10px;font-size:13px;line-height:1.3;border:0;border-radius:5px}
+.line-reader .line-nav a:is(:hover,[aria-current]) {color:#fff;background:var(--forest)}
+.line-reader .line-mast {padding-top:30px}
+.line-reader .line-limit {display:block;margin:8px 0 18px;font-size:14px;color:var(--muted);border-left:3px solid var(--gold);padding:6px 14px}
+.line-reader .line-report {padding:4px 0 24px;border-bottom:1px solid var(--line)}
+.line-network {margin:16px 0;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.line-network .line-table {margin:0;max-height:480px}
+.line-network svg {display:block;margin:auto;max-width:none}
+.line-network svg text {font:600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--ink);text-anchor:middle}
+.line-network g circle {fill:var(--forest)}
+.line-network a path {fill:none;stroke:var(--muted);stroke-width:2}
+.line-network a circle {fill:var(--soft);stroke:var(--forest)}
+.line-network a:is(:hover,:focus) :is(circle,path) {stroke:var(--gold);stroke-width:4}
+.line-network figcaption {font-size:13px;color:var(--muted)}
+.line-report .distance-summary {font:500 24px/1.25 var(--serif)}
+.line-report h4 {font:500 21px/1.3 var(--serif);margin:20px 0 8px}
+.line-reader textarea {display:block;width:min(100%,56rem);padding:10px;max-width:100%}
+.line-reader [role=status] {min-width:0;max-width:100%}
+.line-reader .branch-sequence {list-style:none;margin:22px 0 26px 9px;padding-left:24px;border-left:2px solid var(--line)}
+.branch-sequence li {position:relative;margin:8px 0;padding:0 0 14px}
+.branch-sequence li::before {content:"";position:absolute;top:6px;left:-32px;width:14px;height:14px;border-radius:50%;background:var(--forest)}
+.branch-sequence strong {display:inline-block;min-width:130px;color:var(--muted);font-weight:500}
+.branch-sequence p {margin:6px 0}
+.placement-link {margin-right:12px;font-size:14px}
+@media screen and (max-width:860px) {
+  .line-bar {gap:8px;padding-inline:12px}
+  .line-bar a {display:none}
+  .line-reader .line-nav {padding:7px 10px;flex-wrap:nowrap;overflow-x:auto}
+  .line-reader .line-nav a {padding:11px 9px}
+}
+@media screen {
+  .line-reader.line-dark {--paper:#101a1c;--surface:#192628;--ink:#f1f4ec;--soft:#233739;--line:#476062;
+    --forest:#a5e1cc;--muted:#bfcfc9;--gold:#e5bd76;--gold-text:#e5bd76;background:var(--paper);color:var(--ink);color-scheme:dark}
+  .line-dark .line-chapter {padding-inline:clamp(12px,2.6vw,35px)}
+  .line-dark :is(.line-nav,.line-bar,.branch-trail ol .shared-branch,th,.line-totals) {background:var(--soft)}
+  .line-dark :is(table,.line-journey,.line-root,.branch-trail,.reader-cards li,td,button,input,select,textarea) {background:var(--surface);color:var(--ink)}
+  .line-dark :is(h1,h2,h3,h4,strong,.lead) {color:var(--ink)}
+  .line-dark :is(a, a:visited) {color:var(--forest)}
+  .line-reader.line-dark .line-nav a:is(:hover,[aria-current]),.line-dark button:not(:disabled):hover {background:var(--forest);color:#10201e}
+}
 .line-mast>.eyebrow {padding-bottom:28px;border-bottom:1px solid var(--line);margin-bottom:34px}
 .line-hero {display:grid;grid-template-columns:minmax(0,1.13fr) minmax(330px,.87fr);gap:clamp(30px,4vw,64px);align-items:center;padding:6px 0 36px}
 .line-hero h1 {font:400 clamp(45px,4.2vw,66px)/1.045 var(--serif);letter-spacing:-.048em;margin:0 0 26px}
@@ -906,7 +950,7 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
   .line-totals li {flex-wrap:wrap}
 }
 @media print {
-  .line-nav {display:none}
+  .line-bar,.line-reader .line-nav {display:none}
   .line-reader .line-chapter[hidden] {display:block!important}
 }
 
