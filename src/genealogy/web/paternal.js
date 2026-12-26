@@ -774,7 +774,9 @@
   function show(move) {
     const linked = !location.hash && ['person','familyGroup','placeGroup'].some(k=>query.has(k));
     const aliases=new Map([['story-reading','overview'],['pedigree-subtree','mutation-tree'],
-      ['basal-pool','roots'],['marker-placement','roots'],['match-neighbourhood','roots'],
+      ['story-arrival','overview'],['story-north','overview'],['story-surname','overview'],
+      ['story-ulster','overview'],['story-family','overview'],['story-next','next-steps'],
+      ['origin-dates','origins'],['basal-pool','roots'],['marker-placement','roots'],['match-neighbourhood','roots'],
       ['str-evidence','str-network'],['yfull-check','origins'],['method','sources']]);
     const hash=location.hash.slice(1);
     const active=chapters.find(c=>c.id===(linked?'roots':aliases.get(hash)||hash))||chapters[0];

@@ -635,7 +635,7 @@ class Reader:
                                    "status": status}, links[:12], year, terms=joined(details, dates),
                                   portrait=portraits.get(pid), dates=dates))
         connections = Counter(e.tags["connection"] for e in notables if e.tags["connection"])
-        groups = '<nav class="reader-links" aria-label="Biographical groups">' + " ".join(
+        groups = '<nav class="reader-links" id="family-connections" aria-label="Biographical groups">' + " ".join(
             link("notables.html?connection=" + quote(k, safe=""), f"{k} ({n:,})") for k, n in connections.items()
         ) + "</nav>" if connections else ""
         opening, updates_html = study_library(self.config.name, studies, by_type, updates)
@@ -2075,7 +2075,7 @@ class Reader:
                 + "".join(f'<p>{link(self.urls[i], short(self.label(i), 80))}</p>' for i in items[:3]) + '</li>'
             )
         feature = (
-            '<section class="family-locations" aria-labelledby="family-map-title">'
+            '<section class="family-locations" id="study-map" aria-labelledby="family-map-title">'
             '<h2 id="family-map-title">Study areas</h2><p>Choose a marker to see the families and studies linked to a place.</p>'
             '<div data-geography="families"><div id="map-output"></div></div></section>'
             '<h2>Start with a region</h2><ul class="reader-cards family-regions" role="list">'

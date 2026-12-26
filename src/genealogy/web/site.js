@@ -2,6 +2,15 @@
 (() => {
 'use strict';
 const scriptSource = document.currentScript?.src || location.href;
+// Early catalogue shortcuts pointed to the root of the site. Honour them
+// there as well as at the catalogue, preserving any combined filters.
+if (location.search && document.querySelector('.home-hero')) {
+ const query=new URLSearchParams(location.search);
+ if(['region','missingFather','original'].some(key=>query.has(key))){
+  location.replace('catalogue.html'+location.search+location.hash);
+  return;
+ }
+}
 const raw = document.getElementById('site-data');
 let page = {}; try { page = raw ? JSON.parse(raw.textContent) : {}; } catch (_) { page = {}; }
 // Interactive pages load one shared data script; older builds embedded it here.
@@ -1792,7 +1801,21 @@ function findingsTable(){
    script.addEventListener('error',()=>{loading=false;script.remove();render();});document.head.append(script);if(!idle())render();}}
 }
 // A link into a closed <details> (a claim row on research.html) opens it; browsers that do not do so themselves still show the target.
-function openTargets(){const open=()=>{const target=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1)));let n=target,opened=false;while(n){if(n.tagName==='DETAILS'&&!n.open){n.open=true;opened=true;}n=n.parentElement;}if(opened)target.scrollIntoView();};open();window.addEventListener('hashchange',open);}
+function openTargets(){
+ const open=()=>{
+  if(location.hash.length<2)return;
+  let key;
+  try {key=decodeURIComponent(location.hash.slice(1));}catch(_){return;}
+  const target=document.getElementById(key);
+  let opened=false;
+  for(let n=target;n;n=n.parentElement){
+   if(n.tagName==='DETAILS'&&!n.open){n.open=true;opened=true;}
+  }
+  if(opened)target.scrollIntoView();
+ };
+ open();
+ window.addEventListener('hashchange',open);
+}
 // The sidebar's saved catalogue views ([[catalogue.views]]): on the catalogue, the one whose query the address carries (in any order) is the current page.
 // The address changes as filters change, so it is read again after each interaction.
 function catalogueViews(){

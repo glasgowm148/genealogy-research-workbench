@@ -165,6 +165,15 @@ class BrowserDnaPageTests(unittest.TestCase):
         page.get_by_label("Find a documentary line").fill("Cora")
         self.assertEqual(["Cora Fable · R-FABLE2"], page.locator(".public-lines h3").all_inner_texts())
 
+    def test_published_fragments_reveal_the_matching_chapter(self):
+        for fragment, target in [('story-family', 'overview'), ('story-next', 'next-steps'),
+                                 ('origin-dates', 'origins'), ('marker-placement', 'roots')]:
+            with self.subTest(fragment=fragment):
+                self.page.goto(self.base + 'ydna.html#' + fragment)
+                self.page.locator('#' + target).wait_for()
+                self.assertEqual(['#' + target], self.page.locator('.line-nav [aria-current]').evaluate_all(
+                    'links => links.map(link => link.hash)'))
+
     def test_continuous_evidence_filters_public_identifiers_and_preserves_the_selected_chapter(self):
         page = self.page
         page.goto(self.base + "summary/ydna.html#roots")

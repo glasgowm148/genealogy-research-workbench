@@ -1072,14 +1072,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                     + "".join(f'<li><a href="{prefix}{page_url(n)}"' + (' aria-current="page"' if n == current else "")
                               + f'>{_text(person_name(chunk[0]))} – {_text(person_name(chunk[-1]))}</a></li>' for n, chunk in enumerate(chunks, 1))
                     + "</ol></nav>")
-        pages["catalogue.html"] = (catalogue_search + f'<div data-catalogue data-total="{len(people)}">' + catalogue_table(chunks[0]) + '</div>'
+        pages["catalogue.html"] = (catalogue_search + f'<div id="catalogue-results" data-catalogue data-total="{len(people)}">' + catalogue_table(chunks[0]) + '</div>'
                                    + catalogue_pages("", 1))
         for n, chunk in enumerate(chunks[1:], 2):
             pages[page_url(n)] = (f'<h1>People catalogue, page {n} of {len(chunks)}</h1><p>{len(people):,} people in name order. '
                                   '<a href="../catalogue.html">Search the catalogue</a>.</p>' + catalogue_table(chunk, "../") + catalogue_pages("../", n))
             extra_titles[page_url(n)] = ("people", f"People catalogue, page {n}")
     else:
-        pages["catalogue.html"] = catalogue_search + '<div data-catalogue>' + (catalogue_table(sorted(people, key=lambda pid: (person_name(pid).casefold(), pid))) if people else '<p class="empty-state">No public people are available.</p>') + '</div>'
+        pages["catalogue.html"] = catalogue_search + '<div id="catalogue-results" data-catalogue>' + (catalogue_table(sorted(people, key=lambda pid: (person_name(pid).casefold(), pid))) if people else '<p class="empty-state">No public people are available.</p>') + '</div>'
     # The tree page is one workspace, as on the Glasgow site: a short title with the collection's counts, then the
     # stage (the person search, the view switch and the drawing) beside the selected person's profile, and a key.
     # The readable family list and the recorded connections are its text when scripts do not run.
@@ -2061,7 +2061,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         cards = "".join(f'<article class="card story-card" data-study-id="{_text(sid)}">{story_kicker(studies[sid])}<h3><a href="{study_urls[sid]}">{_text(studies[sid]["title"])}</a></h3>'
                         + (f'<p>{_text(studies[sid]["summary"])}</p>' if studies[sid].get("summary") else "")
                         + f'<p class="meta">{plural(len(set(studies[sid].get("related_ids", [])) & set(people)), "person")}</p><p>{story_read(sid)}</p></article>' for sid in shown)
-        return ('<section class="family-stories" aria-labelledby="family-studies"><h2 id="family-studies">Family studies</h2>'
+        return ('<section class="family-stories" id="research-studies" aria-labelledby="family-studies"><h2 id="family-studies">Family studies</h2>'
                 '<p>Written accounts of a family: who belonged to it, what the records show and what is still open. Each is also shown beside the surnames and groups below that include its people.</p>'
                 + (f'<p class="meta">The {len(shown)} most recently updated of {len(family_studies):,} family studies. <a href="studies.html">All studies →</a></p>' if len(family_studies) > len(shown) else "")
                 + f'<div class="card-grid">{cards}</div></section>')
@@ -3042,7 +3042,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             steps.append('<li class="home-fact-open"><span class="home-fact-date">Still open</span> '
                          + _text(chosen.get("next_record") and f'Next record to check: {chosen["next_record"]}' or chosen.get("resolves") and f'What would answer it: {chosen["resolves"]}' or "Not yet answered") + '</li>')
         read = people_urls[who[0]] + "#research" if who else record_routes[chosen["id"]]
-        return ('<section class="home-featured-question" aria-labelledby="home-question-heading">'
+        return ('<section class="home-featured-question" id="research-example" aria-labelledby="home-question-heading">'
                 f'<p class="eyebrow">{"A question we are investigating" if still_open else "A question we investigated"}</p><h2 id="home-question-heading">{_text(chosen["question"])}</h2>'
                 + (f'<p>Concerns {listed([ref(pid) + (f" ({_text(lifespan(pid))})" if lifespan(pid) else "") for pid in who])}.{metadata(chosen)}</p>' if who else f'<p>{metadata(chosen).strip()}</p>')
                 + (f'<ol class="home-question-facts" role="list" aria-label="{_text("Dated events for " + person_name(who[0]) if who else "What is still open")}">{"".join(steps)}</ol>' if steps else "")

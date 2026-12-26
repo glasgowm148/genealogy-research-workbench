@@ -142,6 +142,20 @@ class ReaderTests(unittest.TestCase):
         )
         cls.paths = build_site(case, config, cls.root, directory_urls=True)
 
+    def test_shared_reader_fragments_target_their_sections(self):
+        targets = {
+            "sitemap.html": {"people", "families", "tree", "sources", "research", "about"},
+            "catalogue.html": {"catalogue-results"},
+            "index.html": {"research-example"},
+            "branches.html": {"study-map", "research-studies"},
+            "library.html": {"library", "research-studies"},
+        }
+        for page, expected in targets.items():
+            with self.subTest(page=page):
+                actual = Targets(self.paths[page])
+                self.assertFalse(actual.duplicates)
+                self.assertEqual(set(), expected - actual.targets)
+
     def test_catalogue_has_a_complete_alphabetical_index_and_geographic_shortcuts(self):
         self.assertEqual("person-index.html", json.loads(self.paths["data/entry-points.json"].read_text())["catalogue/browse/"])
         html = self.paths["catalogue.html"].read_text()

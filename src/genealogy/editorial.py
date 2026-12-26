@@ -18,7 +18,7 @@ def study_library(project: str, studies: list[Entry], counts, updates: list[tupl
 
     principal = studies[0]
     opening = (
-        '<header class="library-hero"><div>'
+        '<header class="library-hero" id="library"><div>'
         f'<p class="eyebrow">{text(project)}</p><h1>Study collections</h1>'
         '<p>Explore the people, places and records behind each conclusion.</p>'
         '<a href="#research-studies">Explore the collections ↓</a>'
@@ -146,6 +146,8 @@ def site_index(routes, shortcuts, titles, downloads):
         ("family", "Family tree and DNA"), ("records", "Records and sources"),
         ("research", "Research and findings"), ("about", "About and downloads"),
     ]
+    # The full people index further down already owns #people.
+    anchors = {"people": "catalogue", "places": "families", "family": "tree", "records": "sources"}
     links = {key: {} for key, _ in sections}
     links["about"]["index.html"] = "Home"
     for group, _, paths in groups(routes):
@@ -167,7 +169,7 @@ def site_index(routes, shortcuts, titles, downloads):
     return (
         '<div class="sitemap-groups">'
         + "".join(
-            f'<section class="sitemap-section"><h2>{text(title)} '
+            f'<section class="sitemap-section" id="{anchors.get(key, key)}"><h2>{text(title)} '
             f'<span>({len(links[key]):,})</span></h2><ul class="reader-index">'
             + "".join(f"<li>{link(path, label)}</li>" for path, label in links[key].items())
             + "</ul></section>" for key, title in sections

@@ -371,6 +371,21 @@ class BrowserSiteTests(unittest.TestCase):
                     self.assertEqual([], violations)
         self.assertEqual([], self.errors)
 
+    def test_home_catalogue_shortcuts_restore_shared_filters(self):
+        page = self.page
+        page.goto(self.base + '?original=1#catalogue-results')
+        page.locator('.pagination').wait_for()
+        self.assertEqual('catalogue.html', urlsplit(page.url).path.split('/')[-1])
+        self.assertEqual('catalogue-results', urlsplit(page.url).fragment)
+        self.assertEqual({'evidence': ['original']}, parse_qs(urlsplit(page.url).query))
+        self.assertEqual(7, page.locator('tr[data-person-id]:visible').count())
+        page.goto(self.base + 'index.html?missingFather=1&first=Ada')
+        page.locator('.pagination').wait_for()
+        self.assertEqual({'missing_father': ['1'], 'first': ['Ada']}, parse_qs(urlsplit(page.url).query))
+        page.goto(self.base + 'index.html?from=elsewhere#%zz')
+        self.assertTrue(page.locator('.home-hero').is_visible())
+        self.assertEqual([], self.errors)
+
     def test_catalogue_saved_page_distance_and_removable_filters(self):
         page = self.page
         page.goto(self.base + 'catalogue.html?perPage=25&page=2&sort=birth:asc')

@@ -29,6 +29,7 @@
       if (params.has(k)) params.set(k,truth(params.get(k))?'1':'');
     }
     if (params.has('excludeDeath')&&!params.has('excludeLocation')&&!params.has('place_type')) params.set('place_type','death');
+    if (truth(params.get('original'))&&!params.has('evidence')) params.set('evidence','original');
     if (truth(params.get('males'))&&!params.has('sex')) params.set('sex','M');
     if (params.has('sex')) {
       const v=params.get('sex').toLowerCase();
@@ -46,7 +47,7 @@
       params.set('location_detail',({country:'1',county:'2',locality:'3',parish:'3'})[v]||v);
     }
     if (params.get('view')==='tree') {params.set('groupTree','1');params.delete('view');}
-    return [...Object.keys(names),'males'];
+    return [...Object.keys(names),'males','original'];
   }
 
   // Connect each set of matches to its first member by shortest recorded

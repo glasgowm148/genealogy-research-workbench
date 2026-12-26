@@ -65,7 +65,7 @@ class BranchStoryTests(unittest.TestCase):
         return self.html[start:self.html.index("</tr>", start)]
 
     def test_the_lead_section_lists_family_studies_newest_first(self):
-        section = re.search(r'<section class="family-stories" aria-labelledby="family-studies"><h2 id="family-studies">Family studies</h2>(.*?)</section>', self.html).group(1)
+        section = re.search(r'<section class="family-stories" id="research-studies" aria-labelledby="family-studies"><h2 id="family-studies">Family studies</h2>(.*?)</section>', self.html).group(1)
         self.assertLess(self.html.index('id="family-studies"'), self.html.index("<h2>Surnames</h2>"))
         cards = re.findall(r'<article class="card story-card" data-study-id="([^"]+)">(.*?)</article>', section)
         self.assertEqual(["s-fable", "s-bram"], [sid for sid, _ in cards])  # not the group study, nor one with no kind
