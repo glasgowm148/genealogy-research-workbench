@@ -31,6 +31,8 @@
       const v=params.get('sex').toLowerCase();
       params.set('sex',({male:'M',m:'M',female:'F',f:'F'})[v]||'');
     }
+    const band=params.get('change_confidence');
+    if (band==='confident'||band==='uncertain') params.set('change_confidence',band==='confident'?'documented':'unrated');
     if (params.has('sort')) {
       const [field,direction]=params.get('sort').split(':');
       const specialised={updatePriority:'priority',fatherConfidence:'father-changes',significance:'significance'};

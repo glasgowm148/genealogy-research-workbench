@@ -3649,7 +3649,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 '<h1>Find a person</h1>'
                 + (f'<p class="catalogue-held"><a href="research.html">Held and pending research · {held:,} {"item" if held == 1 else "items"} →</a></p>' if held else "")
                 + f'<div class="catalogue-intro"><p class="lede">{_text(lede)}</p><p class="catalogue-total"><strong>{len(people):,}</strong> {"person" if len(people) == 1 else "people"} in catalogue</p></div>'
-                + f'<form class="catalogue-finder" action="catalogue.html" method="get" role="search" aria-label="Find a person" data-catalogue-form{attr("data-surname", catalogue_surname)}>'
+                + f'<form class="catalogue-finder" id="catalogue-filters" action="catalogue.html" method="get" role="search" aria-label="Find a person" data-catalogue-form{attr("data-surname", catalogue_surname)}>'
                 + f'<div class="catalogue-query"><label class="sr-only" for="catalogue-query">Search people</label><input id="catalogue-query" name="q" type="search" data-search placeholder="{_text(placeholder)}"><button type="submit">Search</button></div>'
                 + '<div class="filter-pills" role="group" aria-label="Filter people">' + "".join(panel(*p) for p in panels) + "</div>"
                 + '<noscript><p class="note">Searching and filtering happen in the browser: without JavaScript this page lists the people in name order, and the menus only record what you choose.</p></noscript>'

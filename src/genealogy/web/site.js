@@ -478,7 +478,7 @@ function catalogue(){
  }
  const count=el('p',undefined,'result-count');count.setAttribute('role','status');
  const clear=el('button','Clear');clear.type='button';clear.className='filter-clear';clear.setAttribute('aria-label','Clear search and filters');pillRow.append(clear);
- host.before(filters.chips,count,filters.years,mapPanel,tools);
+ host.before(filters.chips,count,filters.years,mapPanel,tools,filters.fatherWork);
  const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');buttons.append(prev,next);pager.append(info,buttons);host.after(treeBox,pager);
  const words=v=>fold(v||'').trim().split(/\s+/).filter(Boolean),val=k=>F(k)?.value||'',on=k=>!!F(k)?.checked;
  const num=k=>{const v=val(k).trim();return v&&Number.isFinite(Number(v))?Number(v):null;};
@@ -545,6 +545,7 @@ function catalogue(){
   toggle.setAttribute('aria-expanded',String(map));
   action.textContent=map?'Collapse map':'Expand map';
   tools.hidden=standalone;
+  filters.fatherWork.hidden=standalone||!on('needs_update');
   detailLabel.hidden||=tree;
   filters.locationField.hidden=detailLabel.hidden;
   filters.familyField.hidden=tree||!byBranch.checked;

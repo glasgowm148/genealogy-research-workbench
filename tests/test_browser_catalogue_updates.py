@@ -115,6 +115,21 @@ class CatalogueUpdatesBrowserTests(unittest.TestCase):
         labels = sort.locator('option').evaluate_all('o => o.filter(n => !n.hidden).map(n => n.textContent)')
         self.assertEqual(['Best match', 'Update priority: new fathers first', 'Update significance', 'Father changes: highest confidence', 'Name A–Z'], labels[:5])
 
+    def test_pending_profile_totals_and_father_filters(self):
+        self.open()
+        page = self.page
+        page.locator('#profile-updates').get_by_role('link', name='See all 6 profiles').click()
+        totals = page.get_by_role('navigation', name='Father amendment totals')
+        self.assertTrue(totals.is_visible())
+        self.assertEqual(6, len(self.ids()))
+        totals.get_by_role('link', name='2 replaced').click()
+        self.assertEqual(['f06', 'f10'], sorted(self.ids()))
+        self.assertEqual('replace', self.query()['change_action'])
+        totals.get_by_role('link', name='1 confidence change').click()
+        self.assertEqual(['f10'], self.ids())
+        self.open('?needsUpdate=1&changeRelationship=father&changeAction=topology&changeConfidence=confident')
+        self.assertEqual(['f01'], self.ids())
+
     def test_keyboard_map_disclosure_preserves_the_table(self):
         for width in (1440, 390):
             with self.subTest(width=width):

@@ -119,6 +119,14 @@ class CatalogueUpdateTests(unittest.TestCase):
         script = (self.out / "unnamed/data/site-data.js").read_text(encoding="utf-8")
         self.assertNotIn('"tree_name"', script)
 
+    def test_pending_profile_cards_link_to_the_published_changes(self):
+        preview = self.html.split('id="profile-updates"', 1)[1].split('</section>', 1)[0]
+        self.assertIn("FableTree profiles to update", preview)
+        self.assertIn("needs_update=1&amp;sort=significance#catalogue-filters", preview)
+        self.assertEqual(6, preview.count("<article>"))
+        self.assertLess(preview.index("Significance 70"), preview.index("Significance 55"))
+        self.assertNotIn("Significance 99", preview)
+
     def test_the_shared_data_carries_significance_and_estimate(self):
         changes = {pid: p.get("changes") for pid, p in self.people.items() if p.get("changes")}
         self.assertEqual({

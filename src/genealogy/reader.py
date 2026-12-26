@@ -14,7 +14,7 @@ from .editorial import correction_link, explore, maintainer, record_groups, rese
 from .shell import ICONS, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
-from .directories import Directories, Entry, cards, header, link, script_data, short, text
+from .directories import Directories, Entry, cards, external_url, header, link, script_data, short, text
 from .labels import OUTSTANDING, assessment_label, relationship_label, status_label
 
 Row = dict[str, Any]
@@ -766,6 +766,44 @@ class Reader:
             '<a href="family-list.html">Readable family list</a></p>',
         )
 
+    def catalogue_updates(self, facets):
+        """Preview the highest priority public profile changes and their evidence."""
+        proposals = [p for p in facets if p.get("changes")]
+        if not proposals:
+            return ""
+
+        def significance(p):
+            return max((c[3] for c in p["changes"] if len(c) > 3 and c[3] is not None), default=-1)
+
+        proposals.sort(key=lambda p: (-significance(p), self.label(p["id"]).casefold(), p["id"]))
+        cards = []
+        for row in proposals[:8]:
+            pid = row["id"]
+            title = link(self.urls[pid], self.label(pid))
+            value = significance(row)
+            labels = []
+            for rel, action, after, *_ in row["changes"][:3]:
+                verb = {"add": "added", "replace": "replaced", "regrade": "reassessed"}[action]
+                labels.append(f'{words(rel)} {verb} · {assessment_label(after, self.config.grades)}')
+            profile = external_url(row.get("profile_url"))
+            cards.append(
+                f'<article><h3>{title}</h3>'
+                + (f'<p class="meta">Significance {value} of 100</p>' if value >= 0 else "")
+                + '<ul>' + "".join(f'<li>{text(v)}</li>' for v in labels) + '</ul>'
+                + (f'<a href="{text(profile)}" target="_blank" rel="noopener noreferrer">Open linked profile</a>'
+                   if profile else "")
+                + '</article>'
+            )
+        title = (self.config.tree_name + " profiles to update") if self.config.tree_name else "Profiles to update"
+        return (
+            '<section class="catalogue-proposals" id="profile-updates"><div class="catalogue-statistics-heading">'
+            f'<h2>{text(title)}</h2>'
+            + link("catalogue.html?needs_update=1&sort=significance#catalogue-filters",
+                   f"See all {len(proposals):,} profiles →")
+            + '</div><p>These are proposed changes. Open the biography to check the finding behind each one.</p>'
+            + '<div class="catalogue-proposal-grid">' + "".join(cards) + '</div></section>'
+        )
+
     def catalogue(self, cohorts, facets) -> None:
         """Add an alphabetical index with ordinary links and catalogue starting points."""
         people = []
@@ -872,7 +910,7 @@ class Reader:
                 + '<section class="reader-directory" data-directory="queue" aria-label="Catalogue research queue">'
                 '<ol class="reader-list" role="list"></ol></section></details></section>'
             )
-        self.pages["catalogue.html"] = content + page_end
+        self.pages["catalogue.html"] = content + self.catalogue_updates(facets) + page_end
 
     def add_profile_actions(self, url: str, actions: str) -> None:
         """Keep the public downloads and notes inside the dossier's reading column."""

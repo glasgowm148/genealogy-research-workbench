@@ -263,6 +263,31 @@
         if ([...region.options].some(o=>o.value===label)) params.set('mapRegion',label);
       }
     }
+    const fatherWork=el('nav',undefined,'catalogue-father-work');
+    fatherWork.setAttribute('aria-label','Father amendment totals');
+    const fathers=records.flatMap(r=>r.changes.filter(c=>c.relation==='father'));
+    const links=fathers.filter(c=>['add','replace'].includes(c.action));
+    const grades=new Map();
+    for(const c of links)grades.set(c.after,(grades.get(c.after)||0)+1);
+    function amendmentLink(action,label,confidence){
+      const a=el('a',label);
+      const args=new URLSearchParams({needs_update:'1',change_relationship:'father',change_action:action,sort:'priority'});
+      if(confidence)args.set('change_confidence',confidence);
+      a.href='catalogue.html?'+args+'#catalogue-filters';
+      return a;
+    }
+    fatherWork.append(el('strong','All pending father work'),
+      amendmentLink('topology',links.length.toLocaleString()+' new or replaced links'));
+    const added=links.filter(c=>c.action==='add').length;
+    if(added)fatherWork.append(amendmentLink('add',added.toLocaleString()+' added'));
+    if(added<links.length)fatherWork.append(amendmentLink('replace',(links.length-added).toLocaleString()+' replaced'));
+    for(const [grade,n] of grades){
+      const key=grade==='unknown'?'unrated':grade;
+      const label=[...F('change_confidence').options].find(o=>o.value===key)?.textContent;
+      if(label)fatherWork.append(amendmentLink('topology',n.toLocaleString()+' '+label,key));
+    }
+    const regraded=fathers.length-links.length;
+    fatherWork.append(amendmentLink('regrade',regraded.toLocaleString()+' confidence change'+(regraded===1?'':'s')));
     const chips=el('div',undefined,'catalogue-chips');
     chips.setAttribute('aria-label','Applied filters');chips.setAttribute('role','group');
     const titles={sex:'Gender',q:'Search',first:'First name',last:'Last name',name:'Full name',surname:'Surname',
@@ -321,7 +346,7 @@
       chips.replaceChildren(...buttons);chips.hidden=!buttons.length;
     }
     return {readerState,locationField,familyField,pageField,perPage,ordering,predicate,marker,mapControls,mapOnly,syncMap,years,syncYears,restore,
-            chips,updateChips,mapEvents,mapSettings,counties:()=>split.value==='county',births:()=>mapEvents.value==='birth'};
+            chips,updateChips,fatherWork,mapEvents,mapSettings,counties:()=>split.value==='county',births:()=>mapEvents.value==='birth'};
   }
   if (typeof module!=='undefined'&&module.exports) module.exports={areas,km,centre};
   else window.GenealogyCatalogueFilters={mount};

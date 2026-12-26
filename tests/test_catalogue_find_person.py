@@ -190,7 +190,7 @@ class FindAPersonPageTests(unittest.TestCase):
         self.assertIn('<p class="lede">Search 10 historical people connected with the Fable surname.</p>'
                       '<p class="catalogue-total"><strong>10</strong> people in catalogue</p>', main)
         self.assertIn('placeholder="Name, FableTree ID or any detail (e.g. Ada Fable, Fable-1, Lanternby, 1801)"', self.form)
-        self.assertIn('<form class="catalogue-finder" action="catalogue.html" method="get" role="search" aria-label="Find a person" data-catalogue-form data-surname="Fable">', self.form)
+        self.assertIn('<form class="catalogue-finder" id="catalogue-filters" action="catalogue.html" method="get" role="search" aria-label="Find a person" data-catalogue-form data-surname="Fable">', self.form)
         self.assertIn('<button type="submit">Search</button>', self.form)
         self.assertIn('<h2 id="people">People</h2>', (self.out / "sitemap.html").read_text(encoding="utf-8"))
 
