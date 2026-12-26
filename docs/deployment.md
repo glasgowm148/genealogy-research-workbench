@@ -54,6 +54,12 @@ label = "Marriage banns"
 note = "Banns alone do not prove a wedding took place."
 ```
 
+### Research leads
+
+The parentage directory keeps individual assessments with their recorded citations. For an unresolved parent role, it also looks for a matching birth surname or configured spelling variant. A partner’s surname can provide a clue for a possible mother. The recorded birth years must differ by 16–60 years for fathers or 15–52 for mothers. Only the highest-ranked candidate for each unresolved role appears. The directory marks ties and shows how timing, places, family connections and competing links affected the score. Set the minimum search priority to zero to include weaker matches. These comparisons never write relationships.
+
+A study with `kind="profile-proposal"` and an outstanding status such as `draft` can appear in the review queue. Include exactly one public person without external identifiers, a public citation and at least one search for that person in `related_ids`. All linked checks for that person must record `outcome="negative"`. Review and export the draft locally. Publishing a profile remains a separate decision.
+
 To list possible duplicate people for checking, switch on the **Possible duplicates** page (`duplicates.html`, linked from the menu). It is off by default, so a small or tidy site is not given an empty or noisy page:
 
 ```toml
@@ -62,6 +68,10 @@ duplicates = true   # a TOML boolean, not "true"
 ```
 
 The page pairs public people who have the same surname (spellings listed under `[names.variants]` count as one) and the same first given name, ignoring case and accents, and who were born within two years of each other or, when either has no recorded birth year, have an event at the same place. People with no recorded surname or given name, and two people already linked by any recorded relationship, are never paired. Each pair shows both names, linked, with their lifespans and record IDs, the places they have in common and a **Compare** link (`compare.html?a=<id>&b=<id>`). The pairs are leads for a researcher to check against the records, not suggestions to merge anyone: two records may describe one person, or two people who shared a name. They are listed by surname, then name, 100 to a page (`duplicates/page-<n>.html`), up to 500; past 500 the page says how many pairs were found. Only public records are used, so a withheld person is never paired or counted. Remove the setting and rebuild to take the pages down.
+
+The parentage page also ranks the published pairs in groups of 60. **Possible duplicate** requires at least 70 points, two strong clues, a shared place or family connection and no decisive conflict. Other pairs are labelled **Similar profile**. Check dates, names and the linked records before making any changes.
+
+### Branches and reported comparisons
 
 When the case has public DNA branches ([Record DNA branches](research.md#record-dna-branches)), the build adds a **DNA** page, listed last under Research in the sidebar. Its title defaults to "DNA"; give the project's own word, up to 60 characters:
 
@@ -105,6 +115,12 @@ python -m http.server 8000 --bind 127.0.0.1 --directory my-family/dist
 `build --output OTHER_DIRECTORY` selects another output. Use a dedicated output folder, never a directory containing your raw inputs or case files.
 
 For a guided walkthrough of the fictional build, see [Alderwick](../examples/demo/README.md). The [Glasgow feature map](parity.md) includes the research tools, maps, directories and optional branches. The table below gives technical details for the main portable documents.
+
+### Publishing optional readings
+
+- For side-by-side study changes, link a public citation to the study through `related_ids` or a reference in its body. Set the source’s `source_type` to `publication-snapshot`, put the earlier text in the citation’s `transcription` and set `accessed_on`. The latest linked snapshot supplies the comparison. The study’s Markdown download includes its current text and source list.
+- To show a reported comparison, supply a public `dna-str` or `dna-matches` study. Set both `reported_distance` (a nonnegative integer) and `compared_markers` (a positive integer) on the corresponding link between study groups. The reader keeps panels of different sizes separate. Omit both fields for an ordinary assessed link. Keep kit identifiers, private test files and individual marker calls out of published material.
+- Only approved source files can be published. A reader can also open a local copy in the annotation editor. Save the annotations before changing browser profiles or clearing site data. Locally opened files do not enter the published collection.
 
 ### Routes and hosting
 
@@ -208,7 +224,7 @@ Use a public study with kind `dna` for the main account. Each other kind puts a 
 
 | Study kind | Chapter |
 | --- | --- |
-| `dna-origins` | Origins and dates |
+| `dna-origins`, `dna-timeline` | Origins and dates |
 | `dna-inheritance` | Branch structure and recorded fathers |
 | `dna-matches` | People and placements |
 | `dna-comparison` | Compare lines |
