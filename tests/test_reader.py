@@ -968,6 +968,26 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(copies.count(target), 1)
         self.assertEqual(copies.count('id="readings"'), 1)
 
+    def test_a_public_objection_takes_priority_over_a_supporting_records_limit(self):
+        config = ProjectConfig.load(DEMO / "genealogy.toml")
+        case = CaseStore(DEMO / "cases").load(config.default_case)
+        case.add(Evidence("e-support", "rel:parent:10", "cite:register", "The clerk names the parent.",
+                          limitation="A second record would help.", sensitivity=A.PUBLIC))
+        case.add(Evidence("e-objection", "rel:parent:10", "cite:returns", "Another father is named.",
+                          supports=False, sensitivity=A.PUBLIC))
+        case.add(Evidence("e-objection-private", "rel:parent:10", "cite:register", "Withheld objection.",
+                          supports=False, sensitivity=A.PRIVATE))
+        with tempfile.TemporaryDirectory() as directory:
+            paths = build_site(case, config, Path(directory))
+            data = script(paths["data/candidate-matches-directory.js"])
+            entry = next(m for m in data["rows"] if m.get("clue"))
+            self.assertEqual("The clerk names the parent.", entry["clue"][1])
+            self.assertEqual("Another father is named.", entry["caution"][1])
+            self.assertNotEqual(entry["clue"][0], entry["caution"][0])
+            page = paths["candidate-matches.html"].read_text()
+            self.assertIn("Another father is named.", page)
+            self.assertNotIn("Withheld objection.", page + str(data))
+
     def test_possible_parents_have_individual_readings_with_the_original_assessment(self):
         matches = script(self.paths["data/candidate-matches-directory.js"])["rows"]
         self.assertTrue(matches)

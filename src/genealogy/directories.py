@@ -137,6 +137,8 @@ class Entry:
     portrait: tuple[str, str, str] | None = None  # approved image, caption, citation page
     dates: str = ""
     collection: str = ""  # stable type key for the source library
+    clue: tuple[str, str] | None = None  # public record URL and its supporting assessment
+    caution: tuple[str, str] | None = None  # challenge or documented limitation
     reviewed_on: str = ""  # retain the date precision supplied in the finding
 
     def public(self) -> dict:
@@ -155,6 +157,10 @@ class Entry:
         labels.extend(v for v in self.tags.values() if v)
         kicker = f'<p class="eyebrow">{text(" · ".join(labels))}</p>' if labels else ""
         detail = f"<p>{text(self.detail)}</p>" if self.detail else ""
+        for heading, reading in (("Strongest clue", self.clue), ("Main caution", self.caution)):
+            if reading:
+                url, words = reading
+                detail += f'<p><strong>{heading}</strong> {text(words)} {link(prefix + url, "Read evidence")}</p>'
         related = " · ".join(link(prefix + url, label) for url, label in self.links if url)
         return (
             f"<li>{portrait}{kicker}<h2>{link(prefix + self.url if self.url else '', self.title)}</h2>{detail}"

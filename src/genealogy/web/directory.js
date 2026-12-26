@@ -208,7 +208,7 @@
   }
   let page = Math.max(0, (Number.parseInt(params.get('page'), 10) || 1) - 1);
   const rows = data.rows.map(entry => ({...entry, search: fold([entry.title, entry.detail, entry.year,
-    ...Object.values(entry.tags || {}), entry.terms, ...(entry.links || []).map(l => l[1])].join(' '))}));
+    ...Object.values(entry.tags || {}), entry.terms, entry.clue?.[1], entry.caution?.[1], ...(entry.links || []).map(l => l[1])].join(' '))}));
 
   let libraryList=false,showCollections,showList;
   if(view==='library'){
@@ -422,7 +422,7 @@
   // fields in columns when the local index is available.
   const candidates = view === 'candidate-matches';
   const columns = register ? ['Person or study','Status','Work type','Profile match','Assessment and evidence'] :
-    candidates ? ['Rank','Profile needing a parent','Potential parent','Estimate','Evidence and caution'] :
+    candidates ? ['Rank','Profile needing a parent','Potential parent','Estimate','Strongest clue','Main caution'] :
     view === 'relationship-audit' ? ['Review date','Person','Relationship','Earlier → new grade','Evidence and scope'] : null;
   const table = node('table', null, register ? 'research-table queue-table' : 'research-table');
   if (columns) {
@@ -473,12 +473,18 @@
       } else if (candidates) {
         cell(String(page * data.size + index + 1));
         cell(related(0), node('p', [row.year, tags.area].filter(Boolean).join(' · '), 'meta'));
-        cell(related(1), node('p', tags.role, 'meta'));
+        cell(related(1), node('p', tags.role, 'meta'),node('p',row.detail,'meta'));
         cell(Number.isFinite(row.estimate) ? row.estimate + '%' : 'Unrated', node('p', tags.confidence, 'meta'));
         const actions = node('p');
         actions.append(anchor(row.url, 'Check link'));
         if (refs[2]) actions.append(' · ', related(2));
-        cell(row.detail || 'No rationale recorded.', actions);
+        const reading = (pair, fallback) => {
+          const box=node('div',pair?.[1]||fallback);
+          if(pair)box.append(anchor(pair[0],'Read evidence'));
+          return box;
+        };
+        cell(reading(row.clue,'No supporting assessment published.'),actions);
+        cell(reading(row.caution,'No specific caution published.'));
       } else {
         cell(row.reviewed_on || 'Undated');
         const people = node('div');
@@ -516,8 +522,8 @@
     }
     exportRows.disabled = found.length === 0;
     exportRows.onclick = () => {
-      const entries = found.map(({title, detail, tags, year, reviewed_on, url, links, estimate}) =>
-        ({title, detail, tags, year, reviewed_on, estimate, url, links}));
+      const entries = found.map(({title, detail, tags, year, reviewed_on, url, links, estimate, clue, caution}) =>
+        ({title, detail, tags, year, reviewed_on, estimate, url, links, clue, caution}));
       download(box.dataset.directory + '.json', JSON.stringify(entries, null, 2) + '\n');
     };
     if(view==='library'){
@@ -560,6 +566,12 @@
     }
     summary.textContent = found.length ? `${found.length.toLocaleString()} of ${rows.length.toLocaleString()} entries` :
       query.from && query.to && +query.from > +query.to ? 'The start year is later than the end year.' : 'No entries match these filters.';
+    if(candidates && found.length) {
+      const people=new Set(found.map(row=>row.links?.[0]?.[0])).size;
+      const assessed=found.filter(row=>Number.isFinite(row.estimate)).length;
+      summary.append(' · '+people.toLocaleString()+' '+(people===1?'profile':'profiles')+
+        ' · '+assessed.toLocaleString()+' with a recorded estimate');
+    }
     nav.update(page, count);
     if (save) saveQuery({...Object.fromEntries(Object.keys(aliases).map(k => [k,''])),
       ...(view === 'candidate-matches' ? {malesOnly:'',males_only:''} : {}),

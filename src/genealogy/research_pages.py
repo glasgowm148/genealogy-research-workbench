@@ -23,6 +23,36 @@ def paragraphs(value):
     return [f'<p class="reading-prose">{text(value[i:i+5000])}</p>' for i in range(0, len(value or ""), 5000)]
 
 
+def parent_readings(reader: Reader, relationship, by_claim):
+    """Keep the leading support and objection attached to the citation they came from."""
+    grades = reader.config.grades
+
+    def grade(row):
+        return grades.get(row.get("grade"), {}).get("confidence") or row.get("confidence")
+
+    claims = [reader.claims[key] for key in relationship.get("claim_ids", []) if key in reader.claims]
+    rejected = {c["id"] for c in claims if c.get("status") == "rejected" or grade(c) == "disproved"}
+    rank = {"documented": 0, "probable": 1, "possible": 2}
+    evidence = sorted(
+        (e for row in [relationship, *claims] for e in by_claim.get(row["id"], ())
+         if e["citation_id"] in reader.references),
+        key=lambda e: (rank.get(grade(e), 3), e["id"]),
+    )
+    support = challenge = limit = None
+    for e in evidence:
+        url = reader.references[e["citation_id"]]
+        if not e.get("supports", True) or e["claim_id"] in rejected or grade(e) == "disproved":
+            challenge = challenge or (url, short(e["assessment"]))
+        else:
+            support = support or (url, short(e["assessment"]))
+        if e.get("limitation"):
+            limit = limit or (url, short(e["limitation"]))
+    disputed = next((c for c in claims if c["id"] in rejected or c.get("status") == "disputed"), None)
+    if disputed and not challenge:
+        challenge = (reader.urls[relationship["id"]], short(disputed.get("rationale") or "A linked claim is disputed or rejected."))
+    return support, challenge or limit
+
+
 def profile_proposals(reader: Reader) -> dict:
     """Read authored drafts, never derive a proposal from an absent profile ID."""
     searches = {row["id"]: row for row in reader.project["searches"]}

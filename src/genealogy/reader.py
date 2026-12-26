@@ -222,6 +222,9 @@ class Reader:
                 entry.key = opaque(row["id"], rid, step)
                 entry.reviewed_on = row.get("recorded_on") or ""
                 audit.append(entry)
+        assessments = defaultdict(list)
+        for evidence in self.evidence.values():
+            assessments[evidence["claim_id"]].append(evidence)
         for pid, rels in person_links.items():
             possible = [
                 r
@@ -246,6 +249,7 @@ class Reader:
                 area = self.region(location) if location else ""
                 places = sorted(self.event_places[pid] | self.event_places[row["object_id"]])
                 percent = f"{row['estimate']}% recorded estimate" if row.get("estimate") else ""
+                clue, caution = research_pages.parent_readings(self, row, assessments)
                 entry = Entry(
                     title,
                     self.urls[row["id"]],
@@ -255,6 +259,7 @@ class Reader:
                     year=year,
                     key=opaque("link", row["id"]),
                     estimate=row.get("estimate"),
+                    clue=clue, caution=caution,
                     terms=" ".join(self.label(p) for p in places),
                 )
                 matches.append(entry)
@@ -314,8 +319,8 @@ class Reader:
         audit.sort(key=lambda e: e.reviewed_on, reverse=True)
         matches.sort(
             key=lambda e: (
-                {"Probable": 0, "Possible": 1}.get(e.tags["confidence"], 2),
                 -(e.estimate or 0),
+                {"Probable": 0, "Possible": 1}.get(e.tags["confidence"], 2),
                 e.title.casefold(),
             )
         )
