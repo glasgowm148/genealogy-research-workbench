@@ -6,7 +6,27 @@ from urllib.parse import quote
 from .directories import header, link, short, text
 
 
-def opening(reader, title, key, ordered, years, tree, associations, supported, areas):
+def current_research(reader, studies):
+    """Lead with recent public writing about members of this component."""
+    rows = (reader.studies[sid] for sid in studies)
+    recent = sorted(rows, key=lambda row: row.get("updated_on") or "", reverse=True)
+    paragraphs = []
+    for study in recent:
+        summary = study.get("summary") or study.get("rationale")
+        if not summary:
+            continue
+        title = link("../" + reader.urls[study["id"]], study["title"])
+        meta = " · ".join(filter(None, [study.get("status"), study.get("updated_on")]))
+        stamp = f' <span class="meta">({text(meta)})</span>' if meta else ""
+        paragraphs.append(f'<p>{title}{stamp} — {text(short(summary, 420))}</p>')
+        if len(paragraphs) == 3:
+            break
+    if not paragraphs:
+        return ""
+    return '<section class="family-research"><h2>Current family research</h2>' + "".join(paragraphs) + "</section>"
+
+
+def opening(reader, title, key, ordered, years, tree, associations, supported, areas, studies):
     regions = Counter()
     births = {}
     for pid in ordered:
@@ -39,7 +59,9 @@ def opening(reader, title, key, ordered, years, tree, associations, supported, a
         '<header class="family-heading">'
         + header("Connected families", title, "Recorded relationships connect these people. "
                  "The earliest dated profile gives the group its name. Check each link against its evidence.")
-        + '</header><nav class="family-overview" aria-label="Explore this family"><p>Explore the wider records</p>'
+        + "</header>"
+        + current_research(reader, studies)
+        + '<nav class="family-overview" aria-label="Explore this family"><p>Explore the wider records</p>'
         '<div class="reader-links">' + " ".join(actions) + '</div></nav>'
         f'<div class="family-totals"><span><strong>{len(ordered):,}</strong> catalogue entries</span>'
         f'<span><strong>{associations:,}</strong> recorded relationships</span>'

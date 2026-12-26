@@ -101,6 +101,7 @@ class BrowserDossierHeroTests(unittest.TestCase):
         page.goto(self.base + self.areas['county'])
         bar = page.locator('.selected-person')
         self.assertIn('Across the county', bar.inner_text())
+        self.assertLess(bar.bounding_box()['height'], 65)
         self.assertEqual(0, page.locator('.study-locator .locator-tools').count())
         self.assertGreater(page.locator('.county-map-label:visible').count(), 0)
         svg = page.locator('.study-locator svg')

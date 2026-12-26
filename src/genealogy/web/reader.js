@@ -339,6 +339,7 @@
     const params = Object.fromEntries(['from','to','country'].map(key=>[key,query.get(key)]));
     const band = node('div', null, 'selected-person');
     const label = node('p', null, 'eyebrow');
+    const filters = node('span', null, 'selection-filters');
     const overviewList = group?.area ? 'branches.html' : group?.place ? 'place-index.html' : 'family-groups.html';
     const all = anchor(root + (profile ? 'catalogue.html' : group?.overview ? overviewList : current),
       group?.area ? 'Clear selection & show all' : 'Show everyone', 'button');
@@ -355,6 +356,11 @@
       const terms = group ? new URLSearchParams({[group.key]:group.id}) : new URLSearchParams({person:person.id});
       if (!group && scope.value) terms.set('scope',scope.value);
       for (const [k,v] of Object.entries(params)) if (v) terms.set(k,v);
+      const {from,to,country} = params;
+      const dates = from && to ? from+'–'+to : from ? 'From '+from : to ? 'To '+to : '';
+      filters.textContent = [dates,country].filter(Boolean).join(' · ');
+      if (filters.textContent) label.append(filters);
+      else filters.remove();
       if (profile) terms.set('fromPerson',profile.origin);
       const article = group ? group.url : profile ? '' : source.site.people_urls[person.id] + (scope.value ? '?scope=family' : '');
       const tree = 'tree.html' + (profile ? '?fromPerson=' + profile.origin : '');
@@ -456,6 +462,12 @@
       scope.hidden = true;
       label.textContent = group.title ? 'Selected group ' : 'Group unavailable in this edition';
       if (group.title) label.append(node('strong',group.title));
+      if (group.overview && group.area) {
+        band.classList.add('study-selection');
+        label.className = 'sr-only';
+      } else if (group.key==='familyGroup' && group.title) {
+        label.append(node('span','These views follow the selected family. Use the main menu to browse the whole collection.','selection-help'));
+      }
       tabs.setAttribute('aria-label','Explore this group');
       links();
       const intro = group.overview && group.place && document.querySelector('.place-hero .place-origin');

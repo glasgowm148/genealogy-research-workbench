@@ -11,7 +11,7 @@ import unittest
 from genealogy.case import ResearchCase, validate_case
 from genealogy.config import ProjectConfig
 from genealogy.models import (AccessLevel as A, Event, Finding, LivingStatus as L, Name, Person, Place,
-                              ResearchQuestion, Source, Study)
+                              Relationship, ResearchQuestion, Source, Study)
 from genealogy.site import build_site
 from genealogy.sitecheck import check_site
 
@@ -59,6 +59,7 @@ class StudyPageTests(unittest.TestCase):
         cls.temp = tempfile.TemporaryDirectory()
         cls.root = Path(cls.temp.name)
         case = study_case()
+        case.add(Relationship("partners", "ada", "rowan", "spouse", sensitivity=A.PUBLIC))
         assert validate_case(case) == [], validate_case(case)
         cls.paths = build_site(case, ProjectConfig(name="Fictional"), cls.root)
         pages = {name: path.read_text() for name, path in cls.paths.items() if name.startswith("studies/s-")}
@@ -69,6 +70,19 @@ class StudyPageTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.temp.cleanup()
+
+    def test_component_opens_with_related_public_research(self):
+        pages = [p.read_text() for name, p in self.paths.items() if name.startswith("branches/g-")]
+        family = next(p for p in pages if "Ada Fable" in p and "Across the county" in p)
+        research = family.split('<section class="family-research">')[1].split('</section>')[0]
+        self.assertIn("Current family research", research)
+        self.assertIn('href="../studies/s-', research)
+        self.assertIn("Where Ada and Rowan married.", research)
+        self.assertIn("2026-10-01", research)
+        self.assertLess(research.index("The Fable marriage"), research.index("Across the county"))
+        self.assertNotIn("SECRET", research)
+        self.assertNotIn("An unlocated study", research)
+        self.assertEqual(1, research.count("Where Ada and Rowan married."))
 
     def text(self, html):
         return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html)))

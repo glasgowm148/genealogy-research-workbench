@@ -797,7 +797,7 @@ class Reader:
 
             lead = family_page.opening(
                 self, title, opaque(root), ordered, years, tree, sum(links_by_person[p] for p in members),
-                sum(supported[p] for p in members), areas,
+                sum(supported[p] for p in members), areas, studies,
             )
 
             def listing(ids):
