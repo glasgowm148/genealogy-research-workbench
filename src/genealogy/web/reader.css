@@ -1020,7 +1020,10 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .atlas-directory-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;list-style:none;padding:0}
 .atlas-directory-list li {margin:0;padding:10px 0;border-top:1px solid var(--line)}
 .atlas-directory-list li p {margin:5px 0}
-.atlas-directory-list li button {display:block;background:none;color:var(--forest);padding:5px 0;font:400 18px/1.2 var(--serif);border:none;text-decoration:underline;text-align:left;overflow-wrap:anywhere;white-space:normal}
+.atlas-directory-saved {display:flex;align-items:center;gap:.5rem}
+.atlas-directory-saved input[type=checkbox] {width:auto}
+.atlas-directory-list li .save-profile {display:inline-flex;margin-inline-start:10px}
+.atlas-directory-list li button:not(.save-profile) {display:block;background:none;color:var(--forest);padding:5px 0;font:400 18px/1.2 var(--serif);border:none;text-decoration:underline;text-align:left;overflow-wrap:anywhere;white-space:normal}
 .atlas:fullscreen {overflow:auto;background:var(--paper);padding:clamp(15px,2vw,32px)}
 
 /* The source assessment stays with its step in the path. */

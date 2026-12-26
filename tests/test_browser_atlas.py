@@ -210,6 +210,31 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertEqual(page.locator("[data-atlas-panel] h3").inner_text(),
                          page.locator(".tree-toolbar [role=combobox]").input_value())
 
+    def test_atlas_people_directory_shares_notebook_and_exports_only_the_selection(self):
+        page = self.open('atlas/tree.html#view=atlas')
+        directory = page.locator('#atlas-directory')
+        page.get_by_role('button', name='People directory', exact=True).click()
+        directory.get_by_label('Order by').select_option('early')
+        people = directory.locator('.atlas-directory-list li')
+        self.assertIn('Bram Fable', people.first.inner_text())
+        directory.get_by_label('Search this list').fill('Fable-1 1801')
+        self.assertEqual(1, people.count())
+        directory.locator('.save-profile').click()
+        page.reload()
+        page.get_by_role('button', name='People directory', exact=True).click()
+        directory.get_by_label('Saved people only').check()
+        self.assertEqual(1, people.count())
+        self.assertIn('Ada Fable', people.first.inner_text())
+        with page.expect_download() as exported:
+            directory.get_by_role('button', name='Export these records').click()
+        rows = exported.value.path().read_text().splitlines()
+        self.assertEqual(2, len(rows))
+        self.assertIn('"p0001","Ada Fable"', rows[1])
+        self.assertNotIn('Bram Fable', rows[1])
+        directory.locator('.save-profile').click()
+        self.assertEqual(0, people.count())
+        self.assertTrue(directory.get_by_role('button', name='Export these records').is_disabled())
+
     def test_research_marks_combine_and_export_the_visible_selection(self):
         page = self.open('atlas/tree.html#view=atlas')
         page.get_by_role('button', name='Research marks').click()

@@ -1260,7 +1260,7 @@ function bookmarks(){
   } catch (_) {storageOK = false;}
  };
  const write = () => {storageOK = storage.set(key,[...saved].map(([id,u])=>({id,u})));};
- read();
+ if(!portable)read();
  const toggle=node('button',null,'notebook-toggle'),panel=node('section',null,'saved-people-panel');
  toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','saved-people-panel');
  panel.id='saved-people-panel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-labelledby','notebook-title');
@@ -1276,7 +1276,8 @@ function bookmarks(){
  // come from the current public index, never from untrusted local storage.
  function togglePerson(pid,url){
   if(saved.has(pid))saved.delete(pid);else saved.set(pid,url);
-  write();render();announce(storageOK?'Notebook updated.':'Saved for this visit only.');
+  if(!portable)write();
+  render();announce(!portable&&storageOK?'Notebook updated.':'Saved for this visit only.');
  }
  function syncPerson(b){
   const pid=b.dataset.notebookId,savedHere=saved.has(pid),p=personBy.get(pid);
@@ -1285,6 +1286,7 @@ function bookmarks(){
   b.setAttribute('aria-label',(savedHere?'Remove ':'Save ')+name(p)+(savedHere?' from notebook':' to notebook'));
   b.title=b.getAttribute('aria-label');
  }
+ window.GenealogyReader.hasSavedPerson = pid => saved.has(pid);
  window.GenealogyReader.savePerson = pid => {
   const b=node('button',null,'button button-quiet save-profile');
   b.type='button';b.dataset.notebookId=pid;
@@ -1292,6 +1294,8 @@ function bookmarks(){
   b.onclick=()=>togglePerson(pid,data.site.people_urls[pid]);
   return b;
  };
+ // The downloadable atlas keeps a selection for this visit only.
+ if(portable)return;
  const extraRoute = url => /^(?:references\/r-|branches\/g-|dna\/)/.test(url);
  const canSave=current || window.GenealogyReader.nav.some(r=>r.u===route) ||
    /^(?:places\/pl-|studies\/s-|(?:references\/r-|branches\/g-)[0-9a-f]{64}\.html$|dna\/)/.test(route);
@@ -1311,6 +1315,8 @@ function bookmarks(){
  function render(){
   if(directory)for(const [key,url] of saved)if(!directory.has(url))saved.delete(key);
   $$('[data-notebook-id]').forEach(syncPerson);
+  window.dispatchEvent(new Event('genealogy:notebookchange'));
+  if(portable)return;
   toggle.textContent=`Saved people and pages${saved.size?` (${saved.size})`:''}`;
   toggle.title=toggle.textContent;
   toggle.setAttribute('aria-label',toggle.textContent);
@@ -1777,7 +1783,7 @@ if(portable){
   }
  });
  offlineLinks.observe(document.querySelector('main'),{childList:true,subtree:true});
- tree();personPickers();
+ bookmarks();tree();personPickers();
  return;
 }
 const tasks=[bookmarks,overview,catalogue,tree,comparison,connections,timeline,sourceSearch,studySearch,map,personPickers,personForms,openTargets];for(const task of tasks){try{task();}catch(error){console.warn('Optional genealogy enhancement unavailable:',task.name,error);}}
