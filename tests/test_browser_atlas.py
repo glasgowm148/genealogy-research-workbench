@@ -190,6 +190,25 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertEqual(page.locator("[data-atlas-panel] h3").inner_text(),
                          page.locator(".tree-toolbar [role=combobox]").input_value())
 
+    def test_research_marks_combine_and_export_the_visible_selection(self):
+        page = self.open('atlas/tree.html#view=atlas')
+        page.get_by_role('button', name='Research marks').click()
+        marks = page.locator('.atlas-research')
+        marks.get_by_role('checkbox', name='No children recorded').check()
+        marks.get_by_role('checkbox', name='No father recorded').check()
+        all_people = page.locator('.atlas-count')
+        before = all_people.inner_text()
+        marks.locator('select').select_option('all')
+        self.assertNotEqual(before, all_people.inner_text())
+        self.assertIn('match=all', self.hash())
+        with page.expect_download() as exported:
+            marks.get_by_role('button', name='Export marked people').click()
+        rows = exported.value.path().read_text().splitlines()
+        self.assertEqual(int(all_people.inner_text().split()[0]), len(rows) - 1)
+        self.assertIn('No father recorded | No children recorded', rows[1])
+        marks.get_by_role('button', name='Clear marks').click()
+        self.assertIn('7 people shown', all_people.inner_text())
+
     def test_old_atlas_layout_filter_and_person_addresses_open_the_same_views(self):
         page = self.open("atlas/tree.html#view=all&filter=grandparents&layout=gen&colour=branch")
         self.assertIn("2 people shown of 7", page.locator(".atlas-count").inner_text())

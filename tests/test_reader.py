@@ -101,6 +101,10 @@ class ReaderScriptTests(unittest.TestCase):
     def test_catalogue_map_counts_unique_people_and_handles_cycles(self):
         subprocess.run(["node", str(Path(__file__).with_name("catalogue-map.cjs"))], check=True, timeout=20)
 
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the atlas research check")
+    def test_atlas_marks_respect_uncertainty_and_reported_line_placements(self):
+        subprocess.run(["node", str(Path(__file__).with_name("atlas-research.cjs"))], check=True, timeout=20)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for the tree check")
     def test_catalogue_tree_handles_competing_parents_cycles_paths_and_gedcom(self):
         subprocess.run(["node", str(Path(__file__).with_name("catalogue-tree.cjs"))], check=True, timeout=20)

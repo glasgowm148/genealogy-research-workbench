@@ -125,7 +125,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  for(const key of ['country','family']){const counts=new Map;for(const n of all)counts.set(n[key],(counts.get(n[key])||0)+1);const ranked=[...counts].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0])));
   const colour=new Map(ranked.slice(0,PALETTE.length).map(([v],i)=>[v,PALETTE[i]]));categories[key]={colour:v=>colour.get(v)||OTHER,legend:[...ranked.slice(0,PALETTE.length).map(([v,c])=>[v,c,colour.get(v)]),...(ranked.length>PALETTE.length?[['Other',ranked.slice(PALETTE.length).reduce((s,[,c])=>s+c,0),OTHER]]:[])]};}
  {const colour=new Map(EVIDENCE.map(([k,,c])=>[k,c]));categories.evidence={colour:v=>colour.get(v),legend:EVIDENCE.map(([k,label,c])=>[label,all.filter(n=>n.evidence===k).length,c]).filter(([,c])=>c)};}
- const colourOf=n=>categories[state.colour].colour(n[state.colour]);
+ const colourOf=n=>research.colour(n.id)||categories[state.colour].colour(n[state.colour]);
  const regions=[...new Set(all.map(n=>n.country))].sort((a,b)=>a.localeCompare(b));
  state.region=regions.find(r=>h.fold(r)===h.fold(state.region))||'';
  const grand=new Set(all.filter(n=>(children.get(n.id)||[]).some(c=>(children.get(c.id)||[]).length)).map(n=>n.id));
@@ -198,6 +198,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   }
  }
  function clearCriteria(){
+  research.reset();
   state.minimum=state.born=null;state.sex=state.location=state.surname=state.region='';state.show='all';locate();
  }
  function syncCriteria(){
@@ -256,7 +257,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  if(!ctx){stage.replaceChildren(h.empty('Canvas drawing is unavailable in this browser. The readable family list below names every family.'));return {zoom(){},fit(){},dispose(){}};}
  let width=0,height=0,scale=1,tx=0,ty=0,frame=0,dead=false,shown=all,matches=null,playing=0;
  const radius=n=>state.arrange==='generation'?R0+n.gen/maxGen*(R1-R0):n.year===null?R1+6:R0+(n.year-lo)/(hi-lo)*(R1-R0);
- const visible=n=>(!scope.size||scope.has(n.id))&&(!state.region||n.country===state.region)&&
+ const visible=n=>research.allows(n.id)&&(!scope.size||scope.has(n.id))&&(!state.region||n.country===state.region)&&
   (!state.sex||(n.p.sex||'unknown')===state.sex)&&(!surnameTerm||n.surname===surnameTerm)&&
   (!matching||matching.has(component(n)))&&
   ((state.minimum===null&&state.born===null)||(!n.est&&n.year!==null&&n.year>=(state.minimum??lo)&&n.year<=(state.born??hi)))&&
@@ -287,7 +288,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   const dot=Math.max(2.8,Math.min(5,2.8*Math.sqrt(state.k)))*px,batches=new Map;
   for(const n of shown){const x=n.x*scale+tx,y=n.y*scale+ty;if(x<-20||y<-20||x>width+20||y>height+20)continue;const key=colourOf(n)+(n.est||n.year===null?'o':'f')+(matches&&!matches.has(n.id)?'d':'');if(!batches.has(key))batches.set(key,[]);batches.get(key).push(n);}
   for(const [key,list] of batches){const c=key.slice(0,7),hollow=key[7]==='o';ctx.globalAlpha=key.endsWith('d')?.18:1;ctx.beginPath();for(const n of list){ctx.moveTo(n.x+dot,n.y);ctx.arc(n.x,n.y,dot,0,TAU);}if(hollow){ctx.strokeStyle=c;ctx.lineWidth=1.2*px;ctx.fillStyle='#fffef9';ctx.fill();ctx.stroke();}else{ctx.fillStyle=c;ctx.fill();}}ctx.globalAlpha=1;
-  if(state.split&&state.colour==='country'){
+  if(!state.marks.length&&state.split&&state.colour==='country'){
    for(const n of shown)if(n.end&&n.end!==n.country){
     ctx.beginPath();ctx.moveTo(n.x,n.y);ctx.arc(n.x,n.y,dot,-Math.PI/2,Math.PI/2);ctx.closePath();
     ctx.fillStyle=categories.country.colour(n.end);ctx.fill();
@@ -371,10 +372,11 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  function sync(){syncScope();updateDirectory();for(const key of Object.keys(choices))for(const [value,b] of choices[key])b.setAttribute('aria-pressed',String(state[key]===value));
   syncCriteria();region.value=state.region;slider.value=String(cut());sliderValue.textContent=state.born===null?'all years':String(state.born);allYears.disabled=state.born===null&&state.minimum===null;
   toolsButton.setAttribute('aria-expanded',String(state.tools));tools.hidden=!state.tools;
-  swatches.replaceChildren(...categories[state.colour].legend.map(([words,n,c])=>{const li=el('li'),sw=el('span',undefined,'atlas-swatch');sw.style.background=c;sw.setAttribute('aria-hidden','true');li.append(sw,`${words} `,el('span',n.toLocaleString(),'meta'));return li;}));
+  swatches.replaceChildren(...(research.legend()||categories[state.colour].legend).map(([words,n,c])=>{const li=el('li'),sw=el('span',undefined,'atlas-swatch');sw.style.background=c;sw.setAttribute('aria-hidden','true');li.append(sw,`${words} `,el('span',n.toLocaleString(),'meta'));return li;}));
   const named=sectors.filter(s=>s.anchor).length;count.textContent=`${h.plural(shown.length,'person')} shown of ${all.length.toLocaleString()} · ${h.plural(named,'family group')} around the edge${sectors.length>named?', and those with no recorded relatives':''}`;
   canvas.setAttribute('aria-label',`Atlas of the whole tree: ${h.plural(shown.length,'person')} on rings by ${state.arrange==='generation'?'generation':`birth year from ${lo} to ${cut()}`}, coloured by ${state.colour}, in ${h.plural(sectors.length,'sector')}.${state.selected?` ${name(personBy.get(state.selected))} is selected.`:''}`);
   const q=new URLSearchParams({view:'atlas'});if(state.selected)q.set('person',state.selected);for(const key of ['colour','arrange','show'])if(state[key]!==MODES[key][0][0])q.set(key,state[key]);if(state.born!==null)q.set('born',String(state.born));
+  research.sync(q);
   if(state.minimum!==null)q.set('bornFrom',state.minimum);
   for(const key of ['sex','surname','location'])if(state[key])q.set(key,state[key]);
   if(state.line){q.set('line',state.line);q.set('focus',state.focus);}
@@ -432,13 +434,14 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const undo=[];
  function remember(){
   undo.push({selected:state.selected,region:state.region,show:state.show,born:state.born,
+   marks:[...state.marks],matchMode:state.matchMode,since:state.since,
    minimum:state.minimum,sex:state.sex,surname:state.surname,location:state.location,
    line:state.line,focus:state.focus,cx:state.cx,cy:state.cy,k:state.k});
   if(undo.length>25)undo.shift();
  }
  function restore(){
   if(!undo.length)return;
-  stopPlay();closeDirectory(false);Object.assign(state,undo.pop());locate();
+  stopPlay();closeDirectory(false);Object.assign(state,undo.pop());locate();research.update();
   setLine(state.line,state.focus);
   if(menu)h.selectPerson(menu,state.selected||'');
   if(nodes.has(state.selected))fill(nodes.get(state.selected));
@@ -554,6 +557,10 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   }));
  }
  if(dna.size)directoryButton('DNA placements','dna','Documentary placements on the atlas');
+ const research=window.GenealogyAtlasResearch.controls({
+  all,parents,children,partners,dna,h,hash,state,shortcuts,action,refresh,closeDirectory,
+  focus:()=>canvas.focus(),show:()=>shown
+ });
  const fullscreen=action('Full screen',async()=>{
   try{
    if(document.fullscreenElement===section)await document.exitFullscreen();
@@ -569,7 +576,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
 
  // The first drawing: the person in the box or the address is selected and brought into view.
  positions();const asked=menu?.value&&nodes.has(menu.value)?menu.value:null;
- if(asked&&asked!==state.selected)select(asked,{centre:true});else if(asked)fill(nodes.get(asked));else{state.selected=null;}
+ if(asked&&asked!==state.selected)select(asked,{centre:visible(nodes.get(asked))});else if(asked)fill(nodes.get(asked));else{state.selected=null;}
  sync();changed();
  return {zoom:f=>zoom(f),fit,dispose(){dead=true;stopPlay();clearTimeout(updateTimer);if(frame)cancelAnimationFrame(frame);observer?.disconnect();}};
 };

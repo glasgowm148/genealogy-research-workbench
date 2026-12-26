@@ -138,7 +138,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "catalogue-map.js", "references.js")
-ASSETS += ("atlas.js", "reader.js", "preview.js", "reader.css", "geography.js", "record-map.js", "street-map.js", "map-table.js", "map-navigation.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "atlas-research.js", "reader.js", "preview.js", "reader.css", "geography.js", "record-map.js", "street-map.js", "map-table.js", "map-navigation.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -3905,6 +3905,19 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             found = next((i for i in p.get("external_ids", []) if _url(i.get("url"))), None)
             if found:
                 profile[pid] = [config.tree_name or str(found.get("system") or "Profile"), found["url"]]
+        research = {}
+        for pid in people:
+            rows = research_by_subject.get(pid, ())
+            findings = [r for r in rows if r["id"] in finding_ids]
+            states = {str(r.get("status") or "open").casefold() for r in rows}
+            flags = {
+                "researched": bool(findings or searches_by_subject.get(pid)),
+                "latest": max((r.get("recorded_on") or "" for r in findings), default=""),
+                "decision": bool(states & OUTSTANDING),
+                "blocked": bool(states & {"blocked", "waiting", "on_hold", "on hold", "deferred", "parked"}),
+            }
+            if any(flags.values()):
+                research[pid] = {key: value for key, value in flags.items() if value}
         recorded = defaultdict(set)
         for cid, ids in reader.record_people.items():
             for pid in ids:
@@ -3912,6 +3925,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         # Each connected group also carries its earliest-born person, whom the atlas names on the rim.
         shared["site"]["atlas"] = {"groups": [[*group, earliest_of(members)] for group, members in zip(groups, connected)] + [list(group) for group in groups[len(connected):]],
                                    "kids": {pid: row for pid, row in kids.items() if row}, "beside": {pid: row for pid, row in beside.items() if row},
+                                   "research": research,
                                    "record_places": {pid: sorted(ids) for pid, ids in recorded.items() if ids},
                                    "profiles": profile, **({"tree_name": config.tree_name} if config.tree_name else {})}
 
@@ -4086,7 +4100,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         canonical = f'<link rel="canonical" href="{_text(base_url + quote(path))}">' if base_url else ""
         outputs[path] = f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{_text(description)}"><title>{_text(title)} — {_text(config.name)}</title>{canonical}<link rel="icon" href="{prefix}assets/favicon.svg"><meta name="theme-color" content="#193f33"><link rel="stylesheet" href="{prefix}assets/site.css"><link rel="stylesheet" href="{prefix}assets/reader.css"><script defer src="{prefix}data/navigation.js"></script><script defer src="{prefix}assets/reader.js"></script>{data_script}<script defer src="{prefix}assets/site.js"></script><noscript><style>.site-sidebar nav{{display:grid!important}}#menu-toggle{{display:none!important}}</style></noscript></head><body data-view="{view}"{person_attribute}><a class="skip-link" href="#main-content">Skip to content</a><div class="site-shell"><aside class="site-sidebar" id="site-sidebar">{shell.brand(prefix, *config.brand, short=bool((config.raw.get("site") or {}).get("brand_name")))}<nav aria-label="Main navigation">{nav}</nav></aside><div class="site-content"><header class="site-header"><button id="menu-toggle" aria-controls="site-sidebar" aria-expanded="false">Menu</button>{shell.breadcrumb(path, prefix, view, title, routes)}{stamp}{search_form(prefix)}</header><main id="main-content">{content}</main><footer class="site-footer"><p>Public research edition · <a href="{prefix}sitemap.html">Site index and downloads</a> · <a href="{prefix}evidence.html">Reading the evidence</a> · <a href="{prefix}privacy.html">Privacy</a>{corrections_link}</p><p>Missing information is unknown; confidence and status remain attached to recorded claims.</p></footer></div></div><script type="application/json" id="site-data">{_json(payload)}</script></body></html>'
     # The atlas draws only on the tree page, and before site.js, which offers it as the first tree view.
-    outputs["tree.html"] = outputs["tree.html"].replace('<script defer src="assets/site.js"></script>', '<script defer src="assets/atlas.js"></script><script defer src="assets/site.js"></script>', 1)
+    outputs["tree.html"] = outputs["tree.html"].replace('<script defer src="assets/site.js"></script>', '<script defer src="assets/atlas-research.js"></script><script defer src="assets/atlas.js"></script><script defer src="assets/site.js"></script>', 1)
     # A moved page is a stub, not a route: it stays out of routes.json and the
     # sitemap, and asks search engines to index the current page instead.
     for old, new in moved.items():

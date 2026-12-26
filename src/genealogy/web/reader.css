@@ -1519,3 +1519,17 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
 .atlas-criteria label:nth-child(3) {grid-column:1/-1}
 .atlas-criteria button {width:max-content;max-width:100%}
 .atlas-tools p.meta {margin:0}
+
+.atlas-research {margin-block:4px 12px;border:1px solid var(--line);border-radius:8px;padding:18px;background:var(--surface);min-width:0;overflow-wrap:anywhere}
+.atlas-research h3 {margin:0 0 8px}
+.atlas-mark-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:5px 12px}
+.atlas-mark-options label {display:grid;align-items:center;grid-template-columns:auto auto 1fr auto;gap:7px;padding:7px 9px;font-size:13px;cursor:pointer;border:1px solid transparent;border-radius:5px}
+.atlas-mark-options label:has(:checked) {border-color:#a3b69d;background:#f0f5e8}
+.atlas-mark-options i {width:10px;height:10px;border-radius:50%}
+.atlas-mark-options input {margin:0;width:16px;height:16px;accent-color:var(--forest)}
+.atlas-mark-options span {font-variant-numeric:tabular-nums;color:#445b3d}
+.atlas-mark-actions {display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.atlas-mark-actions label {display:grid;gap:4px;font-size:12px;max-width:100%}
+.atlas-mark-actions :is(input,select,button),.atlas-research button {font-size:13px;min-height:36px;max-width:100%}
+.atlas-shortcuts [data-marked]:not([data-marked=""])::after {content:" · " attr(data-marked)}
+@media(max-width:520px) {.atlas-research {padding:12px}.atlas-mark-options label {padding:6px 0}}
