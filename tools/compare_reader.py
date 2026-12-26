@@ -50,9 +50,11 @@ TEMPLATES = [
     (r"branches/[^/]+/index\.html", "Family groups", "branches/g-*.html"),
     (r"catalogue/browse/page-\d+\.html", "People index pages", "person-index.html"),
     (r"sources/browse/page-\d+\.html", "Source index pages", "references.html"),
-    (r"sources/[^/]+/[^/]+/index\.html", "Source collections", "collections.html"),
-    (r"sources/[^/]+/[^/]+/[^/]+/index\.html", "Source copies", "source-copies.html"),
-    (r"sources/[^/]+/index\.html", "Record and source pages", "references/r-*.html"),
+    (r"sources/[^/]+/supplied-clippings/index\.html", "Collected clippings", "collections/copies.html"),
+    (r"sources/[^/]+/[^/]+/index\.html", "Source collections", "collections/t-*.html"),
+    (r"sources/[^/]+/[^/]+/[^/]+/index\.html", "Source copies", "references/r-*.html"),
+    (r"sources/s-[0-9a-f]+/index\.html", "Record and source pages", "references/r-*.html"),
+    (r"sources/[^/]+/index\.html", "Source types", "collections/t-*.html"),
     (r"research/queue/[^/]+/index\.html", "Queue items", "queue/q-*.html"),
     (r"research/transcriptions/[^/]+/index\.html", "Transcription reviews", "readings/r-*.html"),
     (r"research/subjects/[^/]+/index\.html", "Research by person", "subjects/s-*.html"),
@@ -61,6 +63,7 @@ TEMPLATES = [
     (r"latest-findings/studies/[^/]+/index\.html", "Findings by study", "findings-by-study.html"),
     (r"latest-findings/places/[^/]+/index\.html", "Findings by place", "findings-by-place.html"),
     (r"dna/[^/]+/index\.html", "Public branches", "dna/*.html"),
+    (r"ydna/[^/]+/[^/]+/supplied-timeline\.html", "Supplied paternal timeline", "paternal-timeline.html"),
     (r"ydna/[^/]+/[^/]+/[^/]+\.html", "Paternal-line readings", "ydna.html"),
     (r"ydna/[^/]+/index\.html", "Embedded paternal-line explorer", "ydna.html"),
     (r"onetree/[^/]+/template\.html", "Atlas page template", "tree.html"),
@@ -68,6 +71,17 @@ TEMPLATES = [
     (r"assets/(?:research|unified)/atlas-standalone\.html", "Embedded atlas", "tree.html"),
     (r"assets/research/fragments/[^/]+\.html", "Embedded readings", "references/r-*.html"),
 ]
+# Different templates share the same address shape. Identify them by
+# presentation classes without reporting project-specific slugs.
+BRANCH_LAYOUTS = (
+    (b'bd-regional-studymap', "Regional family guides", "branches/region-*.html"),
+    (b'cs-county', "County studies", "studies/s-*.html"),
+    (b'sp-hero', "Place studies", "studies/s-*.html"),
+)
+ALLOWED = frozenset({
+    *ENTRY_POINTS.values(), *LEGACY.values(), *(target for _, _, target in TEMPLATES),
+    *(target for _, _, target in BRANCH_LAYOUTS), "index.html", "timeline.html",
+})
 FEATURES = re.compile(rb"<(h1|h2|form|input|select|textarea|button|table|details|nav|canvas|svg|iframe|dialog|audio|video|script)\b", re.I)
 REDIRECT = re.compile(rb"<meta\b[^>]*http-equiv\s*=\s*['\"]?refresh", re.I)
 
@@ -112,12 +126,18 @@ def documents(root):
                     yield path
 
 
-def classify(key, entries):
+def classify(key, entries, path=None):
     if key in SECTIONS:
         alias = SECTIONS[key]
         return alias, "index.html" if alias == "/" else entries.get(alias, ENTRY_POINTS.get(alias))
     if key in LEGACY:
         return key, LEGACY[key]
+    if path and re.fullmatch(r"branches/[^/]+/index\.html", key):
+        with path.open("rb") as stream:
+            header = stream.read(65536)
+        for marker, title, target in BRANCH_LAYOUTS:
+            if marker in header:
+                return title, target
     for pattern, heading, target in TEMPLATES:
         if re.fullmatch(pattern, key):
             return heading, target
@@ -142,7 +162,7 @@ def compare(reference: Path, site: Path):
     groups = {}
     total = 0
     for path in documents(reference):
-        name, target = classify(path.relative_to(reference).as_posix(), routes)
+        name, target = classify(path.relative_to(reference).as_posix(), routes, path)
         if name not in groups:
             groups[name] = (target, Counts())
         groups[name][1].add(path)
@@ -152,9 +172,7 @@ def compare(reference: Path, site: Path):
     for name, (target, counts) in sorted(groups.items()):
         # Never follow a path given by a project's generated manifest outside
         # this small set of known portable pages.
-        allowed = {*ENTRY_POINTS.values(), *LEGACY.values(), *(pattern for _, _, pattern in TEMPLATES),
-                   "index.html", "timeline.html"}
-        if target not in allowed:
+        if target not in ALLOWED:
             target = None
         if target not in samples:
             workbench = Counts()

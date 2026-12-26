@@ -10,7 +10,7 @@ from pathlib import Path
 import unittest
 from urllib.parse import quote, unquote, urlsplit
 
-from tools.compare_reader import ENTRY_POINTS, LEGACY, TEMPLATES, classify, counterparts, documents
+from tools.compare_reader import ALLOWED, classify, counterparts, documents
 
 SIZES = ((1440, 960), (390, 844))
 ORIGINS = ("reference.invalid", "reader.invalid")
@@ -39,14 +39,12 @@ def local_file(roots: dict[str, Path], url: str) -> Path | None:
 
 def sample_pairs(reference: Path, site: Path):
     """One deterministic example per known route or data-dependent template."""
-    allowed = {*ENTRY_POINTS.values(), *LEGACY.values(), *(pattern for _, _, pattern in TEMPLATES),
-               "index.html", "timeline.html"}
     entries = json.loads((site / "data/entry-points.json").read_text(encoding="utf-8"))
     samples = {}
     for path in documents(reference):
         name = path.relative_to(reference).as_posix()
-        section, target = classify(name, entries)
-        if target not in allowed or name >= samples.get(section, ("\U0010ffff",))[0]:
+        section, target = classify(name, entries, path)
+        if target not in ALLOWED or name >= samples.get(section, ("\U0010ffff",))[0]:
             continue
         samples[section] = (name, target)
     for section, (name, target) in sorted(samples.items()):

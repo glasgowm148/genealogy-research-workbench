@@ -38,6 +38,23 @@ class CompareReaderTests(unittest.TestCase):
             (new / "people/index.html").unlink()
             self.assertEqual(["people/"], compare(old, new)["missing"])
 
+    def test_route_variants_get_distinct_readers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "index.html"
+            for marker, section, page in (
+                ("bd-regional-studymap", "Regional family guides", "branches/region-*.html"),
+                ("sp-hero", "Place studies", "studies/s-*.html"),
+                ("cs-county", "County studies", "studies/s-*.html"),
+                ("r-group-stats", "Family groups", "branches/g-*.html"),
+            ):
+                path.write_text(f'<main><div class="{marker}"></div></main>')
+                self.assertEqual((section, page), classify("branches/invented/index.html", {}, path))
+        self.assertEqual("collections/t-*.html", classify("sources/records/index.html", {})[1])
+        self.assertEqual("references/r-*.html", classify("sources/s-1234abcd/index.html", {})[1])
+        self.assertEqual("readings/families.html", classify("research/transcriptions/early-families/index.html", {})[1])
+        self.assertEqual("readings/r-*.html", classify("research/transcriptions/invented/index.html", {})[1])
+        self.assertEqual("paternal-timeline.html", classify("ydna/story/reference/supplied-timeline.html", {})[1])
+
     def test_unknown_groups_do_not_get_credit_for_an_unrelated_page(self):
         self.assertEqual(("Unclassified documents", None), classify("uncatalogued/example.html", {}))
         self.assertEqual("Source collections", classify("sources/example/sub/index.html", {})[0])
