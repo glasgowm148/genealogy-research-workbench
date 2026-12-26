@@ -12,6 +12,7 @@ from genealogy.labels import guide_entries
 from genealogy.models import (AccessLevel as A, Citation, Confidence as C, Event, Finding, LivingStatus as L, Name, Person, Place,
                               Relationship, Search, Source, Study)
 from genealogy.site import ROUTES, build_site
+from genealogy.sitecheck import check_site
 
 GRADES = {"strongly_supported": {"label": "Strongly supported", "meaning": "Several records agree.", "confidence": "probable"}}
 
@@ -273,6 +274,60 @@ class ChangeLogTests(unittest.TestCase):
         # The undated finding and the withheld ones are in no card.
         self.assertNotIn("undated note", html)
         self.assertNotIn("SECRET", html)
+
+    def test_recent_research_uses_public_update_dates_and_the_matching_case(self):
+        recent = Finding("f-new", "Check the place & <register>.", recorded_on="2026-11-01",
+                         related_ids=["ada", "ada-b", "town"], sensitivity=A.PUBLIC)
+        with tempfile.TemporaryDirectory() as directory:
+            root = build(directory, case([recent]))
+            self.assertEqual([], check_site(root)["broken"])
+            html = (root / "changes.html").read_text(encoding="utf-8")
+        updates = html.split('id="latest-research"')[1].split('</section>')[0]
+        self.assertEqual(["2026-11-01", "2026-10-02", "2026-09-14", "2026-08-01"],
+                         re.findall(r'<time datetime="([^"]+)"', updates))
+        newest = updates.split("</article>")[0]
+        self.assertIn("Check the place &amp; &lt;register&gt;.", newest)
+        self.assertIn('<dt>Dates</dt><dd>b. 1801</dd>', newest)
+        self.assertEqual(1, newest.count("Invented Town, Fableshire"))
+        self.assertRegex(newest, r'href="people/p-[a-f0-9]+\.html">Ada Fable</a>')
+        self.assertRegex(newest, r'href="research\.html#r-[a-f0-9]+">Read the finding and evidence')
+        self.assertIn("The Fable household", updates)
+        self.assertRegex(updates, r'href="studies/s-[a-f0-9]+\.html">Read the study')
+        self.assertNotIn("undated note", updates)
+        self.assertNotIn("SECRET", html)
+
+    def test_the_twelve_updates_share_one_limit_and_keep_the_study_date(self):
+        items = [Finding(f"f-{day}", f"Entry {day}.", recorded_on=f"2026-11-{day:02d}", sensitivity=A.PUBLIC)
+                 for day in range(1, 15)]
+        items.append(Study("s-most-recent", "Newly updated study", updated_on="2026-12-01", sensitivity=A.PUBLIC))
+        with tempfile.TemporaryDirectory() as directory:
+            html = (build(directory, case(items)) / "changes.html").read_text()
+        updates = html.split('id="latest-research"')[1].split('</section>')[0]
+        self.assertEqual(12, updates.count("<article>"))
+        self.assertIn("Newly updated study", updates.split("</article>")[0])
+        self.assertIn("Entry 4.", updates)
+        self.assertNotIn("Entry 3.", updates)
+        self.assertNotIn("SECRET", html)
+
+    def test_site_releases_are_optional_escaped_and_separate_from_research(self):
+        notes = [
+            {"date": "2025-02-26", "title": "Older edition", "changes": ["New page"]},
+            {"date": "2027-01-12", "title": "Maps & navigation", "changes": ["Read <labels>", "Use the filters"]},
+        ]
+        config = ProjectConfig(name="Fictional about", grades=GRADES, raw={"site": {"releases": notes}})
+        config.validate()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            build_site(case(), config, root)
+            html = (root / "changes.html").read_text()
+            self.assertNotIn("2027-01-12", (root / "data/progress-history.json").read_text())
+        self.assertLess(html.index("Maps &amp; navigation"), html.index("Older edition"))
+        self.assertIn("<li>Read &lt;labels&gt;</li><li>Use the filters</li>", html)
+        self.assertNotIn("2027-01-12", html.split('id="release-history"')[0])
+        for invalid in ("update", [{}], [dict(notes[0], date="2026-02-29")], [dict(notes[0], title="")],
+                        [dict(notes[0], changes=[])], [dict(notes[0], changes=[False])]):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "site.releases"):
+                ProjectConfig(raw={"site": {"releases": invalid}}).validate()
 
     def test_no_dated_finding_leaves_an_empty_log(self):
         c = ResearchCase("fictional-empty", "Empty")

@@ -9,6 +9,50 @@ from .directories import Entry, link, short, text
 from .shell import icon
 
 
+def recent_research(findings, studies, people, places, subjects, ref, person_name, lifespan, metadata):
+    """Combine the two newest-first public lists without expanding the whole archive."""
+    updates = [(f["recorded_on"], f) for f in findings]
+    updates.extend((s["updated_on"], s) for s in studies if s.get("updated_on"))
+    if not updates:
+        return ""
+    cards = []
+    for day, row in sorted(updates, key=lambda item: item[0], reverse=True)[:12]:
+        related = row.get("related_ids", [])
+        names = list(dict.fromkeys(r for r in related if r in people))
+        study = row["id"] not in subjects
+        locations = [r for r in related if r in places] if study else subjects[row["id"]]["place"]
+        title = row["title"] if study else "Research update"
+        if not study and names:
+            title += " · " + person_name(names[0])
+        description = row.get("summary") or row.get("conclusion")
+        facts = []
+        if names:
+            links = ", ".join(ref(pid) for pid in names[:3])
+            if len(names) > 3:
+                links += f" and {len(names) - 3:,} more"
+            facts.append(("Profile" if len(names) == 1 else "People", links))
+            if len(names) == 1 and (years := lifespan(names[0])):
+                facts.append(("Dates", text(years)))
+        if locations:
+            facts.append(("Places", ", ".join(ref(pid, label=places[pid]["name"]) for pid in locations[:3])))
+        details = "".join(f"<dt>{label}</dt><dd>{value}</dd>" for label, value in facts)
+        action = "Read the study" if study else "Read the finding and evidence"
+        cards.append(
+            f'<article><time datetime="{text(day)}">{text(display_date(day))}</time><h3>{text(title)}</h3>'
+            + (f"<dl>{details}</dl>" if details else "") + metadata(row)
+            + (f"<p>{text(short(description, 360))}</p>" if description else "")
+            + f'<p class="change-link">{ref(row["id"], label=action + " →")}</p></article>'
+        )
+    return ('<section class="latest-research" id="latest-research" aria-labelledby="latest-research-title">'
+            '<p class="eyebrow">Maintained updates</p><h2 id="latest-research-title">Latest research</h2>'
+            '<p>These findings and studies use their recorded update dates. Check the assessment and follow the '
+            'evidence to see which questions remain open.</p>'
+            '<nav class="reader-links" aria-label="Research destinations"><a href="research.html">Research workspace</a>'
+            '<a href="branches.html">Family groups</a><a href="catalogue.html">Browse people</a>'
+            '<a href="#release-history">Release history ↓</a></nav><div class="research-updates">'
+            + "".join(cards) + '</div></section>')
+
+
 def coverage_people(outside, people, person_name, lifespan, ref) -> str:
     """Preview unlinked public entries without duplicating a large catalogue."""
     heading = '<h2 id="outside-tree">Catalogue entries outside the family tree</h2>'

@@ -404,6 +404,13 @@ def build_demo(out: Path):
                 brand_name="Alderwick",
                 public_maintainer="Alderwick Family History Circle (fictional)",
                 brand_caption="Family study",
+                releases=[
+                    {"date": "2026-12-25", "title": "Reading room",
+                     "changes": ["Compare two Gazette entries in one notebook.",
+                                 "View the approved copy alongside the transcription."]},
+                    {"date": "2026-12-24", "title": "Family atlas",
+                     "changes": ["Search the atlas by place and follow a family to its records."]},
+                ],
                 dna_heading="Y-DNA",
                 description="Follow 46 fictional people through four generations, from Lanternford to the East Quay. "
                 "Explore the family links, read the records and see where the evidence runs out.",

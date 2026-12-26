@@ -95,6 +95,20 @@ class BrowserAboutDataTests(unittest.TestCase):
         self.assertEqual(5, result.count())
         self.assertNotIn('unlinked=', page.url)
 
+    def test_latest_research_keeps_the_profile_and_the_update_together(self):
+        page = self.page
+        page.goto(self.base + 'coverage/changes.html')
+        cards = page.locator('#latest-research article')
+        self.assertEqual(3, cards.count())
+        self.assertEqual(1, len(set(cards.evaluate_all("cards => cards.map(c => c.offsetTop)"))))
+        page.set_viewport_size({"width": 390, "height": 844})
+        self.assertGreater(cards.nth(1).bounding_box()['y'], cards.first.bounding_box()['y'])
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        self.assertIn('Eli Lone', cards.first.locator('dd a').first.inner_text())
+        cards.first.locator('.change-link a').click()
+        page.wait_for_url('**/research.html#r-*')
+        self.assertIn('Eli Lone appears in the invented register.', page.locator(':target').inner_text())
+
     def test_change_cards_sit_three_to_a_row_on_a_wide_screen(self):
         self.page.goto(self.base + 'demo/changes.html')
         tops = self.page.evaluate("[...document.querySelectorAll('.change-card')].slice(0, 3).map(c => Math.round(c.getBoundingClientRect().top))")

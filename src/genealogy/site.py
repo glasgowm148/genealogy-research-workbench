@@ -3527,13 +3527,23 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             entries.append((newest["recorded_on"], 0, card(newest["recorded_on"], f"Research, {month_names[int(month[5:7]) - 1]} {month[:4]}", rows,
                                                            "Newest: " + _text(conclusion), record_routes[newest["id"]], "Read the finding")))
         entries.sort(key=lambda e: (e[0], e[1]), reverse=True)
-        return ('<p class="eyebrow">Release history</p><h1>Change log</h1>'
+        recent = editorial.recent_research(dated[:12], [studies[sid] for sid in studies_newest[:12]],
+                                           people, places, finding_subjects, ref, person_name, lifespan, metadata)
+        notes = "".join(
+            f'<li><article class="card change-card"><p class="eyebrow">{dated_tag(day)}</p><h3>{_text(title)}</h3>'
+            + '<ul>' + "".join(f'<li>{_text(item)}</li>' for item in changes) + '</ul></article></li>'
+            for day, title, changes in config.site_releases
+        )
+        return ('<p class="eyebrow">Release history</p><h1>Catalogue change log</h1>'
                 '<p class="lead">Looking for new facts? <a href="findings.html">Latest findings →</a></p>'
-                '<p>What changed in the public research, newest first: a snapshot of the research counts each time the date of the newest finding moves'
-                + (' (kept in <a href="data/progress-history.json">data/progress-history.json</a>)' if history else "")
-                + ', and the findings recorded in each of the latest twelve months with any.</p>'
+                '<p>Changes to the public catalogue and its interpretation.</p>'
+                + recent + '<h2 id="release-history">Release history</h2>'
+                + ('<ol class="change-grid site-releases">' + notes + '</ol>' if notes else "")
+                + ('<p>The research counts update when the newest finding changes date. The monthly cards cover '
+                   'the last twelve months with dated findings.</p>' if entries else "")
+                + ('<p><a href="data/progress-history.json">Download the counts as JSON</a></p>' if history else "")
                 + ('<ol class="change-grid">' + "".join(html for _, _, html in entries) + "</ol>" if entries
-                   else '<p class="empty-state">No public finding is dated yet; the change log starts with the first.</p>'))
+                   else '<p class="empty-state">No public finding is dated yet. The monthly summaries start with the first dated finding.</p>'))
 
     record_locations: dict[str, list[str]] = {}
 

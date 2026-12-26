@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 import tomllib
 import re
@@ -207,6 +208,7 @@ class ProjectConfig:
         self.public_maintainer  # explicit public byline, never a database account name
         self.dna_heading  # validates [site] dna_heading
         self.brand  # validates [site] brand_name and brand_caption
+        self.site_releases
         home_settings(self.raw.get("home", {}))
         for key in ("allow_living", "allow_licensed", "allow_restricted"):
             if key in self.privacy:
@@ -354,6 +356,29 @@ class ProjectConfig:
         if value is not None and (not isinstance(value, str) or not value.strip() or _control(value) or len(value.strip()) > 60):
             raise ValueError("site.dna_heading must be a non-empty string of at most 60 characters")
         return value.strip() if value is not None else "DNA"
+
+    @property
+    def site_releases(self) -> list[tuple[str, str, list[str]]]:
+        """Optional public notes on changes to the reader, separate from dated research."""
+        releases = (self.raw.get("site") or {}).get("releases", [])
+        if not isinstance(releases, list):
+            raise ValueError("site.releases must be a list of dated site updates")
+        notes = []
+        for release in releases:
+            if not isinstance(release, dict) or set(release) != {"date", "title", "changes"}:
+                raise ValueError("Each site.releases entry needs a date, title and changes")
+            day, title, changes = str(release["date"]), release["title"], release["changes"]
+            try:
+                if date.fromisoformat(day).isoformat() != day:
+                    raise ValueError
+            except ValueError:
+                raise ValueError("site.releases.date must be a calendar date in YYYY-MM-DD form") from None
+            if not isinstance(changes, list) or not changes:
+                raise ValueError("site.releases.changes must be a non-empty list of descriptions")
+            if any(not isinstance(s, str) or not s.strip() or _control(s) for s in (title, *changes)):
+                raise ValueError("site.releases titles and changes must be non-empty plain text")
+            notes.append((day, title.strip(), [s.strip() for s in changes]))
+        return sorted(notes, key=lambda note: note[0], reverse=True)
 
     @property
     def brand(self) -> tuple[str, str]:
