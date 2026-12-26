@@ -1298,6 +1298,62 @@ function keepAddress(pairs){try{const u=new URL(location.href);for(const [k,v] o
 const sentence=(parts,cls)=>{const p=el('p',undefined,cls);parts.forEach(x=>p.append(typeof x==='string'?document.createTextNode(x):x));return p;};
 function comparison(){
  const a=$('[data-compare-a]'),b=$('[data-compare-b]'),out=$('#compare-result');if(!a||!b||!out)return;fillPeople(a);fillPeople(b);preselect(a,b);
+ const edition=new URLSearchParams(location.search).get('edition');
+ const form=a.form,lookup=window.GenealogyReader.anchor;
+ const guidance=$('.comparison-note'),extras=$('.compare-examples');
+ if(edition!=='shared'&&guidance&&extras)extras.append(guidance);
+ let current;
+ if(edition==='advanced'){
+  const notice=el('p',undefined,'comparison-edition');
+  current=lookup('compare.html?edition=shared','Compare the current assessments →');
+  notice.append('This view uses the published snapshot of the project. ',current);
+  form.parentElement.querySelector('.eyebrow')?.before(notice);
+ }
+ function editionLink(which){
+  const params=new URLSearchParams({edition:which});
+  for(const menu of [a,b])if(menu.value)params.set(menu.name,menu.value);
+  return root+'compare.html?'+params;
+ }
+ const recordSpan=p=>{
+  const range=compareIndex?.individuals[p.id]?.record_years;
+  return range?[...new Set(range)].join('–'):'No dated records';
+ };
+ function contrasts(pa,pb,fa,shared){
+  const panel=el('section',undefined,'comparison-common');
+  panel.append(el('h2','Connections and contrasts'));
+  const columns=el('div',undefined,'compare-shared');
+  for(const [key,title] of [['places','Shared places'],['studies','Shared research groups'],['relatives','Shared relatives']]){
+   const box=el('div');
+   box.append(el('h3',title));
+   if(!shared[key].size)box.append(el('p','None recorded'));
+   else{
+    const ul=el('ul');
+    for(const id of shared[key]){
+     const {label,href}=fa[key].get(id);
+     const li=el('li');
+     li.append(href?lookup(href,label):label);
+     if(key==='studies'&&compareIndex?.profiles){
+      const group=lookup(root+'browse/group-'+sha256(id)+'.html','Compare the group');
+      li.append(' · ',group);
+     }
+     ul.append(li);
+    }
+    box.append(ul);
+   }
+   columns.append(box);
+  }
+  const spans=el('div');
+  spans.append(el('h3','Recorded date ranges'));
+  for(const p of [pa,pb])spans.append(sentence([personLink(p),' · ',recordSpan(p)]));
+  columns.append(spans);
+  panel.append(columns);
+  const actions=el('p',undefined,'reader-links');
+  if(compareIndex?.profiles)for(const [p,label] of [[pa,'First'],[pb,'Second']]){
+   if(links[p.id])actions.append(lookup(links[p.id].replace(/\.html$/,'.network.json'),label+' family network (JSON)'));
+  }
+  if(actions.childElementCount)panel.append(actions);
+  return panel;
+ }
  const placeLinks=Object.fromEntries(Object.entries({...data.site?.place_routes,...data.site?.place_urls}).map(([id,url])=>[id,window.GENEALOGY_SITE_DATA?root+url:url]));
  const studyNames=new Map(list('studies').map(s=>[s.id,s.title]));
  const pairEntries=(entries,label)=>new Map(entries.map(id=>[id,label(id)]));
@@ -1308,30 +1364,52 @@ function comparison(){
   born:year(dates(p)[0]),died:year(dates(p)[1]),names:new Map((p.names||[]).map(n=>[fold(n.value),{label:n.value}])),
   surnames:new Map((p.names||[]).filter(n=>n.surname).map(n=>[fold(canonical(n.surname)),{label:n.surname}])),
   places:new Map(pe(p).filter(e=>placeBy.has(e.place_id)).map(e=>[e.place_id,{label:placeBy.get(e.place_id).name||'Unnamed place',href:placeLinks[e.place_id]}])),
-  relatives:new Map(relativeIds(p.id).filter(id=>personBy.has(id)).map(id=>[id,{label:name(personBy.get(id)),href:links[id]}]))});
+  relatives:new Map((relationsByPerson.get(p.id)||[]).filter(inPublicTree).map(r=>{
+   const id=r.subject_id===p.id?r.object_id:r.subject_id;
+   return [id,{label:name(personBy.get(id)),href:links[id]}];
+  }))});
  const pills=(items,shared,none)=>{if(!items.size)return document.createTextNode(none);const ul=el('ul',undefined,'value-pills');for(const [key,{label,href}] of items){const li=el('li',undefined,shared.has(key)?'shared':undefined),n=el(href?'a':'span',label);if(href)n.href=href;li.append(n);if(shared.has(key))li.append(el('span','both','pill-note'));ul.append(li);}return ul;};
  const dateCell=(raw,same)=>{const s=el('span',raw);if(raw!=='Unknown')s.dataset.date=raw;return same?[s,el('span',' · same year','pill-note')]:[s];};
- function draw(){out.replaceChildren();const pa=personBy.get(a.value),pb=personBy.get(b.value);if(!pa||!pb){out.append(empty('Choose two people to compare the recorded details.'));return;}
+ function draw(){
+  out.replaceChildren();
+  const pa=personBy.get(a.value),pb=personBy.get(b.value);
+  form.classList.toggle('empty-pair',!pa&&!pb);
+  if(current)current.setAttribute('href',editionLink('shared'));
+  if(!pa||!pb){
+   form.append(out);
+   out.append(el('p',pa||pb?'Choose two people to compare the recorded details.':'Choose two people to compare.','comparison-status'));
+   return;
+  }
+  form.after(out);
   const fa=facts(pa),fb=facts(pb),both=k=>new Set([...fa[k].keys()].filter(x=>fb[k].has(x)));
   const shared={studies:both('studies'),readings:both('readings'),names:both('names'),surnames:both('surnames'),places:both('places'),relatives:both('relatives')},born=fa.born!==null&&fa.born===fb.born,died=fa.died!==null&&fa.died===fb.died;
   const common=[born&&'birth year',died&&'death year',...[['names','name'],['surnames','surname'],['places','place'],['relatives','relative'],['studies','study'],['readings','record']].filter(([k])=>shared[k].size).map(([k,w])=>`${shared[k].size} ${w}${shared[k].size===1?'':'s'}`)].filter(Boolean);
   out.append(el('p',common.length?`In common: ${common.length>1?common.slice(0,-1).join(', ')+' and '+common.at(-1):common[0]}. Shared values are marked “both” below.`:'No recorded date, name, place or relative in common.','compare-summary'));
-  const direct=(relationsByPerson.get(pa.id)||[]).find(r=>effectiveConfidence(r)!=='disproved'&&(r.subject_id===pb.id||r.object_id===pb.id));
+  const direct=pa.id===pb.id?null:(relationsByPerson.get(pa.id)||[]).find(r=>inPublicTree(r)&&(r.subject_id===pb.id||r.object_id===pb.id));
   const next=el('a','Find how they are connected →');next.href=`${root}connections.html?a=${encodeURIComponent(pa.id)}&b=${encodeURIComponent(pb.id)}`;
-  out.append(direct?sentence(['Recorded link: ',name(pa),stepWords(direct,pa.id).words,name(pb),` (${relLabel(direct)}). `,next],'meta'):sentence([next],'meta'));
+  out.append(direct?sentence(['Recorded link: ',name(pa),stepWords(direct,pa.id).words,name(pb),` (${relLabel(direct)}). `,next],'meta'):
+   sentence([pa.id===pb.id?'Both sides show the same person. ':'No direct family link recorded. ',next],'meta'));
   const detail=direct&&connectionReading(direct);
   if(detail)out.append(detail);
   const grid=el('div',undefined,'comparison');
   for(const [p,f] of [[pa,fa],[pb,fb]]){const card=el('section',undefined,'card'),h=el('h2');h.append(personLink(p),peek('person',p.id,name(p)));card.append(h);const dl=el('dl');
    const add=(k,v,hit)=>{const dd=el('dd',undefined,hit?'shared':undefined);dd.append(...[v].flat());dl.append(el('dt',k),dd);};
-   add('Born',dateCell(dates(p)[0],born),born);add('Died',dateCell(dates(p)[1],died),died);
+   for(const [kind,title,i,match] of [['birth','Born',0,born],['death','Died',1,died]]){
+    const where=pe(p).find(e=>e.kind===kind&&f.places.has(e.place_id))?.place_id;
+    const value=dateCell(dates(p)[i],match);
+    if(where){
+     const {href,label}=f.places.get(where);
+     value.push(' · ',href?lookup(href,label):label);
+    }
+    add(title,value,match);
+   }
    add('Names',pills(f.names,shared.names,'No name recorded'));add('Surname',pills(f.surnames,shared.surnames,'No surname recorded'));
    add('Places',pills(f.places,shared.places,'No place recorded'));add('Relatives',pills(f.relatives,shared.relatives,'No public relationships recorded'));
    add('Studies',pills(f.studies,shared.studies,'No linked studies'));
    const record=compareIndex?.individuals[p.id];
    if(record?.source_quality){
     const range=record.record_years;
-    const years=range?[...new Set(range)].join('–'):'No dated records';
+    const years=recordSpan(p);
     const missing=range&&record.undated_records?' · '+record.undated_records+' undated':'';
     add('Recorded date range',years+missing);
     add('Source quality',Object.entries(record.source_quality).map(([label,count])=>label+' × '+count.toLocaleString()).join(' · '));
@@ -1345,12 +1423,12 @@ function comparison(){
     }
     add('Open questions',items);
    }else add('Open questions','None listed');
-   if(compareIndex?.profiles&&links[p.id]){
-    add('Family network',window.GenealogyReader.anchor(links[p.id].replace(/\.html$/,'.network.json'),'Immediate family (JSON)'));
-   }
    const cs=claimsByPerson.get(p.id)||[];add('Claims',`${cs.length} recorded · ${cs.filter(c=>c.status==='supported').length} supported`);card.append(dl);grid.append(card);}
+  grid.append(contrasts(pa,pb,fa,shared));
   out.append(grid,el('p','Similar details are research leads. Comparison does not establish identity or authorize a merge.','note'));
-  keepAddress([['a',pa.id],['b',pb.id],['person','']]);pairTools(out,pa,pb);}
+  keepAddress([['a',pa.id],['b',pb.id],['person','']]);pairTools(out,pa,pb);
+  if(edition!=='advanced')out.querySelector('.pair-tools').append(lookup(editionLink('advanced'),'Open the published comparison'));
+ }
  a.addEventListener('change',draw);b.addEventListener('change',draw);draw();
 }
 function connectionReview(out,steps,list){

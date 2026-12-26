@@ -372,6 +372,9 @@ class ReaderTests(unittest.TestCase):
             self.assertIn(path, redirects)
         self.assertNotIn("documents/", redirects)
         self.assertEqual(redirects["timeline/"], "paternal-timeline.html")
+        for alias in ("onetree/standalone/", "onetree/standalone/template.html"):
+            self.assertEqual(redirects[alias], "assets/unified/atlas-standalone.html")
+        self.assertEqual(redirects["compare/advanced.html"], "compare.html?edition=advanced")
         collection = redirects["sources/fictional-parish-register/"]
         self.assertTrue(collection.startswith("collections/t-") and _owned(collection))
         self.assertIn('../sources.html#type-fictional-parish-register', self.paths[collection].read_text())
@@ -469,7 +472,7 @@ class ReaderTests(unittest.TestCase):
         shortcuts = json.loads(self.paths["data/entry-points.json"].read_bytes())
         for section in sections:
             target = shortcuts[section + "/"]
-            self.assertIn(target.split("#")[0], self.paths)
+            self.assertIn(urlsplit(target).path, self.paths)
             self.assertIn(f"{section}/index.html", self.paths)
 
     def test_only_authored_unmatched_sourced_drafts_reach_the_proposal_list(self):

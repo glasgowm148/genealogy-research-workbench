@@ -181,6 +181,26 @@ class BrowserDossierHeroTests(unittest.TestCase):
         self.assertTrue(table.is_visible())
         self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
 
+    def test_compare_entries_keep_the_selected_pair_and_their_published_networks(self):
+        page = self.open(390)
+        page.goto(self.base + 'compare/advanced.html?a=ada&b=quill')
+        page.locator('.comparison-common').wait_for()
+        self.assertEqual(2, page.locator('.comparison-common a[href$=".network.json"]').count())
+        self.assertIn('Shared places', page.locator('.comparison-common').inner_text())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+        page.get_by_role('button', name='Swap the two people').click()
+        page.locator('.comparison-edition a').click()
+        page.locator('.comparison .card').first.wait_for()
+        self.assertIn('edition=shared', page.url)
+        self.assertEqual('quill', page.locator('[data-compare-a]').input_value())
+        self.assertEqual('ada', page.locator('[data-compare-b]').input_value())
+        self.assertTrue(page.locator('.comparison-note').is_visible())
+        self.assertEqual(0, page.locator('.comparison-edition').count())
+        page.locator('.pair-tools a[href*="edition=advanced"]').click()
+        page.locator('.comparison-edition').wait_for()
+        self.assertEqual('quill', page.locator('[data-compare-a]').input_value())
+        self.assertEqual('ada', page.locator('[data-compare-b]').input_value())
+
     def test_legacy_family_and_research_bookmarks_select_the_current_sections(self):
         page = self.open(390)
         for previous, current in (('imported-identity', 'family'), ('full-research', 'research-findings'),

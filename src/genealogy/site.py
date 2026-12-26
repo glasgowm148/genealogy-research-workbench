@@ -3785,6 +3785,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 'name or proposed family before treating a match as evidence of identity.</p>'
                 f'<p><a href="changes.html">Change log</a> · {report}<a href="status.html">Catalogue status</a></p></aside>'
             )
+        examples = ((f'<h2>Start with a known question</h2><ul class="preset-pairs">{known}</ul>' if known else "")
+                    + '<p class="tool-browse"><a href="catalogue.html">Browse the name index →</a></p>')
+        if hook == "compare":
+            examples = ('<details class="compare-examples"><summary>Example comparisons and name index</summary>'
+                        + examples + '</details>')
         return (f'<p class="eyebrow">{eyebrow}</p><h1>{heading}</h1><p class="tool-intro">{intro}</p>'
                 f'<form class="person-form" method="get" action="{route}" data-person-form><div class="person-form-pair">'
                 f'<label>First person <select name="a" data-{hook}-a>{options}</select></label>'
@@ -3792,9 +3797,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 f'<label>Second person <select name="b" data-{hook}-b>{options}</select></label>'
                 f'<button type="submit" class="button">{submit}</button></div>{extra}</form>'
                 f'<noscript><p class="note">The result is drawn in the browser and needs JavaScript; every person&#39;s own page lists the same details.</p></noscript>'
-                f'<div id="{hook}-result" role="status"></div>{guidance}'
-                + (f'<h2>Start with a known question</h2><ul class="preset-pairs">{known}</ul>' if known else "")
-                + '<p class="tool-browse"><a href="catalogue.html">Browse the name index →</a></p>')
+                f'<div id="{hook}-result" role="status"></div>{examples}{guidance}')
 
     pages["compare.html"] = tool_page(
         "compare.html", "Compare two people", "compare", "Test a possible connection",

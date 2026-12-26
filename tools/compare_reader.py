@@ -70,7 +70,7 @@ TEMPLATES = [
     (r"ydna/[^/]+/[^/]+/[^/]+\.html", "Paternal-line readings", "paternal-evidence.html"),
     (r"ydna/[^/]+/index\.html", "Embedded paternal-line explorer", "ydna.html"),
     (r"onetree/[^/]+/template\.html", "Atlas page template", "assets/unified/atlas-standalone.html"),
-    (r"onetree/[^/]+/index\.html", "Older atlas addresses", "tree.html"),
+    (r"onetree/[^/]+/index\.html", "Older atlas addresses", "assets/unified/atlas-standalone.html"),
     (r"assets/(?:research|unified)/atlas-standalone\.html", "Embedded atlas", "assets/unified/atlas-standalone.html"),
     (r"assets/research/fragments/[^/]+\.html", "Embedded readings", "people/p-*.html"),
 ]
@@ -187,7 +187,7 @@ def contains(path: Path, marker: bytes) -> bool:
 def counterparts(site: Path, target: str):
     """Select public pages, keeping directory-entry redirects out of detail samples."""
     root = site.resolve()
-    for path in site.glob(target.split("#", 1)[0]):
+    for path in site.glob(target.split("#", 1)[0].split("?", 1)[0]):
         if path.name == "index.html" and target.endswith("*.html"):
             continue
         if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root):

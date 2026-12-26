@@ -124,8 +124,12 @@ def sample_pairs(reference: Path, site: Path):
                                           key=lambda p: (-p.stat().st_size, p.name), default=None)
         path = representatives[target]
         if path:
-            if target == "findings.html#research-progress" and (site / name).is_file():
-                path = site / name
+            entry = {"Older atlas addresses": "onetree/standalone/index.html",
+                     "Atlas page template": "onetree/standalone/template.html"}.get(section)
+            if target == "findings.html#research-progress" or target.startswith("compare.html?"):
+                entry = name
+            if entry and (site / entry).is_file() and not (site / entry).is_symlink():
+                path = site / entry
             yield section, name, path.relative_to(site).as_posix()
 
 
@@ -164,7 +168,7 @@ MEASURE = """async selector => {
     header:measure(first(document,'.g-bar,.site-header')),
     main:measure(shell),content:measure(root,true),
     panel:selector ? measure(first(document,selector)) : null,
-    lead:measure(first(root,'p.lead,p.r-lead,p.r-intro,p.g-lead')||first(root,'p:not(.eyebrow,.meta,.reader-links)')),
+    lead:measure(first(root,'p.lead,p.lede,p.tool-intro,p.r-lead,p.r-intro,p.g-lead')||first(root,'p:not(.eyebrow,.kicker,.meta,.reader-links)')),
     heading:measure(first(root,'h1')),section:measure(first(root,'h2')),
     counts:Object.fromEntries(['input','textarea','select','button','details','table','canvas','svg','iframe','dialog']
       .map(tag=>[tag,visible(tag)]))

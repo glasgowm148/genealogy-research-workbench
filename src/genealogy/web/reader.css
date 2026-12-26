@@ -2136,6 +2136,22 @@ body[data-portable] .atlas-workspace .atlas-switch {margin-left:auto}
 
 /* The source assessment stays with its step in the path. */
 body:is([data-view=connections],[data-view=compare]) .tool-intro {max-width:72ch;margin:0 0 30px;font-size:16px;line-height:1.75;color:#566553}
+body[data-view=compare] main>h1 {font:400 clamp(35px,3.4vw,48px)/1.18 var(--serif);margin:0 0 18px}
+body[data-view=compare] main>.eyebrow {margin:8px 0 12px;font-size:10px;line-height:1.45}
+body[data-view=compare] .empty-pair .person-swap {display:none}
+body[data-view=compare] #main-content {display:flex;flex-direction:column;min-height:calc(100dvh - var(--bar-height));width:100%}
+body[data-view=compare] #main-content>.comparison-note {margin-block:auto 0}
+body[data-view=compare] .comparison-edition {margin:0 0 15px;background:#faeee7;color:#7b3723;padding:16px;border-left:3px solid #bb5534}
+body[data-view=compare] .comparison-status {font-size:14px;margin:8px 0 0;min-height:1.7em}
+body[data-view=compare] .compare-examples {margin:0 0 24px;padding:0;font-size:14px;color:var(--muted);background:none;border:0}
+body[data-view=compare] .compare-examples summary {font-weight:400;padding:0}
+body[data-view=compare] .compare-examples summary {cursor:pointer}
+.comparison-common {grid-column:1/-1;min-width:0;padding:20px;border:1px solid var(--line);background:var(--surface);border-radius:14px}
+.comparison-common h2 {margin-top:0}
+.compare-shared {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:20px}
+.compare-shared h3 {font-size:16px;font-weight:600;margin:0 0 8px}
+.compare-shared ul {padding-left:18px}
+.compare-shared p,.compare-shared ul {font-size:14px;margin:0 0 6px}
 body[data-view=compare] .tool-intro {font-size:15px;line-height:1.8;margin:0 0 15px;color:#586b5c}
 body[data-view=compare] :is(.person-form,.comparison-note) {padding:20px;border:1px solid #d6dcda;border-radius:16px;background:var(--surface);margin:0 0 15px;overflow-wrap:anywhere}
 body[data-view=compare] .person-form-pair {display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);gap:12px;align-items:end}
@@ -2148,9 +2164,14 @@ body[data-view=compare] .picker-status:empty {display:none}
 body[data-view=compare] .comparison-note p {margin:0 0 15px}
 body[data-view=compare] .comparison-note p:last-child {margin:0}
 @media(max-width:960px){
- body[data-view=compare] .person-form-pair {grid-template-columns:minmax(0,1fr);align-items:stretch}
- body[data-view=compare] .person-form-pair>:nth-child(3),body[data-view=compare] .person-form-pair .button {grid-area:auto}
- body[data-view=compare] .person-form-pair .person-swap {justify-self:center}
+ body[data-view=compare] .person-form-pair {grid-template-columns:auto minmax(0,1fr);align-items:stretch}
+ body[data-view=compare] .person-form-pair>:first-child {grid-area:1/1/2/-1}
+ body[data-view=compare] .person-form-pair>:nth-child(3) {grid-area:3/1/4/-1}
+ body[data-view=compare] .person-form-pair .person-swap {grid-area:2/1}
+ body[data-view=compare] .person-form-pair .button {grid-area:2/2}
+ body[data-view=compare] .empty-pair .button {grid-column:1/-1}
+ body[data-view=compare] main>h1 {font-size:35px;line-height:1.2}
+ body[data-view=compare] main>.eyebrow:first-child {margin:3px 0 11px}
  body[data-view=compare] .tool-intro {font-size:13px}
 }
 body[data-view=connections] .person-form {padding:25px;background:#e9eddf;border-color:#d3dbc6}
