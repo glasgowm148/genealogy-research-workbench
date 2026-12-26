@@ -115,10 +115,48 @@
     const split=menu('mapSplit',[['parish','Parish / locality'],['county','County / region']]);
     const region=menu('mapRegion',[['','All regions'],...choices(points.map(p=>regionOfPlace(p)))]);
     const mapControls=el('div',undefined,'catalogue-map-filters');
-    mapControls.append(field('Group markers by',split),field('Map region',region));
+    const mapOnly=el('input');mapOnly.type='checkbox';mapOnly.name='mapOnly';
+    const only=el('label',undefined,'check');only.append(mapOnly,'Map only');
+    const regionChoices=el('div',undefined,'catalogue-map-regions');
+    for (const option of [...region.options].slice(0,10)) {
+      const b=el('button',option.textContent);b.type='button';b.dataset.region=option.value;
+      b.onclick=()=>{region.value=option.value;region.dispatchEvent(new Event('change',{bubbles:true}));};
+      regionChoices.append(b);
+    }
+    regionChoices.hidden=region.options.length<3;
+    const years=el('div',undefined,'catalogue-years'), dateSync=[];
+    const dates=records.flatMap(r=>r.years).filter(Number.isFinite);
+    if (dates.length) {
+      const low=dates.reduce((a,b)=>Math.min(a,b)), high=dates.reduce((a,b)=>Math.max(a,b));
+      for (const [label,key,bound] of [['From','year_from',low],['To','year_to',high]]) {
+        const input=F(key),grip=el('div',undefined,'catalogue-year-grip');
+        const edit=el('input'),slider=el('input');
+        edit.type='number';edit.placeholder=String(bound);slider.type='range';
+        slider.min=low;slider.max=high;slider.disabled=low===high;
+        const title=label==='From'?'Start year':'End year';
+        edit.setAttribute('aria-label',title);slider.setAttribute('aria-label',title+' slider');
+        for (const mirror of [slider,edit]) mirror.oninput=()=>{
+          input.value=mirror.value;input.dispatchEvent(new Event('input',{bubbles:true}));
+        };
+        dateSync.push(()=>{
+          if (document.activeElement!==edit) edit.value=input.value;
+          slider.value=input.value||String(bound);
+        });
+        grip.append(el('span',label),slider,edit);years.append(grip);
+      }
+    }
+    const mapNote=el('p',undefined,'meta');
+    function syncMap() {
+      dateSync.forEach(sync=>sync());
+      for (const button of regionChoices.children) button.setAttribute('aria-pressed',String(button.dataset.region===region.value));
+      const type=F('date_type').value;
+      mapNote.textContent=(type==='birth'?'Birth years':type==='death'?'Death years':'Years of any recorded event')+
+        ' filter the catalogue. The map shows the matching people’s recorded birth places.';
+    }
+    mapControls.append(field('Group markers by',split),field('Map region',region),only,regionChoices,years,mapNote);
     const locationField=field('Order locations',locationSort),familyField=field('Order families',familySort);
     const pageField=field('People per page',perPage);
-    const readerState=[perPage,locationSort,familySort,split,region].map(n=>[n.name,n]);
+    const readerState=[perPage,locationSort,familySort,split,region,mapOnly].map(n=>[n.name,n]);
     const lookup=new Map(records.map(r=>[r.p.id,r]));
     function ordering(rows,location,branch,placeAt) {
       const places=new Map(),families=new Map();
@@ -159,28 +197,60 @@
     }
     const chips=el('div',undefined,'catalogue-chips');
     chips.setAttribute('aria-label','Applied filters');chips.setAttribute('role','group');
-    const titles={sex:'Gender',q:'Search',surname:'Surname',exact:'Exact spelling',
+    const titles={sex:'Gender',q:'Search',first:'First name',last:'Last name',name:'Full name',surname:'Surname',
+      place:'Any location',exclude_place:'Exclude location',exact:'Exact name spelling',year_from:'From year',
+      year_to:'To year',birthSurname:'Surname at birth',marriageSurname:'Surname after marriage',
       spouse:'Spouse',father:'Father',mother:'Mother',sibling:'Sibling',child:'Child'};
     function updateChips(state,keep,value,defaults,clear) {
-      const buttons=[];
+      const buttons=[],selected=new Map(state);
+      const get=k=>selected.has(k)?value(selected.get(k)).trim():'';
+      const collected=new Set();
+      const locations=['place','county','parish','exclude_place','radius'].filter(get);
+      const singleLocation=locations.length===1&&get('place_type');
       for (const [key,n] of state) {
-        if (keep.has(key)||!value(n).trim()||value(n)===defaults.get(n)) continue;
+        if (key==='place_type'&&singleLocation) continue;
+        if (keep.has(key)||collected.has(key)||!get(key)||value(n)===defaults.get(n)) continue;
         const label=n.labels?.[0];
-        const name=titles[key]||label?.querySelector('span')?.textContent||label?.firstChild?.textContent?.trim()||
+        let name=titles[key]||label?.querySelector('span')?.textContent||label?.firstChild?.textContent?.trim()||
           label?.textContent?.trim()||key.replaceAll('_',' ');
-        const text=n.type==='checkbox'?name:name+' · '+(n.selectedOptions?.[0]?.textContent||value(n));
+        let description=n.selectedOptions?.[0]?.textContent||get(key);
+        const controls=[n];
+        function combine(...keys) {
+          for (const k of keys) if (k!==key&&get(k)) {
+            collected.add(k);controls.push(selected.get(k));
+          }
+        }
+        if (key==='sex') description=({M:'Male',F:'Female'})[description]||description;
+        if (key==='last'&&get('last_scope')) {
+          name=selected.get('last_scope').selectedOptions[0].textContent;combine('last_scope');
+        }
+        if (key==='q'&&get('exact')) {
+          name+=' (exact)';combine('exact');
+        }
+        if (['date_type','year_from','year_to'].includes(key)&&(get('year_from')||get('year_to'))) {
+          const a=get('year_from'),b=get('year_to');
+          name=({birth:'Birth',death:'Death'})[get('date_type')]||'Any date';
+          description=a&&b?(a===b?a:a+'–'+b):a?a+' or later':b+' or earlier';
+          combine('date_type','year_from','year_to');
+        }
+        if (singleLocation&&key===locations[0]) {
+          const type=selected.get('place_type').selectedOptions[0].textContent;
+          name=key==='place'?type+' location':name+' ('+type+')';
+          combine('place_type');
+        }
+        const text=n.type==='checkbox'?name:name+' · '+description;
         const button=el('button',text+' ×');button.type='button';
         const index=buttons.length;
         button.setAttribute('aria-label','Remove filter '+text);
         button.onclick=()=>{
-          clear(n);
+          clear(...controls);
           (chips.children[index]||chips.lastElementChild||F('q')).focus();
         };
         buttons.push(button);
       }
       chips.replaceChildren(...buttons);chips.hidden=!buttons.length;
     }
-    return {readerState,locationField,familyField,pageField,perPage,ordering,predicate,marker,mapControls,restore,
+    return {readerState,locationField,familyField,pageField,perPage,ordering,predicate,marker,mapControls,mapOnly,syncMap,restore,
             chips,updateChips};
   }
   if (typeof module!=='undefined'&&module.exports) module.exports={areas,km,centre};

@@ -436,6 +436,9 @@ function catalogue(){
  const mapBox=el('section',undefined,'catalogue-map');mapBox.hidden=true;mapBox.setAttribute('aria-labelledby','catalogue-map-heading');mapBox.id='catalogue-map';
  if(places.some(locatedPlace)){host.id||=`catalogue-table`;for(const [tab,panel] of [[asTable,host],[asMap,mapBox]]){tab.setAttribute('aria-controls',panel.id);panel.setAttribute('role','tabpanel');}host.setAttribute('aria-labelledby',asTable.id);}
  const placeUrls=Object.fromEntries(Object.entries(data.site?.place_urls||{}).map(([id,url])=>[id,window.GENEALOGY_SITE_DATA?root+url:url]));
+ const mapHeading=el('h2','Birth places on the map'),mapResults=el('div');
+ mapHeading.id='catalogue-map-heading';
+ mapBox.append(mapHeading,filters.mapControls,mapResults);
  // One marker per birth place with supplied coordinates, counting the matching people born there; the list below says the same in text.
  function drawMap(matching){
   const at=new Map;
@@ -449,26 +452,46 @@ function catalogue(){
    }
   }
   const spots=[...at.values()].sort((a,b)=>b.people.length-a.people.length||a.pl.name.localeCompare(b.pl.name)),shown=spots.reduce((n,s)=>n+s.people.length,0),LIMIT=100;
-  const heading=el('h2','Birth places on the map');heading.id='catalogue-map-heading';
-  const svg=svgEl('svg',{viewBox:'0 0 900 470',role:'img','aria-label':`Birth places of the matching people: ${spots.length} place${spots.length===1?'':'s'}, listed below`});
+  filters.syncMap();
+  const svg=svgEl('svg',{viewBox:'0 0 900 470',role:'group','aria-label':`Birth places of the matching people: ${spots.length} place${spots.length===1?'':'s'}, listed below`});
   svg.append(svgEl('image',{href:new URL('world.svg',scriptSource).href,x:0,y:0,width:900,height:450,'pointer-events':'none'}));
   // Framed on the markers, keeping a regional span; markers keep their size on screen.
   const xy=pl=>[(pl.longitude+180)*2.5,(90-pl.latitude)*2.5],pts=spots.map(s=>xy(s.pl)),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
   if(spots.length){const w=Math.min(900,Math.max(90,(Math.max(...xs)-Math.min(...xs))*1.25,(Math.max(...ys)-Math.min(...ys))*1.25*900/470)),h=w*470/900,x0=Math.min(900-w,Math.max(0,(Math.min(...xs)+Math.max(...xs)-w)/2)),y0=Math.min(470-h,Math.max(0,(Math.min(...ys)+Math.max(...ys)-h)/2));svg.setAttribute('viewBox',`${x0} ${y0} ${w} ${h}`);}
   const scale=svg.viewBox?.baseVal.width/900||1;
+  const focus=el('section',undefined,'catalogue-pin');focus.hidden=true;
+  function inspect(spot,marker){
+   const title=el('h3',spot.names.join(' · ')), list=el('ul');
+   const more=el('button','Show more people'),close=el('button','Close place');
+   close.type=more.type='button';
+   const people=[...spot.people].sort((a,b)=>name(a).localeCompare(name(b)));
+   function extend(){
+    const n=list.children.length;
+    for(const person of people.slice(n,n+25)){const li=el('li');li.append(personLink(person));list.append(li);}
+    more.hidden=list.children.length===people.length;
+    if(n)list.children[n]?.querySelector('a')?.focus();
+   }
+   extend();more.onclick=extend;
+   close.onclick=()=>{focus.hidden=true;marker.focus();};
+   focus.replaceChildren(title,el('p',people.length.toLocaleString()+(people.length===1?' person':' people')),list,more,close);
+   focus.hidden=false;title.tabIndex=-1;title.focus();
+  }
   // Places recorded at the same coordinates share one marker and its count; the busiest are drawn first, beneath.
   const marks=new Map;for(const s of spots){const k=`${s.pl.longitude},${s.pl.latitude}`;if(!marks.has(k))marks.set(k,{pl:s.pl,names:[],people:[]});const m=marks.get(k);m.names.push(s.pl.name);m.people.push(...s.people);}
   for(const s of [...marks.values()].sort((a,b)=>b.people.length-a.people.length)){const [x,y]=xy(s.pl),n=s.people.length,g=svgEl('g',{class:'catalogue-map-marker'}),t=svgEl('title');t.textContent=`${s.names.join('; ')}: ${n} ${n===1?'person':'people'}`;
+   g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',t.textContent);
+   g.addEventListener('click',()=>inspect(s,g));
+   g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(s,g);}});
    g.append(t,svgEl('circle',{cx:x,cy:y,r:(n>1?7+Math.min(9,Math.log2(n)*2):4)*scale,'stroke-width':1.2*scale}));if(n>1){const label=svgEl('text',{x,y,'font-size':8*scale});label.textContent=String(n);g.append(label);}svg.append(g);}
-  const panel=el('div',undefined,'map-panel'),items=el('ol',undefined,'catalogue-map-list');panel.append(svg);items.setAttribute('aria-labelledby',heading.id);
+  const panel=el('div',undefined,'map-panel'),items=el('ol',undefined,'catalogue-map-list');panel.append(svg);items.setAttribute('aria-labelledby',mapHeading.id);
   for(const s of spots.slice(0,LIMIT)){const li=el('li'),url=placeUrls[s.pl.id],n=s.people.length;if(url){const a=el('a',s.pl.name);a.href=url;li.append(a);}else li.append(s.pl.name);li.append(` · ${n.toLocaleString()} ${n===1?'person':'people'}: `);
    s.people.sort((a,b)=>name(a).localeCompare(name(b))).slice(0,5).forEach((p,i)=>{if(i)li.append(', ');li.append(personLink(p));});if(n>5)li.append(` and ${(n-5).toLocaleString()} more`);items.append(li);}
   const note=el('p',`${shown.toLocaleString()} of ${matching.length.toLocaleString()} matching people have a birth place with supplied coordinates${spots.length>LIMIT?`; the ${LIMIT} places with the most people are listed`:''}. Natural Earth overview; no online map service.`,'hint');
-  mapBox.replaceChildren(heading,filters.mapControls,panel,note,spots.length?items:empty('No matching person has a birth place with supplied coordinates.'));}
+  mapResults.replaceChildren(panel,focus,note,spots.length?items:empty('No matching person has a birth place with supplied coordinates.'));}
  const count=el('p',undefined,'result-count');count.setAttribute('role','status');
  const clear=el('button','Clear');clear.type='button';clear.className='filter-clear';clear.setAttribute('aria-label','Clear search and filters');pillRow.append(clear);
- host.before(filters.chips,count,tools);
- const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');buttons.append(prev,next);pager.append(info,buttons);host.after(treeBox,mapBox,pager);
+ host.before(filters.chips,count,tools,mapBox);
+ const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');buttons.append(prev,next);pager.append(info,buttons);host.after(treeBox,pager);
  const words=v=>fold(v||'').trim().split(/\s+/).filter(Boolean),val=k=>F(k)?.value||'',on=k=>!!F(k)?.checked;
  const num=k=>{const v=val(k).trim();return v&&Number.isFinite(Number(v))?Number(v):null;};
  // Built once per render from the controls: one test for each record, every filter set having to match.
@@ -513,19 +536,21 @@ function catalogue(){
   const out=[],sizes=new Map;let last=null;if(grouped)filtered.forEach(r=>{const k=groupName(r);sizes.set(k,(sizes.get(k)||0)+1);});
   for(const r of current){if(grouped){const k=groupName(r);if(k!==last){last=k;const tr=el('tr',undefined,'group'),th=el('th',k),n=sizes.get(k);th.colSpan=heads.length||8;th.scope='colgroup';th.append(el('span',` · ${n.toLocaleString()} ${n===1?'person':'people'}`,'meta'));tr.append(th);out.push(tr);}}out.push(r.row);}
   if(compact)tbody.replaceChildren(...out);else{const shown=new Set(current);records.forEach(r=>r.row.hidden=!shown.has(r));tbody.replaceChildren(...out,...records.filter(r=>!shown.has(r)).map(r=>r.row));}
-  const everyone=records.length.toLocaleString(),n=filtered.length,range=view.value==='map'?'shown on the map':byTree.checked?'shown in one tree':n?`${(page*size+1).toLocaleString()}–${(page*size+current.length).toLocaleString()} shown`:'none shown';
+  const map=view.value==='map',tree=!map&&byTree.checked;
+  const standalone=map&&filters.mapOnly.checked;
+  const everyone=records.length.toLocaleString(),n=filtered.length,range=standalone?'shown on the map':tree?'shown in one tree':n?`${(page*size+1).toLocaleString()}–${(page*size+current.length).toLocaleString()} shown`:'none shown';
   count.textContent=idle()?`Browsing all ${everyone} people · ${range}`:`${n.toLocaleString()} ${n===1?'match':'matches'} of ${everyone} people · ${range}`;
   total.textContent=idle()?`All ${everyone} people`:`${n.toLocaleString()} result${n===1?'':'s'}`;
   info.textContent=`Page ${page+1} of ${pages}`;prev.disabled=page===0;next.disabled=page===pages-1;
   pills.forEach(g=>{const n=state.filter(([key,c])=>!KEEP.has(key)&&key!=='q'&&inside(c,g.d)&&value(c).trim()!==defaults.get(c)).length;g.badge.textContent=n?String(n):'';g.sr.textContent=n?` (${n} on)`:'';g.d.classList.toggle('active',n>0);});
   showName();detailLabel.hidden=!byLocation.checked;
-  filters.updateChips(state,KEEP,value,defaults,n=>{put(n,defaults.get(n));sync(true);changed();});
-  const map=view.value==='map',tree=!map&&byTree.checked;
-  host.hidden=map||tree;pager.hidden=map||tree;mapBox.hidden=!map;treeBox.hidden=!tree;
+  filters.updateChips(state,KEEP,value,defaults,(...controls)=>{for(const n of controls)put(n,defaults.get(n));sync(true);changed();});
+  host.hidden=standalone||tree;pager.hidden=standalone||tree;mapBox.hidden=!map;treeBox.hidden=!tree;
+  if(toggle.isConnected)host.setAttribute('role',map&&!standalone?'region':'tabpanel');
   grouping.hidden=map;detailLabel.hidden||=map||tree;
   filters.locationField.hidden=detailLabel.hidden;
   filters.familyField.hidden=map||tree||!byBranch.checked;
-  filters.pageField.hidden=map||tree;
+  filters.pageField.hidden=standalone||tree;
   if(toggle.isConnected){
    asTable.setAttribute('aria-controls',tree?treeBox.id:host.id);
    if(tree)treeBox.setAttribute('role','tabpanel');else treeBox.removeAttribute('role');
@@ -566,14 +591,14 @@ function catalogue(){
  for(const [key,n] of state){const v=params.get(key);if(v!==null)put(n,v);}
  const idle=()=>state.every(([key,n])=>KEEP.has(key)||value(n).trim()===defaults.get(n));
  const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);[...state.map(([key])=>key),...LEGACY].forEach(key=>u.searchParams.delete(key));for(const [key,n] of state){const v=value(n);if(v.trim()!==''&&v!==defaults.get(n))u.searchParams.append(key,v);}lineage?.write(u.searchParams,byTree.checked);
-  if(page>0&&!byTree.checked&&view.value==='table')u.searchParams.set('page',String(page+1));
+  if(page>0&&!host.hidden)u.searchParams.set('page',String(page+1));
   if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* file:// pages may refuse a new address; the filters still work */}};
  const changed=()=>{page=0;render();keep();};
  for(const [,n] of state){if(n===surnameLink)continue;for(const c of n.radios||[n])c.addEventListener(c.tagName==='INPUT'&&!['checkbox','radio'].includes(c.type)?'input':'change',changed);}
  // Search (or Enter) closes the menus and, with a query, orders by best match; without the script the form is submitted.
  form.addEventListener('submit',e=>{e.preventDefault();pills.forEach(g=>{g.d.open=false;});if(search.value.trim())sort.value='relevance';changed();});
  clear.addEventListener('click',()=>{state.forEach(([key,n])=>{if(!KEEP.has(key))put(n,defaults.get(n));});sync(true);changed();search.focus();});
- for(const [b,v] of [[asTable,'table'],[asMap,'map']])b.addEventListener('click',()=>{view.value=v;render();keep();});
+ for(const [b,v] of [[asTable,'table'],[asMap,'map']])b.addEventListener('click',()=>{view.value=v;if(v==='table')filters.mapOnly.checked=false;render();keep();});
  toggle.addEventListener('keydown',e=>{const tabs=[asTable,asMap],at=tabs.indexOf(document.activeElement),to={ArrowRight:at+1,ArrowDown:at+1,ArrowLeft:at-1,ArrowUp:at-1,Home:0,End:tabs.length-1}[e.key];
   if(at<0||to===undefined)return;e.preventDefault();const tab=tabs[(to+tabs.length)%tabs.length];tab.focus();tab.click();});
  sync(true);prev.addEventListener('click',()=>{page--;render();keep();});next.addEventListener('click',()=>{page++;render();keep();});render();keep();

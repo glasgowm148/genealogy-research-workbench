@@ -194,11 +194,25 @@ class CatalogueTableBrowserTests(unittest.TestCase):
         self.assertFalse(view.is_visible())
         page.get_by_role('tab', name='Map', exact=True).click()
         self.assertEqual('true', page.get_by_role('tab', name='Map', exact=True).get_attribute('aria-selected'))
+        self.assertTrue(table.is_visible())
+        self.assertTrue(page.locator('.pagination').is_visible())
+        self.assertEqual({'view': 'map'}, self.query())
+        view.get_by_label('Map only').check()
         self.assertFalse(table.is_visible())
         self.assertFalse(page.locator('.pagination').is_visible())
-        self.assertEqual({'view': 'map'}, self.query())
+        self.assertEqual('1', self.query()['mapOnly'])
+        view.get_by_label('Map only').uncheck()
+        self.assertTrue(table.is_visible())
         markers = view.locator('.catalogue-map-marker')
         self.assertGreater(markers.count(), 1)
+        marker = markers.first
+        marker.press('Enter')
+        pin = view.locator('.catalogue-pin')
+        self.assertTrue(pin.locator('li a').first.is_visible())
+        self.assertTrue(pin.locator('h3').evaluate('h => h === document.activeElement'))
+        pin.get_by_role('button', name='Close place').click()
+        self.assertTrue(marker.evaluate('g => g === document.activeElement'))
+        self.assertFalse(pin.is_visible())
         # Every marker's count adds up to the people the note says have a located birth place, and the list says the same.
         counts = [int(t.rsplit(': ', 1)[1].split(' ')[0]) for t in markers.locator('title').all_text_contents()]
         located = int(view.locator('p.hint').inner_text().split(' of ')[0])
@@ -222,6 +236,24 @@ class CatalogueTableBrowserTests(unittest.TestCase):
         self.open('large', '?view=map&place=Inventia')
         # Every third place is in Inventia, less two hamlets recorded without a country; and Ada Table died there.
         self.assertIn('of 132 matching people have a birth place', view.locator('p.hint').inner_text())
+
+    def test_map_years_filter_the_table_and_restore_as_one_condition(self):
+        self.open('demo', '?view=map&date_type=birth&year_from=1800&year_to=1820')
+        page = self.page
+        self.assertEqual('1800', page.get_by_label('Start year', exact=True).input_value())
+        end = page.get_by_label('End year slider')
+        end.press('ArrowLeft')
+        self.assertEqual('1819', page.get_by_label('To year').input_value())
+        self.assertEqual('1819', self.query()['year_to'])
+        page.get_by_label('End year', exact=True).fill('1801')
+        self.assertEqual('1801', end.input_value())
+        self.assertEqual(1, page.locator('tr[data-person-id]:visible').count())
+        chip = page.locator('.catalogue-chips button')
+        self.assertIn('1800–1801', chip.inner_text())
+        chip.click()
+        self.assertEqual({'view': 'map'}, self.query())
+        self.assertEqual('', page.get_by_label('Start year', exact=True).input_value())
+        self.assertGreater(page.locator('tr[data-person-id]:visible').count(), 1)
 
     def test_wcag_aa_and_layout_at_both_widths(self):
         for site in ('demo', 'large'):

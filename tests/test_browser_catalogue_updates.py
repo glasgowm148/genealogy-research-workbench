@@ -133,7 +133,7 @@ class CatalogueUpdatesBrowserTests(unittest.TestCase):
                 self.assertEqual('true', map_tab.get_attribute('aria-selected'))
                 self.assertTrue(map_tab.evaluate('t => t === document.activeElement'))
                 self.assertTrue(page.locator('.catalogue-map').is_visible())
-                self.assertFalse(page.locator('[data-catalogue]').is_visible())
+                self.assertTrue(page.locator('[data-catalogue]').is_visible())
                 self.assertEqual({'view': 'map'}, self.query())
                 self.axe()
                 page.keyboard.press('Home')

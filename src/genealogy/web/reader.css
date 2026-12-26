@@ -1308,3 +1308,22 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
  .dossier-layout nav.page-sections li::before {display:none}
  .dossier-layout nav.page-sections a {display:block;background:var(--surface);border:1px solid var(--line);font-size:13px;line-height:1.5;padding:6px 9px;border-radius:5px}
 }
+
+/* The catalogue keeps the matching rows beneath the map unless the reader opts out. */
+.catalogue-years {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;flex:1 1 100%}
+.catalogue-year-grip {display:grid;grid-template-columns:auto minmax(45px,1fr) 78px;align-items:center;gap:8px;min-width:0}
+.catalogue-year-grip input {width:100%;min-width:0;accent-color:var(--forest)}
+.catalogue-map-regions:not([hidden]) {display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
+.catalogue-map-regions button {padding:5px 11px;font-size:14px;border-radius:18px}
+.catalogue-map-regions button[aria-pressed=true] {background:var(--forest);color:var(--surface);border-color:var(--forest)}
+.catalogue-map-marker {cursor:pointer}
+.catalogue-map-marker:focus circle {stroke:var(--forest);stroke-width:3px;vector-effect:non-scaling-stroke;fill:var(--gold)}
+.catalogue-pin {margin:12px 0;padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--soft)}
+.catalogue-pin h3,.catalogue-pin p {margin:0 0 6px}
+.catalogue-pin ul {columns:3 16rem;padding-left:1.4rem}
+.catalogue-pin li {break-inside:avoid}
+.catalogue-pin button {margin:0 8px 4px 0}
+@media(max-width:640px) {
+  .catalogue-years {grid-template-columns:minmax(0,1fr)}
+  .catalogue-map-filters label {max-width:100%}
+}
