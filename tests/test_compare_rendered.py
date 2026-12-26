@@ -80,6 +80,8 @@ class RenderedTests(unittest.TestCase):
 
         page.goto.side_effect = visit
         captures = self.root / "local-views"
+        (self.old / "people/index.html").write_bytes(b"a" * 600000)
+        (self.new / "catalogue.html").write_bytes(b"b" * 600000)
         suite = comparison_suite(owner, [self.old, self.new, output], screenshots=captures)
         self.assertEqual(6, len({test.id() for test in suite}))
         result = unittest.TestResult()
@@ -87,6 +89,9 @@ class RenderedTests(unittest.TestCase):
         self.assertTrue(result.wasSuccessful(), result.errors + result.failures)
         context.new_page.assert_called_once()
         self.assertEqual(12, page.goto.call_count)
+        budgets = [call.kwargs["timeout"] for call in page.goto.call_args_list]
+        self.assertEqual([45000, 15000, 45000, 15000], budgets[-4:])
+        self.assertEqual([15000] * 8, budgets[:-4])
         self.assertEqual(12, page.wait_for_function.call_count)
         self.assertIn('http-equiv="refresh"', page.wait_for_function.call_args.args[0])
         self.assertEqual({"390", "1440"}, set(json.loads(output.read_text())["People"]))

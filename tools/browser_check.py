@@ -109,9 +109,9 @@ class BrowserOwner:
         original_goto = page.goto
 
         def goto(*args, **kwargs):
-            self.check_pressure()
+            self.check_pressure(refresh=True)
             response = original_goto(*args, **kwargs)
-            self.check_pressure()
+            self.check_pressure(refresh=True)
             return response
         page.goto = goto
         original_evaluate = page.evaluate

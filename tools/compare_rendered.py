@@ -7,6 +7,7 @@ these public pages are saved separately in a local directory.
 from __future__ import annotations
 
 from contextlib import ExitStack, contextmanager
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import mimetypes
 import json
@@ -206,13 +207,14 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
         screenshots.mkdir(mode=0o700, parents=True, exist_ok=True)
     report = json.loads(output.read_text()) if resume and output.is_file() else {}
     pairs = list(sample_pairs(reference, site))
+    report = {key: report[key] for key, _, _ in pairs if key in report}
     if not pairs:
         raise ValueError("No public reader pages matched")
 
     class PagePair(unittest.TestCase):
-        def __init__(self, number, section, names, size):
+        def __init__(self, section, names, size):
             super().__init__()
-            self.number, self.section, self.names, self.size = number, section, names, size
+            self.section, self.names, self.size = section, names, size
 
         def id(self):
             return f"test_rendered_reader.{self.section}.{self.size[0]}"
@@ -253,7 +255,10 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                 url = page_url(host, parent or name)
                 if focus and side == "reader":
                     url += "#" + focus
-                response = page.goto(url, wait_until="load")
+                # Some reference tables contain several megabytes of unpaged
+                # markup. Keep the normal reader navigation budget unchanged.
+                large = side == "reference" and (reference / (parent or name)).stat().st_size > 512 * 1024
+                response = page.goto(url, wait_until="load", timeout=45000 if large else 15000)
                 self.assertTrue(response and response.ok, "Local page did not load")
                 # A legacy entry can finish loading before its meta refresh
                 # replaces the document. Wait on the destination, in the same
@@ -289,7 +294,10 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                 if focus:
                     result[side]["scope"] = "profile" if parent or side == "reader" else "detached fragment"
                 if screenshots is not None:
-                    filename = f"{self.number:03d}-{width}-{side}.jpg"
+                    # Adding another group during a resumed comparison must not
+                    # overwrite an earlier section's viewport capture.
+                    token = sha256(self.section.encode()).hexdigest()[:16]
+                    filename = f"{token}-{width}-{side}.jpg"
                     image = page.screenshot(type="jpeg", quality=87, animations="disabled", timeout=10000)
                     # Replace the file atomically. Never follow a pre-existing capture symlink.
                     with NamedTemporaryFile(dir=screenshots, delete=False) as temp:
@@ -309,5 +317,5 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                 page.request_gc()
             self.assertLessEqual(result["reader"]["overflow"], 1, "Reader has horizontal page overflow")
 
-    return unittest.TestSuite(PagePair(number, section, (left, right), size)
-                              for number, (section, left, right) in enumerate(pairs, 1) for size in SIZES)
+    return unittest.TestSuite(PagePair(section, (left, right), size)
+                              for section, left, right in pairs for size in SIZES)
