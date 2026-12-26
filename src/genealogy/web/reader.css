@@ -61,6 +61,67 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .search-scopes [aria-pressed=true],.reader-filters [aria-pressed=true] {background:var(--forest);color:white}
 .search-next {padding:8px 12px}
 .saved-people-panel {z-index:70}
+
+/* The shared header keeps the same height while a native dialog is open. */
+dialog.search-palette,dialog.saved-people-panel {
+ --tool-height:78dvh;position:fixed;inset:0;margin:11dvh auto auto;padding:0;
+ width:min(720px,calc(100vw - 28px));max-width:none;max-height:var(--tool-height);
+ border:1px solid #bcc8af;border-radius:10px;background:var(--surface);color:var(--ink);
+ box-shadow:0 30px 140px #0a261851;font:13px/1.5 var(--sans);text-align:left
+}
+dialog.search-palette::backdrop,dialog.saved-people-panel::backdrop {background:#142b2580;backdrop-filter:blur(5px)}
+dialog.search-palette {overflow:visible;border-bottom:0;border-radius:10px 10px 0 0;--top-size:72px}
+.site-search:has(.search-palette[open])>.site-search-key {display:none}
+.palette-top {display:flex;align-items:center;gap:16px;padding:0 23px;height:var(--top-size);border-bottom:1px solid var(--line)}
+.site-search .palette-top .nav-icon {position:static;flex:none;width:21px;height:21px}
+.site-header .palette-top input#site-search-input {
+ background:transparent;color:var(--ink);flex:1;min-width:0;min-height:36px;
+ padding:0 3px;font:17px var(--sans);border:0;box-shadow:none
+}
+.site-header .palette-top input#site-search-input::placeholder {color:var(--muted)}
+button.palette-dismiss,dialog .notebook-close {
+ font:600 11px/1.35 var(--sans);text-transform:uppercase;letter-spacing:.045em;
+ border:1px solid #cbd5bf;border-radius:4px;background:#eef1e5;color:#4b6146;padding:6px 8px;min-height:28px
+}
+.site-header .search-palette[open] .site-search-panel {
+ display:flex;flex-direction:column;position:absolute;inset:100% -1px auto;width:auto;
+ max-height:calc(var(--tool-height) - var(--top-size) - 2px);overflow:auto;overscroll-behavior:contain;
+ border:1px solid #bcc8af;border-top:0;border-radius:0 0 10px 10px;background:var(--surface);box-shadow:0 40px 65px -26px #0a26183b
+}
+.search-palette .search-scopes {padding:10px 20px;gap:5px;flex-wrap:nowrap;overflow:auto;flex:none}
+.search-palette .search-scopes button {
+ padding:7px 13px;font:500 12px/1.3 var(--sans);color:var(--muted);border:0;border-radius:4px;background:transparent
+}
+.search-palette .search-scopes button[aria-pressed=true],.search-palette .search-scopes button:hover {color:#2b533c;background:#e5edda}
+.search-palette .site-search-count {padding:10px 22px 0}
+.search-palette .site-search-results {padding:10px;overflow:auto;min-height:80px;max-height:49dvh;overscroll-behavior:contain}
+.search-palette .site-search-results a {padding:10px 14px;text-decoration:none}
+.search-palette .site-search-kind {margin:6px 14px}
+.search-palette .site-search-kind[data-count]::after {content:" · " attr(data-count)}
+.search-paging:not([hidden]) {display:flex;justify-content:space-between;gap:8px;flex:none;padding:8px 18px;border-top:1px solid var(--line)}
+.search-paging button {font-size:12px;padding:7px 13px}
+.search-start {min-height:150px;padding:20px 24px;color:var(--muted)}
+.search-start p {margin:0 0 12px}
+.site-search-panel:has(.site-search-results:not([hidden]),.site-search-count:not(:empty)) .search-start {display:none}
+.search-footer,.search-footer nav {display:flex;gap:15px;align-items:center;flex-wrap:wrap}
+.search-footer {flex:none;padding:13px 22px;justify-content:space-between;border-top:1px solid var(--line);background:#f3f5eb;font-size:11px;color:var(--muted)}
+.search-footer a {color:#385936;text-decoration:none}
+.search-footer a:hover {text-decoration:underline}
+dialog.saved-people-panel h2 {font:400 28px/1.12 var(--serif);margin:0;padding:21px 78px 5px 23px}
+dialog.saved-people-panel>.hint {padding:0 23px 18px;margin:0;font-size:12px;border-bottom:1px solid var(--line)}
+dialog.saved-people-panel .notebook-status {margin:0;padding:12px 22px}
+dialog.saved-people-panel .notebook-status:empty {display:none}
+dialog.saved-people-panel .notebook-people {margin:0;padding:6px 20px 16px;max-height:45dvh;overflow:auto;overscroll-behavior:contain}
+dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px solid var(--line);background:#f2f4e9}
+@media(max-width:760px) {
+ dialog.search-palette,dialog.saved-people-panel {margin-top:8dvh;--tool-height:84dvh}
+ .palette-top {padding:0 17px;gap:12px}
+ .site-header .palette-top input#site-search-input {font-size:16px}
+ .search-palette .search-scopes {padding:9px 12px}
+ .search-palette .search-scopes button {padding-inline:8px}
+ .search-palette .site-search-results {max-height:53dvh}
+ .search-footer {padding:13px 17px;align-items:flex-start;flex-direction:column;gap:7px}
+}
 @media screen and (min-width:761px) {
   .site-shell {grid-template-columns:var(--rail-width) minmax(0,1fr)}
   .site-sidebar {

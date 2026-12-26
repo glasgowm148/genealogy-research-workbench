@@ -48,4 +48,10 @@ for (const [text, kinds, limit, total, url] of [
   assert.equal(reply.matches.length, Math.min(total,limit));
   assert.equal(reply.matches[0]?.u, url);
   assert(reply.matches.every(row => row.k !== 'identity'));
+  assert.equal(Object.values(reply.counts).reduce((n,value)=>n+value,0),total);
 }
+const request = {text:'Harrow',kinds:['person'],limit:1,offset:1,id:18};
+browser.onmessage({data:request});
+assert.deepEqual(reply, {id:18, ...run(request)});
+assert.deepEqual(reply.matches,[people[1]]);
+assert.deepEqual(reply.counts,{person:2});

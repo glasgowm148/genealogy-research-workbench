@@ -1547,6 +1547,16 @@ function map(){
 }
 // The home page is written in full by the build, so it needs nothing from the shared data.
 function overview(){}
+// Native dialogs keep keyboard focus inside the active tool. Older browsers
+// keep the inline search and saved-items panel.
+function readerDialog(dialog,dismiss){
+ dialog.addEventListener('cancel',event=>{event.preventDefault();dismiss();});
+ dialog.addEventListener('click',event=>{
+  if(event.target!==dialog)return;
+  const r=dialog.getBoundingClientRect();
+  if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dismiss();
+ });
+}
 function bookmarks(){
  const {node,anchor,readIndex,download,base,current:route,storage} = window.GenealogyReader;
  const current = document.body.dataset.personId;
@@ -1562,11 +1572,13 @@ function bookmarks(){
  };
  const write = () => {storageOK = storage.set(key,[...saved].map(([id,u])=>({id,u})));};
  if(!portable)read();
- const toggle=node('button',null,'notebook-toggle'),panel=node('section',null,'saved-people-panel');
+ const modal=typeof window.HTMLDialogElement?.prototype.showModal==='function';
+ const toggle=node('button',null,'notebook-toggle'),panel=node(modal?'dialog':'section',null,'saved-people-panel');
+ toggle.setAttribute('aria-haspopup','dialog');
  toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','saved-people-panel');
  panel.id='saved-people-panel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-labelledby','notebook-title');
  const heading=node('h2','Saved people and pages');heading.id='notebook-title';
- const close=node('button','Close','notebook-close');close.type='button';close.setAttribute('aria-label','Close saved people');
+ const close=node('button',modal?'Esc':'Close','notebook-close');close.type='button';close.setAttribute('aria-label',modal?'Close saved people (Esc)':'Close saved people');
  const note=node('p','Saved in this browser for this site. Choose two people to compare their evidence.','hint');
  const status=node('p','','notebook-status');status.setAttribute('role','status');
  const listNode=node('ul',null,'notebook-people'),actions=node('div',null,'notebook-actions');
@@ -1642,10 +1654,16 @@ function bookmarks(){
   }
   updateSelection();
  }
- function hide(){panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();}
+ function hide(){
+  if(panel.open)panel.close();
+  panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus({preventScroll:true});
+ }
+ if(modal)readerDialog(panel,hide);
  toggle.onclick=async()=>{
   if(!panel.hidden){hide();return;}
-  panel.hidden=false;toggle.setAttribute('aria-expanded','true');close.focus();
+  panel.hidden=false;toggle.setAttribute('aria-expanded','true');
+  if(modal)panel.showModal();
+  close.focus({preventScroll:true});
   if(!directory){
    status.textContent='Loading saved people…';
    const includeRecords=extraRoute(route)||[...saved.values()].some(extraRoute);
@@ -1673,8 +1691,8 @@ function bookmarks(){
 const SEARCH_KINDS={person:'People',place:'Places',study:'Studies',source:'Sources',finding:'Findings',question:'Research questions',page:'Pages',record:'Records'};
 function siteSearch(){
  const form=$('form.site-search');if(!form)return;const input=$('input[name=q]',form),results=$('.site-search-results',form),count=$('.site-search-count',form);if(!input||!results||!count)return;
- const LIMIT=12;
- let scope='All',limit=LIMIT,pending=false,acceptFirst=false,focusFirst=false;
+ const LIMIT=12,PAGE_SIZE=35;
+ let scope='All',limit=LIMIT,offset=0,pending=false,acceptFirst=false,focusFirst=false;
  const client=window.GenealogyReader.searchClient(display,()=>{
   pending=false;
   count.textContent='The site search could not be loaded. Press Enter to search the catalogue.';
@@ -1683,17 +1701,81 @@ function siteSearch(){
  const filters=el('div',undefined,'search-scopes');filters.setAttribute('role','group');filters.setAttribute('aria-label','Search in');
  for(const label of Object.keys(categories)){
   const b=el('button',label);b.type='button';b.setAttribute('aria-pressed',String(scope===label));
-  b.addEventListener('click',()=>{scope=label;limit=LIMIT;for(const other of filters.children)other.setAttribute('aria-pressed',String(other===b));show();});
+  b.addEventListener('click',()=>{scope=label;offset=0;limit=scope==='All'?LIMIT:PAGE_SIZE;for(const other of filters.children)other.setAttribute('aria-pressed',String(other===b));show();});
   filters.append(b);
  }
- count.before(filters);
+ const paging=el('nav',undefined,'search-paging');
+ paging.setAttribute('aria-label','Search result pages');paging.hidden=true;
+ const step=(label,by)=>{
+  const button=el('button',label);button.type='button';
+  button.onclick=()=>{offset+=by;show(true);};
+  return button;
+ };
+ const previous=step('Previous',-PAGE_SIZE),next=step('Next',PAGE_SIZE);
+ paging.append(previous,next);
+ count.before(filters);results.after(paging);
  const hint=el('span','Use the down arrow to reach the results and Escape to close them.','sr-only');hint.id='site-search-hint';form.append(hint);input.setAttribute('aria-describedby',hint.id);input.setAttribute('aria-controls',results.id);
- // ⌘K or Ctrl+K anywhere, or / outside a text field, moves to the box; the hint shows this platform's key.
+ const panel=$('.site-search-panel',form);
+ const palette=el('dialog',undefined,'search-palette');
+ const modal=typeof palette.showModal==='function';
+ const top=el('div',undefined,'palette-top');
+ const initial=input.placeholder;
+ if(modal){
+  palette.id='site-search-dialog';
+  palette.setAttribute('aria-label','Site search');
+  input.setAttribute('aria-haspopup','dialog');
+  input.setAttribute('aria-label',$('label[for="site-search-input"]',form).textContent);
+  const dismiss=el('button','Esc','palette-dismiss');
+  dismiss.type='button';dismiss.setAttribute('aria-label','Close search (Esc)');dismiss.onclick=close;
+  const icon=$('.nav-icon',form)?.cloneNode(true);
+  if(icon)top.append(icon);
+  top.append(dismiss);
+  const footer=el('div',undefined,'search-footer');
+  const nav=el('nav');nav.setAttribute('aria-label','Full search pages');
+  const jump=(path,words)=>{const a=el('a',words);a.href=root+path;return a;};
+  nav.append(jump('catalogue.html','Full people search ↗'),jump('records.html','Source records ↗'));
+  footer.append(el('span','↑ ↓ to move · Enter to open · Esc to close'),nav);
+  const start=el('div',undefined,'search-start');
+  start.append(el('p','Type a name, place, record or profile ID.'),jump('catalogue.html','People'),' · ',
+    jump('branches.html','Families and places'),' · ',jump('findings.html','Latest findings'),' · ',
+    jump('research.html#open-questions','Open questions'));
+  panel.append(start,footer);
+  palette.append(top,panel);form.append(palette);readerDialog(palette,close);
+ }
+ // Keep the original input and GET form. Keyboard selection, pasting and an
+ // Enter pressed before results arrive must work both here and on file URLs.
+ function openSearch(){
+  if(!modal||palette.open)return;
+  const notebook=$('dialog.saved-people-panel[open]');
+  if(notebook)notebook.dispatchEvent(new Event('cancel',{cancelable:true}));
+  const a=input.selectionStart,b=input.selectionEnd;
+  top.insertBefore(input,top.lastChild);
+  input.placeholder='A name, a place, a connection…';
+  palette.showModal();
+  input.focus({preventScroll:true});
+  input.setSelectionRange(a,b);
+ }
+ // ⌘K, Ctrl+K or / outside a text field opens the search.
  const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),key=el('kbd',mac?'⌘K':'Ctrl K','site-search-key');key.setAttribute('aria-hidden','true');input.after(key);input.setAttribute('aria-keyshortcuts','Meta+K Control+K /');
- document.addEventListener('keydown',e=>{const typing=e.target.closest?.('input,textarea,select,[contenteditable]');if(e.altKey)return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'||e.key==='/'&&!typing&&!e.metaKey&&!e.ctrlKey){e.preventDefault();input.focus();input.select();}});
- const close=()=>{
+ document.addEventListener('keydown',e=>{
+  const typing=e.target.closest?.('input,textarea,select,[contenteditable]');
+  if(e.altKey||e.defaultPrevented||$('dialog[open]:not(.search-palette,.saved-people-panel)'))return;
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'||e.key==='/'&&!typing&&!e.metaKey&&!e.ctrlKey){
+   e.preventDefault();openSearch();input.focus({preventScroll:true});input.select();
+   if(results.hidden&&input.value.trim()&&!pending)show();
+  }
+ });
+ function close(){
+  resetResults();
+  if(palette.open){
+   palette.close();
+   key.before(input);input.placeholder=initial;
+   input.focus({preventScroll:true});
+  }
+ }
+ const resetResults=()=>{
   client.cancel();pending=acceptFirst=focusFirst=false;
-  results.hidden=true;results.replaceChildren();count.textContent='';
+  results.hidden=true;paging.hidden=true;results.replaceChildren();count.textContent='';
  };
  const links=()=>$$('a',results);
  function line(e){
@@ -1702,44 +1784,60 @@ function siteSearch(){
   const dated=/^\d{4}(-\d\d){0,2}$/.test(e.s||'');return[e.t,e.k==='study'&&dated?`Updated ${e.s}`:e.k==='finding'&&dated?`Recorded ${e.s}`:e.s||''];}
  function show(move=false){
   const text=input.value.trim();
-  if(!/[\p{L}\p{N}]/u.test(text)){close();return;}
+  if(!/[\p{L}\p{N}]/u.test(text)){resetResults();return;}
   pending=true;acceptFirst=false;focusFirst=move;
-  results.hidden=true;count.textContent='Searching…';
-  client.query({text,kinds:categories[scope],limit});
+  results.hidden=true;paging.hidden=true;count.textContent='Searching…';
+  client.query({text,kinds:categories[scope],limit,offset});
  }
- function display({matches,total,partial}){
+ function display({matches,total,partial,counts}){
   pending=false;
+  if(offset&&offset>=total){offset=0;show();return;}
   const typed=input.value.trim();
   // The best matches, grouped by kind in the order their best match appears.
   const groups=new Map;for(const e of matches){if(!groups.has(e.k))groups.set(e.k,[]);groups.get(e.k).push(e);}
   const nodes=[];for(const [kind,rows] of groups){const group=el('li',undefined,'site-search-group'),label=el('p',SEARCH_KINDS[kind]||kind,'site-search-kind'),list=el('ul');label.id=`site-search-kind-${kind}`;list.setAttribute('aria-labelledby',label.id);
    for(const e of rows){const item=el('li'),a=el('a'),[title,sub]=line(e);a.href=root+e.u;a.append(el('span',title,'site-search-title'));if(sub)a.append(el('span',sub,'site-search-line'));item.append(a);list.append(item);}
+   if(counts?.[kind])label.dataset.count=counts[kind].toLocaleString();
    group.append(label,list);nodes.push(group);}
   const more=el('li',undefined,'site-search-more'),all=el('a',`Search the people catalogue for “${typed}”`);all.href=`${root}catalogue.html?q=${encodeURIComponent(typed)}`;more.append(all);nodes.push(more);
   if(partial){
    const retry=el('button','Retry missing search files');
    retry.type='button';retry.onclick=()=>show(true);more.append(retry);
   }
-  if(total>limit){
+  if(scope==='All'&&total>limit){
    const li=el('li',undefined,'search-next'),showMore=el('button','Show more matches');
    showMore.type='button';showMore.onclick=()=>{limit+=LIMIT;show(true);};li.append(showMore);nodes.push(li);
   }
-  results.replaceChildren(...nodes);results.hidden=false;
+  results.replaceChildren(...nodes);results.hidden=false;results.scrollTop=0;
+  paging.hidden=scope==='All'||total<=PAGE_SIZE;
+  previous.disabled=offset===0;next.disabled=offset+matches.length>=total;
   count.textContent=(partial?'Partial results. ':'')+(!total?'No titles match. Press Enter to search the people catalogue.':
+   !paging.hidden?`${(offset+1).toLocaleString()}–${(offset+matches.length).toLocaleString()} of ${total.toLocaleString()} matches`:
    total>limit?`The best ${limit} of ${total.toLocaleString()} matches`:`${total} match${total===1?'':'es'}`);
   const first=$('.site-search-group a',results);
   if(acceptFirst){if(first)location.href=first.href;else form.requestSubmit();}
   else if(focusFirst)links()[0]?.focus();
   acceptFirst=focusFirst=false;
  }
- input.addEventListener('focus',()=>{if(results.hidden&&input.value.trim()&&!pending)show();});
- input.addEventListener('input',()=>{limit=LIMIT;show();});
+ input.addEventListener(modal?'click':'focus',()=>{
+  openSearch();
+  if(results.hidden&&input.value.trim()&&!pending)show();
+ });
+ input.addEventListener('input',()=>{openSearch();offset=0;limit=scope==='All'?LIMIT:PAGE_SIZE;show();});
+ palette.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();close();}
+ });
  filters.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();input.focus();close();}});
  input.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&modal&&!palette.open&&!input.value.trim()){e.preventDefault();openSearch();return;}
   if(pending&&e.key==='Enter'){e.preventDefault();acceptFirst=true;return;}
   if(pending&&e.key==='ArrowDown'){e.preventDefault();focusFirst=true;return;}
-  if(e.key==='ArrowDown'&&!results.hidden){const first=links()[0];if(first){e.preventDefault();first.focus();}}
-  else if(e.key==='Escape'){if(pending||!results.hidden){e.preventDefault();close();}else if(input.value){e.preventDefault();input.value='';}}
+  if(['ArrowDown','ArrowUp'].includes(e.key)&&!results.hidden){
+   const matches=$$('.site-search-group a',results);
+   const target=e.key==='ArrowUp'?matches.at(-1):links()[0];
+   if(target){e.preventDefault();target.focus();}
+  }
+  else if(e.key==='Escape'){if(palette.open||pending||!results.hidden){e.preventDefault();close();}else if(input.value){e.preventDefault();input.value='';}}
   // Enter opens the best match. With no match, submit to the catalogue.
   else if(e.key==='Enter'&&!results.hidden){const first=$('.site-search-group a',results);if(first){e.preventDefault();location.href=first.href;}}});
  results.addEventListener('keydown',e=>{const all=links(),at=all.indexOf(document.activeElement);if(at<0)return;
@@ -1748,7 +1846,7 @@ function siteSearch(){
   else if(e.key==='Home'||e.key==='End'){e.preventDefault();all[e.key==='Home'?0:all.length-1].focus();}
   else if(e.key==='Escape'){e.preventDefault();input.focus();close();}});
  // Closes when focus or a click goes elsewhere; a click on a result is inside the form.
- form.addEventListener('focusout',e=>{if(e.relatedTarget&&!form.contains(e.relatedTarget))close();});
+ form.addEventListener('focusout',e=>{if(!palette.open&&e.relatedTarget&&!form.contains(e.relatedTarget))close();});
  document.addEventListener('pointerdown',e=>{if(!form.contains(e.target))close();});
 }
 // The places map opens framed on its places, through the map's own Fit places button; World zooms back out.

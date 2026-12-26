@@ -16,9 +16,9 @@
       const all = fold([entry.t, entry.s, entry.q, ...ids, ...aliases].join(' '));
       index.push({entry, title, ids, aliases, all, tokens: words(title)});
     }
-    return ({text, kinds, limit}) => {
+    return ({text, kinds, limit = Infinity, offset = 0}) => {
       const q = fold(text), terms = words(q);
-      const found = [];
+      const found = [], counts = {};
       if (terms.length) for (const row of index) {
         if (kinds.length && !kinds.includes(row.entry.k)) continue;
         if (!terms.every(t => row.all.includes(t))) continue;
@@ -28,10 +28,11 @@
           terms.every(t => row.tokens.some(token => token.startsWith(t))) ? 3 :
           terms.every(t => row.title.includes(t)) ? 4 : 5;
         found.push({score, row});
+        counts[row.entry.k] = (counts[row.entry.k] || 0) + 1;
       }
       found.sort((a,b) => a.score - b.score || a.row.title.localeCompare(b.row.title));
       // Only the visible page crosses the worker boundary.
-      return {total: found.length, matches: found.slice(0,limit).map(({row}) => row.entry)};
+      return {total: found.length, counts, matches: found.slice(offset,offset+limit).map(({row}) => row.entry)};
     };
   }
   if (typeof importScripts === 'function' && typeof document === 'undefined') {
