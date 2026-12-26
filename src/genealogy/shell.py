@@ -28,6 +28,9 @@ NAV_LABELS = {"catalogue.html": "People catalogue", "records.html": "All records
               "sitemap.html": "Site index"}
 # One stroked path per section, styled by .nav-icon; kept short because every page carries them.
 ICONS = {
+    "sun": "M10 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8M10 2v2m0 12v2M2 10h2m12 0h2M4 4l1.6 1.6m8.8 8.8L16 16M4 16l1.6-1.6m8.8-8.8L16 4",
+    "hourglass": "M4 3h12M4 17h12M5 3c0 7 10 7 10 14M15 3c0 7-10 7-10 14",
+    "lanes": "M2 4h10M5 10h13M3 16h9M8 2v4m6 2v4m-8 2v4",
     "home": "M3 9.5 10 4l7 5.5V17h-4.5v-4.5h-5V17H3z",
     "people": "M7.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM2.5 16c0-2.8 2.2-4.5 5-4.5s5 1.7 5 4.5M13 4.3a2.5 2.5 0 0 1 0 4.4m1.5 3.1c1.8.4 3 1.9 3 4.2",
     "family": "M10 17.5V11m0 0L5 7m5 4 5-4M5 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",

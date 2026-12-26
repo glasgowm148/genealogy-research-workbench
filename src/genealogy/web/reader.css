@@ -738,6 +738,14 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .dossier-hero {background:#234a3e;border-radius:10px;padding:26px 30px;border:0;box-shadow:none;gap:24px}
 .dossier-hero h1 {font-size:2.65rem;line-height:1.12;color:#fffaf0;margin:0 0 8px}
 .dossier-hero .dossier-actions {margin-top:18px;gap:8px}
+.profile-tree-links {display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.profile-tree-links>span {flex-basis:100%;text-transform:uppercase;font-size:.72rem;font-weight:600;letter-spacing:.09em;color:#f6d790}
+.dossier-hero .profile-tree-links a {display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border-radius:6px;border:1px solid #b8cbbd;font-size:.9rem;background:#fffef9;color:#315a43;text-decoration:none}
+.dossier-hero .profile-tree-links a.tree-sun {background:#fff1cc;border-color:#daad48}
+.dossier-hero .profile-tree-links a:is(:hover,:focus-visible) {background:#dce9dd;color:#183925;text-decoration:underline}
+.profile-tree-links .nav-icon {height:15px;width:15px}
+.profile-tree-links small {color:inherit;font-size:.85em}
+@media(max-width:560px){.profile-tree-links a {flex:1 1 auto;justify-content:center}}
 .dossier-hero .vitals {grid-template-columns:repeat(2,minmax(0,1fr))}
 .dossier-body,.dossier-hero-main,.profile-section,.profile-records li>div {min-width:0}
 .dossier-layout .page-sections [aria-current] {text-decoration:underline;text-underline-offset:4px;font-weight:700}

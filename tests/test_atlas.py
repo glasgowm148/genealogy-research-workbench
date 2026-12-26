@@ -146,6 +146,24 @@ class AtlasPageTests(unittest.TestCase):
         self.assertIn('<a href="../tree.html#view=atlas&amp;person=p0003">Atlas</a>', explore)
         self.assertLess(explore.index(">Family tree<"), explore.index(">Atlas<"))
 
+    def test_person_tree_shortcuts_count_distinct_descendants_and_ignore_rejected_links(self):
+        def views(person):
+            page = next(p for p in (self.out / "people").glob("*.html") if f'data-person-id="{person}"' in p.read_text())
+            return re.search(r'<nav id="profile-tree-links".*?</nav>', page.read_text())[0]
+
+        parent = views("p0001")
+        self.assertIn("3 descendants", parent)
+        for view in ("sun", "hourglass", "atlas", "lanes"):
+            self.assertIn(f'href="../tree.html#view={view}&amp;person=p0001"', parent)
+        self.assertIn("1 descendant</small>", views("p0003"))
+        child = views("p0006")
+        self.assertNotIn("Family sun", child)
+        self.assertIn("view=hourglass", child)
+        alone = views("p0007")
+        self.assertNotIn("view=hourglass", alone)
+        self.assertIn("view=atlas", alone)
+        self.assertIn("view=lanes", alone)
+
     def test_link_check_reads_the_atlas_address_as_script_state(self):
         # "#view=atlas&person=…" is the atlas's own address, not an element id; real fragments are still checked.
         result = check_site(self.out)

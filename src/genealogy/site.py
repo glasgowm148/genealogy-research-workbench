@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from functools import cache
 from hashlib import sha256
 from html import escape
 from html import unescape  # a finding's badge words, read back for the findings index
@@ -2357,6 +2358,44 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return (f'<p class="dna-line"><span class="meta">{_text(config.dna_heading)}:</span> {ref(bid, "../", dna_branches[bid]["name"])}'
                 + (f' <span class="meta">· {_text(" · ".join(details))}</span>' if details else "") + "</p>")
 
+    parent_links = [r for r in project["relationships"] if str(r["kind"]).casefold() in PARENT_KINDS and r["subject_id"] in people and r["object_id"] in people]
+    children_by_parent: dict[str, set[str]] = defaultdict(set)
+    for r in parent_links:
+        if not rejected(r):
+            children_by_parent[r["object_id"]].add(r["subject_id"])
+    has_parent = {child for children in children_by_parent.values() for child in children}
+
+    @cache
+    def descendants(pid: str) -> int:
+        seen, todo = {pid}, [pid]
+        while todo:  # a recorded loop is counted once, never followed forever
+            for child in children_by_parent.get(todo.pop(), ()):
+                if child not in seen:
+                    seen.add(child)
+                    todo.append(child)
+        return len(seen) - 1
+
+    def profile_trees(pid: str) -> str:
+        """Offer only populated views and count distinct, non-rejected descendants."""
+        person = quote(pid, safe="")
+
+        def tree_link(view, icon, label, title, detail=""):
+            count = f' <small>{detail}</small>' if detail else ""
+            return (f'<a href="../tree.html#view={view}&amp;person={person}" class="tree-{view}" title="{title}">'
+                    + shell.icon(icon) + label + count + '</a>')
+
+        views = []
+        count = descendants(pid)
+        if count:
+            views.append(tree_link("sun", "sun", "Family sun", "One ring per generation",
+                                   f"{count:,} descendant" + ("s" if count != 1 else "")))
+        if count or pid in has_parent:
+            views.append(tree_link("hourglass", "hourglass", "Family tree", "Ancestors above and descendants below"))
+        views.append(tree_link("atlas", "family", "Whole tree", "Find this person in the whole tree"))
+        views.append(tree_link("lanes", "lanes", "Timeline", "See this person on the family timeline"))
+        return (f'<nav id="profile-tree-links" class="profile-tree-links" aria-label="Family tree views for {_text(person_name(pid))}">'
+                '<span>In the family tree</span>' + "".join(views) + '</nav>')
+
     def dossier_hero(pid: str, span: str, recorded_sex: str | None, explore: list[tuple[str, str]], opening: str) -> str:
         """The dossier's opening card: who, when, where, what to do next, and the latest finding beside it."""
         actions = '<p class="explore"><span class="meta">Explore:</span> ' + " ".join(f'<a href="../{_text(url)}">{_text(label)}</a>' for url, label in explore) + "</p>"
@@ -2368,7 +2407,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         sex_line += dna_line(pid)
         return ('<header class="dossier-hero"><div class="dossier-hero-main"><p class="eyebrow">Person dossier</p>'
                 f'<h1>{_text(person_name(pid))}</h1>' + (f'<p class="lifespan">{_text(span)}</p>' if span else "") + f'<p class="record-id meta">Record ID: {_text(pid)}</p>'
-                + opening + vitals(pid) + sex_line + f'<div class="dossier-actions">{actions}</div></div>' + latest_finding(pid) + "</header>")
+                + opening + vitals(pid) + sex_line + f'<div class="dossier-actions">{actions}</div>'
+                + profile_trees(pid) + "</div>" + latest_finding(pid) + "</header>")
 
     def connected_pages(pid: str, personal_claims: list[dict[str, Any]]) -> str:
         """Every other page this person leads to, grouped, so a reader can move on without scrolling back up.
@@ -2833,7 +2873,6 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             if (isinstance(row, dict) and isinstance(row.get("date"), str) and re.fullmatch(r"\d{4}(?:-\d{2}(?:-\d{2})?)?", row["date"])
                     and all(type(row.get(k)) is int and row[k] >= 0 for k in ("people", "with_assessed_parent"))):
                 snapshots[row["date"]] = {k: row[k] for k in ("date", *PROGRESS_COUNTS) if k == "date" or (type(row.get(k)) is int and row[k] >= 0)}
-    parent_links = [r for r in project["relationships"] if str(r["kind"]).casefold() in PARENT_KINDS and r["subject_id"] in people and r["object_id"] in people]
     with_assessed_parent = {r["subject_id"] for r in parent_links if str(r.get("confidence") or "unknown") != "unknown"}
     by_assessment = Counter(assessed_as(r) for r in parent_links)
     group_links: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -2848,20 +2887,6 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             names = Counter(canonical_surname(pid) for pid in members if surname(pid))
             group_rows.append(f'<tr><th scope="row">{_text(group_name(members))}</th><td>{len(members)}</td><td>{len(link_grades)}</td><td>{_text(", ".join(n for n, _ in names.most_common(3)) or "—")}</td>'
                               f'<td>{assessed_words(link_grades[0])}</td><td>{assessed_words(link_grades[-1])}</td></tr>')
-    children_by_parent: dict[str, set[str]] = defaultdict(set)
-    for r in parent_links:
-        if not rejected(r):
-            children_by_parent[r["object_id"]].add(r["subject_id"])
-    has_parent = {child for children in children_by_parent.values() for child in children}
-
-    def descendants(pid: str) -> int:
-        seen, todo = {pid}, [pid]
-        while todo:  # a recorded loop is counted once, never followed forever
-            for child in children_by_parent.get(todo.pop(), ()):
-                if child not in seen:
-                    seen.add(child)
-                    todo.append(child)
-        return len(seen) - 1
     heads = sorted(((descendants(pid), pid) for pid in people if pid not in has_parent and pid in children_by_parent),
                    key=lambda item: (-item[0], person_name(item[1]).casefold(), item[1]))
     alone = sum(1 for pid in people if pid not in has_parent and pid not in children_by_parent)

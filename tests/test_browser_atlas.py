@@ -378,6 +378,17 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertEqual('p0003', page.locator('#tree-root').input_value())
         self.assertEqual(0, page.locator('[data-atlas-canvas]').count())
 
+    def test_profile_tree_shortcuts_keep_the_focal_person(self):
+        folder = self.root / "atlas/people"
+        profile = next(path for path in folder.glob("p-*.html") if 'data-person-id="p0001"' in path.read_text())
+        page = self.open("atlas/people/" + profile.name, width=390)
+        for mode in ("sun", "hourglass", "atlas", "lanes"):
+            page.locator("#profile-tree-links .tree-" + mode).click()
+            page.locator(f'[data-tree-view="{mode}"][aria-pressed="true"]').wait_for()
+            self.assertEqual("p0001", page.locator("#tree-root").input_value())
+            page.go_back()
+            page.locator("#profile-tree-links").wait_for()
+
     def test_search_within_the_tree(self):
         page = self.open('atlas/tree.html')
         search = page.get_by_role('searchbox', name='Search within the family tree')
