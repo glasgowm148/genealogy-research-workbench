@@ -1388,6 +1388,8 @@ body[data-view=sources] main .collection-hero h1 {font:400 clamp(33px,3.4vw,48px
 .reference-periods {border-radius:10px}
 .reference-periods button[aria-pressed=true]:not(.reference-bars button) {background:var(--forest);color:var(--surface)}
 .reference-bars {display:flex;gap:4px;align-items:flex-end;overflow-x:auto;padding:5px 3px;width:100%;min-height:108px}
+.reference-bars[hidden] {display:none}
+.reference-bars[aria-label=Decades] button {min-width:36px}
 .reference-bars button:focus-visible {outline-offset:-3px}
 .reference-bars button {display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;padding:0;border:0;border-radius:0;flex:1 0 auto;background:transparent;color:var(--ink);min-width:42px;min-height:95px}
 .reference-bars span {display:flex;align-items:flex-end;justify-content:center;width:72%;max-width:82px;color:var(--ink);

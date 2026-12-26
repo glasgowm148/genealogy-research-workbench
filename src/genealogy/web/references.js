@@ -215,9 +215,11 @@
   let scale=scales.has(params.get('ref_scale'))?params.get('ref_scale'):'sqrt';
   const dateFilter=filters.get('dated');
   const periods=[], palette=[], zoom=node('div'), note=node('p'), noDate=node('button');
-  let zoomKey='', overview=0;
+  let zoomKey='', overview=0, decadeRange=null;
   function bars(first,last,step) {
     const strip=node('div',null,'reference-bars');
+    strip.setAttribute('role','group');
+    strip.setAttribute('aria-label',step===100?'Centuries':step===10?'Decades':'Years');
     for(let start=Math.floor(first/step)*step;start<=last;start+=step){
       const from=Math.max(1,start),to=start+step-1;
       const label=step===1?String(from):step===10||step===100?start+'s':from+'–'+to;
@@ -261,6 +263,7 @@
     head.append(reset);
     const years=last-first+1;
     const step=years>160?100:years>24?10:1;
+    if(step===100 && years<=500) decadeRange=[first,last];
     chart.append(head,bars(first,last,step),zoom);
     overview=periods.length;
     const foot=node('div',null,'reference-chart-footer');
@@ -280,12 +283,13 @@
     if(!periods.length)return;
     const first=+low.value,last=+high.value;
     // Keep the overview in place while drilling down into a selected century or decade.
-    const key=first&&last>first&&last-first<100?first+'-'+last:'';
+    const key=first&&last>first&&last-first<100?first+'-'+last:decadeRange?'decades':'';
     if(key!==zoomKey){
       zoomKey=key;
       periods.length=overview;
       zoom.replaceChildren();
-      if(key)zoom.append(bars(first,last,last-first<25?1:10));
+      if(key==='decades')zoom.append(bars(...decadeRange,10));
+      else if(key)zoom.append(bars(first,last,last-first<25?1:10));
     }
     const height=scale==='linear'?n=>n:scale==='log'?Math.log1p:Math.sqrt;
     for(const [s,b] of palette)b.setAttribute('aria-pressed',String(s===scale));
@@ -294,12 +298,14 @@
     noDate.setAttribute('aria-pressed',String(dateFilter?.value==='Undated'));
     const counts=new Map();
     for(const {year} of eligible)if(Number.isFinite(year))counts.set(year,(counts.get(year)||0)+1);
+    if(!counts.size)note.textContent=undated?'The matching references have no recorded year.':'No dated references match these filters.';
     const max=new Map();
     for(const item of periods){
       item.total=0;
       for(let y=item.from;y<=item.to;y++)item.total+=counts.get(y)||0;
       max.set(item.strip,Math.max(1,max.get(item.strip)||0,item.total));
     }
+    for(const strip of max.keys())strip.hidden=!counts.size;
     for(const {from,to,label,button,bar,total,strip} of periods){
       const pressed=first===from&&last===to;
       button.disabled=!total&&!pressed;
@@ -317,11 +323,15 @@
     const dir=order.value.startsWith('-')?-1:1;
     const tallies=new Map(choices.map(([key])=>[key,new Map()]));
     const eligible=[];
+    // The timeline, like the date facet itself, offers alternatives even when
+    // the reader has narrowed the results to undated records.
+    const datedAlternatives=dateFilter?.value==='Undated'?[]:null;
     for(const row of rows){
       if (!shared(row)||!tokens.every(t=>search.get(row).includes(t))) continue;
       if(record?.value && record.value!==row.record_id && record.value!==row.url)continue;
       const miss=chosen.filter(([k,input])=>facet(row,k)!==input.value);
       if (!miss.length)eligible.push(row);
+      if(miss.length===1 && miss[0][0]==='dated')datedAlternatives?.push(row);
       if(miss.length>1)continue;
       for (const [key,tally] of tallies) {
         if(miss.length&&miss[0][0]!==key)continue;
@@ -337,7 +347,7 @@
     }
     showFilters();
     if(!other){
-      updateChart(eligible,tallies.get('dated')?.get('Undated')||0);
+      updateChart(datedAlternatives||eligible,tallies.get('dated')?.get('Undated')||0);
       for(const [a,path,prefix] of [[records,'records.html',''],[all,'sources.html','ref_']]){
         const query=new URLSearchParams();
         const common=prefix?filters:[['q',q],['from',low],['to',high]];
