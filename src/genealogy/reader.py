@@ -1008,33 +1008,99 @@ class Reader:
             '<a href="queue.html">Held and pending research</a></p>',
         )
         if profiles:
-            from .public_index import INDEX_FILES, OPTIONAL_FILES
-
-            exports = {**INDEX_FILES, **(OPTIONAL_FILES if self.branch_model else {})}
-
             profiles.finish()
             self.profile_summaries = profiles.summary
             self.network_paths = profiles.networks
             self.lookup_paths = profiles.lookups
 
-            self.pages["data.html"] += (
-                '<h2>Research indexes</h2><p>Start with the <a href="data/manifest.json">data manifest</a> for '
-                "collection sizes, dates, smaller files and checksums. Each person links to a public dossier.</p>"
-                '<ul class="reader-index">'
-                + "".join(
-                    f"<li>{link(path, scope + ' · ' + path.split('.')[-1].upper())}"
-                    + (" · " + link(path + ".txt", "View as text") if path.endswith(".csv") else "") + "</li>"
-                    for path, scope in exports.items()
-                )
-                + "</ul>"
-            )
             self.pages["status.html"] += '<p><a href="health.json">Download the checks for this edition (JSON)</a></p>'
-        if profiles and self.people:
-            self.pages["data.html"] += (
-                '<h2>Individual profiles</h2><p>Each <a href="catalogue.html">person’s page</a> '
-                "offers a JSON file with the profile and links to related records.</p>"
-                + self.profile_endpoints()
-            )
+
+    def download_guide(self, download_table: str, profiles) -> None:
+        from .public_index import INDEX_FILES, OPTIONAL_FILES
+
+        public = bool(profiles)
+        person = next(iter(self.profile_summaries.values()), None) if public else None
+        indexes = {**INDEX_FILES, **(OPTIONAL_FILES if self.branch_model else {})} if public else {}
+        choices = []
+        if public:
+            choices.append(("data/people-index.json", "people-index.json", "Start with names, public identifiers and links to profiles."))
+        if person:
+            choices.extend([
+                (person["json_url"], "Per-person dossier", "Inspect published claims, sources and findings."),
+                (person["network_url"], "Immediate-family network", "Check close relatives and each link’s assessment."),
+                ("data/resolve/index.json", "Static name resolver", "Find possible matches for each recorded name."),
+            ])
+        for path in ("data/people.csv", "data/people.json", "data/records.csv", "data/profile-evidence.json",
+                     "data/records.csv.txt", "data/source-gaps.csv", "data/source-review.csv",
+                     "map/data/early-bearers.json", "map/data/ydna-timeline.json", "data/schema/person.schema.json"):
+            if path in indexes or (public and path == "data/records.csv.txt"):
+                label = indexes.get(path, "Plain text copy of the records table.")
+                choices.append((path, path.split("/")[-1], label))
+        choices.append(("catalogue.html", "HTML catalogue", "Look up a person, then follow the family and its records."))
+        if not public:
+            choices.extend([
+                ("references.html", "Check a record", "Inspect the reading, source, assessed claims and limitations."),
+                ("places.html", "Start with a place", "Trace local events, families and related studies."),
+            ])
+
+        def section(kicker, title):
+            return f'<div class="data-section-head"><span class="eyebrow">{kicker}</span><h2>{title}</h2></div>'
+
+        release = (
+            '<p><a href="data/manifest.json">Build manifest (JSON)</a> · Build <code><!--reader-build--></code></p>'
+            '<p>Start with the small indexes, then follow a profile’s <code>json_url</code> or '
+            '<code>network_url</code>. Resolve these addresses from the site root.</p>'
+            '<p>The manifest records each dataset’s scope, available chunks, byte sizes and SHA-256 checksums.</p>'
+        ) if public else '<p>Use the collection manifest to find a file by record type or row number.</p>'
+        grid = "".join(f'<a href="{text(path)}"><strong>{text(title)}</strong><span>{text(note)}</span></a>'
+                       for path, title, note in choices)
+        self.pages["data.html"] = (
+            '<header class="data-hero">'
+            + header("Research tools", "Research data and downloads",
+                     "Use the full public collection for analysis or download a smaller file for a person, family or record.")
+            + '</header><section class="data-access">' + section("Current release", "Current data and small downloads")
+            + release + self.chunks()
+            + '<p class="reader-links"><a href="person-index.html">Browse people A–Z</a> · '
+            '<a href="references.html">Browse records and sources</a></p></section>'
+            '<section class="data-section">' + section("Downloads", "Choose a starting point")
+            + f'<div class="data-download-grid">{grid}</div></section>'
+            '<aside class="data-notice"><strong>Privacy.</strong> Each download follows the same publication rules as the reader. '
+            'A missing field may reflect a publication limit. <a href="privacy.html">Read the publication policy</a>.</aside>'
+            + (self.profile_endpoints() if person else "")
+            + '<section class="data-section" id="downloads"><h2>Full downloads</h2>' + download_table + '</section>'
+            + self.download_indexes(indexes)
+            + '<section class="data-notes"><h2>Claims, evidence and relationships</h2><p>Match <code>subject_id</code> '
+            'to a public record. Follow a claim’s <code>citation_ids</code> and the evidence rows with that '
+            '<code>claim_id</code>. Each citation links to a source by <code>source_id</code>. A contrary assessment '
+            'has <code>supports</code> set to false.</p>'
+            '<h2>Research questions and leads</h2><p>Read the <a href="queue.html">research queue</a> alongside '
+            'the <a href="findings.html">latest findings</a>. Check the cited record and assessment before using a proposed relationship.</p>'
+            '<h2>Provenance and interpretation</h2><p>For a guide to the scope and grades in these files, see '
+            '<a href="about-data.html">coverage</a> and <a href="evidence.html">evidence</a>.</p></section>'
+        )
+
+    @staticmethod
+    def download_indexes(indexes: dict[str, str]) -> str:
+        if not indexes:
+            return ""
+        sections = defaultdict(list)
+        for path, scope in indexes.items():
+            if path.startswith("data/ancestry-"):
+                title = "Ancestry and research progress"
+            elif path.startswith(("map/", "ydna/")):
+                title = "Maps and paternal lines"
+            elif path.startswith(("data/catalogue-", "data/people", "data/resolve/", "data/schema/")):
+                title = "People and catalogue"
+            else:
+                title = "Records, places and research"
+            alternate = " · " + link(path + ".txt", "View as text") if path.endswith(".csv") else ""
+            sections[title].append(f"<li>{link(path, scope + ' · ' + path.split('.')[-1].upper())}{alternate}</li>")
+        return (
+            '<section id="indexes" class="data-section"><h2>Research indexes</h2>'
+            + "".join(f'<details class="data-chunks"><summary>{text(title)} · {len(items)}</summary>'
+                      f'<ul class="reader-index">{"".join(items)}</ul></details>' for title, items in sections.items())
+            + '</section>'
+        )
 
     def profile_endpoints(self) -> str:
         person = next(iter(self.profile_summaries.values()))
@@ -1047,10 +1113,14 @@ class Reader:
         if person["resolve_url"]:
             entries.append((person["resolve_url"], "Name lookup example", "Check every candidate and the reason for the match."))
         return (
-            '<h2>Predictable endpoints</h2><p>Follow the <code>json_url</code>, <code>network_url</code> and '
+            '<section class="data-section"><h2>Predictable endpoints</h2><div class="table-wrap"><table>'
+            '<thead><tr><th scope="col">Use</th><th scope="col">Example</th><th scope="col">Contents</th></tr></thead><tbody>'
+            + "".join(f'<tr><th scope="row">{text(title)}</th><td>{link(path, path)}</td><td>{text(note)}</td></tr>'
+                      for path, title, note in entries)
+            + '</tbody></table></div><p>Follow the <code>json_url</code>, <code>network_url</code> and '
             '<code>resolve_url</code> in the people index. Resolve links from the site root. '
             'An exact match on spelling alone cannot identify a person.</p>'
-            + cards(entries)
+            '</section>'
         )
 
     def record_page(self, cid: str, kind: str, quality: str, year: int | None, place: Row | None) -> None:
@@ -1470,7 +1540,7 @@ class Reader:
             if not other:
                 self.pages["records.html"] += '<p><a href="references.html">Browse all collected references</a></p>'
 
-    def about(self, download_table: str) -> None:
+    def about(self) -> None:
         overview = [
             (href, self.routes[href][1], desc)
             for href, desc in (
@@ -1593,32 +1663,6 @@ class Reader:
             'explains what the records establish. <a href="progress.html">Check research progress</a> or '
             '<a href="changes.html">read the change log</a>.</p>'
         )
-        self.pages["data.html"] = (
-            header(
-                "About the data",
-                "Research data and downloads",
-                "Use the full collection for analysis or download smaller files for a single kind of record.",
-            )
-            + '<h2>Current data and small downloads</h2>'
-            + download_table
-            + '<h2>Choose a starting point</h2>'
-            + cards([
-                ("catalogue.html", "Look up a person", "Follow a name to relatives, a biography and a downloadable dossier."),
-                ("references.html", "Check a record", "Inspect the reading, source, assessed claims and limitations."),
-                ("places.html", "Start with a place", "Trace local events, families and related studies."),
-            ])
-            + self.chunks()
-            + "<h2>Claims, evidence and relationships</h2><p>Match <code>subject_id</code> to a public record. Follow a claim’s "
-            "<code>citation_ids</code> and the evidence rows with that <code>claim_id</code>. Each citation links to a source "
-            "by <code>source_id</code>. A contrary assessment is retained with <code>supports</code> set to false.</p>"
-            '<h2>Research questions and leads</h2><p>Read the <a href="queue.html">research queue</a> alongside '
-            'the <a href="findings.html">latest findings</a>. A proposed relationship may still be under review. '
-            'Check the cited record and the author’s assessment before using it.</p>'
-            '<h2>Provenance and interpretation</h2><p>These downloads describe the public edition. '
-            'Missing fields can indicate uncertainty or a publication limit. See <a href="about-data.html">coverage</a> '
-            'and the <a href="evidence.html">evidence guide</a> for details.</p>'
-        )
-
     def chunks(self) -> str:
         manifest, rows = {}, []
         for key, records in sorted(self.project.items()):
@@ -1640,10 +1684,10 @@ class Reader:
             )
         self.files["data/chunks.json"] = script_data(manifest) + "\n"
         return (
-            "<h2>Browse smaller JSON files</h2><p>Each file contains up to 250 rows. "
+            '<details class="data-chunks"><summary>Browse small JSON chunks</summary><p>Each file contains up to 250 rows. '
             '<a href="data/chunks.json">Download the file manifest</a>.</p><ul class="reader-chunks">'
             + "".join(rows)
-            + "</ul>"
+            + "</ul></details>"
         )
 
     def documents(self, published_files: dict[str, tuple[str, ...]]) -> None:
@@ -2009,9 +2053,10 @@ class Reader:
         self.records(records_index)
         self.library()
         self.geography()
-        self.about(download_table)
+        self.about()
         self.dna(dna_branches, dna_people)
         self.profiles(profiles)
+        self.download_guide(download_table, profiles)
         research_pages.pair_index(self, profiles=bool(profiles))
         self.documents(published_files)
         self.search_rows.extend(

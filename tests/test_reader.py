@@ -418,6 +418,11 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(item["sha256"], hashlib.sha256(body).hexdigest())
             return body
 
+        page = self.paths["data.html"].read_text()
+        self.assertIn(manifest["build_id"][:12], page)
+        self.assertNotIn("<!--reader-build-->", page)
+        self.assertIn('<div class="data-download-grid">', page)
+        self.assertIn('<summary>Browse small JSON chunks</summary>', page)
         for item in manifest["bulk_exports"]:
             read(item)
         self.assertEqual({d["name"] for d in manifest["datasets"]}, {"people", "records", "families"})
