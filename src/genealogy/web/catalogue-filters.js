@@ -113,16 +113,24 @@
     const locationSort=menu('locationSort',[['geography','Geographic order'],['name:asc','Location A–Z'],['name:desc','Location Z–A'],...counts]);
     const familySort=menu('familySort',[['name:asc','Ancestor name A–Z'],...counts,['birth:asc','Oldest ancestor first'],['birth:desc','Youngest ancestor first']]);
     const split=menu('mapSplit',[['parish','Parish / locality'],['county','County / region']]);
+    const mapEvents=menu('mapEvents',[['all','All events and records'],['birth','Births'],['death','Deaths'],
+      ['marriage','Marriages'],['record','Cited records']]);
     const region=menu('mapRegion',[['','All regions'],...choices(points.map(p=>regionOfPlace(p)))]);
     const mapControls=el('div',undefined,'catalogue-map-filters');
     const mapOnly=el('input');mapOnly.type='checkbox';mapOnly.name='mapOnly';
     const only=el('label',undefined,'check');only.append(mapOnly,'Map only');
     const regionChoices=el('div',undefined,'catalogue-map-regions');
-    for (const option of [...region.options].slice(0,10)) {
-      const b=el('button',option.textContent);b.type='button';b.dataset.region=option.value;
-      b.onclick=()=>{region.value=option.value;region.dispatchEvent(new Event('change',{bubbles:true}));};
-      regionChoices.append(b);
+    const splitChoices=el('div',undefined,'catalogue-map-regions');
+    for (const [menu,container,key,label] of [[region,regionChoices,'region','Map region'],[split,splitChoices,'split','Split map by']]) {
+      container.setAttribute('role','group');container.setAttribute('aria-label',label);
+      for(const option of [...menu.options].slice(0,10)) {
+        const b=el('button',option.textContent);b.type='button';b.dataset[key]=option.value;
+        b.onclick=()=>{menu.value=option.value;menu.dispatchEvent(new Event('change',{bubbles:true}));};
+        container.append(b);
+      }
     }
+    const regionField=field('Map region',region);
+    regionField.hidden=region.options.length<=10;
     regionChoices.hidden=region.options.length<3;
     // Both entry points edit the same date fields, including when the map is closed.
     const years=el('div',undefined,'catalogue-years'),track=el('div',undefined,'catalogue-year-track');
@@ -202,14 +210,16 @@
     const mapNote=el('p',undefined,'meta');
     function syncMap() {
       for (const button of regionChoices.children) button.setAttribute('aria-pressed',String(button.dataset.region===region.value));
+      for (const b of splitChoices.children) b.setAttribute('aria-pressed',String(b.dataset.split===split.value));
       const type=F('date_type').value;
       mapNote.textContent=(type==='birth'?'Birth years':type==='death'?'Death years':'Years of any recorded event')+
-        ' filter the catalogue. The map shows the matching people’s recorded birth places.';
+        ' filter people. The map includes their selected locations across all years. Indentation shows a recorded parent link.';
     }
-    mapControls.append(field('Group markers by',split),field('Map region',region),only,regionChoices,mapNote);
+    mapControls.append(regionChoices,regionField,splitChoices,field('Map locations',mapEvents),only,mapNote);
+    const mapSettings=()=>JSON.stringify([split.value,region.value,mapEvents.value,type.value]);
     const locationField=field('Order locations',locationSort),familyField=field('Order families',familySort);
     const pageField=field('People per page',perPage);
-    const readerState=[perPage,locationSort,familySort,split,region,mapOnly].map(n=>[n.name,n]);
+    const readerState=[perPage,locationSort,familySort,split,region,mapOnly,mapEvents].map(n=>[n.name,n]);
     const lookup=new Map(records.map(r=>[r.p.id,r]));
     function ordering(rows,location,branch,placeAt) {
       const places=new Map(),families=new Map();
@@ -236,7 +246,12 @@
     }
     function marker(pl) {
       if (!locatedPlace(pl)||region.value&&regionOfPlace(pl)!==region.value) return null;
-      if (split.value!=='county') return pl;
+      if (split.value!=='county') {
+        const parish=geography.get(pl.id).parish;
+        if (!parish) return pl;
+        const county=geography.get(pl.id).county, area=regionOfPlace(pl);
+        return {...pl,id:JSON.stringify(['parish',parish,county,area]),name:parish};
+      }
       const county=geography.get(pl.id).county,area=regionOfPlace(pl);
       if (!county) return pl;
       return {...pl,name:county===area?county:county+', '+area,id:JSON.stringify([county,area]),aggregate:true};
@@ -306,7 +321,7 @@
       chips.replaceChildren(...buttons);chips.hidden=!buttons.length;
     }
     return {readerState,locationField,familyField,pageField,perPage,ordering,predicate,marker,mapControls,mapOnly,syncMap,years,syncYears,restore,
-            chips,updateChips};
+            chips,updateChips,mapEvents,mapSettings,counties:()=>split.value==='county',births:()=>mapEvents.value==='birth'};
   }
   if (typeof module!=='undefined'&&module.exports) module.exports={areas,km,centre};
   else window.GenealogyCatalogueFilters={mount};

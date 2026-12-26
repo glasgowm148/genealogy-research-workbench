@@ -444,58 +444,38 @@ function catalogue(){
  const mapBox=el('section',undefined,'catalogue-map');mapBox.hidden=true;mapBox.setAttribute('aria-labelledby','catalogue-map-heading');mapBox.id='catalogue-map';
  mapPanel.append(toggle,mapBox);mapPanel.hidden=!places.some(locatedPlace);
  const placeUrls=Object.fromEntries(Object.entries(data.site?.place_urls||{}).map(([id,url])=>[id,window.GENEALOGY_SITE_DATA?root+url:url]));
- const mapHeading=el('h2','Birth places on the map'),mapResults=el('div');
+ const mapHeading=el('h2','Map of filtered people','sr-only'),mapResults=el('div');
  mapHeading.id='catalogue-map-heading';
  mapBox.append(mapHeading,filters.mapControls,mapResults);
- // One marker per birth place with supplied coordinates, counting the matching people born there; the list below says the same in text.
+ let catalogueMap;
+ function addresses(p){
+  const scope=filters.mapEvents.value,locations=[];
+  for(const e of pe(p)){
+   if(scope!=='all'&&!(scope==='marriage'?/^marriage/.test(e.kind):scope===e.kind))continue;
+   if(e.place_id)locations.push({place:placeBy.get(e.place_id),kind:upper(e.kind.replaceAll('_',' '))});
+  }
+  if(scope==='all'||scope==='record'){
+   for(const claim of claimsByPerson.get(p.id)||[])for(const id of claim.citation_ids||[]){
+    const citation=citationBy.get(id);
+    if(citation?.place_id)locations.push({place:placeBy.get(citation.place_id),kind:'Cited record'});
+   }
+  }
+  return locations;
+ }
+ function mapParents(p){
+  const {fathers,mothers}=catalogueFacts(p);
+  const weights={documented:4,probable:3,possible:2,unassessed:1};
+  return [...fathers,...mothers].map(({id,r})=>({
+   id,rank:weights[assess(r).family]||0,label:relLabel(r)
+  }));
+ }
  function drawMap(matching){
-  const at=new Map;
-  for(const r of matching){
-   const pl=filters.marker(placeBy.get(facts(r).birth.placeId));if(!pl)continue;
-   if(!at.has(pl.id))at.set(pl.id,{pl,people:[]});
-   const spot=at.get(pl.id);
-   spot.people.push(r.p);
-   if(pl.aggregate&&spot.people.length>1){
-    for(const k of ['latitude','longitude'])spot.pl[k]+=(pl[k]-spot.pl[k])/spot.people.length;
-   }
-  }
-  const spots=[...at.values()].sort((a,b)=>b.people.length-a.people.length||a.pl.name.localeCompare(b.pl.name)),shown=spots.reduce((n,s)=>n+s.people.length,0),LIMIT=100;
-  filters.syncMap();
-  const svg=svgEl('svg',{viewBox:'0 0 900 470',role:'group','aria-label':`Birth places of the matching people: ${spots.length} place${spots.length===1?'':'s'}, listed below`});
-  svg.append(svgEl('image',{href:new URL('world.svg',scriptSource).href,x:0,y:0,width:900,height:450,'pointer-events':'none'}));
-  // Framed on the markers, keeping a regional span; markers keep their size on screen.
-  const xy=pl=>[(pl.longitude+180)*2.5,(90-pl.latitude)*2.5],pts=spots.map(s=>xy(s.pl)),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
-  if(spots.length){const w=Math.min(900,Math.max(90,(Math.max(...xs)-Math.min(...xs))*1.25,(Math.max(...ys)-Math.min(...ys))*1.25*900/470)),h=w*470/900,x0=Math.min(900-w,Math.max(0,(Math.min(...xs)+Math.max(...xs)-w)/2)),y0=Math.min(470-h,Math.max(0,(Math.min(...ys)+Math.max(...ys)-h)/2));svg.setAttribute('viewBox',`${x0} ${y0} ${w} ${h}`);}
-  const scale=svg.viewBox?.baseVal.width/900||1;
-  const focus=el('section',undefined,'catalogue-pin');focus.hidden=true;
-  function inspect(spot,marker){
-   const title=el('h3',spot.names.join(' · ')), list=el('ul');
-   const more=el('button','Show more people'),close=el('button','Close place');
-   close.type=more.type='button';
-   const people=[...spot.people].sort((a,b)=>name(a).localeCompare(name(b)));
-   function extend(){
-    const n=list.children.length;
-    for(const person of people.slice(n,n+25)){const li=el('li');li.append(personLink(person));list.append(li);}
-    more.hidden=list.children.length===people.length;
-    if(n)list.children[n]?.querySelector('a')?.focus();
-   }
-   extend();more.onclick=extend;
-   close.onclick=()=>{focus.hidden=true;marker.focus();};
-   focus.replaceChildren(title,el('p',people.length.toLocaleString()+(people.length===1?' person':' people')),list,more,close);
-   focus.hidden=false;title.tabIndex=-1;title.focus();
-  }
-  // Places recorded at the same coordinates share one marker and its count; the busiest are drawn first, beneath.
-  const marks=new Map;for(const s of spots){const k=`${s.pl.longitude},${s.pl.latitude}`;if(!marks.has(k))marks.set(k,{pl:s.pl,names:[],people:[]});const m=marks.get(k);m.names.push(s.pl.name);m.people.push(...s.people);}
-  for(const s of [...marks.values()].sort((a,b)=>b.people.length-a.people.length)){const [x,y]=xy(s.pl),n=s.people.length,g=svgEl('g',{class:'catalogue-map-marker'}),t=svgEl('title');t.textContent=`${s.names.join('; ')}: ${n} ${n===1?'person':'people'}`;
-   g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',t.textContent);
-   g.addEventListener('click',()=>inspect(s,g));
-   g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(s,g);}});
-   g.append(t,svgEl('circle',{cx:x,cy:y,r:(n>1?7+Math.min(9,Math.log2(n)*2):4)*scale,'stroke-width':1.2*scale}));if(n>1){const label=svgEl('text',{x,y,'font-size':8*scale});label.textContent=String(n);g.append(label);}svg.append(g);}
-  const panel=el('div',undefined,'map-panel'),items=el('ol',undefined,'catalogue-map-list');panel.append(svg);items.setAttribute('aria-labelledby',mapHeading.id);
-  for(const s of spots.slice(0,LIMIT)){const li=el('li'),url=placeUrls[s.pl.id],n=s.people.length;if(url){const a=el('a',s.pl.name);a.href=url;li.append(a);}else li.append(s.pl.name);li.append(` · ${n.toLocaleString()} ${n===1?'person':'people'}: `);
-   s.people.sort((a,b)=>name(a).localeCompare(name(b))).slice(0,5).forEach((p,i)=>{if(i)li.append(', ');li.append(personLink(p));});if(n>5)li.append(` and ${(n-5).toLocaleString()} more`);items.append(li);}
-  const note=el('p',`${shown.toLocaleString()} of ${matching.length.toLocaleString()} matching people have a birth place with supplied coordinates${spots.length>LIMIT?`; the ${LIMIT} places with the most people are listed`:''}. Natural Earth overview; no online map service.`,'hint');
-  mapResults.replaceChildren(panel,focus,note,spots.length?items:empty('No matching person has a birth place with supplied coordinates.'));}
+  if(!catalogueMap)catalogueMap=window.GenealogyCatalogueMap.mount(mapResults,{
+   el,svgEl,name,norm,personLink,placeUrls,world:new URL('world.svg',scriptSource).href,
+   filters,addresses,parents:mapParents,lifespan
+  });
+  catalogueMap.show(matching);
+ }
  const count=el('p',undefined,'result-count');count.setAttribute('role','status');
  const clear=el('button','Clear');clear.type='button';clear.className='filter-clear';clear.setAttribute('aria-label','Clear search and filters');pillRow.append(clear);
  host.before(filters.chips,count,filters.years,mapPanel,tools);
@@ -605,7 +585,7 @@ function catalogue(){
  if(params.get('no_parent')==='1')for(const k of ['missing_father','missing_mother'])params.set(k,'1');
  for(const [key,n] of state){const v=params.get(key);if(v!==null)put(n,v);}
  const idle=()=>state.every(([key,n])=>KEEP.has(key)||value(n).trim()===defaults.get(n));
- const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);[...state.map(([key])=>key),...LEGACY].forEach(key=>u.searchParams.delete(key));for(const [key,n] of state){const v=value(n);if(v.trim()!==''&&v!==defaults.get(n))u.searchParams.append(key,v);}lineage?.write(u.searchParams,byTree.checked);
+ const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);[...state.map(([key])=>key),...LEGACY].forEach(key=>u.searchParams.delete(key));for(const [key,n] of state){if(view.value!=='map'&&key.startsWith('map'))continue;const v=value(n);if(v.trim()!==''&&v!==defaults.get(n))u.searchParams.append(key,v);}lineage?.write(u.searchParams,byTree.checked);
   if(page>0&&!host.hidden)u.searchParams.set('page',String(page+1));
   if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* file:// pages may refuse a new address; the filters still work */}};
  const changed=()=>{page=0;render();keep();};

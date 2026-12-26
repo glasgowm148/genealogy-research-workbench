@@ -1359,12 +1359,53 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
 .catalogue-map-regions button {padding:5px 11px;font-size:14px;border-radius:18px}
 .catalogue-map-regions button[aria-pressed=true] {background:var(--forest);color:var(--surface);border-color:var(--forest)}
 .catalogue-map-marker {cursor:pointer}
-.catalogue-map-marker:focus circle {stroke:var(--forest);stroke-width:3px;vector-effect:non-scaling-stroke;fill:var(--gold)}
-.catalogue-pin {margin:12px 0;padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--soft)}
 .catalogue-pin h3,.catalogue-pin p {margin:0 0 6px}
-.catalogue-pin ul {columns:3 16rem;padding-left:1.4rem}
 .catalogue-pin li {break-inside:avoid}
 .catalogue-pin button {margin:0 8px 4px 0}
 @media(max-width:640px) {
   .catalogue-map-filters label {max-width:100%}
+}
+
+.catalogue-map-filters {gap:12px}
+.catalogue-map-filters .catalogue-map-regions {flex:0 1 auto}
+.catalogue-map-filters .meta {flex-basis:100%;margin:0}
+.catalogue-map-filters .check {display:flex;gap:6px;align-items:center}
+.catalogue-map-layout {display:grid;grid-template-columns:minmax(0,1fr) 292px;--catalogue-height:clamp(530px,65vh,750px);
+  border-block:1px solid #c5d5ce;margin-inline:-16px;color:#203e38}
+.catalogue-map-stage {position:relative;min-width:0;background:#d5e9eb}
+.catalogue-map-stage svg {width:100%;height:var(--catalogue-height);aspect-ratio:auto;touch-action:none;cursor:grab}
+.catalogue-map-stage svg:active {cursor:grabbing}
+.catalogue-map-stage svg:focus-visible {outline-offset:-3px}
+.catalogue-map-stage .catalogue-map-marker circle {stroke:#16543c}
+.catalogue-map-stage .catalogue-map-marker.broad circle {stroke:#856128;stroke-dasharray:4 2}
+.catalogue-map-stage .catalogue-map-marker:is(.is-active,:focus,:hover) circle {stroke:#0a3035;stroke-width:3px;stroke-dasharray:none}
+.catalogue-map-controls,.catalogue-map-key {position:absolute;left:12px;top:12px;display:flex;gap:2px;align-items:center;
+  background:#fffffff2;box-shadow:0 2px 10px #2343421a;border:1px solid #b7cec3;border-radius:8px;padding:3px}
+.catalogue-map-controls button {color:#155747;background:transparent;border:0;min-width:34px;min-height:34px;padding:0 6px;font-size:14px}
+.catalogue-map-controls button:hover {background:#edf5ef}
+.catalogue-map-controls button:nth-child(-n+2) {font-size:20px}
+.catalogue-map-key {top:auto;bottom:12px;gap:10px;padding:6px 9px;font-size:12px;pointer-events:none}
+.catalogue-map-key span::before {content:'';display:inline-block;margin-right:4px;width:8px;height:8px;border:1px solid #16543c;
+  background:#bedfc9;border-radius:50%}
+.catalogue-map-key span:last-child::before {background:#f6dfaf;border:1px dashed #856128}
+.catalogue-map-sidebar {min-width:0;max-height:var(--catalogue-height);overflow:auto;overscroll-behavior:contain;
+  border-left:1px solid #c5d5ce;background:white;padding:14px;overflow-wrap:anywhere;font-size:14px}
+.catalogue-map-sidebar input {width:100%;border:1px solid #b9cdc4;color:inherit;background:#f9fbfa;padding:9px 11px;font-size:14px}
+.catalogue-map-sidebar h3 {margin:12px 0 6px;font-size:18px}
+.catalogue-map-sidebar :is(ol,ul) {list-style:none;columns:auto;padding:0;margin:0}
+.catalogue-map-sidebar li {padding:7px 0;margin:0;border-bottom:1px solid #d9e8df}
+.catalogue-map-sidebar small {display:block;font-size:13px}
+.catalogue-map-list li button {text-align:left;padding:0;color:#155747;font-size:14px;font-weight:650;border:0;background:transparent}
+.catalogue-map-list li button:hover {text-decoration:underline}
+.catalogue-map-sidebar .catalogue-pin {background:white;padding:0;border:0;margin:0}
+.catalogue-map-sidebar .catalogue-pin button {margin-top:12px}
+@media(max-width:960px) {
+  .catalogue-map-layout {grid-template-columns:minmax(0,1fr);--catalogue-height:clamp(405px,58vh,530px)}
+  .catalogue-map-sidebar {max-height:320px;border-top:1px solid var(--line);border-left:0}
+  .catalogue-map-sidebar input {font-size:16px}
+}
+@media print {
+  .catalogue-map-toggle,.catalogue-map-controls,.catalogue-map-sidebar input {display:none}
+  .catalogue-years {display:none}
+  .catalogue-map-sidebar {max-height:none;overflow:visible}
 }

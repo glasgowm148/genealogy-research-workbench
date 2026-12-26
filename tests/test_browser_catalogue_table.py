@@ -203,12 +203,15 @@ class CatalogueTableBrowserTests(unittest.TestCase):
         self.assertEqual('1', self.query()['mapOnly'])
         view.get_by_label('Map only').uncheck()
         self.assertTrue(table.is_visible())
+        locations = view.get_by_label('Map locations', exact=True)
+        self.assertEqual('all', locations.input_value())
+        locations.select_option('birth')
         markers = view.locator('.catalogue-map-marker')
         self.assertGreater(markers.count(), 1)
         marker = markers.first
         marker.press('Enter')
         pin = view.locator('.catalogue-pin')
-        self.assertTrue(pin.locator('li a').first.is_visible())
+        self.assertTrue(pin.locator('.catalogue-pin-people li a').first.is_visible())
         self.assertTrue(pin.locator('h3').evaluate('h => h === document.activeElement'))
         pin.get_by_role('button', name='Close place').click()
         self.assertTrue(marker.evaluate('g => g === document.activeElement'))
@@ -233,9 +236,33 @@ class CatalogueTableBrowserTests(unittest.TestCase):
         self.assertTrue(table.is_visible())
         self.assertEqual({'q': 'Ada Table'}, self.query())
         # A large site maps everyone matching, not just one page.
-        self.open('large', '?view=map&place=Inventia')
+        self.open('large', '?view=map&place=Inventia&mapEvents=birth')
         # Every third place is in Inventia, less two hamlets recorded without a country; and Ada Table died there.
         self.assertIn('of 132 matching people have a birth place', view.locator('p.hint').inner_text())
+
+    def test_map_places_list_keyboard_navigation_and_distinct_totals(self):
+        self.open('demo', '?name=Ada+Table&view=map')
+        page = self.page
+        view = page.locator('.catalogue-map')
+        self.assertEqual(2, view.locator('.catalogue-map-marker').count())
+        self.assertIn('1 of 1 matching person', view.locator('p.hint').inner_text())
+        svg = view.locator('.catalogue-map-stage svg')
+        initial = svg.get_attribute('viewBox')
+        view.get_by_role('button', name='Zoom in').click()
+        self.assertNotEqual(initial, svg.get_attribute('viewBox'))
+        svg.press('Home')
+        self.assertEqual(initial, svg.get_attribute('viewBox'))
+        search = view.get_by_role('searchbox')
+        search.fill('Lanternby')
+        self.assertEqual(1, view.locator('ol.catalogue-map-list > li').count())
+        search.press('Enter')
+        self.assertIn('Lanternby', view.locator('.catalogue-pin h3').inner_text())
+        self.assertIn('Birth', view.locator('.catalogue-pin-people').inner_text())
+        view.get_by_role('button', name='Close place').click()
+        self.assertTrue(search.evaluate('n => n === document.activeElement'))
+        view.get_by_role('button', name='County / region').click()
+        self.assertEqual('county', self.query()['mapSplit'])
+        self.assertTrue(page.locator('[data-catalogue]').is_visible())
 
     def test_map_years_filter_the_table_and_restore_as_one_condition(self):
         self.open('demo', '?view=map&date_type=birth&year_from=1800&year_to=1820')

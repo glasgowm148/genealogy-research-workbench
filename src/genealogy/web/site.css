@@ -267,8 +267,7 @@ ul.glance-list{list-style:none;padding-left:0}.glance-meaning{color:var(--muted)
 .catalogue-group{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0;padding:.3rem .3rem .3rem .8rem;border:0;border-left:3px solid var(--forest)}.catalogue-group legend{float:left;margin-right:.4rem;padding:0;font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .catalogue-group label.check{display:inline-flex;align-items:center;gap:.45rem;padding:.4rem .75rem;border:1px solid #cbd0c3;border-radius:6px;background:var(--surface);font-size:.85rem;font-weight:600}
 
-.catalogue-map h2{font-size:1.35rem}.catalogue-map svg{display:block;width:100%;height:auto;aspect-ratio:900/470}.catalogue-map-marker circle{fill:#f3e7c4;stroke:var(--gold-text)}.catalogue-map-marker text{fill:var(--ink);font-family:system-ui,sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central}
-.catalogue-map-list{columns:2 22rem;column-gap:2rem;font-size:.86rem;padding-left:1.4rem}.catalogue-map-list li{break-inside:avoid;margin-bottom:.35rem}
+.catalogue-map svg{display:block;width:100%}.catalogue-map-marker text{fill:var(--ink);font-family:system-ui,sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central}
 @media(max-width:640px){.filter-group>summary,.filter-clear{padding:.4rem .7rem;font-size:.8rem}.catalogue-tools{align-items:flex-start}}
 @media print{.filter-pills,.catalogue-tools{display:none!important}.catalogue-table{min-width:0}}
 /* Find a person: the header, the search box and the seven menus, then the result toolbar. */
