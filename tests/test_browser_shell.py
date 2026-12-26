@@ -82,6 +82,9 @@ class BrowserShellTests(unittest.TestCase):
 
     def test_the_sections_and_the_phone_menu(self):
         self.page.goto(self.dossier)
+        saved = self.page.locator('.site-header .notebook-toggle').bounding_box()
+        self.assertLess(saved['width'], 100)
+        self.assertLessEqual(saved['x'] + saved['width'], self.page.viewport_size['width'])
         sidebar = self.page.locator('.site-sidebar')
         self.assertEqual('true', sidebar.locator('a[data-view="people"]').get_attribute('aria-current'))
         self.assertTrue(sidebar.locator('a[data-view="candidate-matches"]').is_visible())

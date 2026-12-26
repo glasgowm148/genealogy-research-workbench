@@ -49,7 +49,7 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .site-header .notebook-toggle {
   display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:36px;height:36px;
   background:var(--surface);color:var(--forest);border:1px solid var(--line);border-radius:5px;
-  order:4;padding:0 9px;font-size:0;flex:0 0 auto
+  order:4;width:auto;margin:0;padding:0 9px;font-size:0;flex:0 0 auto
 }
 .site-header .notebook-toggle::before {content:"☆";font:21px/1 var(--serif)}
 .site-header .notebook-toggle:not([data-total="0"])::after {content:attr(data-total);font-size:12px}
