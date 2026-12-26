@@ -2272,7 +2272,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 '<p>Each label is drawn here as it appears on the site; select one, here or on any page, to read its full entry.</p>'
                 + "".join(lists) + (f'<p class="glance-also">Also: {", ".join(also)}.</p>' if also else "") + "</section>")
 
-    guide = ['<h1>Reading the evidence</h1><p>Every relationship, claim and finding on this site carries a label describing how far it has been assessed. Labels never claim more than the record behind them. A family-tree export supplies assertions: it cannot by itself prove parentage, supply missing sources, or establish DNA findings.</p>', editorial.evidence_contents(config.grades), guide_glance()]
+    guide = ['<p class="eyebrow">Evidence and confidence</p><h1>Reading the evidence</h1><p>Every relationship, claim and finding on this site carries a label describing how far it has been assessed. Labels never claim more than the record behind them. A family-tree export supplies assertions: it cannot by itself prove parentage, supply missing sources, or establish DNA findings.</p>', editorial.evidence_contents(config.grades), guide_glance()]
     current_group = None
     for anchor, label, meaning, group in guide_entries(config.grades):
         if group != current_group:
