@@ -1409,3 +1409,24 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
   .catalogue-years {display:none}
   .catalogue-map-sidebar {max-height:none;overflow:visible}
 }
+
+.line-structure {margin:18px 0 24px}
+.line-structure figcaption {font-size:14px;font-weight:650;color:var(--muted)}
+.line-structure-mode {display:flex;gap:5px;flex-wrap:wrap;margin:16px 0}
+.line-structure-mode [aria-pressed=true] {color:var(--surface);background:var(--forest)}
+.line-chart-scroll {margin:8px 0;max-width:100%;padding:16px;overflow-x:auto;background:var(--soft);border-radius:10px}
+.line-chart {margin-inline:auto;position:relative}
+.line-chart svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.line-chart path {fill:none;stroke:var(--muted);stroke-width:1.5}
+.line-chart :is(button,a) {display:flex;position:absolute;flex-flow:column;align-items:flex-start;justify-content:center;
+  border:1px solid var(--line);border-radius:8px;text-align:left;gap:2px;padding:8px 12px;background:var(--surface);
+  color:var(--ink);font:inherit;line-height:1.25;overflow-y:auto;text-decoration:none}
+.line-chart :is(button,a) :is(small,strong) {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.line-chart :is(button,a):hover {border-color:var(--forest);box-shadow:inset 0 0 0 1px var(--forest)}
+.line-chart [aria-current] {background:var(--forest);color:var(--surface)}
+.line-chart small {font-size:12px}
+.line-scenario {border-left:4px solid var(--gold);background:var(--soft);padding:14px 20px;margin-block:24px}
+.line-scenario :is(h3,p) {margin:0 0 12px}
+.line-scenario label {display:grid;gap:4px;min-width:0}
+.line-scenario select {min-width:0;max-width:100%;text-overflow:ellipsis}
+.line-scenario [role=status] {margin:15px 0 0}

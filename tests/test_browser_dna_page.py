@@ -92,6 +92,29 @@ class BrowserDnaPageTests(unittest.TestCase):
         self.page.wait_for_url(f'**/people/p-{_key("ada")}.html')
         self.assertIn('Y-DNA: R-FABLE3 · reported root', self.page.locator('.dna-line').inner_text())
 
+    def test_branch_diagram_and_hypothetical_split_restore_from_the_address(self):
+        page = self.page
+        page.goto(self.base + 'ydna.html?focus=h-root#mutation-tree')
+        graph = page.get_by_role('region', name='Branch diagram')
+        graph.get_by_role('button', name='R-FABLE2').click()
+        self.assertIn('focus=h-mid', page.url)
+        self.assertEqual('R-FABLE2', graph.locator('[aria-current] strong').inner_text())
+        self.assertEqual(2, graph.locator('path').count())
+        page.get_by_role('button', name='Recorded fathers').click()
+        self.assertTrue(page.locator('[data-line-audit]').is_visible())
+        self.assertIn('structure=fathers', page.url)
+        page.locator('.line-nav a[href="#snp-splits"]').click()
+        scenario = page.locator('.line-scenario')
+        scenario.get_by_label('First child line').select_option('h-side')
+        self.assertEqual('h-mid', scenario.get_by_label('Second child line').input_value())
+        scenario.get_by_label('Hypothetical result').select_option('mixed')
+        self.assertIn('scenario=mixed', page.url)
+        page.reload()
+        self.assertEqual('h-side', scenario.get_by_label('First child line').input_value())
+        self.assertIn('independent report', scenario.get_by_role('status').inner_text())
+        scenario.get_by_label('Hypothetical result').select_option('')
+        self.assertNotIn('scenario=', page.url)
+
     def test_paternal_chapters_copy_comparisons_and_export_the_visible_matrix(self):
         page = self.page
         page.goto(self.base + "ydna.html?a=ada&b=cora#compare", wait_until="networkidle")

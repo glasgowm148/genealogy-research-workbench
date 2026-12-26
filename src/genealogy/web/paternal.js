@@ -131,6 +131,60 @@
     }
     deep.onclick=()=>{full=!full;draw(true);};branch.onchange=()=>draw(true);draw(false);
   }
+  // The chart is one neighbourhood of a possibly very large published tree.
+  // Edge positions and buttons use the same grid, including partial last pages.
+  function branchChart(jump) {
+    const box=node('figure',null,'line-structure');
+    const caption=node('figcaption'),controls=node('div',null,'reader-links');
+    const pane=node('div',null,'line-chart-scroll'),diagram=node('div',null,'line-chart');
+    pane.tabIndex=0;pane.setAttribute('role','region');pane.setAttribute('aria-label','Branch diagram');
+    const previous=node('button','Earlier branches'),next=node('button','More branches');
+    pane.append(diagram);controls.append(previous,next);box.append(caption,pane,controls);
+    function draw(branch,start=0) {
+      const parent=branchById.get(branch.parent),all=children.get(branch.id)||[];
+      const limit=6,group=all.slice(start,start+limit);
+      const column=parent?1:0,rows=group.length||1;
+      const w=196,h=86,gap=50,step=w+gap,height=rows*h;
+      const width=(column+(group.length?1:0))*step+w;
+      caption.textContent=branch.name+' · '+(group.length?
+        'Showing '+(start+1)+'–'+(start+group.length)+' of '+all.length+' child branches':'No published child branches');
+      controls.hidden=all.length<=limit;
+      previous.disabled=!start;next.disabled=start+group.length>=all.length;
+      previous.onclick=()=>{draw(branch,start-limit);(previous.disabled?next:previous).focus();};
+      next.onclick=()=>{draw(branch,start+limit);(next.disabled?previous:next).focus();};
+      diagram.style.width=width+'px';diagram.style.height=height+'px';
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('aria-hidden','true');
+      diagram.replaceChildren(svg);
+      function tile(b,x,y,relation) {
+        const active=b===branch;
+        const item=active?anchor(b.url,''):node('button');
+        if(active)item.setAttribute('aria-current','true');
+        else {
+          item.type='button';
+          item.onclick=()=>{jump(b);diagram.querySelector('[aria-current]').focus({preventScroll:true});};
+        }
+        item.title=b.name;
+        item.append(node('small',relation),node('strong',b.name),node('small',b.date||'Date unknown'));
+        item.style.left=x+'px';item.style.top=(y-h/2+4)+'px';
+        item.style.width=w+'px';item.style.height=(h-8)+'px';diagram.append(item);
+      }
+      function connect(x,y) {
+        const path=document.createElementNS(svg.namespaceURI,'path');
+        path.setAttribute('d',`M${x},${height/2}H${x+gap/2}V${y}H${x+gap}`);
+        svg.append(path);
+      }
+      if (parent){tile(parent,0,height/2,'Parent');connect(w,height/2);}
+      tile(branch,column*step,height/2,'Selected branch');
+      group.forEach((b,i)=>{
+        const y=(i+.5)*h;
+        tile(b,(column+1)*step,y,'Child branch');connect(column*step+w,y);
+      });
+      pane.scrollLeft=Math.max(0,column*step-12);
+    }
+    return {box,draw};
+  }
+
   function tree() {
     const box = get('tree');
     const branch = choose(branches.map(b=>[b.id,b.name]),'focus');
@@ -143,7 +197,8 @@
     back.onclick=()=>jump(branches[(branch.selectedIndex+branches.length-1)%branches.length]);
     next.onclick=()=>jump(branches[(branch.selectedIndex+1)%branches.length]);
     bar.append(field('Explore a branch',branch),up,back,next);
-    box.append(bar,path,detail);
+    const chart=branchChart(jump);
+    box.append(bar,path,chart.box,detail);
     function jump(b) {branch.value=b.id; draw(true);}
     function branchButton(b) {
       const btn = node('button',b.name);
@@ -152,6 +207,7 @@
     }
     function draw(save) {
       const b = branchById.get(branch.value);
+      chart.draw(b);
       up.disabled = !branchById.has(b.parent);
       up.onclick = ()=>jump(branchById.get(b.parent));
       path.replaceChildren(...chain(b.id).reverse().map(c=>{
@@ -173,7 +229,28 @@
     branch.onchange=()=>draw(true);
     draw(false);
     audit();
+    if (lines.length) structureMode(box,get('audit'));
   }
+  function structureMode(tree,pedigree) {
+    const menu=node('div',null,'line-structure-mode');
+    menu.setAttribute('role','group');menu.setAttribute('aria-label','Branch structure view');
+    const options=[[tree,'branches','Branch diagram'],[pedigree,'fathers','Recorded fathers']];
+    for (const [panel,key,text] of options) {
+      panel.id='line-pane-'+key;
+      const button=node('button',text);button.type='button';button.setAttribute('aria-controls',panel.id);
+      button.onclick=()=>show(key,true);menu.append(button);
+    }
+    function show(mode,save) {
+      options.forEach(([panel,key],i)=>{
+        panel.hidden=mode!==key;
+        menu.children[i].setAttribute('aria-pressed',String(mode===key));
+      });
+      if (save) saveQuery({structure:mode==='fathers'||new URLSearchParams(location.search).has('audit')?mode:''});
+    }
+    tree.before(menu);
+    show(query.get('structure')==='fathers'||(!query.has('structure')&&query.has('audit')&&!query.has('focus'))?'fathers':'branches',false);
+  }
+
   function audit() {
     if (!lines.length) return;
     const next = new Map();
@@ -450,8 +527,32 @@
       return;
     }
     const control = choose(forks.map(b=>[b.id,b.name]),'split');
-    const detail = node('div');
-    box.append(field('Parent of the split',control),detail);
+    const detail=node('div'),scenario=node('section',null,'line-scenario');
+    const result=node('p');result.setAttribute('role','status');
+    const outcome=choose([['','No reliable report yet'],['both','Both lines share the change'],
+      ['neither','Neither line shows the change'],['mixed','Only one line shows the change']],'scenario');
+    const left=select([]),right=select([]),pair=node('div',null,'reader-filters');
+    pair.append(field('First child line',left),field('Second child line',right));
+    scenario.append(node('h3','Explore a possible result'),
+      node('p','This exercise leaves the published tree and its evidence unchanged.'),pair,
+      field('Hypothetical result for a proposed change',outcome),result);
+    box.append(field('Parent of the split',control),detail,scenario);
+    function explain(update) {
+      const a=branchById.get(left.value),b=branchById.get(right.value);
+      const messages={
+        '':'The proposed change cannot place the split. Look for comparable reports from both lines.',
+        both:'The change could predate the split. Check an earlier branch to narrow down where it arose.',
+        neither:'The change does not separate these lines. Check the proposed assignment and the coverage of each report.',
+        mixed:'The change could distinguish the two lines. Confirm the direction and seek an independent report from the same side.'
+      };
+      result.textContent=a.name+' and '+b.name+' · '+messages[outcome.value];
+      if (update) saveQuery({split:control.value,sideA:a.id,sideB:b.id,scenario:outcome.value});
+    }
+    outcome.onchange=()=>explain(true);
+    for (const [input,other] of [[left,right],[right,left]]) input.onchange=()=>{
+      if (input.value===other.value) other.value=[...other.options].find(o=>o.value!==input.value).value;
+      explain(true);
+    };
     function draw(save) {
       const branch = branchById.get(control.value);
       const later=children.get(branch.id);
@@ -464,7 +565,14 @@
         links.append(pair);
       }
       detail.append(links);
-      if (save) saveQuery({split:branch.id});
+      for(const [i,input] of [left,right].entries()){
+        input.replaceChildren(...later.map(b=>new Option(b.name,b.id)));
+        const saved=!save&&query.get(i?'sideB':'sideA');
+        input.value=later.some(b=>b.id===saved)?saved:later[i].id;
+      }
+      if (right.value===left.value)right.value=later.find(b=>b.id!==left.value).id;
+      if (save)outcome.value='';
+      explain(save);
     }
     control.onchange=()=>draw(true);
     draw(false);
@@ -576,6 +684,8 @@
       visited.add(active.id);
     }
     for (const c of chapters) c.hidden=c!==active;
+    const diagram=active.querySelector('.line-chart-scroll');
+    if (diagram) diagram.scrollLeft=Math.max(0,diagram.querySelector('[aria-current]').offsetLeft-12);
     for (const a of nav) {
       if (a.hash==='#'+active.id) a.setAttribute('aria-current','location');
       else a.removeAttribute('aria-current');
