@@ -147,9 +147,22 @@ MEASURE = """async selector => {
   const shell = document.querySelector('#g-page,.site-content,#main-content,main') || document.body;
   const root = shell.querySelector('main') || shell;
   const shown = el => el && !!el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
-  function first(scope, selector){
-    for (const el of scope.querySelectorAll(selector)) if (shown(el)) return el;
+  function first(scope, selector, accept = () => true) {
+    for (const el of scope.querySelectorAll(selector)) if (shown(el) && accept(el)) return el;
   }
+  // A translated menu still has a layout box. Ignore a closed drawer, but
+  // retain the actual document positions of headings above a fragment link.
+  function onCanvas(el) {
+    const box = el.getBoundingClientRect();
+    return box.right > 0 && box.left < innerWidth;
+  }
+  const readable = el => el.offsetWidth > 1 && el.offsetHeight > 1;
+  const heading = first(root,'h1',readable) || first(shell,'h1',readable) || first(document,'h1',readable);
+  const lead = first(root,'p.lead,p.lede,p.tool-intro,p.r-lead,p.r-intro,p.g-lead,p.lf-lede,p.records-intro',readable)
+    || first(root,'p',el => readable(el)
+      && !/(?:^|[ -])(?:eyebrow|kicker|meta|reader-links|breadcrumbs?|byline|caption)(?: |$)/.test(el.className)
+      && !el.closest('nav,aside,footer,table,form,dialog')
+      && (!heading || heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
   function measure(el, inner=false) {
     if(!el) return null;
     const r = el.getBoundingClientRect(), css = getComputedStyle(el);
@@ -165,12 +178,11 @@ MEASURE = """async selector => {
   const visible = tag => [...root.querySelectorAll(tag)].filter(shown).length;
   return {
     overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),
-    rail:measure(first(document,'.g-rail,.site-sidebar')),
+    rail:measure(first(document,'.g-rail,.site-sidebar',onCanvas)),
     header:measure(first(document,'.g-bar,.site-header')),
     main:measure(shell),content:measure(root,true),
     panel:selector ? measure(first(document,selector)) : null,
-    lead:measure(first(root,'p.lead,p.lede,p.tool-intro,p.r-lead,p.r-intro,p.g-lead')||first(root,'p:not(.eyebrow,.kicker,.meta,.reader-links)')),
-    heading:measure(first(root,'h1')),section:measure(first(root,'h2')),
+    lead:measure(lead),heading:measure(heading),section:measure(first(root,'h2',readable)),
     counts:Object.fromEntries(['input','textarea','select','button','details','table','canvas','svg','iframe','dialog']
       .map(tag=>[tag,visible(tag)]))
   };

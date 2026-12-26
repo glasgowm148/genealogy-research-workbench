@@ -10,7 +10,7 @@
 body {background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
 [hidden] {display:none!important}
 :is(main,.site-sidebar,.saved-people-panel) :is(a,p,h1,h2,h3,li,dt,dd,strong) {overflow-wrap:anywhere}
-.site-sidebar {background:#203e34;color:#e8ecdf}
+.site-sidebar {background:#203e34;color:#e8ecdf;font-size:13px;line-height:1.45}
 .site-sidebar .site-brand {padding:0;margin:0 6px 26px;gap:13px}
 .site-sidebar .brand-name {letter-spacing:0;font-size:20px}
 .site-sidebar .brand-short .brand-name {letter-spacing:1.4px;font-size:23px;line-height:1.15}
@@ -185,8 +185,27 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
   #main-content {padding:25px var(--inset) 40px}
 }
 @media screen {
-  #main-content {font-size:14px;line-height:1.65}
-  main h1 {font:normal clamp(33px,3.4vw,48px)/1.18 var(--serif);margin:10px 0 18px;letter-spacing:0}
+  /* Research pages use a more compact measure than the public guides and indexes. */
+  #main-content {font-size:14px;line-height:1.65;color:#243e34}
+  body:is([data-view=about],[data-view=advanced-map],[data-view=candidate-matches],[data-view=changes],
+    [data-view=corrections],[data-view=data],[data-view=evidence],[data-view^=findings],[data-view=map],
+    [data-view=paternal-timeline],[data-view=person-index],[data-view=privacy],[data-view=progress],
+    [data-view=record-map],[data-view=research-tools],[data-view=resources],[data-view=sitemap],
+    [data-view=status],[data-view=transcriptions],[data-view=tree],[data-view=ydna]) #main-content,
+  body[data-view=compare] #main-content:not(:has(>.comparison-note)),
+  body[data-view=family-groups] #main-content:not(:has(.family-overview)),
+  #main-content:has(>.early-bearers,>.transcription-hero,>.reference-facts) {
+    font-size:15px;line-height:1.6;color:var(--ink)
+  }
+  body:is([data-view^=findings],[data-view=progress]) #main-content {color:#27372c}
+  body[data-view=statistics] #main-content {color:#304b3a}
+  body:is([data-view^=findings],[data-view=progress],[data-view=queue],
+    [data-view=profile-matches],[data-view=relationship-audit]) main h1 {color:inherit}
+  body[data-view=transcriptions] main h1,.transcription-hero h1 {color:#294333}
+  .transcription-hero.kinship-hero h1 {color:#2d493a}
+  body[data-view=record-map] main h1 {color:#2a4936}
+  .resource-hero h1 {color:#30452d}
+  main h1 {color:var(--ink);font:normal clamp(33px,3.4vw,48px)/1.18 var(--serif);margin:10px 0 18px;letter-spacing:0}
   main>.eyebrow:first-child {font-size:10px;line-height:1.45;margin:10px 0 12px}
   body:is([data-view=queue],[data-view=profile-matches],[data-view=relationship-audit],
           [data-view=about-data],[data-view=events],[data-view=dna]) main>.eyebrow:first-child,
@@ -196,6 +215,28 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
   .family-heading>.eyebrow {margin:0 0 12px;font-size:10px;line-height:1.45}
   main h2 {line-height:1.28;letter-spacing:0}
   main h3 {line-height:1.35;letter-spacing:0}
+}
+/* Keep the introductory paragraph aligned with the title on both measures. */
+body:is([data-view=about-data],[data-view=branches],[data-view=dna],[data-view=events]) main>.lead,
+.family-heading>.lead {font-size:16px;line-height:1.75;color:#58695d;max-width:780px}
+body:is([data-view=early-records],[data-view=notables],[data-view=references],[data-view=review]) main>.lead,
+.research-head .lead,body[data-view=explore] .editorial-hero .lead {
+  font-size:16px;line-height:1.75;color:#566553;max-width:780px
+}
+body:is([data-view=queue],[data-view=profile-matches],[data-view=relationship-audit],[data-view=source-copies]) main>.lead {
+  font-size:inherit;color:inherit;line-height:inherit;max-width:100%
+}
+body:is([data-view=candidate-matches],[data-view=changes],[data-view=map],[data-view=person-index],[data-view=status]) main>.lead,
+.place-hero .lead,.early-bearers .lead {
+  max-width:820px;font-size:15px;line-height:1.8;color:#586b5c
+}
+body[data-view=privacy] main>.lead {max-width:760px;font-size:1.02rem;line-height:1.75;color:#40523c}
+body[data-view^=findings] main>.lead {max-width:760px;font-size:1.1rem;line-height:1.6;color:inherit}
+@media screen and (max-width:760px) {
+  body:is([data-view=early-records],[data-view=notables],[data-view=references],[data-view=review]) main>.lead,
+  .research-head .lead,body[data-view=explore] .editorial-hero .lead {font-size:14px;line-height:1.8}
+  body:is([data-view=candidate-matches],[data-view=changes],[data-view=map],[data-view=person-index],[data-view=status]) main>.lead,
+  .place-hero .lead,.early-bearers .lead {font-size:13px}
 }
 /* Three ways into the catalogue, with the actual family canopy beside them. */
 .home-hero {grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:36px;align-items:stretch;margin-bottom:0;padding:8px 0 20px}
@@ -1503,7 +1544,7 @@ body[data-view=about-data] #totals {border-top:1px solid var(--line);margin-top:
 .research-counts strong {font:600 13px/1.5 var(--sans);margin-right:1px}
 .research-counts+.question-board {margin-top:14px}
 .research-head h1 {margin:10px 0 14px}
-.research-head .lead,.editorial-hero .lead {font-size:17px;max-width:780px;color:var(--muted)}
+.editorial-hero .lead {font-size:17px;max-width:780px;color:var(--muted)}
 .question-board {
  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;
  align-items:start;margin:28px 0 42px;overflow-wrap:anywhere

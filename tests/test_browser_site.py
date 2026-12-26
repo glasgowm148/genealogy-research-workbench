@@ -178,6 +178,25 @@ class BrowserSiteTests(unittest.TestCase):
             }""")
             self.assertAlmostEqual(expected, measured["content"]["width"], delta=1)
             self.assertGreater(measured["main"]["width"], measured["content"]["width"])
+            self.assertEqual(width == 1440, measured["rail"] is not None)
+            if measured["rail"]:
+                self.assertEqual(13, measured["rail"]["size"])
+            self.assertEqual(15 if width == 1440 else 13, measured["lead"]["size"])
+
+        # Some readers put the masthead outside main or move a closed menu
+        # off canvas without changing its CSS visibility.
+        page.evaluate("""() => {
+          document.body.innerHTML = `
+            <aside class="g-rail" style="position:fixed;width:200px;left:-200px">Menu</aside>
+            <div id="g-page"><h1 style="font-size:45px">Family timeline</h1>
+              <main><h1 class="sr-only">Timeline</h1><p class="r-kicker">Research</p>
+              <p style="font-size:17px">A list of dated findings.</p></main>
+            </div>`;
+        }""")
+        measured = page.evaluate(MEASURE)
+        self.assertIsNone(measured["rail"])
+        self.assertEqual(45, measured["heading"]["size"])
+        self.assertEqual(17, measured["lead"]["size"])
 
     def test_connections_read_recorded_links_and_compare_the_same_people(self):
         page = self.page
