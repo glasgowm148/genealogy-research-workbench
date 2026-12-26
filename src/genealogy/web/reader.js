@@ -542,9 +542,68 @@
     const copy = document.getElementById('feedback-copy');
     const status = document.getElementById('feedback-result');
     if (!template || !copy || !status) return;
-    copy.hidden = false;
+    const send=document.querySelector('a[data-feedback-email]');
+    const address=send?.getAttribute('href').split('?')[0];
+    const params=new URLSearchParams(location.search);
+    const read=key=>(params.get(key)||'').replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,320);
+    const study=read('study'),question=read('question'),person=read('person'),profile=read('profile');
+    const path=read('page').replace(/^\//,'');
+    const pagePath=/^(?:people\/p|branches\/g|studies\/s|queue\/q|subjects\/s|references\/r)-[a-f0-9]{64}\.html(?:#[a-z][\w-]*)?$/.test(path)?path:'';
+    const heading=document.getElementById('feedback-person-line');
+    const canonical=document.querySelector('link[rel="canonical"]')?.href;
+    const publicBase=canonical||(/^https?:$/.test(location.protocol)?base:null);
+    const [recordPrompt,pagePrompt,...prompts]=template.value.split('\n\n');
+    const contextLinks=node('span');
+    heading?.append(contextLinks);
+    let edited=false,subject=study||person||question||profile||document.title;
+    function sync(){
+      copy.disabled=!template.value.trim();
+      if (send) {
+        const message=new URLSearchParams({subject,body:template.value});
+        send.href=address+'?'+message.toString().replaceAll('+','%20');
+      }
+    }
+    function fill(row) {
+      const origin=pagePath||row?.url;
+      const personLabel=row?row.name+' ('+row.id+')':person;
+      const context=[
+        study&&'Study · '+study,question&&'Research question · '+question,
+        profile&&'Linked profile · '+profile,personLabel&&'Person · '+personLabel,
+        origin&&'Page · '+(publicBase?new URL(origin,publicBase).href:origin)
+      ].filter(Boolean);
+      if (heading&&context.length){
+        heading.hidden=false;
+        document.getElementById('feedback-person').textContent=[study,question,personLabel,profile].filter(Boolean).join(' · ');
+        contextLinks.replaceChildren();
+        if(origin)contextLinks.append(' ',anchor(origin,'Open the original page'));
+        if(row?.profile_urls){
+          const external=row.profile_urls[profile||person]||Object.values(row.profile_urls)[0];
+          if(typeof external==='string'&&/^https?:\/\//.test(external)){
+            const a=anchor(external,'Open the linked profile');
+            a.target='_blank';a.rel='noopener noreferrer';contextLinks.append(' · ',a);
+          }
+        }
+      }
+      if (!edited&&context.length) {
+        const questions=[...prompts];
+        if(!origin) questions.unshift(pagePrompt);
+        if(!personLabel&&!profile) questions.unshift(recordPrompt);
+        template.value=[context.join('\n'),...questions].join('\n\n');
+        subject=study||personLabel||question||profile||document.title;
+      }
+      sync();
+    }
+    copy.hidden=false;
+    fill(null);
+    if(person||profile)loadScript('data/people-index','GENEALOGY_PEOPLE_INDEX').then(rows=>{
+      const key=(person||profile).toLowerCase();
+      const exact=rows.find(r=>r.id===(person||profile));
+      const matches=exact?[exact]:rows.filter(r=>[r.id,...(r.profile_ids||[])].some(v=>v.toLowerCase()===key));
+      if(matches.length===1) fill(matches[0]);
+    }).catch(()=>{/* The supplied reference still works without a local index. */});
     template.oninput = () => {
-      copy.disabled = !template.value.trim();
+      edited=true;
+      sync();
       status.textContent = '';
     };
     copy.onclick = async () => {

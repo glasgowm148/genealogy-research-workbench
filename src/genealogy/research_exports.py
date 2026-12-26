@@ -88,6 +88,8 @@ def catalogue(reader, people, records, families, edges, descendants):
                 ", ".join(parts[-2:]) if len(parts) >= 3 else None)
             area_groups.append({"country": reader.region(place), "area": area, "place_id": place["id"]})
         profile_ids = [v["value"] for v in summary["external_ids"] if v.get("value")]
+        profile_urls = {v["value"]: address for v in summary["external_ids"]
+                        if v.get("value") and (address := external_url(v.get("url")))}
         parents = roles[pid]
         core = {
             "id": pid, "name": summary["name"], "profile_ids": profile_ids,
@@ -104,7 +106,8 @@ def catalogue(reader, people, records, families, edges, descendants):
         recorded = sorted({reader.places[i]["name"] for r in citations
                            for i in r["associated_places"] if i in reader.places})
         full.append({
-            **core, **location, "map_key": pid, "first_names": [n["given"] for n in names if n.get("given")],
+            **core, **location, **({"profile_urls": profile_urls} if profile_urls else {}),
+            "map_key": pid, "first_names": [n["given"] for n in names if n.get("given")],
             "last_names_at_birth": birth_names or surnames, "last_names_current": current_names or surnames[-1:],
             "suffixes": suffixes, "has_suffix": bool(suffixes), "spouses": summary["spouse_names"],
             "children": summary["child_names"], "cluster": group.get(pid, {}).get("title"), "clusters": studies[pid],

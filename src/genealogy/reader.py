@@ -10,7 +10,7 @@ from typing import Any, Callable
 from urllib.parse import quote
 
 from . import research_pages
-from .editorial import explore, maintainer, record_groups, research_tools, transcription_guide
+from .editorial import correction_link, explore, maintainer, record_groups, research_tools, transcription_guide
 from .shell import ICONS, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
@@ -751,6 +751,7 @@ class Reader:
                         + ('<p>Parents · ' + ' / '.join(related) + '</p>' if related else "")
                         + '</div>'
                     )
+            lead += correction_link(self.routes, path, study=title)
             self.indexes.article(
                 path,
                 "family-groups",

@@ -10,7 +10,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from genealogy.case import CaseStore
 from genealogy.config import ProjectConfig
@@ -971,8 +971,16 @@ class BrowserSiteTests(unittest.TestCase):
         page.locator('[data-sitemap-search] [type=reset]').click()
         self.assertEqual(6, page.locator('.sitemap-section:visible').count())
         self.assertEqual('', search.input_value())
-        page.goto(self.base + 'corrections.html')
-        page.locator('#feedback-template').fill('Fictional album, page 3')
+        page.goto(self.base + 'corrections.html?person=person%3A01&question=Birth+place')
+        original = page.locator('#feedback-person-line a').first
+        self.assertTrue(original.get_attribute('href').startswith('people/p-'))
+        outline = page.locator('#feedback-template')
+        self.assertIn('Ada Alder (person:01)', outline.input_value())
+        self.assertIn('Birth place', outline.input_value())
+        self.assertIn(original.get_attribute('href'), outline.input_value())
+        outline.fill('Fictional album, page 3')
+        email = page.locator('a.contact-address[href^="mailto:"]').get_attribute('href')
+        self.assertEqual(['Fictional album, page 3'], parse_qs(urlsplit(email).query)['body'])
         page.locator('#feedback-copy').click()
         page.wait_for_function("document.querySelector('#feedback-result').textContent.length > 0")
         self.assertEqual('Fictional album, page 3', page.locator('#feedback-template').input_value())

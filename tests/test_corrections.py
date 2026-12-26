@@ -175,6 +175,10 @@ class CorrectionsPageTests(unittest.TestCase):
             self.assertTrue(query["body"][0].startswith(f"Page: {page_url}\r\n"), query["body"])
             self.assertIn("The record that shows it:", query["body"][0])
             self.assertIn(("../corrections.html", "What to include"), anchors(dossier))
+            outline = next(urlsplit(href) for href, label in anchors(dossier) if label == "Prepare a correction or add evidence")
+            self.assertEqual("../corrections.html", outline.path)
+            self.assertEqual({"person": ["p0001"], "page": [page_url.removeprefix("https://example.invalid/family/")]},
+                             parse_qs(outline.query))
             other = self.dossier(pages, "p0002")
             self.assertIn("subject=Correction%3A%20Robin%20Fable%20%28p0002%29&amp;", other)
 

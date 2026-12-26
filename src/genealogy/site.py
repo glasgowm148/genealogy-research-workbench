@@ -1778,7 +1778,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         content += study_limits(row)
         content += '<h2>Current conclusion</h2>' + (prose(row["conclusion"], prefix) if row.get("conclusion") else '<p class="empty-state">No conclusion has been reached yet.</p>')
         content += study_links(row, sid, who, prefix)
-        pages[study_urls[sid]] = content + research_pages.notes()
+        pages[study_urls[sid]] = (content + editorial.correction_link(
+            routes, study_urls[sid], study=row["title"], question=row.get("question")
+        ) + research_pages.notes())
 
     # Latest findings: the dated discovery log; the research page keeps the full account.
     months = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
@@ -2146,7 +2148,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     if "corrections.html" in routes:
         send = []
         if "email" in contact:
-            send.append(f'<li>Email <a class="contact-address" href="mailto:{_text(quote(contact["email"], safe="@+"))}">{_text(contact["email"])}</a>. '
+            send.append(f'<li>Email <a class="contact-address" data-feedback-email href="mailto:{_text(quote(contact["email"], safe="@+"))}">{_text(contact["email"])}</a>. '
                         'Each person\'s page has a <strong>Suggest a correction</strong> link that starts the message with their name and record ID.</li>')
         if "url" in contact:
             send.append(f'<li><a class="contact-address" href="{_text(contact["url"])}" rel="noreferrer">Send a correction online</a></li>')
@@ -2240,6 +2242,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         """The dossier's opening card: who, when, where, what to do next, and the latest finding beside it."""
         actions = '<p class="explore"><span class="meta">Explore:</span> ' + " ".join(f'<a href="../{_text(url)}">{_text(label)}</a>' for url, label in explore) + "</p>"
         if "corrections.html" in routes:
+            actions += editorial.correction_link(routes, people_urls[pid], person=pid)
             actions += '<p class="suggest-correction">' + (f'<a href="{_text(correction_mailto(pid))}">Suggest a correction</a> · <a href="../corrections.html">What to include</a>'
                                                            if "email" in contact else '<a href="../corrections.html">Suggest a correction</a>') + "</p>"
         sex_line = f'<p class="meta">Recorded sex: {_text(recorded_sex)} {badge("Unassessed tree assertion", "status-asserted", "../")}</p>' if recorded_sex else ""

@@ -6,6 +6,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING
 
 from .directories import header, link, script_data, short, text
+from .editorial import correction_link
 
 if TYPE_CHECKING:
     from .reader import Reader
@@ -73,6 +74,7 @@ def queue(reader: Reader) -> dict[str, str]:
         if readings:
             sections.append(("Source references", readings))
         sections.append(("", [notes()]))
+        lead += correction_link(reader.routes, path, question=entry.title)
         reader.indexes.article(path, "queue", entry.title, lead, sections)
         entry.links.append((entry.url, "Original entry"))
         entry.url = path
@@ -98,6 +100,7 @@ def subject(reader: Reader, pid, groups, detail):
         if links:
             sections.append((label, links))
     sections.append(("", [notes()]))
+    intro += correction_link(reader.routes, path, person=pid)
     reader.indexes.article(path, "subjects", title, intro, sections)
     reader.search_rows.append({"t": title, "k": "page", "u": path, "s": "Research subject · " + detail})
     return path

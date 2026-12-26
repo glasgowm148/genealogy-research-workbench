@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlencode
+
 from .directories import link, text
 from .shell import icon
 
@@ -144,10 +146,19 @@ def maintainer(config):
                'The project has not named an individual editor.</p>'))
 
 
+def correction_link(routes, page, **context):
+    """The originating public reading and its question travel with the outline."""
+    if "corrections.html" not in routes:
+        return ""
+    query = urlencode({"page": page, **{k: str(v)[:320] for k, v in context.items() if v}})
+    return '<p class="correction-link">' + link("../corrections.html?" + query, "Prepare a correction or add evidence") + "</p>"
+
+
 def corrections(config):
     return (
         '<section class="correction-outline"><h2>Prepare your message</h2>'
         '<p>Fill in the outline, then copy it into your own message. This page does not save or send a draft.</p>'
+        '<p id="feedback-person-line" hidden><strong id="feedback-person"></strong></p>'
         '<label for="feedback-template">Correction or new evidence</label>'
         '<textarea id="feedback-template" rows="12" autocomplete="off" spellcheck="true">'
         'Person or record ID\n\nPage address\n\nSuggested correction\n\n'
