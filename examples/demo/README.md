@@ -19,6 +19,8 @@ Open `output/alderwick-parity/index.html`. To choose a different destination, pa
 
 The extended version adds four invented people, two public source copies and a few studies to the original 42-person case. It uses reserved `example.invalid` addresses for the example contact, feed and canonical URLs. No message is sent.
 
+The demo builds two editions of the same fictional research. In **Latest findings → Research progress**, compare 30 and 31 October 2026. The second edition adds the assessment of Iona’s father. Both editions have 46 people. Rebuilding keeps one snapshot per finding date.
+
 The newspaper illustration is a fictional teaching example. Its editable [vector artwork](input/fennwick-gazette.svg) and the [published image](input/fennwick-gazette.png) are included in this checkout. The demo registers the PNG as a source copy and approves its exact bytes. The SVG stays outside the public site.
 
 ## Original upgrade and import fixtures

@@ -200,36 +200,6 @@ def add_example(project):
             tx, id="reading:earlier-profile", record_id=biography, access="public",
             text="Otis Harrow lived at Thimble Cross.\nHe received payment for two plates in 1822.",
         )
-        research.add_study(
-            tx, id="study:collector", title="Who collected the engraver’s fee?", kind="profile-update",
-            status="draft", access="public", updated_on="2026-10-31",
-            summary="The earlier wording could be read as crediting Otis with the engraving.",
-            body="Otis Harrow lived at Thimble Cross.\nOn 12 May 1822 he collected payment for two plates "
-                 "engraved by his daughter Iona. The payment appears in entry 16 of the Harbour Book of Fennwick.",
-            links=["person:otis", captured, citation],
-        )
-        relation = research.relationship_claim(
-            tx, id="rel:iona", child_id="person:iona", relative_id="person:otis", role="father", access="public"
-        )
-        research.add_evidence(
-            tx,
-            id="evidence:iona",
-            claim_id=relation,
-            citation_id=citation,
-            interpretation="The collector is described as her father.",
-            limitation="A second record is needed to distinguish people of the same name.",
-        )
-        research.assess(
-            tx,
-            relation,
-            new=True,
-            status="probable",
-            confidence="probable",
-            estimate_kind="subjective",
-            estimate_percent=78,
-            assessed_on="2026-10-31",
-            reasoning="The wording is explicit. A household record would help confirm both identities.",
-        )
         check = research.log_search(
             tx, id="search:engraver", scope="Alderwick demonstration tree, Harrow and Harro, born 1793–1803",
             result="No matching engraver was listed.", outcome="negative", searched_on="2026-10-29",
@@ -271,28 +241,6 @@ def add_example(project):
             access="public",
             links=["person:iona", "place:quay", (citation, "citation"), (notice, "citation")],
             limitations="The advertisement supports the attribution. Only the payment book records the fee.",
-        )
-        research.add_finding(
-            tx,
-            id="finding:collector",
-            statement="The clerk calls Otis the engraver’s father. The link is probable pending a household record.",
-            kind="parentage",
-            status="reviewed",
-            recorded_on="2026-10-31",
-            access="public",
-            links=["person:iona", "person:otis", relation, (citation, "citation")],
-            extra={"changes": [{"record_id": relation, "before": None, "after": "probable", "note": None}]},
-        )
-        research.add_question(
-            tx,
-            id="question:iona-household",
-            question="Did Iona and Otis share a household in 1822?",
-            status="parked",
-            resolves="A named household entry linking Iona to the collector of her payment.",
-            next_action="Check the Thimble Cross household register for 1822.",
-            priority="high",
-            access="public",
-            links=["person:iona", "person:otis", citation],
         )
         research.log_search(
             tx,
@@ -370,6 +318,66 @@ def add_example(project):
             extra={"next_records": ["Find an independent record for each parent link in the proposed line."]},
         )
 
+    return citation, captured
+
+
+def add_parent_assessment(project, citation, captured):
+    """The next day's finding records a probable father and a follow-up question."""
+    research = Research(project.store)
+    with project.store.write(actor="Alderwick demo", tool="build_demo") as tx:
+        research.add_study(
+            tx, id="study:collector", title="Who collected the engraver’s fee?", kind="profile-update",
+            status="draft", access="public", updated_on="2026-10-31",
+            summary="The earlier wording could be read as crediting Otis with the engraving.",
+            body="Otis Harrow lived at Thimble Cross.\nOn 12 May 1822 he collected payment for two plates "
+                 "engraved by his daughter Iona. The payment appears in entry 16 of the Harbour Book of Fennwick.",
+            links=["person:otis", captured, citation],
+        )
+        relation = research.relationship_claim(
+            tx, id="rel:iona", child_id="person:iona", relative_id="person:otis", role="father", access="public"
+        )
+        research.add_evidence(
+            tx,
+            id="evidence:iona",
+            claim_id=relation,
+            citation_id=citation,
+            interpretation="The collector is described as her father.",
+            limitation="A second record is needed to distinguish people of the same name.",
+        )
+        research.assess(
+            tx,
+            relation,
+            new=True,
+            status="probable",
+            confidence="probable",
+            estimate_kind="subjective",
+            estimate_percent=78,
+            assessed_on="2026-10-31",
+            reasoning="The wording is explicit. A household record would help confirm both identities.",
+        )
+        research.add_finding(
+            tx,
+            id="finding:collector",
+            statement="The clerk calls Otis the engraver’s father. The link is probable pending a household record.",
+            kind="parentage",
+            status="reviewed",
+            recorded_on="2026-10-31",
+            access="public",
+            links=["person:iona", "person:otis", relation, (citation, "citation")],
+            extra={"changes": [{"record_id": relation, "before": None, "after": "probable", "note": None}]},
+        )
+        research.add_question(
+            tx,
+            id="question:iona-household",
+            question="Did Iona and Otis share a household in 1822?",
+            status="parked",
+            resolves="A named household entry linking Iona to the collector of her payment.",
+            next_action="Check the Thimble Cross household register for 1822.",
+            priority="high",
+            access="public",
+            links=["person:iona", "person:otis", citation],
+        )
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -406,7 +414,12 @@ def build_demo(out: Path):
             config.raw["publication"] = {"external_id_systems": ["example"]}
             config.research["duplicates"] = True
             config.validate()
-            add_example(project)
+            # Publish two actual states of the fictional research. The second
+            # build carries forward only validated aggregate history, exactly
+            # as it would for a project updated on successive days.
+            citation, captured = add_example(project)
+            build_from_database(project, out, build_date="2026-12-24")
+            add_parent_assessment(project, citation, captured)
             report = build_from_database(project, out, build_date="2026-12-25")
         result = check_site(out)
         issues = result["broken"] + result["missing_anchors"]

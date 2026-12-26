@@ -25,6 +25,15 @@ class DemoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "site"
             build_demo(root)
+            history = (root / "data/progress-history.json").read_bytes()
+            snapshots = json.loads(history)["snapshots"]
+            self.assertEqual(["2026-10-30", "2026-10-31"], [s["date"] for s in snapshots])
+            before, after = snapshots
+            self.assertEqual(before["people"], after["people"])
+            self.assertEqual(before["assessed_parent_links"] + 1, after["assessed_parent_links"])
+            self.assertEqual(before["with_assessed_parent"] + 1, after["with_assessed_parent"])
+            build_demo(root)
+            self.assertEqual(history, (root / "data/progress-history.json").read_bytes())
             image = "images/Fennwick-Gazette-1822-05-18.png"
             self.assertEqual((root / image).read_bytes(), (DEMO / "input/fennwick-gazette.png").read_bytes())
             self.assertFalse(list(root.rglob("fennwick-gazette.svg")))
