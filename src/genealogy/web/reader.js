@@ -30,8 +30,9 @@
       catch (_) {return false;}
     }
   };
-  function saveQuery(values) {
+  function saveQuery(values, clearFragment=false) {
     const url = new URL(location.href);
+    if (clearFragment) url.hash='';
     for (const [key, value] of Object.entries(values)) {
       if (value === undefined || value === null || value === '') url.searchParams.delete(key);
       else url.searchParams.set(key, value);

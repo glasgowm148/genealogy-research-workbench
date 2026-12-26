@@ -833,6 +833,10 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .collection-heading {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:#eaf0e0;padding:21px 23px}
 .study-cards .collection-heading h3 {font:500 25px/1.2 var(--serif);margin:0}
 .collection-heading span {font-size:14px}
+.reader-list .collection-link {display:flex;align-items:baseline;gap:.25rem;min-width:0;overflow-wrap:anywhere}
+.reader-list .collection-permalink {font:500 1rem/1.4 var(--sans);color:var(--muted);text-decoration:none;padding:.35rem}
+.reader-list .collection-permalink:hover,.reader-list .collection-permalink:focus-visible {text-decoration:underline}
+.reader-list li[id] {scroll-margin-top:96px}
 .collection-body {display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:12px;padding:23px}
 .collection-body>a {font:500 22px/1.22 var(--serif)}
 .collection-body p:not(.eyebrow),.collection-body ul {font-size:15px;margin:0}

@@ -10,8 +10,10 @@
   for(const [key,value] of new URLSearchParams(location.search)){
     if(key.startsWith(prefix))params.append(key.slice(prefix.length),value);
   }
-  const saveQuery=values=>writeQuery(Object.fromEntries(Object.entries(values).map(([key,v])=>[prefix+key,v])));
   const view=box.dataset.directory;
+  const fragmentPrefix=view==='library'?'collection-':view==='transcriptions'?'court-':'';
+  const isCollection=()=>fragmentPrefix&&location.hash.startsWith('#'+fragmentPrefix);
+  const saveQuery=values=>writeQuery(Object.fromEntries(Object.entries(values).map(([key,v])=>[prefix+key,v])),isCollection());
   let data=view==='queue'?window.GENEALOGY_QUEUE:window.GENEALOGY_DIRECTORY;
   const queueRows=queue=>{
     const tag=(rows,closure,closed)=>rows.map(r=>({...r,closed,tags:{...r.tags,closure}}));
@@ -245,6 +247,53 @@
     reveal();window.addEventListener('hashchange',reveal);
   }
 
+  // Collection links also work when the group starts beyond the first page.
+  // Resolve older abbreviated names only if they identify one collection.
+  const collectionIds=new Map(),starts=new Map();
+  if(fragmentPrefix){
+    const used=new Set();
+    for(const [i,row] of rows.entries()){
+      const topic=view==='library'?row.tags.kind||'Study':row.tags.collection;
+      if(!topic||collectionIds.has(topic))continue;
+      const slug=fold(topic).replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'other';
+      const key=fragmentPrefix+slug;
+      let id=key,n=1;
+      while(used.has(id))id=key+'-'+(++n);
+      used.add(id);
+      starts.set(id,view==='library'?collectionIds.size:i);
+      collectionIds.set(topic,id);
+    }
+  }
+  function collectionHeading(card,heading,title){
+    const id=collectionIds.get(title);
+    if(!id)return;
+    card.id=id;
+    const permalink=anchor('#'+id,'#');
+    permalink.className='collection-permalink';
+    permalink.setAttribute('aria-label','Link to '+title);
+    const line=node('div',null,'collection-link');
+    heading.replaceWith(line);
+    line.append(heading,permalink);
+  }
+  function revealCollection(){
+    if(!isCollection())return false;
+    let key;
+    try {key=decodeURIComponent(location.hash.slice(1));}catch(_){return false;}
+    if(!starts.has(key)){
+      const choices=[...starts.keys()].filter(id=>id.startsWith(key+'-'));
+      if(choices.length!==1)return false;
+      key=choices[0];
+    }
+    libraryList=false;
+    fields.forEach(input=>{input.value='';});
+    page=Math.floor(starts.get(key)/data.size);
+    render(false);
+    writeQuery({...Object.fromEntries([...fields.keys(),...Object.keys(aliases)].map(k=>[k,''])),
+      topic:'',category:'',view:'',sort:'',display:'',page:''});
+    document.getElementById(key)?.scrollIntoView({block:'start'});
+    return true;
+  }
+
   function openCollection(kind){
     fields.forEach(input=>{input.value='';});
     fields.get('kind').value=kind;
@@ -266,7 +315,9 @@
     results.replaceChildren(...[...groups].slice(start,start+data.size).map(([topic,group])=>{
       const card=node('li',null,'directory-section'),head=node('div',null,'collection-heading');
       const word=group.length===1?'study':'studies';
-      head.append(node('h3',topic),node('span',group.length.toLocaleString()+' '+word));
+      const heading=node('h3',topic);
+      head.append(heading,node('span',group.length.toLocaleString()+' '+word));
+      collectionHeading(card,heading,topic);
       const primary=group[0],body=node('div',null,'collection-body');
       body.append(node('p','Principal study','eyebrow'),anchor(primary.url,primary.title));
       if(primary.detail)body.append(node('p',primary.detail));
@@ -616,9 +667,14 @@
         const list=node('ol',null,'reader-list');list.setAttribute('role','list');
         list.append(...entries.map(e=>item(e,3)));
         chunk.append(heading,list);
+        if (view==='transcriptions') collectionHeading(chunk,heading,label);
         return [chunk];
       }));
-    } else results.replaceChildren(...batch.map(entry=>item(entry,embedded?3:2)));
+    } else {
+      results.replaceChildren(...batch.map(entry=>item(entry,embedded?3:2)));
+      if(view==='transcriptions'&&!query.display&&!query.q&&!query.order&&batch.length===1)
+        collectionHeading(results.firstElementChild,results.querySelector('h2'),batch[0].tags.collection);
+    }
     if (selected && found.length===1) {
       const form = (columns?table:results).querySelector('.review-editor');
       if (form) form.open=true;
@@ -662,5 +718,6 @@
   box.querySelector(':scope > .reader-pager')?.remove();
   box.prepend(controls, summary);
   box.append(nav.element);
-  render(false);
+  if(fragmentPrefix)window.addEventListener('hashchange',revealCollection);
+  if(!revealCollection())render(false);
 })();

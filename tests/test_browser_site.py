@@ -1653,6 +1653,23 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertIn('locations=Lanternford', page.url)
         self.assertEqual(1, page.locator('[data-study-profile]:visible').count())
 
+    def test_collection_bookmarks_reopen_the_group_and_clear_on_filtering(self):
+        page = self.page
+        for path, prefix in [('library.html', '#collection-'), ('../reading/transcriptions.html', '#court-')]:
+            with self.subTest(path=path):
+                url = urljoin(self.base, path)
+                page.goto(url)
+                bookmark = page.locator('.collection-permalink').last.get_attribute('href')
+                self.assertTrue(bookmark.startswith(prefix))
+                page.goto(url + '?q=missing&display=list&page=99' + bookmark)
+                page.locator('.reader-list ' + bookmark).wait_for()
+                self.assertTrue(page.url.endswith(bookmark))
+                search = page.locator('.reader-filters input[name=q]')
+                self.assertEqual('', search.input_value())
+                search.fill('new search')
+                self.assertNotIn('#', page.url)
+                self.assertIn('q=new+search', page.url)
+
     def test_study_collections_open_a_filtered_list_and_navigable_reading(self):
         page = self.page
         page.goto(self.base + 'library.html')
