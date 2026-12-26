@@ -388,7 +388,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  function stopPlay(){if(playing){clearInterval(playing);playing=0;play.textContent='Play';play.setAttribute('aria-pressed','false');}}
  play.addEventListener('click',()=>{if(playing){stopPlay();return;}if(state.born===null||state.born>=hi)state.born=state.minimum??lo;play.textContent='Pause';play.setAttribute('aria-pressed','true');const by=Math.max(1,Math.round((hi-lo)/90));
   playing=setInterval(()=>{const next=(state.born??lo)+by;state.born=next>=hi?null:next;if(state.born===null)stopPlay();refresh();},90);refresh();});
- toolsButton.addEventListener('click',()=>{state.tools=!state.tools;sync();schedule();});
+ toolsButton.addEventListener('click',()=>{research.closePanels();state.tools=!state.tools;sync();schedule();});
  // Search within the tree: matches stay bright on the drawing and the first eight are listed to choose from.
  const searchText=new Map(all.map(n=>[n.id,h.fold([...(n.p.names||[]).map(x=>x.value),n.id,n.p.external_id||'',...(n.p.alternate_ids||[])].join(' '))]));
  function find(){const words=h.fold(search.value).trim().split(/\s+/).filter(Boolean);if(!words.length){matches=null;resultList.replaceChildren();resultStatus.textContent='';results.hidden=true;schedule();return;}
@@ -434,7 +434,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const undo=[];
  function remember(){
   undo.push({selected:state.selected,region:state.region,show:state.show,born:state.born,
-   marks:[...state.marks],matchMode:state.matchMode,since:state.since,
+   marks:[...state.marks],hunt:state.hunt,matchMode:state.matchMode,since:state.since,
    minimum:state.minimum,sex:state.sex,surname:state.surname,location:state.location,
    line:state.line,focus:state.focus,cx:state.cx,cy:state.cy,k:state.k});
   if(undo.length>25)undo.shift();
@@ -539,7 +539,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  function directoryButton(text,key,heading){
   const b=action(text,()=>{
    if(kind===key&&!directory.hidden){closeDirectory();return;}
-   stopPlay();closeDirectory(false);
+   stopPlay();closeDirectory(false);research.closePanels();
    opener=b;kind=key;directoryTitle.textContent=heading;directorySearch.value='';
    sorting.hidden=kind!=='families';directory.hidden=false;
    b.setAttribute('aria-expanded','true');filterDirectory();directorySearch.focus();
@@ -559,7 +559,9 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  if(dna.size)directoryButton('DNA placements','dna','Documentary placements on the atlas');
  const research=window.GenealogyAtlasResearch.controls({
   all,parents,children,partners,dna,h,hash,state,shortcuts,action,refresh,closeDirectory,
-  focus:()=>canvas.focus(),show:()=>shown
+  focus:()=>canvas.focus(),show:()=>shown,
+  resetScope:()=>{remember();stopPlay();clearCriteria();setLine('','');fit();},
+  selectPerson:id=>select(id,{centre:true,focus:true})
  });
  const fullscreen=action('Full screen',async()=>{
   try{

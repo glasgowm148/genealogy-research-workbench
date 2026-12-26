@@ -57,3 +57,30 @@ assert.deepEqual([...combine(sets,marks,'all').keys()],['record']);
 assert.deepEqual([...combine(sets,marks,'any').keys()],['record','other']);
 assert.equal(combine(sets,new Set(),'any'),null);
 assert.equal(csv([['+name','a"b',null]]),'"\'+name","a""b",""\r\n');
+
+const {familyLeads}=require('../src/genealogy/web/atlas-research.js');
+const {descendants}=require('../src/genealogy/web/family-graph.js');
+{
+  const people=[
+    ['head',1800], ['same place',1770], ['too young',1784], ['too old',1744],
+    ['too early',1768,1798], ['later death',1774,1799], ['different surname',1772],
+    ['known parent',1770], ['known child',1828], ['no date',null], ['elsewhere',1771]
+  ];
+  const factors=new Map(people.map(([id,birth,death])=>[id,{
+    n:{id,p:{id,sex:'M'},surname:id==='different surname'?'kent':'vale',country:'Fableland'},
+    birth,death,fathers:[],target:true
+  }]));
+  const places=new Map([['quay',{name:'Quay, Fableland'}],['mill',{name:'Mill, Fableland'}]]);
+  const h={fold:v=>v.toLowerCase(),regionOfPlace:()=> 'Fableland',placeBy:places,
+    pe:p=>[{kind:'birth',place_id:p.id==='elsewhere'?'mill':'quay'}]};
+  const source={h,children:new Map([['head',[{id:'known child'}]]]),partners:new Map(),
+    parents:new Map([['head',[{id:'known parent'}]],['known child',[{id:'head'}]]])};
+  const leads=familyLeads({facts:factors},source,descendants);
+  const results=leads.filter({from:1800,to:1800,region:'Fableland',minimum:2,only:true});
+  assert.deepEqual(results.map(x=>x.n.id),['head']);
+  const matches=leads.suggest(results[0]);
+  assert.deepEqual(matches.map(c=>c.id),['same place','later death']);
+  assert.equal(matches[0].why,'same place (Quay, Fableland) · born 30 years earlier');
+  assert.equal(leads.filter({from:1800,to:1800,minimum:3}).length,0);
+  assert.equal(leads.filter({from:1800,to:1800,minimum:1,region:'Another'}).length,0);
+}

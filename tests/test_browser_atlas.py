@@ -193,7 +193,7 @@ class AtlasBrowserTests(unittest.TestCase):
     def test_research_marks_combine_and_export_the_visible_selection(self):
         page = self.open('atlas/tree.html#view=atlas')
         page.get_by_role('button', name='Research marks').click()
-        marks = page.locator('.atlas-research')
+        marks = page.locator('#atlas-research')
         marks.get_by_role('checkbox', name='No children recorded').check()
         marks.get_by_role('checkbox', name='No father recorded').check()
         all_people = page.locator('.atlas-count')
@@ -208,6 +208,23 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertIn('No father recorded | No children recorded', rows[1])
         marks.get_by_role('button', name='Clear marks').click()
         self.assertIn('7 people shown', all_people.inner_text())
+
+    def test_family_research_list_marks_the_heads_and_reloads_the_same_subset(self):
+        page = self.open('atlas/tree.html#view=atlas')
+        page.get_by_role('button', name='Families to connect').click()
+        leads = page.locator('#atlas-leads')
+        leads.get_by_role('checkbox', name='Only with people to check').uncheck()
+        leads.get_by_label('Family size').select_option('2')
+        count = leads.locator('li > h4').count()
+        self.assertGreater(count, 0)
+        leads.get_by_role('button', name='Mark these on the tree').click()
+        self.assertIn('marks=hunt', self.hash())
+        self.assertIn('leadOnly=0', self.hash())
+        self.assertEqual(str(count), page.locator('.atlas-count').inner_text().split()[0])
+        page.reload()
+        self.assertEqual(str(count), page.locator('.atlas-count').inner_text().split()[0])
+        page.get_by_role('button', name='Paternal lines without placements').click()
+        self.assertIn('ten men', leads.inner_text())
 
     def test_old_atlas_layout_filter_and_person_addresses_open_the_same_views(self):
         page = self.open("atlas/tree.html#view=all&filter=grandparents&layout=gen&colour=branch")

@@ -1533,3 +1533,12 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
 .atlas-mark-actions :is(input,select,button),.atlas-research button {font-size:13px;min-height:36px;max-width:100%}
 .atlas-shortcuts [data-marked]:not([data-marked=""])::after {content:" · " attr(data-marked)}
 @media(max-width:520px) {.atlas-research {padding:12px}.atlas-mark-options label {padding:6px 0}}
+
+.atlas-leads .atlas-mark-actions input[type=number] {width:8em}
+.atlas-leads .atlas-mark-actions label:has([type=checkbox]) {display:flex;align-items:center;gap:6px}
+.atlas-leads .atlas-mark-actions input[type=checkbox] {min-height:0;margin:0}
+.atlas-lead-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px;list-style:none;padding:0;max-height:44dvh;overflow:auto;overscroll-behavior:contain}
+.atlas-lead-list li {background:#fffef8;border:1px solid var(--line);border-radius:7px;padding:14px}
+.atlas-lead-list h4,.atlas-lead-list p {margin:0 0 7px}
+.atlas-lead-list li,.atlas-lead-list p {font-size:13px}
+.atlas-lead-list button.atlas-lead-link {padding:0;background:transparent;border:0;min-height:24px;text-align:left;color:var(--forest);text-decoration:underline;font:normal 21px/1.2 var(--serif)}

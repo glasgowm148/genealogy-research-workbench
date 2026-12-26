@@ -4066,7 +4066,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if f"data/{view}-directory.js" in reader_files and "/" not in path:
             data_script += f'<script defer src="data/{view}-directory.js"></script><script defer src="assets/directory.js"></script>'
         has_cohorts = path in {"statistics.html", "progress.html", "findings.html"} and bool(cohort_rows)
-        if view in {"record-map", "advanced-map"} or has_cohorts:
+        if view in {"record-map", "advanced-map", "tree"} or has_cohorts:
             data_script += '<script defer src="assets/family-graph.js"></script>'
         if view == "advanced-map":
             data_script += '<script defer src="data/map-families.js"></script><script defer src="assets/map-table.js"></script>'
