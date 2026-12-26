@@ -55,6 +55,14 @@ class BrowserOwner:
         self.launches = self.navigations = self.peak_pages = 0
         self.snapshots = []
 
+    def __enter__(self):
+        # Support both with sync_playwright() and sync_playwright().start().
+        return self.start()
+
+    def __exit__(self, *_):
+        # The supervisor releases the runtime once, after the final fixture.
+        return False
+
     def start(self):
         if self.runtime is None:
             self.runtime = self.factory().start()
@@ -139,6 +147,7 @@ class BrowserLease:
     def new_context(self, **kwargs):
         context = self.owner.browser.new_context(**kwargs)
         self.contexts.append(context)
+        context.on('close', lambda _: self.contexts.remove(context) if context in self.contexts else None)
         context.set_default_timeout(15000)
         context.set_default_navigation_timeout(15000)
         if self.owner.axe_source:
@@ -148,10 +157,28 @@ class BrowserLease:
         return context
 
     def new_page(self, **kwargs):
-        return self.new_context(**kwargs).new_page()
+        # Playwright's browser.new_page() owns its implicit context. Mirror
+        # that lifetime even when a single fixture runs many tests.
+        context = self.new_context(**kwargs)
+        try:
+            page = context.new_page()
+        except BaseException:
+            context.close()
+            raise
+        original_close = page.close
+
+        def close(**options):
+            try:
+                return original_close(**options)
+            finally:
+                if context in self.contexts:
+                    context.close()
+
+        page.close = close
+        return page
 
     def close(self):
-        for context in self.contexts:
+        for context in list(self.contexts):
             context.close()
         self.contexts.clear()
 
@@ -188,6 +215,16 @@ def flatten(suite):
             yield item
 
 
+def browser_suite(loader):
+    """Include opt-in browser classes which share a module with ordinary unit tests."""
+    primary = loader.discover(str(ROOT / 'tests'), pattern='test_browser*.py')
+    mixed = loader.loadTestsFromNames([
+        'test_compare_connections.FormBrowserTests',
+        'test_research_page.ResearchPageBrowserTests',
+    ])
+    return unittest.TestSuite([primary, mixed])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('tests', nargs='*', help='Optional unittest names (defaults to all browser tests)')
@@ -219,7 +256,7 @@ def main(argv=None):
     elif args.tests:
         suite = loader.loadTestsFromNames(args.tests)
     else:
-        suite = loader.discover(str(ROOT / 'tests'), pattern='test_browser*.py')
+        suite = browser_suite(loader)
     if args.compare:
         sys.path.insert(0, str(ROOT))
         from tools.compare_rendered import comparison_suite
@@ -242,7 +279,7 @@ def main(argv=None):
             return super()._handleClassSetUp(test, result)
 
     try:
-        with patch('playwright.sync_api.sync_playwright', lambda: SimpleNamespace(start=owner.start)):
+        with patch('playwright.sync_api.sync_playwright', lambda: owner):
             result = unittest.TextTestRunner(verbosity=2, failfast=True, resultclass=BoundedResult).run(FixtureSuite(tests))
     finally:
         try:

@@ -10,7 +10,7 @@ import os
 import subprocess
 from unittest.mock import Mock, patch
 
-from tools.browser_check import BrowserOwner, supervise
+from tools.browser_check import BrowserOwner, browser_suite, flatten, supervise
 
 
 class Page:
@@ -32,9 +32,14 @@ class Page:
 class Context:
     def __init__(self):
         self.pages = []
+        self.closed = []
         self.add_init_script = Mock()
         self.set_default_timeout = Mock()
         self.set_default_navigation_timeout = Mock()
+
+    def on(self, name, listener):
+        if name == 'close':
+            self.closed.append(listener)
 
     def new_page(self):
         page = Page(self)
@@ -44,6 +49,9 @@ class Context:
     def close(self):
         for page in list(self.pages):
             page.close()
+        for listener in self.closed:
+            listener(self)
+        self.closed.clear()
 
 
 class BrowserRunnerTests(unittest.TestCase):
@@ -79,6 +87,40 @@ class BrowserRunnerTests(unittest.TestCase):
         self.owner.close()
         self.browser.close.assert_called_once()
         self.runtime.stop.assert_called_once()
+
+    def test_context_manager_and_start_share_one_session_and_release_implicit_contexts(self):
+        with self.owner as runtime:
+            first = runtime.chromium.launch()
+            page = first.new_page()
+            self.assertEqual([page.context], first.contexts)
+            page.close()
+            self.assertEqual([], first.contexts)
+            first.close()
+        self.runtime.stop.assert_not_called()
+        second = self.owner.start().chromium.launch()
+        second.new_page()
+        second.new_page()
+        self.assertEqual(1, len(second.contexts))
+        second.close()
+        self.assertEqual([], second.contexts)
+        self.owner.close()
+        self.runtime.chromium.launch.assert_called_once()
+        self.runtime.stop.assert_called_once()
+
+    def test_default_suite_selects_every_opt_in_browser_test_only_once(self):
+        # Discover only, with no test execution and no Playwright runtime.
+        suite = browser_suite(unittest.TestLoader())
+        ids = [test.id() for test in flatten(suite)]
+        self.assertEqual(len(ids), len(set(ids)))
+        selected = {'.'.join(name.split('.')[:2]) for name in ids}
+        self.assertIn("test_research_page.ResearchPageBrowserTests", selected)
+        self.assertIn("test_compare_connections.FormBrowserTests", selected)
+        self.assertNotIn("test_compare_connections.FormPageTests", selected)
+        self.assertTrue(any(name.startswith("test_browser_site.") for name in selected))
+        if os.environ.get('GENEALOGY_BROWSER_TESTS') != '1':
+            skipped = {test.id() for test in flatten(unittest.TestLoader().discover(str(Path(__file__).parents[1] / 'tests')))
+                       if 'browser' in getattr(type(test), '__unittest_skip_why__', '').lower()}
+            self.assertEqual(skipped, set(ids))
 
     def test_new_page_closes_previous_working_tab_before_creating_another(self):
         lease = self.owner.start().chromium.launch()
