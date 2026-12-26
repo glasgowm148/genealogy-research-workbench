@@ -29,8 +29,10 @@ window.GenealogyRecordMap = api => {
   for (const [key,id] of [['q','q'],['region','country'],['from','from'],['to','to']]) control(key).id='r-map-'+id;
   clear.id='r-map-clear';
   const key = node('div',null,'record-map-key');
-  key.append(node('span','Local point'),node('span','Broad location'),anchor('#country-totals','Country totals, including unplaced records'));
-  host.before(tools,summary,key,layout,controls,results,coverage);
+  key.append(node('span','Local point'),node('span','Broad location'));
+  const overview = node('div',null,'record-map-summary'), total = node('strong');
+  overview.append(total,summary,anchor('#country-totals','Country totals, including unplaced records'));
+  host.before(tools,overview,key,layout,controls,results,coverage);
   layout.append(host,sidebar);
   window.GenealogyStreets(host,sidebar);
   const intro=main.querySelector(':scope > .lead'), links=main.querySelector(':scope > .reader-links');
@@ -68,6 +70,7 @@ window.GenealogyRecordMap = api => {
       for (const number of [...counts.reverse(),group.size]) tr.insertCell().textContent=number.toLocaleString();
     }
     const wrap=node('div',null,'table-wrap');wrap.append(table);
+    total.textContent=unique.size.toLocaleString()+(unique.size===1?' matching record':' matching records');
     const lead=node('p',unique.size.toLocaleString()+' distinct events and citations. A citation can appear in more than one region.');
     const title=node('h2','Every record counts');title.id='coverage-title';table.setAttribute('aria-labelledby',title.id);
     coverage.replaceChildren(node('p','Complete catalogue coverage','eyebrow'),title,lead);
@@ -114,7 +117,8 @@ window.GenealogyRecordMap = api => {
     places=[];
     for (const rows of points.values()) {
       const place=rows[0].place, citations=new Set(rows.filter(r=>r.url).map(r=>r.url)).size;
-      const caption=[describe(rows.length-citations,'event'),describe(citations,'citation'),place.precision].filter(Boolean).join(' · ');
+      const events=rows.filter(row=>!row.url).length;
+      const caption=[describe(events,'event'),describe(citations,'citation'),place.precision].filter(Boolean).join(' · ');
       places.push({place,caption,n:rows.length,x:(place.longitude+180)*2.5,y:(90-place.latitude)*2.5});
     }
     places.sort((a,b)=>b.n-a.n||a.place.name.localeCompare(b.place.name));
