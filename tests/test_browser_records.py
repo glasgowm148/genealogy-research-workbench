@@ -80,6 +80,26 @@ class RecordsBrowserTests(unittest.TestCase):
             "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations.map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`)")
         self.assertEqual([], violations)
 
+    def test_published_study_opens_an_earlier_copy_and_downloads_the_full_draft(self):
+        from test_reader import edition_case
+
+        paths = build_site(edition_case(), ProjectConfig(), self.root / 'edition', directory_urls=True)
+        target = next(p for p in paths if p.startswith('studies/s-') and p.endswith('.html')
+                      and "and earlier publication" in paths[p].read_text())
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.goto(self.base + 'edition/' + target)
+        self.assertEqual(0, page.locator('script[src*="data/studies/"]').count())
+        page.locator('.study-edition > summary').click()
+        reading = page.locator('.study-edition textarea')
+        self.assertIn('Before </textarea>.', reading.first.input_value())
+        page.locator('.edition-difference summary').click()
+        self.assertIn('+After [[register|the entry]].', page.locator('.edition-difference pre').inner_text())
+        with page.expect_download() as action:
+            page.get_by_role('button', name='Download draft').click()
+        self.assertEqual(reading.last.input_value(), action.value.path().read_text())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+
     def test_citation_only_place_opens_its_unlinked_records(self):
         from test_reader import quay_records
 

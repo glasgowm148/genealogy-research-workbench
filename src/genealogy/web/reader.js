@@ -1109,6 +1109,64 @@
     revealHeading();
     window.addEventListener('hashchange',revealHeading);
   }
+  function textActions(reading, label, filename, type='text/plain'){
+    const actions=node('div',null,'reader-links');
+    const copy=node('button','Copy '+label),file=node('button','Download '+label),status=node('span');
+    copy.type=file.type='button';status.setAttribute('role','status');
+    copy.onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(reading.value);
+        status.textContent=label[0].toUpperCase()+label.slice(1)+' copied.';
+      }catch(_){
+        reading.select();
+        status.textContent='Copy the selected '+label+' with your keyboard.';
+      }
+    };
+    file.onclick=()=>download(filename,reading.value,type+';charset=utf-8');
+    actions.append(copy,file,status);
+    return actions;
+  }
+  function studyEditions(){
+    for(const area of document.querySelectorAll('details[data-edition]')){
+      async function load(){
+        if(!area.open||area.hasAttribute('aria-busy'))return;
+        area.setAttribute('aria-busy','true');
+        const key=area.dataset.edition;
+        const error=area.querySelector('.edition-error');
+        try{
+          const data=await loadScript('data/studies/'+key,'GENEALOGY_EDITION_'+key,
+            value=>typeof value?.draft==='string');
+          const columns=node('div',null,'edition-columns');
+          function panel(title,value,label,filename,type){
+            const block=node('div'),reading=node('textarea');
+            reading.readOnly=true;reading.rows=15;reading.value=value;
+            block.append(field(title,reading),textActions(reading,label,filename,type));
+            columns.append(block);
+          }
+          if(data.snapshot){
+            const {date,label,text}=data.snapshot;
+            panel('Earlier publication · '+label+(date?' · accessed '+date:''),text,
+              'earlier text','earlier-publication.txt');
+          }
+          panel('Current study · Markdown',data.draft,'draft','study-draft.md','text/markdown');
+          if(data.changes){
+            const difference=node('details',null,'edition-difference');
+            difference.append(node('summary','Compare the study body line by line'),
+              node('p','A minus marks earlier wording. A plus marks new wording. Generated titles and source lists are excluded.','meta'),
+              node('pre',data.changes));
+            area.append(difference);
+          }
+          area.append(columns);
+          area.removeEventListener('toggle',load);
+          error?.remove();
+        }catch(_){
+          if(!error)area.append(node('p','The complete text could not be loaded. Close and reopen to try again.','edition-error'));
+        }finally{area.removeAttribute('aria-busy');}
+      }
+      area.addEventListener('toggle',load);
+      load();
+    }
+  }
   function researchExtract() {
     const target = document.querySelector('[data-research-extract]');
     if (!target) return;
@@ -1117,18 +1175,13 @@
     const reading = node('textarea');
     reading.readOnly=true;
     reading.rows=12;
-    const copy = node('button','Copy notes');
-    const file = node('button','Download notes');
-    const status = node('span');
-    status.setAttribute('role','status');
-    const actions = node('div',null,'reader-links');
-    actions.append(copy,file,status);
+    const actions=textActions(reading,'notes','research-notes.txt');
     area.addEventListener('toggle',()=>{
       if (!area.open || reading.value) return;
       const blocks = document.querySelectorAll('main h1,main h2,main h3,main p,main li,main tr');
       const parts=[];
       for (const block of blocks) {
-        if (block.closest('nav,.research-extract,.back-link,.reader-links,.note-controls') ||
+        if (block.closest('nav,.research-extract,.back-link,.reader-links,.note-controls,.study-edition,.study-search') ||
             block.querySelector('p,li,tr,h2,h3')) continue;
         const value = block.textContent.replace(/\s+/g,' ').trim();
         if (!value) continue;
@@ -1137,21 +1190,12 @@
       }
       reading.value=parts.join('\n\n')+'\n';
     });
-    copy.onclick=async()=>{
-      try {
-        await navigator.clipboard.writeText(reading.value);
-        status.textContent='Notes copied.';
-      } catch (_) {
-        reading.select();
-        status.textContent='Copy the selected notes with your keyboard.';
-      }
-    };
-    file.onclick=()=>download('research-notes.txt',reading.value,'text/plain;charset=utf-8');
     area.append(field('Public text on this page and links relative to it',reading),actions);
     target.append(area);
   }
   if (document.body.hasAttribute('data-portable')) return;
   studyContents();
+  studyEditions();
   researchExtract();
   homeTree();
   locators();

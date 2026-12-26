@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from typing import Any, Callable
 from urllib.parse import quote
 
-from . import browse as catalogue_indexes, candidates, duplicates, family_page, research_pages, source_collections
+from . import browse as catalogue_indexes, candidates, duplicates, family_page, research_pages, source_collections, study_editions
 from .editorial import collection_status, correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
 from .transcription import family_guide, guided_reading
 from .shell import ICONS, latest_date, readable_date, reader_sections
@@ -278,6 +278,7 @@ class Reader:
                         )
                     )
         self.proposals = research_pages.profile_proposals(self)
+        self.editions = study_editions.publish(self)
         for sid in self.proposals:
             row = self.studies[sid]
             pending.append(item(row, "Profile identity", row["title"], row.get("summary"), row.get("related_ids", [])))

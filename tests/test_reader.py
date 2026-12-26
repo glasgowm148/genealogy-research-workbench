@@ -70,6 +70,22 @@ class Targets(HTMLParser):
             self.targets.add(key)
 
 
+def edition_case():
+    case = ResearchCase("editions", "Fictional editions")
+    case.add_many([
+        Source("past", "Published family reading", "publication-snapshot", sensitivity=A.PUBLIC),
+        Source("book", "Village register", "parish-register", sensitivity=A.PUBLIC),
+        Citation("first", "past", transcription="Early wording.", accessed_on="2025-10-01", sensitivity=A.PUBLIC),
+        Citation("second", "past", transcription="A family\nBefore </textarea>.", accessed_on="2026-01-01", sensitivity=A.PUBLIC),
+        Citation("private", "past", transcription="PRIVATE COPY", accessed_on="2026-11-30", sensitivity=A.PRIVATE),
+        Citation("register", "book", locator="line 6", transcription="Record only", accessed_on="2026-08-01", sensitivity=A.PUBLIC),
+        Study("a", "A local reading", body="A family\nAfter [[register|the entry]].",
+              related_ids=["first", "second", "register"], limitations="The child is unnamed.", sensitivity=A.PUBLIC),
+        Study("b", "The source alone", body="Another note", related_ids=["register"], sensitivity=A.PUBLIC),
+    ])
+    return case
+
+
 def quay_records():
     case = ResearchCase("quay", "Quay records")
     case.add_many([
@@ -438,6 +454,11 @@ class ReaderTests(unittest.TestCase):
                           "No match found.", "Only the index survives.", "Source references"):
                 self.assertIn(value, reading)
             self.assertIn("eligible", [e["record_id"] for e in script(paths["data/review-directory.js"])["rows"]])
+            self.assertIn("Complete sourced profile draft", reading)
+            subject = next(p.read_text() for k, p in paths.items() if k.startswith("subjects/s-") and "Alice Harbour" in p.read_text())
+            self.assertIn("Duplicate check and relationship leads", subject)
+            self.assertIn("Complete sourced profile draft", subject)
+            self.assertEqual([], check_site(Path(temp))["missing_anchors"])
 
     def test_catalogue_retains_closed_questions_without_reopening_them(self):
         case = ResearchCase("closed-queue", "Fictional closed research")
@@ -639,6 +660,25 @@ class ReaderTests(unittest.TestCase):
             rows = script(paths["data/record-places.js"])
             self.assertEqual(set(r["url"] for r in script(paths["data/references-directory.js"])["rows"]),
                              {r["u"] for r in rows})
+
+    def test_study_text_and_comparison_use_only_linked_public_edition_copies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(edition_case(), ProjectConfig(), Path(tmp), directory_urls=True)
+            scripts = {key: script(path) for key, path in paths.items() if key.startswith("data/studies/")}
+            self.assertEqual(2, len(scripts))
+            self.assertTrue(all(_owned(k) for k in scripts))
+            self.assertNotIn("PRIVATE COPY", str(scripts))
+            self.assertNotIn("Record only", str(scripts))
+            edition, = [item for item in scripts.values() if item.get("snapshot")]
+            self.assertEqual("2026-01-01", edition["snapshot"]["date"])
+            self.assertIn("-Before </textarea>.", edition["changes"])
+            self.assertIn("+After [[register|the entry]].", edition["changes"])
+            self.assertIn("The child is unnamed.", edition["draft"])
+            self.assertIn("Village register · line 6 [register]", edition["draft"])
+            self.assertIn(edition["snapshot"]["url"], paths)
+            self.assertEqual([], check_site(Path(tmp))["broken"])
+            build_site(quay_records(), ProjectConfig(), Path(tmp), directory_urls=True)
+            self.assertFalse(any(paths[key].exists() for key in scripts))
 
     def test_citation_only_locality_opens_the_unlinked_records_without_private_material(self):
         case = quay_records()

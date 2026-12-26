@@ -134,6 +134,7 @@ def queue(reader: Reader) -> dict[str, str]:
         full = record.get("question") or record.get("statement") or record.get("conclusion")
         if entry.record_id in reader.proposals:
             sections.extend(proposal_sections(reader, entry.record_id))
+            sections.append(("", [reader.editions[entry.record_id]]))
         if full and full != entry.title:
             sections.append(("Full entry", paragraphs(full)))
         for field, title in (("resolves", "What the answer would settle"), ("next_record", "Next record to check"),
@@ -239,6 +240,17 @@ def subject(reader: Reader, pid, groups, detail):
              + '<p class="reader-links">' + link("../" + profile, "Biography and family")
              + '<a href="../subjects.html">Other research subjects</a><a href="../queue.html">Research queue</a></p>')
     sections = []
+    for sid in dict.fromkeys(groups.get("studies", [])):
+        if sid not in reader.proposals or reader.proposals[sid][0] != pid:
+            continue
+        sections.append(("Profile proposal", [
+            '<p>' + link("../" + reader.urls[sid], reader.label(sid)) + '</p>'
+            '<details class="profile-checks"><summary>Duplicate check and relationship leads</summary>'
+            '<p>Review the searches, possible matches and source readings before adding a profile.</p>'
+            '<p class="reader-links">' + link("../" + reader.queue_paths[sid], "Profile fields and search history")
+            + link("../" + profile + "#family-heading", "Check relatives") + '</p></details>'
+            + reader.editions[sid]
+        ]))
     for key, label in (("questions", "Research questions"), ("hypotheses", "Hypotheses"), ("findings", "Findings"),
                        ("studies", "Studies"), ("searches", "Search history"), ("citations", "Source references")):
         links = []

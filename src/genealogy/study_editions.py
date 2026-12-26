@@ -1,0 +1,83 @@
+"""Reader copies of authored studies and explicitly cited public publication snapshots."""
+
+from __future__ import annotations
+
+from difflib import unified_diff
+from pathlib import PurePosixPath
+from typing import TYPE_CHECKING
+
+from .directories import link, script_data, text
+from .markup import references
+
+if TYPE_CHECKING:
+    from .reader import Reader
+
+
+def changes(earlier, current):
+    """Compare the writing itself, without mixing generated headings and citations into the diff."""
+    before, after = earlier.splitlines(), current.splitlines()
+    if before == after:
+        return "The two readings agree line by line."
+    if len(before) + len(after) > 3_000:
+        return "These readings differ. Use the two complete texts below to compare long documents."
+    return "\n".join(unified_diff(before, after, "Earlier publication", "Current study body", lineterm=""))
+
+
+def reading(reader: Reader, sid: str) -> dict:
+    row = reader.studies[sid]
+    body = row.get("body") or ""
+    linked = dict.fromkeys([*row.get("related_ids", []), *references(body)])
+    refs, copies = [], []
+    for cid in linked:
+        if cid not in reader.references:
+            continue
+        citation = reader.citations[cid]
+        source = reader.sources[citation["source_id"]]
+        label = " · ".join(dict.fromkeys(s for s in (
+            source["title"], citation.get("record_title"), citation.get("locator"), citation.get("record_date")
+        ) if s))
+        refs.append(f"- {label} [{cid}]")
+        if source.get("source_type") == "publication-snapshot" and citation.get("transcription"):
+            copies.append((citation.get("accessed_on") or "", cid, label, citation["transcription"]))
+    parts = ["# " + row["title"]]
+    for label, field in (("", "summary"), ("Why this study", "rationale"), ("", "body"),
+                         ("Current conclusion", "conclusion"), ("Limitations", "limitations")):
+        if row.get(field):
+            parts.append(("## " + label + "\n\n" if label else "") + row[field])
+    if refs:
+        parts.append("## Sources\n\n" + "\n".join(refs))
+    data = {"draft": "\n\n".join(parts) + "\n"}
+    if copies:
+        date, cid, label, previous = max(copies)
+        data["snapshot"] = {"label": label, "date": date, "url": reader.references[cid], "text": previous}
+        if body:
+            data["changes"] = changes(previous, body)
+    return data
+
+
+def publish(reader: Reader) -> dict[str, str]:
+    """Reuse one lazy payload on the study, subject and proposed-profile pages."""
+    actions = {}
+    for sid, row in reader.studies.items():
+        path = reader.urls[sid]
+        if not row.get("body") and sid not in reader.proposals:
+            continue
+        if not reader.publish_readings and sid not in reader.proposals:
+            continue
+        token = PurePosixPath(path).stem
+        data = reading(reader, sid)
+        reader.files["data/studies/" + token + ".js"] = (
+            f'window["GENEALOGY_EDITION_{token}"]=' + script_data(data) + ";\n")
+        summary = "Complete sourced profile draft" if sid in reader.proposals else "Complete local study text"
+        if "snapshot" in data:
+            summary += " and earlier publication"
+        actions[sid] = (
+            f'<details class="study-edition" data-edition="{text(token)}"><summary>{summary}</summary>'
+            '<p class="meta">Copy or download the authored text with its source references. '
+            'The text is read-only. No changes are sent to another site.</p>'
+            '<noscript><p>' + link("../" + path, "Read the study and sources") + '</p></noscript>'
+            + ('<p>' + link("../" + data["snapshot"]["url"], "Read the earlier publication") + "</p>"
+               if "snapshot" in data else "") + '</details>'
+        )
+        reader.pages[path] += actions[sid]
+    return actions
