@@ -3,6 +3,47 @@
   'use strict';
   const {node,select,saveQuery} = window.GenealogyReader;
   const compare = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+  // A link from an earlier edition can use the public profile ID and split the map and table modes.
+  window.GenealogyMapParameters = (params,people) => {
+    const replaced={};
+    function fallback(key,value) {
+      if (value && !params.has(key)) params.set(key,value);
+    }
+    function consume(key) {
+      const value=params.get(key);
+      if (params.has(key)) replaced[key]='';
+      return value;
+    }
+    for (const [alias,key] of Object.entries({
+      firstName:'first',lastName:'last',surname:'last',tableLocation:'locationSearch',earlyBearers:'early',
+      ydna:'timeline',majorRoots:'major',generations:'depth',minDescendants:'descendants',hasDescendants:'has_children',
+      hasProfile:'has_profile',hasSuffix:'suffix',estimatedLocation:'estimated_location',marriedSurname:'married_surname',
+      rootA:'person',rootB:'compare',until:'to'
+    })) fallback(key,consume(alias));
+    if (consume('males')==='1') fallback('sex','M');
+    if (consume('undated')==='1') fallback('dateMode','include');
+    if (consume('relationships')==='1') fallback('lines','family');
+    fallback('source',({profiles:'event',records:'record'})[consume('basis')]);
+    if (params.get('missingParents')==='1') params.set('missingParents','one');
+    if (params.get('missingVital')==='1') params.set('missingVital','any');
+    if (['individuals','locations'].includes(params.get('view'))) {
+      if (params.get('view')==='individuals') fallback('pins','people');
+      params.delete('view');
+    }
+    const display=consume('display');
+    if (display==='table') {
+      fallback('group','person');fallback('groupClusters','1');
+    }
+    if (display==='table'||display==='map') fallback('view',display);
+    if (params.get('locationLevel')==='3') params.delete('locationLevel');
+    for (const key of ['movement','movementRoot','person','compare']) {
+      const external=params.get(key);
+      if (!external || people.some(p=>p.id===external)) continue;
+      const matches=people.filter(p=>p.external_id===external || p.alternate_ids?.includes(external));
+      if (matches.length===1) params.set(key,matches[0].id);
+    }
+    return replaced;
+  };
   function locationLevels(row) {
     // A birth in the selection takes precedence, then the earliest placed record in the selection.
     const first=row.records.find(r=>r.place&&r.source==='event'&&r.type==='birth') || row.records.find(r=>r.place);

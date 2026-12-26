@@ -1099,6 +1099,27 @@ class BrowserSiteTests(unittest.TestCase):
         page.locator('.geo-primary [aria-controls=map-sidebar]').click()
         self.assertTrue(page.locator('.geo-side').is_visible())
 
+    def test_older_map_links_apply_the_table_criteria_then_clear_cleanly(self):
+        page = self.page
+        page.goto(self.base + "advanced-map.html?display=table&view=individuals&basis=profiles"
+                  "&firstName=Ada&hideColumns=father&groupLocations=1&locationLevel=1")
+        page.locator(".individual-table-row").first.wait_for()
+        self.assertTrue(page.locator("#map-output").is_hidden())
+        self.assertEqual("people", page.locator('[name="pins"]').input_value())
+        self.assertEqual("event", page.locator('[name="source"]').input_value())
+        self.assertFalse(page.locator('th[data-column="father"]').count())
+        self.assertTrue(page.locator(".country-group-row").count())
+        self.assertFalse(page.locator(".county-group-row").count())
+        page.locator(".geography-filters button[type=reset]").click()
+        self.assertFalse(urlsplit(page.url).query)
+        if not page.locator(".geo-refine").evaluate("el => el.open"):
+            page.locator(".geo-refine > summary").click()
+        page.locator(".geo-checks > summary", has_text="Evidence").click()
+        page.get_by_role("button", name="None · Evidence").click()
+        self.assertFalse(page.locator(".journey-table tbody tr").count())
+        page.get_by_role("button", name="All · Evidence").click()
+        self.assertGreater(page.locator(".journey-table tbody tr").count(), 0)
+
     def test_individual_map_groups_and_sort_survive_reload_without_losing_export_rows(self):
         page = self.page
         page.goto(self.base + "advanced-map.html?view=table&group=person", wait_until="networkidle")
