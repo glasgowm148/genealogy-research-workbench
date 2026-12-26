@@ -70,15 +70,21 @@ def page_url(host: str, name: str) -> str:
 MEASURE = """async () => {
   await Promise.race([document.fonts.ready, new Promise(resolve=>setTimeout(resolve,2000))]);
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const root = document.querySelector('#g-page,#main-content,main') || document.body;
+  const shell = document.querySelector('#g-page,.site-content,#main-content,main') || document.body;
+  const root = shell.querySelector('main') || shell;
   const shown = el => el && !!el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   function first(scope, selector){
     for (const el of scope.querySelectorAll(selector)) if (shown(el)) return el;
   }
-  function measure(el) {
+  function measure(el, inner=false) {
     if(!el) return null;
     const r = el.getBoundingClientRect(), css = getComputedStyle(el);
-    return {x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height),
+    // One shell uses margins around main, the other uses padding within main.
+    // Compare the two text areas independently from their enclosing boxes.
+    const inset = side => inner ? (parseFloat(css['padding'+side])||0)+(parseFloat(css['border'+side+'Width'])||0) : 0;
+    const left=inset('Left'), top=inset('Top');
+    return {x:Math.round(r.x+left),y:Math.round(r.y+top),
+      width:Math.round(r.width-left-inset('Right')),height:Math.round(r.height-top-inset('Bottom')),
       size:parseFloat(css.fontSize),weight:parseInt(css.fontWeight),line:parseFloat(css.lineHeight)||null,
       font:css.fontFamily.split(',')[0].replace(/["']/g,''),color:css.color,background:css.backgroundColor};
   }
@@ -87,8 +93,9 @@ MEASURE = """async () => {
     overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),
     rail:measure(first(document,'.g-rail,.site-sidebar')),
     header:measure(first(document,'.g-bar,.site-header')),
-    main:measure(root),content:measure(first(root,'main')||root),
-    lead:measure(first(root,'p')),heading:measure(first(root,'h1')),section:measure(first(root,'h2')),
+    main:measure(shell),content:measure(root,true),
+    lead:measure(first(root,'p.lead,p.r-lead,p.r-intro,p.g-lead')||first(root,'p:not(.eyebrow,.meta,.reader-links)')),
+    heading:measure(first(root,'h1')),section:measure(first(root,'h2')),
     counts:Object.fromEntries(['input','textarea','select','button','details','table','canvas','svg','iframe','dialog']
       .map(tag=>[tag,visible(tag)]))
   };

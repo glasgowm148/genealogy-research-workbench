@@ -163,6 +163,22 @@ class BrowserSiteTests(unittest.TestCase):
         finally:
             nojs.close()
 
+    def test_layout_comparison_measures_the_reading_width_at_both_breakpoints(self):
+        from tools.compare_rendered import MEASURE
+
+        page = self.page
+        page.goto(self.base + "compare.html")
+        for width in (1440, 390):
+            page.set_viewport_size({"width": width, "height": 900})
+            measured = page.evaluate(MEASURE)
+            main = page.locator("#main-content")
+            expected = main.evaluate("""el => {
+              const css=getComputedStyle(el);
+              return el.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
+            }""")
+            self.assertAlmostEqual(expected, measured["content"]["width"], delta=1)
+            self.assertGreater(measured["main"]["width"], measured["content"]["width"])
+
     def test_connections_read_recorded_links_and_compare_the_same_people(self):
         page = self.page
         page.goto(self.base + "connections.html?person=Ada+Alder&b=person%3A05&policy=recorded&partners=0&proposed=1")

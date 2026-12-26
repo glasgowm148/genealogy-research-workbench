@@ -303,6 +303,7 @@ def main(argv=None):
         parser.error('Use separate paths for comparison and browser receipts')
     if not os.environ.get('GENEALOGY_BROWSER_WORKER'):
         return supervise(args)
+    sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(ROOT / 'tests'))
     os.environ['GENEALOGY_BROWSER_TESTS'] = '1'
     from playwright.sync_api import sync_playwright
@@ -317,7 +318,6 @@ def main(argv=None):
     else:
         suite = browser_suite(loader)
     if args.compare:
-        sys.path.insert(0, str(ROOT))
         from tools.compare_rendered import comparison_suite
         progress('fixture setup public page pairs')
         suite = unittest.TestSuite([suite, comparison_suite(owner, args.compare, args.resume, args.screenshots)])
