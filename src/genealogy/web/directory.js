@@ -523,9 +523,16 @@
     nextTable=table.cloneNode(true);
     nextTable.setAttribute('aria-label','More parentage leads');
     region.append(nextTable);
-    nextPage=pager('More parentage leads',i=>{offset=i;showMore();overflow.querySelector('summary').focus();});
+    const remember=()=>saveQuery({page:'',leadPage:overflow.open?offset+2:''});
+    nextPage=pager('More parentage leads',i=>{
+      offset=i;showMore();remember();overflow.querySelector('summary').focus();
+    });
     overflow.append(node('summary'),region,nextPage.element);
-    overflow.ontoggle=()=>{if(overflow.open)showMore();else nextTable.tBodies[0].replaceChildren();};
+    overflow.ontoggle=()=>{
+      if(overflow.open)showMore();
+      else nextTable.tBodies[0].replaceChildren();
+      remember();
+    };
     table.parentElement.after(overflow);
   }
   function showMore(){
@@ -585,9 +592,11 @@
       offset=0;
       overflow.hidden=!extra.length;
       overflow.querySelector('summary').textContent='Show '+extra.length.toLocaleString()+' more parentage lead'+(extra.length===1?'':'s');
-      if(page>0&&extra.length){
-        offset=Math.min(Math.floor((page*data.size-chunkSize)/chunkSize),Math.ceil(extra.length/chunkSize)-1);
-        offset=Math.max(0,offset);overflow.open=true;
+      const requested=save?0:parseInt(params.get('leadPage'),10)||0;
+      if((page>0||requested>1)&&extra.length){
+        const start=requested>1?requested-2:Math.floor((page*data.size-chunkSize)/chunkSize);
+        offset=Math.max(0,Math.min(start,Math.ceil(extra.length/chunkSize)-1));
+        overflow.open=true;
       }
       if(!extra.length)overflow.open=false;
       if(overflow.open)showMore();
@@ -631,7 +640,7 @@
     }
     nav.update(candidates?0:page, candidates?1:count);
     if (save) saveQuery({...Object.fromEntries(Object.keys(aliases).map(k => [k,''])),
-      ...(view === 'candidate-matches' ? {malesOnly:'',males_only:''} : {}),
+      ...(view === 'candidate-matches' ? {malesOnly:'',males_only:'',leadPage:overflow.open?offset+2:''} : {}),
       ...(data.review ? {item:selected} : {}), ...(view === 'queue' ? {review:''} : {}), ...query, ...(view==='library'?{topic:'',category:'',view:'',display:'list'}:{}),
       ...(['library','notables'].includes(view)?{sort:''}:{}), page: page ? page + 1 : ''});
   }
@@ -650,7 +659,7 @@
     if(overflow)overflow.open=false;
     page = 0; render(true); search.focus();
   });
-  box.querySelector('.reader-pager')?.remove();
+  box.querySelector(':scope > .reader-pager')?.remove();
   box.prepend(controls, summary);
   box.append(nav.element);
   render(false);
