@@ -3,7 +3,7 @@
   'use strict';
   const box = document.querySelector('[data-directory]');
   if(!box)return;
-  const {node, anchor, fold, download, storage, saveQuery:writeQuery, pager, field, select, loadScript} = window.GenealogyReader;
+  const {node, anchor, peek, fold, download, storage, saveQuery:writeQuery, pager, field, select, loadScript} = window.GenealogyReader;
   const embedded=box.closest('[data-catalogue-queue]');
   const prefix=embedded?'rq-':'';
   const params=new URLSearchParams();
@@ -251,6 +251,7 @@
     if (tags.length) li.append(node('p', tags.join(' · '), 'eyebrow'));
     const title = node('h'+level);
     title.append(anchor(row.url, row.title));
+    if (view==='person-index'||view==='notables') title.append(peek('person',row.url,row.title));
     li.append(title);
     if (row.detail) li.append(node('p', row.detail));
     if (row.links?.length) {
@@ -258,8 +259,13 @@
       row.links.forEach(([url, label], i) => {
         if (i) related.append(' · ');
         related.append(anchor(url, label));
+        if (view==='events'&&url.startsWith('people/p-')) related.append(peek('person',url,label));
       });
       li.append(related);
+    }
+    if (view==='events') {
+      const source=row.tags.mode==='Record mentions';
+      li.append(source ? peek('record',row.url,row.title,'Source & detail') : peek('evidence',row,row.title,'Inspect the assertion'));
     }
     if (data.review&&!row.closed) li.append(editor(row));
     if (viewer && row.tags.kind === 'Image') {

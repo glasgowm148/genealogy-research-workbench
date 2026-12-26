@@ -138,7 +138,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "catalogue-map.js", "references.js")
-ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "record-map.js", "street-map.js", "map-table.js", "map-navigation.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "reader.js", "preview.js", "reader.css", "geography.js", "record-map.js", "street-map.js", "map-table.js", "map-navigation.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"

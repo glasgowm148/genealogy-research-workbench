@@ -132,6 +132,7 @@ class Entry:
     record_id: str = ""  # public record the reviewer can look up in their project
     people: list[tuple[str, str]] = field(default_factory=list)  # ID and public label for a reading filter
     ids: list[str] = field(default_factory=list)  # participant IDs include people beyond the visible links
+    evidence_urls: list[str] = field(default_factory=list)  # citations for an event or recorded relationship
     reviewed_on: str = ""  # retain the date precision supplied in the finding
 
     def public(self) -> dict:

@@ -83,6 +83,8 @@ const showDate=(value,precision)=>{const original=String(value??'').trim().split
   if(q){if(QWORD[q[1]])words=`${QWORD[q[1]]} ${words}`;if(QNOTE[q[1]])notes.unshift(QNOTE[q[1]]);approx=false;}if(approx)words=`c. ${words}`;}
  for(const n of new Set(notes))words+=` (${n})`;return words;};
 const eventDate=(e,missing='Date unknown')=>showDate(e?.date,e?.date_precision)||missing;
+const {peek}=window.GenealogyReader;
+window.GenealogyReader.eventDate=eventDate;
 // Birth and death as a reader writes them; dates() keeps the recorded values for sorting.
 const shownDates=p=>{const e=pe(p);return ['birth','death'].map(k=>{const x=e.find(x=>x.kind===k);return x?.date?eventDate(x):'Unknown';});};
 // One rule for every printed count: "1 study", "2 studies", "1 person".
@@ -975,7 +977,7 @@ function comparison(){
   const detail=direct&&connectionReading(direct);
   if(detail)out.append(detail);
   const grid=el('div',undefined,'comparison');
-  for(const [p,f] of [[pa,fa],[pb,fb]]){const card=el('section',undefined,'card'),h=el('h2');h.append(personLink(p));card.append(h);const dl=el('dl');
+  for(const [p,f] of [[pa,fa],[pb,fb]]){const card=el('section',undefined,'card'),h=el('h2');h.append(personLink(p),peek('person',p.id,name(p)));card.append(h);const dl=el('dl');
    const add=(k,v,hit)=>{const dd=el('dd',undefined,hit?'shared':undefined);dd.append(...[v].flat());dl.append(el('dt',k),dd);};
    add('Born',dateCell(dates(p)[0],born),born);add('Died',dateCell(dates(p)[1],died),died);
    add('Names',pills(f.names,shared.names,'No name recorded'));add('Surname',pills(f.surnames,shared.surnames,'No surname recorded'));
@@ -1574,11 +1576,11 @@ function records(){
   const c=Object.fromEntries(controls),count=$('[data-records-count]',bar),clear=$('[data-records-clear]',form);
   const link=(label,url)=>{const a=el('a',label);a.href=root+url;return a;};
   const cell=(label,...nodes)=>{const td=el('td');td.dataset.label=label;td.append(...nodes);return td;};
-  const rowFor=r=>{const tr=el('tr'),who=[];(r.p||[]).forEach(([n,u],j)=>{if(j)who.push(', ');who.push(link(n,u));});if(r.n>shown)who.push(' ',el('span',`+${(r.n-shown).toLocaleString()} more`,'meta'));
+  const rowFor=r=>{const tr=el('tr'),who=[];(r.p||[]).forEach(([n,u],j)=>{if(j)who.push(', ');who.push(link(n,u),peek('person',u,n));});if(r.n>shown)who.push(' ',el('span',`+${(r.n-shown).toLocaleString()} more`,'meta'));
    let evidence;if(r.e){const a=link(r.e[0],'evidence.html#'+r.e[1]);a.className='badge evidence-badge';evidence=[a];if(r.e[2])evidence.push(' ',el('span','challenges the claim','meta'));}else evidence=[el('span','Not yet assessed','meta')];
    const details=[link(r.s+(r.c?` (${r.c})`:''),r.u)];if(r.a)details.push(el('p',r.a,'records-abstract'));
    if(r.title)details.push(el('p',r.title));
-   if(facets[r.u]?.[4]){const read=link('Read record',facets[r.u][4]);read.className='read-record';details.push(read);}
+   if(facets[r.u]?.[4]){const read=link('Read record',facets[r.u][4]);read.className='read-record';details.push(read,peek('record',facets[r.u][4],r.title||r.s));}
    tr.append(cell('Year',String(r.y||'Undated')),cell('People',...(who.length?who:['—'])),cell('Record type',r.kind),cell('Place',r.l?link(r.l[0],r.l[1]):'—'),cell('Evidence',...evidence),cell('Details',...details));return tr;};
   // Undated records stay last whichever way the years run; ties keep the page's own order.
   const by={year:(a,b)=>(a.y??Infinity)-(b.y??Infinity),'year-desc':(a,b)=>(a.y==null)-(b.y==null)||(b.y??0)-(a.y??0),person:(a,b)=>(!a.who)-(!b.who)||a.who.localeCompare(b.who),type:(a,b)=>a.kind.localeCompare(b.kind)};

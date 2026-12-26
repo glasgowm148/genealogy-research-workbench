@@ -573,6 +573,32 @@ class BrowserSiteTests(unittest.TestCase):
         bar.get_by_role('link', name='Show everyone').click()
         self.assertIn('2 of 2', status.inner_text())
 
+    def test_record_preview_keeps_focus_while_reading_assessments_and_relatives(self):
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 810})
+        page.goto(self.base + 'events.html?mode=Record+mentions')
+        original = page.url
+        source = page.locator('button[data-preview=record][aria-label*="Lanternford Parish"]').first
+        source.click()
+        preview = page.locator('dialog.research-preview')
+        preview.get_by_role('heading', name='Evidence assessments').wait_for()
+        self.assertLessEqual(preview.evaluate('el => el.scrollWidth'), 390)
+        preview.locator('button[data-preview=person][aria-label*="Ada Alder"]').click()
+        preview.get_by_role('link', name='Elara Cairn').wait_for()
+        preview.locator('button[data-preview=person][aria-label*="Elara Cairn"]').click()
+        preview.get_by_role('heading', name='Elara Cairn').wait_for()
+        preview.get_by_role('button', name='← Back').click()
+        preview.get_by_role('heading', name='Ada Alder').wait_for()
+        page.keyboard.press('Escape')
+        preview.wait_for(state='hidden')
+        self.assertEqual(original, page.url)
+        self.assertTrue(source.evaluate('el => document.activeElement === el'))
+        page.locator('select[name=mode]').select_option('Life events')
+        page.locator('button[data-preview=evidence]').first.click()
+        preview.get_by_role('link', name='Read in context →').wait_for()
+        preview.get_by_role('button', name='Close preview').click()
+        self.assertFalse(preview.is_visible())
+
     def test_dossier_menu_and_explore_links_prefill_the_tools(self):
         dossier = next(p for p in (self.root / 'nested' / 'people').glob('*.html') if 'data-person-id="person:01"' in p.read_text())
         self.page.goto(self.base + 'people/' + dossier.name)

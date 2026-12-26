@@ -92,7 +92,7 @@
     function render(n) {
       list.replaceChildren(...matches.slice(n*20,n*20+20).map(row => {
         const li = node('li'), heading = node('h3');
-        heading.append(anchor(row.url,row.name),' · ', anchor(row.branch.url,row.branch.name));
+        heading.append(anchor(row.url,row.name),window.GenealogyReader.peek('person',row.id,row.name),' · ', anchor(row.branch.url,row.branch.name));
         li.append(heading, node('p',row.note || 'No placement note published.'));
         if (row.places) li.append(node('p',row.places,'meta'));
         const actions = node('p',null,'reader-links');

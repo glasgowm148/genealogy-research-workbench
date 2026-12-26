@@ -1311,6 +1311,13 @@ class Reader:
         transcripts, early, events, enquiries, references = [], [], [], [], []
         self.dated_mentions = []
         record_facets = {}
+        evidence_urls = defaultdict(set)
+        for claim_id, citations in self.claim_citations.items():
+            for ref in citations & self.references.keys():
+                if claim_id in self.claims:
+                    evidence_urls[self.claims[claim_id]["subject_id"]].add(self.references[ref])
+                for rid in self.supported_relations[claim_id]:
+                    evidence_urls[rid].add(self.references[ref])
         locations_index = []
         self.record_years = {}
         for cid, row in self.citations.items():
@@ -1348,9 +1355,28 @@ class Reader:
                    for claim_id in self.cited_by[cid]):
                 readings.append("candidate")
             location_ids = sorted(self.record_locations[cid])
+            assessments = self.assessments.get(cid, [])
+            preview = {
+                "date": row.get("record_date"),
+                "place": self.places.get(row.get("place_id"), {}).get("name"),
+                "repository": source.get("repository"),
+                "url": external_url(source.get("url")),
+                "quality": quality,
+                "assessed": len(assessments),
+                "readings": [
+                    {
+                        "claim": short(self.label(e["claim_id"]), 125),
+                        "supports": e["supports"],
+                        "assessment": short(e.get("assessment"), 420),
+                        "limitation": short(e.get("limitation"), 240),
+                    }
+                    for e in assessments[:3]
+                ],
+            }
             record_facets[url] = [
                 area, words(row.get("quality")) or "Unknown", tag, name_ids, self.references[cid], location_ids,
                 readings, [self.places[i]["name"] for i in location_ids if i in self.places],
+                {k: v for k, v in preview.items() if v},
             ]
             self.record_page(cid, kind, quality, year, place)
             references.append(
@@ -1467,6 +1493,7 @@ class Reader:
                 year,
                 terms=names,
                 ids=who,
+                evidence_urls=sorted(evidence_urls[eid]),
             )
             events.append(entry)
             if year:
@@ -1493,6 +1520,7 @@ class Reader:
                     self.links([row["subject_id"], row["object_id"]]),
                     year,
                     ids=[row["subject_id"], row["object_id"]],
+                    evidence_urls=sorted(evidence_urls[rid]),
                 )
             )
         events.sort(key=lambda e: (e.year is None, e.year, e.title.casefold()))

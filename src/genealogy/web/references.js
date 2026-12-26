@@ -63,6 +63,7 @@
     const cell=(label)=>{const td=tr.insertCell();td.setAttribute('data-label',label);return td;};
     cell('Year').append(r.year||'—');
     const title=cell('Record');title.append(anchor(r.url,r.title));
+    if (r.url.startsWith('references/r-')) title.append(window.GenealogyReader.peek('record',r.url,r.title));
     if (r.detail) title.append(node('p',r.detail,'meta'));
     const collection=cell('Collection');collection.append(r.tags.type||'Other');
     collection.append(node('p',[r.tags.repository,r.tags.area,r.tags.quality,r.tags.status].filter(Boolean).join(' · '),'meta'));
@@ -72,6 +73,7 @@
       for (const [url,title] of r.links) {
         if (people.childNodes.length) people.append(', ');
         people.append(anchor(url,title));
+        if (url.startsWith('people/p-')) people.append(window.GenealogyReader.peek('person',url,title));
       }
     }
   }

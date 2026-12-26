@@ -185,7 +185,30 @@
    return {parentsOf,relatives};
   }
 
-  window.GenealogyReader = {SIBLING_KINDS, PARENT_KINDS, PARTNER_KINDS, familyIndex, selection, readSelection, loadScript, readIndex, searchClient, node, anchor, fold, select, field, pager, download, storage, saveQuery, base, root, current, nav};
+  // Keep the panel and its local data out of the initial page load.
+  function peek(kind, value, label, caption) {
+    const button = node('button',caption,caption?'preview-action':'preview-icon');
+    button.type='button';
+    button.title=caption || 'Preview without leaving this page';
+    button.setAttribute('aria-label',(caption || 'Preview')+' · '+label);
+    button.setAttribute('aria-haspopup','dialog');
+    button.dataset.preview=kind;
+    button.onclick=async () => {
+      button.disabled=true;
+      try {
+        const open = await loadScript('assets/preview','GenealogyPreview',f=>typeof f==='function');
+        button.disabled=false;
+        if (button.isConnected) open(kind,value,button);
+      } catch {
+        const warning = node('span','Preview unavailable. Follow the full link.','meta');
+        warning.setAttribute('role','status');
+        button.replaceWith(warning);
+      }
+    };
+    return button;
+  }
+
+  window.GenealogyReader = {peek, SIBLING_KINDS, PARENT_KINDS, PARTNER_KINDS, familyIndex, selection, readSelection, loadScript, readIndex, searchClient, node, anchor, fold, select, field, pager, download, storage, saveQuery, base, root, current, nav};
   const icon = (key, path = window.GENEALOGY_ICONS?.[key]) => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'nav-icon');

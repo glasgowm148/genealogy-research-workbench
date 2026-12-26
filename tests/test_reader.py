@@ -464,6 +464,13 @@ class ReaderTests(unittest.TestCase):
             paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
             with paths["map/data/records.csv"].open(newline="") as handle:
                 rows = {r["record_id"]: r for r in csv.DictReader(handle)}
+            entries = script(paths["data/events-directory.js"])["rows"]
+            facets = script(paths["data/record-facets.js"]).values()
+            birth_event = next(r for r in entries if r["tags"]["mode"] == "Life events")
+            self.assertEqual(set(birth_event["evidence_urls"]), {r[4] for r in facets})
+            self.assertTrue(all(r[8]["url"] == archive for r in facets))
+            self.assertEqual([("1820", "Fiction Quay, Fableland")],
+                             [(r[8]["date"], r[8]["place"]) for r in facets if r[8].get("date")])
         self.assertEqual({"c1", "c2", "b1"}, set(rows))
         first, second, birth = rows["c1"], rows["c2"], rows["b1"]
         self.assertEqual(("mill", "linked event", "", "1790"),

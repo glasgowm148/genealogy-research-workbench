@@ -643,6 +643,7 @@ window.GenealogyGeography = async api => {
     for (const row of rows.slice(0,20)) {
       const li = node('li', row.date + ' · ');
       li.append(row.url ? anchor(row.url,row.title) : row.type);
+      if (row.url?.startsWith('references/r-')) li.append(window.GenealogyReader.peek('record',row.url,row.title,'Source & detail'));
       if (row.matched.length) li.append(' · ', names(row.matched));
       if (row.basis==='linked event') li.append(' · Location from a linked event');
       if (row.overlay) li.append(row.overlay==='early' ? ' · Early mention' : ' · Timeline context');
