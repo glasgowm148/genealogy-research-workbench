@@ -214,7 +214,10 @@
   }else {
     timeline();
     if(!group)all.remove();
-    box.append(chart,controls,cross,status,wrap,more);
+    const details=node('details',null,'reference-filters');
+    details.open=true;
+    details.append(node('summary','Filters'),controls);
+    box.append(chart,details,cross,status,wrap,more);
   }
   refresh(false);
 })();

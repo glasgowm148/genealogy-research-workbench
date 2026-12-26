@@ -63,6 +63,23 @@
     data={...data,facets:{kind:'Work',status:'Status',...data.facets,closure:'Open or closed'},rows:[...profiles,...work]};
   }
   if (!data?.rows?.length) return;
+  const jumps=document.querySelector('[data-finding-jumps]');
+  if (jumps && data.rows.length>jumps.childElementCount) {
+    const section=jumps.closest('details');
+    const populate=()=>{
+      if (!section.open) return;
+      const list=document.createDocumentFragment();
+      for (const row of data.rows.slice(jumps.childElementCount)) {
+        const item=node('li');
+        item.append(anchor(row.url,row.title));
+        list.append(item);
+      }
+      jumps.append(list);
+      section.removeEventListener('toggle',populate);
+    };
+    section.addEventListener('toggle',populate);
+    populate();
+  }
   const register = view==='queue'||view==='profile-matches';
   if (register && !embedded) {
     const disclosure = node('details', null, 'rq-disclosure');

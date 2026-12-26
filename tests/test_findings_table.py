@@ -163,6 +163,8 @@ class FindingsTableTests(unittest.TestCase):
             self.assertIn("3 findings · 2026-11-01 · A new household entry.", study)
             place = main((out / "findings-by-place.html").read_text())
             self.assertIn('href="findings.html?place=willow"', place)
+            self.assertIn('<summary>Jump to a place (', place)
+            self.assertIn('<ul data-finding-jumps>', place)
             self.assertIn("2 findings · 2026-11-01 · A new household entry.", place)
             self.assertNotIn("SECRET", study + place)
             check = check_site(out)

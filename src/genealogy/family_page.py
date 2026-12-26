@@ -1,9 +1,9 @@
 """Place and evidence context for a connected component of public people."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from urllib.parse import quote
 
-from .directories import header, link, text
+from .directories import header, link, short, text
 
 
 def opening(reader, title, key, ordered, years, tree, associations, supported, areas):
@@ -72,6 +72,31 @@ def recorded_places(reader, members, places):
         '<ul class="family-places">' + "".join(item(p) for p in places[start:start + 20]) + "</ul>"
         for start in range(0, len(places), 20)
     ]
+
+
+def region_groups(families):
+    """Group connected families by the region most often recorded in their events."""
+    by_area = defaultdict(list)
+    for family in families:
+        by_area[family["region"]].append(family)
+    if not by_area:
+        return ""
+    groups = sorted(by_area.items(), key=lambda item: (-len(item[1]), item[0].casefold()))
+    rows = []
+    for area, members in groups[:24]:
+        title = "Families in " + short(area, 70) if area else "Families with no recorded region"
+        items = "".join(f'<li>{link(f["url"], short(f["title"], 110))}</li>' for f in members[:10])
+        more = ""
+        if len(members) > 10:
+            href = "family-groups.html" + ("?area=" + quote(area, safe="") if area else "")
+            more = '<p>' + link(href, "Search the full family index →") + '</p>'
+        rows.append(f'<details><summary>{text(title)} ({len(members):,})</summary><ul>{items}</ul>{more}</details>')
+    return (
+        '<section id="connected-families"><h2>Family groups by region</h2>'
+        '<p>Each group appears under the region mentioned most often in its events. '
+        'Open a family to explore its other places and records.</p>'
+        + "".join(rows) + '<p><a href="family-groups.html">Browse all families and regions →</a></p></section>'
+    )
 
 
 def region_guides(reader, places, members, groups, studies):

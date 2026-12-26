@@ -488,6 +488,14 @@ class Reader:
                     )
                 )
             entries.sort(key=lambda entry: entry.title.casefold())
+            jump = ""
+            if not study:
+                jump = (
+                    '<details class="finding-jump"><summary>Jump to a place '
+                    f'({len(entries):,})</summary><ul data-finding-jumps>'
+                    + "".join(f'<li>{link(e.url, e.title)}</li>' for e in entries[:18])
+                    + '</ul></details>'
+                )
             self.indexes.add(
                 f"findings-by-{key}",
                 "Research",
@@ -495,7 +503,7 @@ class Reader:
                 f"Choose a {key} to filter the full log. Each entry shows its most recent dated finding when available.",
                 entries,
                 {"group": "Study type" if study else "Region"},
-                before='<p><a href="findings.html">All findings</a></p>',
+                before='<p><a href="findings.html">All findings</a></p>' + jump,
             )
 
     def library(self) -> None:
@@ -1727,7 +1735,7 @@ class Reader:
         if references:
             other = sum(row.tags["use"] != "Linked to people" for row in references)
             self.pages["sources.html"] = self.pages["sources.html"].replace(
-                "</h1>", '</h1><section class="collected" data-references="all" aria-labelledby="all-refs">'
+                "</h1>", '</h1><section class="collected" data-references="all" aria-labelledby="all-refs" id="source-list">'
                 f'<h2 id="all-refs">All collected references <span>{len(references):,}</span></h2>'
                 '<p><a href="references.html">Browse every citation and uncited source in date order →</a></p></section>', 1)
             if other:
@@ -2033,6 +2041,12 @@ class Reader:
             "Search the place names as recorded, including locations without a map point.",
             index, {"initial": "First letter", "area": "Country or region"}, before=jump, years=True,
         )
+        page = self.pages["branches.html"]
+        pos = page.find('<form action="family-groups.html"')
+        if pos < 0:
+            pos = len(page)
+        page = page[:pos] + family_page.region_groups(self.family_index) + page[pos:]
+        self.pages["branches.html"] = page
         if not index:
             return
         self.files["data/family-places.js"] = "window.GENEALOGY_FAMILY_PLACES=" + script_data(points) + ";\n"
@@ -2054,8 +2068,6 @@ class Reader:
             + "".join(cards_by_region) + '</ul><h2>Places A–Z</h2>' + jump
             + '<p><a href="place-index.html">View every region and place →</a></p>'
         )
-        page = self.pages["branches.html"]
-        pos = page.find('<form action="family-groups.html"')
         self.pages["branches.html"] = page[:pos] + feature + page[pos:]
 
     def geography(self) -> None:

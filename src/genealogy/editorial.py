@@ -390,13 +390,14 @@ def evidence_wording(grades):
     pairs = [(grade["label"], grade["confidence"]) for grade in grades.values()]
     pairs.extend([("Unassessed tree link", "unknown"), ("Probable with a recorded percentage", "probable")])
     return (
-        '<section class="label-wording"><h2 id="label-wording">How the wording maps to confidence</h2>'
+        '<section class="label-wording" id="other-wording"><h2 id="label-wording">How the wording maps to confidence</h2>'
         '<p>Project-specific grades can describe the evidence more precisely. The catalogue and charts '
         'group each of these under the standard label shown here.</p>'
+        '<details><summary>Wording and standard labels</summary>'
         '<div class="table-wrap"><table><thead><tr><th>Wording on the page</th><th>Standard label</th></tr></thead><tbody>'
         + "".join(
             f'<tr><td>{text(label)}</td><td>{link("#confidence-" + value, CONFIDENCE[value][0])}</td></tr>'
             for label, value in pairs
-        ) + '</tbody></table></div><p>Marks imported from another tree describe that tree’s assessment. '
+        ) + '</tbody></table></div></details><p>Marks imported from another tree describe that tree’s assessment. '
           'Check the project’s own confidence label before treating a relationship as established.</p></section>'
     )

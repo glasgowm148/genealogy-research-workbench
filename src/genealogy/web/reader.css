@@ -777,6 +777,14 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .collection-status th[scope=row],.label-wording td:first-child {background:none;text-transform:none;letter-spacing:0;font-size:15px}
 .collection-status td,.label-wording td {font-size:15px}
 .label-wording {margin-block:32px}
+:is(.label-wording,#connected-families) details,.reference-filters,.finding-jump {border-block:1px solid var(--line);padding:12px 0}
+:is(.label-wording,#connected-families,.reference-filters,.finding-jump) summary {cursor:pointer;color:var(--forest);font-weight:600;font-size:15px;overflow-wrap:anywhere}
+#connected-families details+details {border-top:0}
+#connected-families ul,.finding-jump ul {columns:270px;column-gap:30px;margin-bottom:4px;padding-left:21px}
+#connected-families li,.finding-jump li {overflow-wrap:anywhere;break-inside:avoid;margin:0 0 8px}
+.finding-jump ul {max-height:60vh;overflow:auto;columns:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0 25px;padding-block:6px}
+.reference-filters summary {padding-inline:3px}
+.reference-filters .reference-search {margin-bottom:0}
 .label-wording .table-wrap {margin-block:20px}
 .early-bearer-table {min-width:780px}
 .early-bearer-table td:first-child {width:19%}

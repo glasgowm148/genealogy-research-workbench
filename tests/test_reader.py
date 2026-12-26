@@ -347,6 +347,7 @@ class ReaderTests(unittest.TestCase):
         evidence = self.paths["evidence.html"].read_text()
         self.assertIn('aria-label="Evidence topics"', evidence)
         self.assertIn('href="#label-wording"', evidence)
+        self.assertIn('<details><summary>Wording and standard labels</summary>', evidence)
         self.assertIn('Unassessed tree link</td><td><a href="#confidence-unknown">Unassessed</a>', evidence)
 
     def test_all_glasgow_sections_have_a_local_entry_when_enabled(self):
@@ -657,6 +658,10 @@ class ReaderTests(unittest.TestCase):
         self.assertNotIn('assets/family.js', self.paths["branches.html"].read_text())
 
     def test_family_region_guides_link_maps_to_their_studies_and_localities(self):
+        branches = self.paths["branches.html"].read_text()
+        self.assertIn('id="connected-families"', branches)
+        self.assertIn('<details><summary>Families in ', branches)
+        self.assertIn('href="branches/g-', branches)
         guides = [k for k in self.paths if k.startswith("branches/region-") and k.count("/") == 1 and k.endswith(".html")]
         areas = {r["tags"]["area"] for r in script(self.paths["data/place-index-directory.js"])["rows"]}
         self.assertTrue(areas)
