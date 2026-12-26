@@ -38,6 +38,10 @@ class DemoTests(unittest.TestCase):
             reading = root / "data/readings" / f"{notice['passage']}.json"
             self.assertEqual(json.loads(reading.read_text(encoding="utf-8"))["citation"]["transcription"], NOTICE)
             self.assertIn("engraved plates", payment["title"])
+            cover = (root / "transcriptions.html").read_text(encoding="utf-8").split('<figure class="reading-cover">')[1].split("</figure>")[0]
+            self.assertIn(image, cover)
+            self.assertIn("New Views of the East Quay", cover)
+            self.assertIn("18 May 1822", cover)
             for path in (notice["reading"], notice["url"], "collections/copies.html", "transcriptions.html"):
                 with self.subTest(page=path):
                     self.assertIn(image, (root / path).read_text(encoding="utf-8"))

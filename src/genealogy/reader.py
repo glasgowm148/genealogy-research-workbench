@@ -1882,8 +1882,8 @@ class Reader:
             transcripts,
             {"stage": "Reading status", "type": "Record type", "collection": "Collection or repository", "copy": "Published copy"},
             years=True,
-            opening=transcription_guide(self, transcripts),
-            before=f'<p class="reader-links">{kinship}</p>' if kinship else "",
+            opening=transcription_guide(self, transcripts, kinship),
+            before=f'<p class="reader-links">{kinship}</p>' if kinship and not transcripts else "",
             empty="No approved transcriptions have been published.",
         )
         add(
@@ -2117,6 +2117,8 @@ class Reader:
         )
         for route in ("sources.html", "records.html", "data.html", "transcriptions.html", "source-copies.html"):
             marker = "</section>" if route == "sources.html" and 'id="source-list"' in self.pages[route] else "</h1>"
+            if route == "transcriptions.html" and 'class="reading-hero"' in self.pages[route]:
+                marker = '</dl>'
             self.pages[route] = self.pages[route].replace(marker, marker + browse, 1)
 
     def place_sources(self, pid: str, refs: list[str]) -> str:

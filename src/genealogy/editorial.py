@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
+from .dates import display_date
 from .directories import Entry, link, short, text
 from .shell import icon
 
@@ -349,7 +350,7 @@ def record_groups(entries, field, path, title, labels=None):
             + "".join(cards) + '</nav>' + more + '</section><div id="readings"></div>')
 
 
-def transcription_guide(reader, transcripts):
+def transcription_guide(reader, transcripts, kinship=""):
     """A cover may use only a public reading and its own approved image."""
     from collections import Counter
     from urllib.parse import quote
@@ -372,8 +373,11 @@ def transcription_guide(reader, transcripts):
         image = next((url for url, _ in reader.copies[cid]
                       if url.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif"))), "")
         if image and not cover:
+            title = record.get("record_title") or reader.label(cid)
+            date = display_date(record.get("record_date"))
+            stamp = f'<strong>{text(date)}</strong>' if date else ""
             cover = (f'<a href="{text(reader.transcription_paths[cid])}"><img src="{text(image)}" alt="Open the transcription '
-                     'and its published copy"></a>')
+                     f'and its published copy"></a><figcaption>{text(short(title, 100))}{stamp}</figcaption>')
     if not cover and featured:
         url, record = featured
         passage = record["transcription"].strip()
@@ -390,13 +394,17 @@ def transcription_guide(reader, transcripts):
         '<header class="reading-hero"><div><p class="eyebrow">Transcriptions</p>'
         '<h1>Read the records.<br>Follow the evidence.</h1>'
         '<p class="lead">Check a reading against its citation or start from the original record. Index descriptions and abstracts are labelled separately.</p>'
-        '<a href="#readings">Search the full text ↓</a></div>'
+        '<a class="button" href="#readings">Search the full text ↓</a></div>'
         f'<figure class="reading-cover">{cover}</figure></header>'
         '<dl class="reading-counts">'
         + "".join(f'<div><dt>{label}</dt><dd>{count:,}</dd></div>' for label, count in (
             ("Transcriptions", ready), ("With a linked copy", originals), ("To transcribe", pending)))
         + "</dl>"
     )
+    if kinship:
+        guide += ('<aside class="reading-companion"><p class="eyebrow">Family study</p>'
+                  f'<h2>{kinship} <span aria-hidden="true">→</span></h2>'
+                  '<p>Follow the same record across families and check how each person was identified.</p></aside>')
     if pending:
         guide += ('<nav class="reader-links" aria-label="Reading status">'
                   + (link("transcriptions.html?stage=Transcribed#readings", "Read transcriptions") if ready else "")
