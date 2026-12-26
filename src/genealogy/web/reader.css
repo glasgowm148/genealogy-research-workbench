@@ -1,8 +1,8 @@
 /* The public research edition shares one rail, paper colour and type scale. */
 :root {
-  --paper:#f5f4ed; --surface:#fdfcf7; --ink:#243f35; --forest:#22483c; --muted:#536451;
+  --paper:#f5f4ed; --surface:#fdfcf7; --ink:#263f35; --forest:#22483c; --muted:#536451;
   --soft:#e8eddf; --gold:#a4773e; --line:#d6ddce; --radius:8px;
-  --rail-width:228px; --inset:36px; --bar-height:66px;
+  --rail-width:228px; --inset:36px; --bar-height:60px;
   --serif:Georgia,"Times New Roman",serif;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
   font-family:var(--sans);
@@ -130,7 +130,12 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
   }
   .site-sidebar::-webkit-scrollbar {height:0;width:0}
   .site-sidebar .nav-disclosure {min-height:36px}
-  #main-content {padding:40px var(--inset) 64px;max-width:calc(var(--page-measure,1360px) + 2 * var(--inset));margin-inline:auto}
+  #main-content {padding:28px var(--inset) 64px;max-width:calc(var(--page-measure,1360px) + 2 * var(--inset));margin-inline:auto}
+  body:is([data-view=overview],[data-view=person],[data-view=people],[data-view=study],[data-view=research],
+    [data-view=records],[data-view=sources],[data-view=source-copies],[data-view=references],[data-view=library],
+    [data-view=dna],[data-view=queue],[data-view=subjects],[data-view=branches],[data-view=connections],[data-view=explore],
+    [data-view=about-data],[data-view=events],[data-view=review],[data-view=relationship-audit],[data-view=profile-matches],
+    [data-view=notables]) #main-content {padding-top:34px}
   .site-footer {margin-inline:var(--inset)}
 }
 @media screen and (min-width:761px) and (max-width:1199px) {
@@ -146,7 +151,7 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
   .site-header .site-breadcrumb li:last-child::before {display:none}
 }
 @media screen and (max-width:760px) {
-  :root {--bar-height:59px;--inset:18px}
+  :root {--bar-height:54px;--inset:18px}
   .site-shell {display:block}
   /* The full menu remains usable until its event handlers are ready. */
   body:not(.reader-ready) .site-sidebar {height:auto;position:static;display:block}
@@ -177,11 +182,12 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
   .site-header .build-stamp,.site-header .site-search-key {display:none}
   .search-scopes {padding:6px;gap:2px}
   .search-scopes button {padding:6px;font-size:11px}
-  #main-content {padding:27px var(--inset) 40px}
+  #main-content {padding:25px var(--inset) 40px}
 }
 @media screen {
   #main-content {font-size:14px;line-height:1.65}
   main h1 {font:normal clamp(33px,3.4vw,48px)/1.18 var(--serif);margin:10px 0 18px;letter-spacing:0}
+  main>.eyebrow:first-child {font-size:10px;line-height:1.45;margin:10px 0 12px}
   main h2 {line-height:1.28;letter-spacing:0}
   main h3 {line-height:1.35;letter-spacing:0}
 }
@@ -291,7 +297,8 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
   body[data-view=evidence] main h1 {font:400 clamp(32px,4.3vw,52px)/1.08 var(--serif);margin:12px 0 16px}
   body[data-view=resources] main h1 {font:500 clamp(44px,6vw,76px)/1.04 var(--serif);letter-spacing:-.05em;margin:9px 0 18px}
   body[data-view=map] main h1 {font:500 clamp(2.3rem,6vw,4.8rem)/.98 var(--serif);margin:.15em 0}
-  body[data-view^=findings] main h1 {font:500 clamp(36px,4vw,58px)/1.08 var(--serif);letter-spacing:-.035em;margin:12px 0 20px}
+  body[data-view=about] main>h1 {max-width:880px}
+  body[data-view^=findings] main h1 {max-width:940px;font:500 clamp(36px,4vw,58px)/1.08 var(--serif);letter-spacing:-.035em;margin:12px 0 20px}
   body[data-view=records] main h1 {font:400 clamp(32px,3.5vw,48px)/1.1 var(--serif);letter-spacing:-.025em}
   body[data-view=records] main:has(.reference-facts) {--page-measure:1390px}
   body[data-view=records] main:has(.reference-facts) h1 {font:400 30px/1.3 var(--serif);max-width:1100px;margin:10px 0;letter-spacing:0}
@@ -386,7 +393,7 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
 .selected-person {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 14px;padding:12px var(--inset) 0;border-left:4px solid #799066;background:#e7eedf}
 .selected-person p {font-size:11px;color:#52603b;margin:0;overflow-wrap:anywhere}
 .selected-person strong {text-transform:none;font-size:18px;color:var(--ink);margin-left:.5rem;letter-spacing:0}
-.selected-person nav {display:flex;gap:8px 20px;grid-column:1/-1;flex-wrap:wrap}
+.selected-person nav {display:flex;gap:8px 20px;margin-top:12px;grid-column:1/-1;flex-wrap:wrap}
 .selected-person nav a {color:#344d32;text-decoration:none;padding:10px 0 9px;border-bottom:3px solid transparent;font-size:14px}
 .selection-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .selection-actions select {font-size:14px;height:auto;max-width:100%;padding:6px;border:1px solid var(--line);border-radius:5px;background:white}
@@ -399,7 +406,8 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
   .reader-pager {font-size:12px}
   .reader-pager button {font-size:12px;padding-inline:7px}
   .selected-person {padding:12px 14px 0;grid-template-columns:minmax(0,1fr)}
-  .selected-person strong {display:block;margin:0;font-size:16px}
+  .selected-person strong {display:inline;margin-left:5px;font-size:16px}
+  .selection-actions .button {flex:auto;text-align:center}
   .selected-person nav {flex-wrap:nowrap;overflow:auto;gap:15px}
   .selected-person nav a {white-space:nowrap}
 }
@@ -742,7 +750,7 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
 }
 
 /* The person finder starts with a compact, linked summary of the public collection. */
-.catalogue-intro {display:block;margin:0 0 14px}
+.catalogue-intro {display:block;margin:0 0 14px;max-width:820px}
 .catalogue-intro h1 {font:500 clamp(1.9rem,3vw,2.4rem)/1.1 var(--serif);margin:0}
 .catalogue-intro .lede {margin:6px 0 0;color:#586b5c;font-size:15px;line-height:1.8}
 .catalogue-statistics-heading>div {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 16px}
@@ -800,9 +808,32 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
 .dossier-hero {background:#234a3e;border-radius:10px;padding:26px 30px;border:0;box-shadow:none;gap:24px}
 .dossier-hero h1 {font-size:2.65rem;line-height:1.12;color:#fffaf0;margin:0 0 8px}
 .dossier-hero .dossier-actions {margin-top:18px;gap:8px}
+.profile-heading .eyebrow {margin:0 0 7px;font-size:11px;line-height:1.5;letter-spacing:.1em}
+.profile-heading .lifespan {font:400 17px/1.5 var(--serif)}
+.profile-heading .profile-locality {margin:9px 0 0;font-size:16px}
+.profile-heading .profile-locality a {color:inherit;text-decoration:none}
+.profile-heading .profile-locality a:hover {text-decoration:underline}
+.profile-heading .dossier-side {min-width:0;align-self:center}
+.profile-heading .dossier-actions {align-items:center;gap:8px 10px;margin:0}
+.profile-heading .profile-guide {margin:0;flex-basis:100%;font-size:13px}
+.profile-heading .explore {flex:1 1 100%;gap:7px}
+.profile-heading .explore .meta {display:none}
+.profile-heading .explore a,.profile-heading .dossier-actions button {
+  padding:6px 10px;font:500 13px/1.4 var(--sans);min-height:32px
+}
+.profile-heading .latest-finding {padding:10px 14px;font-size:13px;margin-bottom:12px;line-height:1.45}
+.profile-heading .latest-finding p {margin:3px 0}
+.profile-heading .latest-finding .research-date {display:none}
+.profile-corrections {display:flex;gap:6px 16px;align-items:baseline;flex-wrap:wrap;margin:16px 0;font-size:14px}
+.profile-corrections p {margin:0;padding:0;border:0}
+.profile-question {background:#fafaf2;border-left:3px solid var(--forest);margin:-16px 0 28px;padding:15px 20px}
+.profile-question h2 {font:400 21px/1.25 var(--serif);margin:0}
+.profile-question p {margin:8px 0 0}
 #profile-tree-links {display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
 #profile-tree-links>span {flex-basis:100%;text-transform:uppercase;font-size:.72rem;font-weight:600;letter-spacing:.09em;color:#f6d790}
 .dossier-hero #profile-tree-links a {display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border-radius:6px;border:1px solid #b8cbbd;font-size:.9rem;background:#fffef9;color:#315a43;text-decoration:none}
+.profile-heading #profile-tree-links a:not(.tree-sun) {background:transparent;color:#fffaf0;border-color:#90a89a}
+.profile-heading #profile-tree-links a:not(.tree-sun):is(:hover,:focus-visible) {background:#dce9dd;color:#183925}
 .dossier-hero #profile-tree-links a.tree-sun {background:#fff1cc;border-color:#daad48}
 .dossier-hero #profile-tree-links a:is(:hover,:focus-visible) {background:#dce9dd;color:#183925;text-decoration:underline}
 #profile-tree-links .nav-icon {height:15px;width:15px}
@@ -848,11 +879,17 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .profile-section#timeline li p {margin:6px 0 0}
 @media(min-width:1100px) {
  .dossier-hero:has(.latest-finding) {display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,320px)}
+ .dossier-hero.profile-heading {display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,32%);min-height:276px;align-items:center}
+ .dossier-hero.profile-heading:has(.latest-finding) {align-items:start}
+ .dossier-hero.profile-heading:has(.latest-finding) .dossier-side {align-self:start}
  .dossier-layout {grid-template-columns:190px minmax(0,1fr);gap:32px}
  .dossier-layout>.page-sections {padding-top:calc(var(--bar-height) + 10px);margin-top:0}
 }
 @media(max-width:760px) {
- .dossier-hero {padding:19px 17px;gap:16px}
+ .dossier-hero {padding:19px 20px;gap:16px}
+ .profile-heading .dossier-side {display:flex;flex-direction:column;width:100%}
+ .profile-heading .latest-finding {order:1;flex:auto;margin:14px 0 0}
+ .profile-question {padding:13px 16px}
  .dossier-hero h1 {font-size:2rem}
  .dossier-hero .vitals {grid-template-columns:minmax(0,1fr)}
  .profile-section {padding:20px 0}
@@ -1078,6 +1115,7 @@ body[data-view=family-groups] main .family-context h2 {font:700 11px/1.5 var(--s
 
 /* The records search also narrows the collected references. */
 .records-head {gap:32px;padding-bottom:26px}
+.records-head .eyebrow,.statistics-head .eyebrow,.research-head .eyebrow {margin:0 0 6px}
 .records-head h1 {margin:0 0 12px}
 .records-status {margin:0;padding:16px 0 24px;gap:12px 28px;font-size:12px}
 .records-filters {padding:22px 24px 0;background:#fffef9;border-radius:6px}
@@ -1176,10 +1214,10 @@ body[data-view=sources] main .collection-hero h1 {font:400 clamp(33px,3.4vw,48px
 
 /* Project resources and the public reading guides. */
 @media screen {
- body[data-view=resources] #main-content {max-width:1240px;padding:48px 42px 64px}
+ body[data-view=resources] #main-content {max-width:1240px;padding:28px var(--inset) 64px}
  body[data-view=resources] .site-content {background:linear-gradient(135deg,#f7f6ef,#eef2e8)}
 }
-.resource-hero {max-width:810px;padding:28px 0 46px}
+.resource-hero {max-width:810px;padding:14px 0 46px}
 .resource-hero .lead {max-width:690px;color:#57694f;font:17px/1.7 var(--sans)}
 .resource-section {padding:34px 0 43px;border-top:1px solid #cbd5bf}
 .resource-section h2 {font:500 34px/1.15 var(--serif);letter-spacing:-.03em;margin:7px 0 24px}
@@ -1203,7 +1241,7 @@ body[data-view=sources] main .collection-hero h1 {font:400 clamp(33px,3.4vw,48px
 .resource-note p {margin:0;font-size:14px}
 .resource-note p+p {margin-top:12px}
 @media(max-width:800px) {
- body[data-view=resources] #main-content {padding:32px 22px 44px}
+ body[data-view=resources] #main-content {padding:25px var(--inset) 44px}
  .resource-grid,.resource-note {grid-template-columns:minmax(0,1fr)}
  .resource-grid a {min-height:0}
  .resource-note {gap:10px}
@@ -1215,7 +1253,7 @@ body[data-view=sources] main .collection-hero h1 {font:400 clamp(33px,3.4vw,48px
 /* Reading guides and the open-question notebook. */
 .research-head {margin:6px 0 30px}
 .research-head h1 {margin:10px 0 14px}
-.research-head .lead,.editorial-hero .lead {font-size:17px;max-width:68ch;color:var(--muted)}
+.research-head .lead,.editorial-hero .lead {font-size:17px;max-width:780px;color:var(--muted)}
 .question-board {
  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;
  align-items:start;margin:28px 0 42px;overflow-wrap:anywhere

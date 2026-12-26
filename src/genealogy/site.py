@@ -2412,6 +2412,23 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         views.append(tree_link("lanes", "Timeline"))
         return '<nav id="profile-tree-links" aria-label="Tree views">' + "".join(views) + '</nav>'
 
+    def outstanding_question(pid: str) -> str:
+        rows = (r for r in research_by_subject[pid] if r.get("question")
+                and str(r.get("status", "open")).casefold() in OUTSTANDING)
+        row = min(rows, key=lambda r: (r["id"] != home["featured_question"],
+                                       PRIORITY_ORDER.get(str(r.get("priority") or "normal").casefold(), 1), r["id"]),
+                  default=None)
+        if not row:
+            return ""
+        person = quote(pid, safe="")
+        next_record = row.get("next_record")
+        return ('<aside class="profile-question" aria-label="Open research question">'
+                + f'<h2>{_text(row["question"])}</h2>'
+                + (f'<p><strong>Next record to check</strong> · {_text(next_record)}</p>' if next_record else "")
+                + '<p>' + ref(row["id"], "../", "Read the evidence") + " · "
+                + f'<a href="../tree.html#view=branches&amp;person={person}">See the family tree</a> · '
+                + f'<a href="../records.html?person={person}">Find records</a></p></aside>')
+
     def dossier_hero(pid: str, span: str, recorded_sex: str | None, explore: list[tuple[str, str]], opening: str) -> str:
         """The dossier's opening card: who, when, where, what to do next, and the latest finding beside it."""
         actions = '<p class="explore"><span class="meta">Explore:</span> ' + " ".join(f'<a href="../{_text(url)}">{_text(label)}</a>' for url, label in explore) + "</p>"
@@ -2424,7 +2441,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return ('<header class="dossier-hero"><div class="dossier-hero-main"><p class="eyebrow">Person dossier</p>'
                 f'<h1>{_text(person_name(pid))}</h1>' + (f'<p class="lifespan">{_text(span)}</p>' if span else "") + f'<p class="record-id meta">Record ID: {_text(pid)}</p>'
                 + opening + vitals(pid) + sex_line + f'<div class="dossier-actions">{actions}</div>'
-                + profile_trees(pid) + "</div>" + latest_finding(pid) + "</header>")
+                + profile_trees(pid) + "</div>" + latest_finding(pid) + "</header>" + outstanding_question(pid))
 
     def connected_pages(pid: str, personal_claims: list[dict[str, Any]]) -> str:
         """Every other page this person leads to, grouped, so a reader can move on without scrolling back up.

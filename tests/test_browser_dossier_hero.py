@@ -82,6 +82,9 @@ class BrowserDossierHeroTests(unittest.TestCase):
                     self.assertLess(abs(aside['y'] - main['y']), 40)
                 else:
                     self.assertGreaterEqual(aside['y'], main['y'] + main['height'] - 1)  # stacked below it
+                self.assertEqual('Invented Parish', page.locator('.profile-locality a').inner_text())
+                self.assertEqual('#archive-tools', page.locator('.profile-guide a').last.get_attribute('href'))
+                self.assertTrue(page.locator('.dossier-side .dossier-actions').is_visible())
                 vitals = page.locator('#overview .dossier-facts dt')
                 self.assertEqual(['Birth', 'Death', 'Locality', 'Last research entry'], vitals.all_text_contents())
                 self.assertTrue(page.locator('#overview .dossier-facts dd a').first.is_visible())

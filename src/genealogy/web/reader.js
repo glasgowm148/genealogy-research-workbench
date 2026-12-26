@@ -408,7 +408,7 @@
       tabs.replaceChildren();
       if (person) {
         label.append(node('strong',profile?.title || person.names?.[0]?.value || person.id));
-        if (!profile) label.append(' · ' + (person.external_id || person.id));
+        if (person.external_id || person.id) label.append(' · ' + (person.external_id || person.id));
         links();
       }
       if (!band.isConnected) document.querySelector('.site-header').after(band);
@@ -644,6 +644,25 @@
     for (const a of profile.querySelectorAll('.pending-profile a')) {
       a.target='_blank';a.rel='noopener noreferrer';
     }
+    const sidebar=hero?.querySelector('.dossier-actions');
+    if (actions&&sidebar&&trees) {
+      // Preserve the static reading order when scripts are unavailable. In
+      // the interactive edition bring the identity and tree links together.
+      const id=hero.querySelector('.record-id'),kicker=hero.querySelector('.eyebrow');
+      if (id&&kicker) {
+        kicker.append(' · ',id.textContent.replace(/^Record ID: /,''));
+        id.remove();
+      }
+      const side=node('div',null,'dossier-side');
+      const finding=hero.querySelector('.latest-finding');
+      if (finding) side.append(finding);
+      const guide=node('p',null,'profile-guide');
+      guide.append(anchor(root+'evidence.html','How to read the evidence'),' · ',
+        anchor('#archive-tools','Original notes and downloads'));
+      sidebar.prepend(guide);
+      side.append(sidebar);hero.append(side);
+      hero.classList.add('profile-heading');
+    }
     const tabs = document.querySelector('.dossier-layout .page-sections ol');
     const resources = [...profile.querySelectorAll('.dossier-data,.dossier-material')];
     for (const row of resources) row.remove();
@@ -779,6 +798,9 @@
       const locality=node('div',null,'dossier-fact'),area=node('dd');
       locality.append(node('dt','Locality'),area);
       if (places.size) {
+        const localityLine=node('p',null,'profile-locality');
+        localityLine.append(places.values().next().value.cloneNode(true));
+        trees?.before(localityLine);
         let i=0;
         for (const a of [...places.values()].slice(0,3)) {if (i++) area.append(', ');area.append(a.cloneNode(true));}
         if (places.size>3) area.append(' and ',anchor('#events',(places.size-3)+' more'));
@@ -789,6 +811,12 @@
       facts.append(locality,latest);
       const lead=hero?.querySelector('.lead.intro');
       if (lead) overview.querySelector('h2').after(lead,facts);else overview.querySelector('h2').after(facts);
+      const suggestions=sidebar?.querySelectorAll('.correction-link,.suggest-correction');
+      if (suggestions?.length) {
+        const links=node('div',null,'profile-corrections');
+        links.append(...suggestions);
+        overview.append(links);
+      }
       const stats=node('dl',null,'profile-facts');
       const collect=(label,n,url)=>{
         if (!n) return;
@@ -840,7 +868,9 @@
         }
       }
     };
-    tabs?.addEventListener('click',e=>{if (e.target.closest('a')?.hash===location.hash) move();});
+    for (const area of [tabs,hero]) area?.addEventListener('click',e=>{
+      if (e.target.closest('a')?.hash===location.hash) move();
+    });
     window.addEventListener('hashchange',move);
     move();
   }

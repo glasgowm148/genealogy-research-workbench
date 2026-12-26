@@ -9,7 +9,7 @@ import unittest
 from genealogy.case import ResearchCase, validate_case
 from genealogy.config import ProjectConfig
 from genealogy.models import (AccessLevel as A, Citation, Claim, Confidence as C, Event, Evidence, Finding, LivingStatus as L, Name, Person,
-                              Place, Relationship, Source, Study)
+                              Place, Relationship, ResearchQuestion, Source, Study)
 from genealogy.site import CONNECTED_LIMIT, build_site
 
 
@@ -104,6 +104,25 @@ class DossierHeroTests(unittest.TestCase):
         self.assertEqual(1, self.dossier("ada").count('<p class="explore">'))
         self.assertEqual(1, self.dossier("ada").count('class="suggest-correction"'))
         self.assertEqual(1, self.dossier("ada").count("<h1>"))
+
+    def test_profile_highlights_one_outstanding_public_question_about_that_person(self):
+        case = hero_case()
+        case.add_many([
+            ResearchQuestion("a-done", "A resolved question?", ["ada"], status="resolved", sensitivity=A.PUBLIC),
+            ResearchQuestion("b-private", "A confidential question?", ["ada"]),
+            ResearchQuestion("c-later", "Which household?", ["ada"], priority="low", sensitivity=A.PUBLIC),
+            ResearchQuestion("d-first", "Which register?", ["ada"], priority="high",
+                             next_record="The <parish> register", sensitivity=A.PUBLIC),
+        ])
+        with tempfile.TemporaryDirectory() as directory:
+            paths = build_site(case, ProjectConfig(), Path(directory))
+            pages = [file.read_text() for path, file in paths.items() if path.startswith("people/")]
+        cards = [card for html in pages for card in re.findall(r'<aside class="profile-question".*?</aside>', html)]
+        self.assertEqual(1, len(cards))
+        self.assertIn("Which register?", cards[0])
+        self.assertIn("The &lt;parish&gt; register", cards[0])
+        self.assertIn('href="../records.html?person=ada"', cards[0])
+        self.assertNotIn("confidential", "".join(pages))
 
     def test_vitals_link_each_place(self):
         vitals = re.search(r'<dl class="vitals">(.*?)</dl>', self.hero("ada")).group(1)

@@ -70,6 +70,7 @@ class BrowserShellTests(unittest.TestCase):
         notebook = self.page.locator('dialog.saved-people-panel')
         for width in (1440, 390):
             self.page.set_viewport_size({'width': width, 'height': 900})
+            self.assertEqual(60 if width == 1440 else 54, self.page.locator('.site-header').bounding_box()['height'])
             self.page.locator('.notebook-toggle').click()
             self.assertTrue(notebook.evaluate('el => el.matches(":modal")'))
             self.page.keyboard.press('ControlOrMeta+k')
