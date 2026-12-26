@@ -1,7 +1,7 @@
 /* The places map supplies the projection, pan, zoom, keyboard controls and clustering. */
 window.GenealogyGeography = api => {
   'use strict';
-  const {geography, host, draw, people, personBy, places, placeBy, events, relationships, links,
+  const {geography, host, draw, broad, people, personBy, places, placeBy, events, relationships, links,
     name, year, regionOfPlace, assess, PARENT_KINDS, relativeIndex, givenPart, surnamePart, surnameFacets} = api;
   const {node, anchor, fold, field, select, saveQuery, pager, download} = window.GenealogyReader;
   const advanced = geography.dataset.geography === 'advanced-map';
@@ -97,6 +97,11 @@ window.GenealogyGeography = api => {
   const chronological = (a,b) => (a.y ?? Infinity) - (b.y ?? Infinity);
   records.sort(chronological);
   const params = new URLSearchParams(location.search);
+  const country = params.get('country');
+  if (country && !params.has('region')) {
+    const match = places.map(area).find(label=>fold(label)===fold(country));
+    if (match) params.set('region',match);
+  }
   const tools = node('form', '', 'reader-filters geography-filters');
   tools.setAttribute('aria-label', 'Filter map and table');
   const fields = new Map();
@@ -402,6 +407,7 @@ window.GenealogyGeography = api => {
   const exportButton = node('button','Export visible data'); exportButton.type='button'; views.append(exportButton);
   const csvButton = node('button','Download table CSV'); csvButton.type='button'; views.append(csvButton);
   const detail = node('section', null, 'place-inspector'); detail.hidden=true;
+  let updateMap;
   const table = node('table'), caption = node('caption','Matching records');
   const head = table.createTHead(), body = table.createTBody();
   table.prepend(caption);
@@ -472,8 +478,8 @@ window.GenealogyGeography = api => {
     primary.append(top,host,detail,context,results);
     showPanel(!window.matchMedia?.('(max-width: 760px)').matches || !!location.search, false);
   } else {
-    host.before(tools,options,refinements,views,summary);
-    host.after(detail,results);
+    updateMap=window.GenealogyRecordMap({host, tools, options, refinements, views, summary, results, detail,
+      fields, clear, located, broad, filter});
   }
   if (!draw) {host.append(node('p','No public coordinates supplied. The table includes unlocated records.','empty-state')); display.disabled=true;}
   let page = 0, found = [], byPlace, tableData = [];
@@ -579,7 +585,7 @@ window.GenealogyGeography = api => {
                            ul,close);
     if (rows.length > 20) detail.insertBefore(node('p','First 20 results. Open the place for more.'),close);
     detail.hidden=false;
-    host.querySelector('.map-caption').textContent=`${p.name} · ${rows.length} matching records. Details below the map.`;
+    host.querySelector('.map-caption').textContent=`${p.name} · ${rows.length} matching records. ${advanced?"Details below the map.":"See Explore the locations."}`;
   });
   function addContext() {
     context.replaceChildren();
@@ -713,11 +719,12 @@ window.GenealogyGeography = api => {
       for (const button of modeButtons.children) button.setAttribute('aria-pressed',String(button.dataset.view===display.value));
       addContext();
     }
+    if (updateMap) updateMap(found,byPlace);
     if (draw) draw(byPlace, paths, true);
     buildTable();
     exportButton.disabled=!found.length;
     csvButton.disabled=!tableData.length;
-    if (save) saveQuery({...Object.fromEntries([...fields].map(([key,f])=>[key,f.type==='checkbox'?(f.checked?'1':''):f.value])),
+    if (save) saveQuery({country:'',...Object.fromEntries([...fields].map(([key,f])=>[key,f.type==='checkbox'?(f.checked?'1':''):f.value])),
       columns:advanced&&visibleColumns().length<personColumns.length?visibleColumns().map(([key])=>key).join(','):'',
       regions:regions?JSON.stringify([...regions]):'',groups:groups?JSON.stringify([...groups]):''});
   }

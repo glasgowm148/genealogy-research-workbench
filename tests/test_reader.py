@@ -403,6 +403,14 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(set(r["url"] for r in script(paths["data/references-directory.js"])["rows"]),
                              {r["u"] for r in rows})
 
+    def test_only_the_records_map_loads_its_location_panel(self):
+        self.assertIn("assets/record-map.js", self.paths)
+        html = self.paths["map.html"].read_text()
+        self.assertIn("The family map", html)
+        self.assertLess(html.index("assets/record-map.js"), html.index("assets/geography.js"))
+        for other in ("advanced-map.html", "branches.html", "places.html"):
+            self.assertNotIn("assets/record-map.js", self.paths[other].read_text())
+
     def test_manifest_checksums_and_dossiers_describe_the_published_bytes(self):
         manifest = json.loads(self.paths["data/manifest.json"].read_bytes())
         health = json.loads(self.paths["health.json"].read_bytes())

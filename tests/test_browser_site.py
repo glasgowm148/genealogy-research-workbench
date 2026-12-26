@@ -1000,6 +1000,30 @@ class BrowserSiteTests(unittest.TestCase):
         saved.click()
         self.assertEqual('false', saved.get_attribute('aria-pressed'))
 
+    def test_record_map_lists_visible_locations_and_counts_records_without_pins(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(self.base + 'map.html', wait_until='networkidle')
+        listed = page.locator('#r-map-locations button')
+        self.assertGreater(listed.count(), 0)
+        place = listed.first.locator('strong').inner_text()
+        listed.first.click()
+        self.assertEqual(place, page.locator('.place-inspector h2').inner_text())
+        page.get_by_role('button', name='Close place').click()
+        self.assertTrue(page.locator('.place-inspector').is_hidden())
+        page.locator('#r-map-fit').click()
+        page.locator('#r-map-q').fill('nonexistent test name')
+        self.assertEqual(0, listed.count())
+        self.assertEqual(0, page.locator('#country-totals tbody tr').count())
+        page.locator('#r-map-clear').click()
+        page.locator('.map-tools > summary').click()
+        page.locator('[name=source]').select_option('record')
+        self.assertIn('source=record', page.url)
+        self.assertTrue(page.locator('#country-totals table').is_visible())
+        self.assertEqual(page.evaluate('new Set(GENEALOGY_RECORD_PLACES.map(row=>row.u)).size'),
+                         int(page.locator('#country-totals p').nth(1).inner_text().split()[0]))
+        self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+
     def test_family_map_and_advanced_region_groups_share_the_filtered_export(self):
         page = self.page
         page.goto(self.base + 'branches.html')

@@ -1871,7 +1871,7 @@ class Reader:
             ),
         ):
             self.pages[key + ".html"] = (
-                header("Families & places", title, intro)
+                header("The family map" if key == "map" else "Families & places", title, intro)
                 + f'<p class="reader-links">{link(*next_view)} · <a href="places.html">All places A–Z</a></p>'
                 f'<div data-geography="{key}"><div id="map-output"></div></div><p class="note">The map uses supplied coordinates. A dashed ring marks a broad location. '
                 "Connecting lines show the order of recorded places and do not establish a route travelled. "
