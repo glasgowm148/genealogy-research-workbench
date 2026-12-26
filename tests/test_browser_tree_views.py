@@ -180,6 +180,23 @@ class TreeViewBrowserTests(unittest.TestCase):
         self.assertEqual(1, self.page.locator('[data-hourglass] path.tree-edge.uncertain').count())
         self.assertIn('Possible', self.page.locator('[data-hourglass] [data-person="person:26"]').get_attribute('aria-label'))
 
+    def test_shared_parentage_does_not_create_a_partner(self):
+        self.open('competing', 'child', 'hourglass')
+        chart = self.page.locator('[data-hourglass]')
+        parent = chart.locator('[data-person="other"]')
+        self.assertEqual(1, parent.count())
+        for child in ('Dora Vale', 'Ray Vale'):
+            self.assertIn('parent of ' + child, parent.get_attribute('aria-label'))
+        self.assertIn('Possible', parent.get_attribute('aria-label'))
+        self.assertEqual(0, chart.locator('path.partner').count())
+        self.assertEqual(7, chart.locator('path.tree-edge').count())
+        text = self.page.locator('details.tree-text')
+        text.locator('summary').click()
+        self.assertIn('Other parents', text.inner_text())
+        self.assertNotIn('Spouses and partners', text.inner_text())
+        self.open('competing', 'recorded', 'hourglass')
+        self.assertEqual(0, chart.locator('[data-person="possible"],[data-person="ruled-out"]').count())
+
     def test_hourglass_caps_at_sixty_and_marks_candidate_parents(self):
         self.open('views', 'p0001', 'hourglass')
         self.assertEqual(60, self.page.locator('[data-hourglass] .tree-node').count())
@@ -188,6 +205,23 @@ class TreeViewBrowserTests(unittest.TestCase):
         self.assertIn('candidate', candidate.get_attribute('class'))
         self.assertIn('candidate parent', candidate.get_attribute('aria-label'))
         self.assertEqual(1, self.page.locator('[data-hourglass] path.tree-edge.candidate').count())
+        self.page.get_by_role('button', name='Show up to 240 people').click()
+        self.assertEqual(77, self.page.locator('[data-hourglass] .tree-node').count())
+        self.assertIn('limit=240', self.page.url)
+        self.page.get_by_role('button', name='Centre on focus person').click()
+        focal = self.page.locator('[data-hourglass] .tree-node.focus rect').bounding_box()
+        chart = self.page.locator('[data-hourglass]').bounding_box()
+        self.assertGreaterEqual(focal['width'], 182)
+        for pos, size in (('x', 'width'), ('y', 'height')):
+            self.assertAlmostEqual(chart[pos] + chart[size] / 2, focal[pos] + focal[size] / 2, delta=1)
+        self.page.get_by_role('button', name='Fit tree').click()
+        self.assertIn('scale(1)', self.page.locator('[data-hourglass] > g').get_attribute('transform'))
+        self.page.reload()
+        self.page.locator('[data-hourglass]').wait_for()
+        self.assertEqual(77, self.page.locator('[data-hourglass] .tree-node').count())
+        self.page.get_by_role('button', name='Return to 60 people').click()
+        self.assertEqual(60, self.page.locator('[data-hourglass] .tree-node').count())
+        self.assertNotIn('limit=240', self.page.url)
         self.assertNotIn(SECRET, self.page.content())
 
     def test_family_sun_rings_and_refocus(self):

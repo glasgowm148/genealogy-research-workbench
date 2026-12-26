@@ -60,7 +60,7 @@ def competing_case():
     rows = []
     for key, label in (("child", "Ada"), ("recorded", "Fern"), ("possible", "Bea"), ("older", "Tess"),
                        ("adopted", "Jen"), ("ruled-out", "May"), ("daughter", "Dora"),
-                       ("sister", "Lea"), ("brother", "Ben")):
+                       ("sister", "Lea"), ("brother", "Ben"), ("other", "Reed"), ("son", "Ray")):
         rows.extend(person(key, label + " Vale"))
     for pid, assessment in (("recorded", C.DOCUMENTED), ("possible", C.POSSIBLE), ("ruled-out", C.DISPROVED)):
         rows.append(Relationship("mother-" + pid, "child", pid, "mother", confidence=assessment, sensitivity=A.PUBLIC))
@@ -68,6 +68,9 @@ def competing_case():
         Relationship("adoptive", "child", "adopted", "adoptive_parent", confidence=C.POSSIBLE, sensitivity=A.PUBLIC),
         link("grandmother", "possible", "older"),
         link("descendant", "daughter", "child"),
+        link("son-link", "son", "child"),
+        link("other-daughter", "daughter", "other"),
+        link("other-son", "son", "other", C.POSSIBLE),
         link("shared-parent", "brother", "recorded"),
         Relationship("sibling-link", "child", "sister", "sibling", confidence=C.DOCUMENTED, sensitivity=A.PUBLIC),
     ])
