@@ -4052,10 +4052,16 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             elsewhere = under[bid] - placed[bid]
             named = list(dict.fromkeys(s["id"] for rid in [bid, *dna_people[bid]] for s in studies_by_subject.get(rid, [])))
             pages[url] = (
-                f'<p class="back-link"><a href="../dna.html">← {_text(heading)}</a></p><p class="eyebrow">{_text(heading)} branch</p><h1>{_text(row["name"])}</h1>'
-                + (f'<p class="lead">Reported date: {_text(row["date"])}</p>' if row.get("date") else "")
-                + f'<p class="reader-links"><a href="../ydna.html?clade={quote(bid, safe="")}#branch-evidence">Explore this branch and its evidence →</a></p>'
+                f'<p class="eyebrow">{_text(heading)} branch</p><h1>{_text(row["name"])}</h1>'
+                '<p class="lead">Compare the reported branch with the family records. Sharing a branch alone does not establish a close relationship.</p>'
+                '<section class="branch-identity"><p class="eyebrow">Reported branch</p>'
+                + f'<h2>{_text(row["name"])}</h2>'
                 + (f'<p class="dna-note">{_text(row["note"])}</p>' if row.get("note") else "")
+                + (f'<p>Reported date: {_text(row["date"])}</p>' if row.get("date") else "")
+                + '</section>'
+                + f'<p class="reader-links"><a href="../dna.html">← {_text(heading)}</a>'
+                + f'<a href="../ydna.html?clade={quote(bid, safe="")}#branch-evidence">Explore this branch and its evidence →</a>'
+                + f'<a href="../paternal-timeline.html?branch={quote(bid, safe="")}">Trace this line</a></p>'
                 + glance([(placed[bid], "person on this branch", "people on this branch"), (elsewhere, "person on the branches below", "people on the branches below"),
                           (len(below.get(bid, [])), "branch below", "branches below")], f"{row['name']} at a glance")
                 + '<h2 id="lineage">Line of descent</h2>'
@@ -4369,10 +4375,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             data_script += (f'<script defer src="{prefix}data/references-directory.js"></script>'
                             f'<script defer src="{prefix}assets/references.js"></script>')
         narratives = {"ydna.html", "paternal-evidence.html"}
-        branch_views = {"tree.html", "branch-comparison.html", "paternal-timeline.html", "dna.html", *narratives}
+        timelines = {"paternal-timeline.html", "paternal-lineage.html"}
+        branch_views = {"tree.html", "branch-comparison.html", "dna.html", *timelines, *narratives}
         if (path in branch_views or path == "advanced-map.html") and dna_branches:
             data_script += '<script defer src="data/branch-model.js"></script>'
-        if path == "paternal-timeline.html":
+        if path in timelines:
             data_script += '<script defer src="data/paternal.js"></script><script defer src="assets/branch-timeline.js"></script>'
         elif path in branch_views:
             data_script += '<script defer src="assets/branches.js"></script>'

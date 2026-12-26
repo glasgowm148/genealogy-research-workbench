@@ -45,6 +45,15 @@
     return byId.get(token) || branches.find(r => 'stage-' + slug(r) === token ||
       slug(r) === token.toLowerCase() || fold(r.name) === fold(token));
   }
+  const presentation=!!box.closest('.lineage-presentation');
+  const route=presentation?'paternal-lineage.html':'paternal-timeline.html';
+  const alternate=document.querySelector('[data-lineage-switch]');
+  function preserveView(){
+    if(!alternate)return;
+    const path=presentation?'paternal-timeline.html':'paternal-lineage.html';
+    const fragment=location.hash==='#lineage-trace'?'':location.hash;
+    alternate.href=path+location.search+fragment;
+  }
   const params = new URLSearchParams(location.search);
   const branch = select(branches.map(r=>[r.id,r.name]));
   const deepest = branches.reduce((best,r) => r.depth > best.depth ||
@@ -55,7 +64,8 @@
   const filters = node('div', null, 'reader-filters');
   const deep = node('button'), data = node('button', 'Download this line');
   deep.type = data.type = 'button'; deep.setAttribute('aria-controls','line-stages');
-  filters.append(field('Trace one branch',branch),deep,data,anchor('#all-branches','Browse all branches'));
+  const list=presentation?'paternal-timeline.html#all-branches':'#all-branches';
+  filters.append(field('Trace one branch',branch),deep,data,anchor(list,'Browse all branches'));
   const intro = node('p', 'The dates belong to the reported branch model. Read each placement alongside the historical evidence. Geographic anchors are interpretations supplied by the study author.', 'line-caution');
   const jumps = node('nav', null, 'stage-jumps'); jumps.setAttribute('aria-label','Timeline progress');
   const progress = node('div',null,'line-progress'); progress.setAttribute('aria-hidden','true');
@@ -93,7 +103,7 @@
       const params=new URLSearchParams({branch:other.id});
       if (full) params.set('ancestry','all');
       const compare=new URLSearchParams({a:row.id,b:other.id});
-      const name=anchor('paternal-timeline.html?'+params+'#stage-'+slug(other),other.name);
+      const name=anchor(route+'?'+params+'#stage-'+slug(other),other.name);
       const count=other.people.length;
       li.append(name,' · '+(other.date||'Date unknown'),
         node('p',count.toLocaleString()+' documentary placement'+(count===1?'':'s'),'meta'));
@@ -162,7 +172,8 @@
     if (next.length>1) history.append(branchList(row,next,false));
     else if (next.length) {
       const onward=node('p',null,'reader-links');
-      for (const r of next) onward.append(anchor('paternal-timeline.html?branch='+encodeURIComponent(r.id)+'#stage-'+slug(r),r.name));
+      for (const r of next) onward.append(anchor(route+'?branch='+encodeURIComponent(r.id)+
+        (full?'&ancestry=all':'')+'#stage-'+slug(r),r.name));
       history.append(node('h4','Follow a younger branch'),onward);
     }
     const toggle=node('div',null,'stage-toggle');
@@ -208,9 +219,11 @@
     if (save) {
       try {window.history.replaceState(window.history.state,'',location.pathname+location.search);} catch (_) {}
       saveQuery({branch:branch.value,stage:'',ancestry:full?'all':''});
+      preserveView();
     }
   }
   function follow(start=false) {
+    preserveView();
     const detail=location.hash.match(/^#(history|evidence|branches|siblings)-(.+)$/);
     const history=detail&&['history','branches'].includes(detail[1]);
     const row=detail ? branches.find(r=>slug(r)===detail[2]) : bookmarked();

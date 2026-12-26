@@ -53,7 +53,7 @@ class CompareReaderTests(unittest.TestCase):
         self.assertEqual("references/r-*.html", classify("sources/s-1234abcd/index.html", {})[1])
         self.assertEqual("readings/families.html", classify("research/transcriptions/early-families/index.html", {})[1])
         self.assertEqual("readings/r-*.html", classify("research/transcriptions/invented/index.html", {})[1])
-        self.assertEqual("paternal-timeline.html", classify("ydna/story/reference/supplied-timeline.html", {})[1])
+        self.assertEqual("paternal-lineage.html", classify("ydna/story/reference/supplied-timeline.html", {})[1])
 
     def test_area_studies_require_the_matching_layout_and_do_not_replace_ordinary_readings(self):
         with tempfile.TemporaryDirectory() as tmp:

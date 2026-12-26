@@ -76,7 +76,7 @@ class BrowserDnaPageTests(unittest.TestCase):
         self.page.add_script_tag(content=Path(os.environ['GENEALOGY_AXE_PATH']).read_text(encoding='utf-8'))
         return self.page.evaluate("async () => (await axe.run(document, {runOnly: {type: 'tag', values: "
                                   "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations"
-                                  ".map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`)")
+                                  ".map(v => `${v.id}: ${v.nodes[0].target.join(' ')} ${v.nodes[0].failureSummary}`)")
 
     def test_the_chain_is_a_row_of_links_to_the_branch_pages(self):
         self.page.goto(self.base + 'dna.html', wait_until='networkidle')
@@ -147,6 +147,7 @@ class BrowserDnaPageTests(unittest.TestCase):
         self.assertIn("a=cora", page.url)
         page.locator(".line-nav").get_by_text("Branch matrix").click()
         first = page.locator("[data-line-matrix] tbody tr").first
+        first.wait_for(state="visible")
         self.assertEqual(["0", "1", "2", "1"], first.locator("td").all_inner_texts())
         with page.expect_download() as value:
             page.get_by_role("button", name="Download matrix CSV").click()
@@ -253,6 +254,38 @@ class BrowserDnaPageTests(unittest.TestCase):
         self.assertTrue(page.locator('#stage-r-fable4').is_visible())
         self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
 
+    def test_lineage_switch_preserves_branch_stage_and_alternative_readings(self):
+        page = self.page
+        page.goto(self.base + 'paternal-timeline.html?branch=h-tip#history-r-fable2')
+        page.locator('[data-lineage-switch]').click()
+        page.wait_for_url('**/paternal-lineage.html?branch=h-tip#history-r-fable2')
+        self.assertEqual('h-tip', page.get_by_label('Trace one branch').input_value())
+        self.assertTrue(page.locator('#history-r-fable2').is_visible())
+        self.assertFalse(page.locator('#site-sidebar').is_visible())
+        page.locator('#menu-toggle').click()
+        self.assertTrue(page.locator('#site-sidebar').is_visible())
+        page.keyboard.press('Escape')
+        self.assertTrue(page.locator('#menu-toggle').evaluate('el=>el===document.activeElement'))
+        page.get_by_label('Trace one branch').select_option('h-side')
+        page.locator('[data-lineage-switch]').click()
+        page.wait_for_url('**/paternal-timeline.html?branch=h-side')
+        self.assertTrue(page.locator('#stage-r-fable4').is_visible())
+
+    def test_full_width_reading_switches_themes_and_preserves_the_menu(self):
+        page = self.page
+        page.goto(self.base + 'paternal-evidence.html')
+        self.assertFalse(page.locator('#site-sidebar').is_visible())
+        self.assertEqual(4, page.locator('.line-totals a').count())
+        page.get_by_role('button', name='Switch to light theme').click()
+        page.reload()
+        self.assertTrue(page.get_by_role('button', name='Switch to dark theme').is_visible())
+        page.locator('.line-totals a[href="#roots"]').click()
+        self.assertTrue(page.locator('#roots .line-disclosure').evaluate('el=>el.open'))
+        page.locator('#menu-toggle').click()
+        self.assertTrue(page.get_by_role('navigation', name='Main navigation').is_visible())
+        page.keyboard.press('Escape')
+        self.assertFalse(page.locator('#site-sidebar').is_visible())
+
     def test_readable_without_javascript(self):
         context = self.browser.new_context(java_script_enabled=False)
         try:
@@ -271,6 +304,7 @@ class BrowserDnaPageTests(unittest.TestCase):
         for width in (1440, 390):
             self.page.set_viewport_size({'width': width, 'height': 900})
             for path in ('dna.html', 'dna/r-fable1.html', 'dna/r-fable3.html', 'paternal-timeline.html',
+                         'paternal-lineage.html', 'ydna.html', 'paternal-evidence.html',
                          f'people/p-{_key("ada")}.html'):
                 with self.subTest(width=width, path=path):
                     self.page.goto(self.base + path, wait_until='networkidle')

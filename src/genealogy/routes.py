@@ -64,7 +64,7 @@ ENTRY_POINTS = {
     "dna/": "ydna.html",
     "ydna/": "ydna.html",
     "ydna/reference/original-upload.html": "paternal-evidence.html",
-    "ydna/reference/supplied-timeline.html": "paternal-timeline.html",
+    "ydna/reference/supplied-timeline.html": "paternal-lineage.html",
     "timeline/": "paternal-timeline.html",
     "compare/advanced.html": "compare.html",
     "branches/browse/": "family-groups.html",

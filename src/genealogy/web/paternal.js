@@ -23,6 +23,7 @@
   root.querySelector('.line-bar').append(theme);
   function applyTheme(dark) {
     root.classList.toggle('line-dark',dark);
+    if(continuous)document.body.classList.toggle('evidence-dark',dark);
     theme.textContent=dark?'Light theme':'Dark theme';
     theme.setAttribute('aria-label','Switch to '+theme.textContent.toLowerCase());
   }
@@ -110,7 +111,7 @@
     track.setAttribute('aria-label','Parent branches and immediate children');
     const current=node('p',null,'reader-count');current.setAttribute('role','status');
     controls.append(field('Select a reported branch',menu),back,next);
-    box.append(controls,current,track,body);box.hidden=false;
+    box.append(track,controls,current,body);box.hidden=false;
     function jump(row,active){
       const button=node('button',row.name);
       button.type='button';

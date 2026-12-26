@@ -168,7 +168,10 @@ class DnaPageTests(unittest.TestCase):
 
     def test_a_branch_page_lists_its_people_and_child_branches(self):
         page = main_of(self.text("dna/r-fable2.html"))
-        self.assertIn('<p class="back-link"><a href="../dna.html">← Y-DNA</a></p><p class="eyebrow">Y-DNA branch</p><h1>R-FABLE2</h1><p class="lead">Reported date: c. 1300 CE</p>', page)
+        self.assertIn('<p class="eyebrow">Y-DNA branch</p><h1>R-FABLE2</h1>', page)
+        self.assertIn('<a href="../dna.html">← Y-DNA</a>', page)
+        self.assertIn('Reported date: c. 1300 CE', page.split('class="branch-identity">', 1)[1].split('</section>', 1)[0])
+        self.assertIn('href="../paternal-timeline.html?branch=h-mid"', page)
         self.assertIn('Descends from <a href="../dna/r-fable1.html"><strong>R-FABLE1</strong></a> <span class="meta">c. 1044 CE</span>.', page)
         chain = page.split('<svg class="dna-chain"', 1)[1].split("</svg>", 1)[0]
         self.assertEqual(["../dna/r-fable1.html", "../dna/r-fable2.html", "../dna/r-fable3.html"], re.findall(r'<a href="([^"]+)"', chain))
@@ -235,6 +238,11 @@ class DnaPageTests(unittest.TestCase):
         self.assertEqual(re.findall(r'class="line-chapter" id="(.*?)"', page),
                          re.findall(r'class="line-chapter" id="(.*?)"', full))
         self.assertNotIn("SECRET", full)
+        presentation = self.text("paternal-lineage.html")
+        self.assertIn('data-lineage-switch href="paternal-timeline.html"', presentation)
+        self.assertIn('data-branch-history', presentation)
+        self.assertIn('src="assets/branch-timeline.js"', presentation)
+        self.assertNotIn("SECRET", presentation)
         payload = self.text("ydna/lines.json")
         self.assertNotIn("SECRET", payload)
         model = json.loads(payload)
@@ -282,7 +290,7 @@ class DnaPageTests(unittest.TestCase):
             self.assertEqual(shortcuts["dna/"], "ydna.html")
             self.assertEqual(shortcuts["ydna/"], "ydna.html")
             self.assertEqual(shortcuts["ydna/reference/original-upload.html"], "paternal-evidence.html")
-            self.assertEqual(shortcuts["ydna/reference/supplied-timeline.html"], "paternal-timeline.html")
+            self.assertEqual(shortcuts["ydna/reference/supplied-timeline.html"], "paternal-lineage.html")
 
     def test_no_branches_no_page_and_a_rebuild_removes_the_old_pages(self):
         case = dna_case()
@@ -296,7 +304,7 @@ class DnaPageTests(unittest.TestCase):
             self.assertTrue((out / "dna/r-fable3.html").is_file())
             build_site(case, ProjectConfig(name="Fictional DNA"), out)
             self.assertFalse((out / "dna.html").exists())
-            for path in ("data/dna-branches.csv", "ydna/lines.json", "ydna.html", "paternal-evidence.html", "data/paternal.js"):
+            for path in ("data/dna-branches.csv", "ydna/lines.json", "ydna.html", "paternal-evidence.html", "paternal-lineage.html", "data/paternal.js"):
                 self.assertFalse((out / path).exists(), path)
             self.assertEqual([], list((out / "dna").glob("*.html")) if (out / "dna").exists() else [])
             self.assertNotIn("dna.html", (out / "index.html").read_text())

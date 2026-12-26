@@ -90,10 +90,17 @@ def build(reader: Reader, parent_links, sex, rejected):
     reader.files["ydna/lines.json"] = script_data({"schema_version": "1.0", "branches": branches, **lines}) + "\n"
     placed = sum(len(row["people"]) for row in branches)
     dated = sum(bool(row["date"]) for row in branches)
+    counts = [(len(branches), "Branches", "#mutation-tree"), (placed, "Placements", "#roots"),
+              (dated, "Reported dates", "#origins"), (len(studies), "Studies", "#sources")]
+    totals = ('<ul class="line-totals" role="list">' + "".join(
+        f'<li><a href="{url}"><strong>{count:,}</strong> {label}</a></li>' for count, label, url in counts
+    ) + "</ul>")
     intro = (
-        '<header class="line-chapter line-mast" id="dna-overview"><p class="eyebrow">' + text(reader.config.dna_heading) + ' · Paternal lines</p>'
-        '<div class="line-hero"><div><h1>The family behind the branches</h1>'
-        '<p class="lead">Follow the reported branch dates, then check where family records connect a person to the tree.</p>'
+        '<header class="line-chapter line-mast" id="dna-overview">'
+        '<h1>Three ways to read a paternal line</h1>'
+        '<p class="lead">Start with the reported branches. Compare them with the family records and the historical accounts of where each line lived.</p>'
+        '<div class="line-hero"><div><h2>The family behind the branches</h2>'
+        '<p>Follow a branch back through its reported dates. Then check the evidence connecting each person to that branch.</p>'
         '<p>Family records help explain which person belongs on each branch. '
         'A shared label alone leaves the identity of a common ancestor open.</p>'
         '<div class="reader-links"><a href="dna.html">Full branch list</a><a href="paternal-timeline.html">Timeline</a><a href="tree.html#view=dna">Family atlas</a></div>'
@@ -104,16 +111,15 @@ def build(reader: Reader, parent_links, sex, rejected):
                 ("origins", "Read the reported dates"), ("mutation-tree", "Follow the branches"),
                 ("roots", "Find a family"), ("compare", "Compare two lines"),
             ], 1)
-        ) + '</aside></div><ul class="line-totals" role="list">'
-        + "".join(f'<li><strong>{count:,}</strong> {label}</li>' for count, label in (
-            (len(branches), "Branches"), (placed, "Placements"), (dated, "Reported dates"), (len(studies), "Studies"),
-        )) + '</ul><section class="line-clades" id="branch-evidence" data-line-clades hidden>'
+        ) + '</aside></div><section class="line-clades" id="branch-evidence" data-line-clades hidden>'
         '<h2>Branch evidence</h2><p>Follow the reported line to see where family records enter the model.</p>'
-        '</section></header>'
+        '</section>' + totals + '</header>'
     )
+    short_labels = {"overview": "The story", "origins": "Origins", "mutation-tree": "Branch tree",
+                    "compare": "Compare", "snp-splits": "Splits", "sapp-model": "Models", "sources": "Sources"}
     nav = (
         '<nav class="line-nav" aria-label="Paternal line chapters"><a href="#dna-overview">Overview</a>'
-        + "".join(link("#" + key, label) for key, label in CHAPTERS.items())
+        + "".join(link("#" + key, short_labels.get(key, label)) for key, label in CHAPTERS.items())
         + '<a download href="ydna/lines.json">Export data ↓</a></nav>'
     )
     contents = {
@@ -185,21 +191,40 @@ def build(reader: Reader, parent_links, sex, rejected):
     bar = ('<div class="line-bar"><strong>' + text(reader.config.dna_heading)
            + ' · Paternal lines</strong><a href="#sources">Sources and methods</a>'
            '<a data-line-switch href="paternal-evidence.html">Full evidence</a></div>')
-    reader.pages["ydna.html"] = '<div class="line-reader">' + bar + nav + intro + fallback + chapters + '</div>'
+    reader.pages["ydna.html"] = '<div class="line-reader">' + nav + bar + intro + fallback + chapters + '</div>'
 
     # The continuous edition shares every chapter, filter and source with the guided one.
     # Keep the two views addressable without requiring JavaScript to follow the links.
     reader.pages["paternal-evidence.html"] = (
-        '<div class="line-reader line-continuous"><div class="line-bar"><strong>'
-        + text(reader.config.dna_heading) + ' · Full evidence</strong>'
+        '<div class="line-reader line-continuous"><div class="line-bar"><strong><a href="index.html">'
+        + text(reader.config.name) + '</a></strong>'
         '<a data-line-switch href="ydna.html">Chapter view</a></div>' + nav
         + '<header class="line-chapter line-mast" id="dna-overview">'
-        '<p class="eyebrow">Paternal evidence</p><h1>Where do the family lines meet?</h1>'
+        '<p class="eyebrow">Paternal evidence</p><h1>Which families share a paternal branch?</h1>'
         '<p class="lead">Follow the branches, family records and reported comparisons together. '
         'Use the chapter links to jump between the evidence and the questions it leaves open.</p>'
-        + f'<p class="reader-links"><a href="#roots">{placed:,} placements</a>'
-        f'<a href="#mutation-tree">{len(branches):,} branches</a><a href="#sources">{len(studies):,} studies</a>'
-        '<a href="paternal-timeline.html">Timeline</a></p>'
+        + totals + '<aside class="line-boundary"><strong>Reading the evidence.</strong> '
+        'A reported paternal ancestor may have no published test. A shared branch tells us about a line of descent. '
+        'Each proposed father and son still needs evidence from the family records.</aside>'
+        '<p class="reader-links"><a href="paternal-timeline.html">Timeline</a>'
+        '<a href="paternal-lineage.html">Lineage presentation</a></p></header>'
         '<section class="line-clades" id="branch-evidence" data-line-clades hidden>'
-        '<h2>Branch evidence</h2></section></header>' + fallback + chapters + '</div>'
+        '<h2>Branch evidence</h2></section>' + fallback + chapters + '</div>'
+    )
+
+    surname = reader.config.names.get("surname")
+    title = f"The {surname} lineage" if surname else "The paternal lineage"
+    reader.pages["paternal-lineage.html"] = (
+        '<div class="lineage-presentation"><header class="lineage-cover">'
+        '<div class="line-bar"><strong><a href="index.html">' + text(reader.config.name) + '</a></strong>'
+        '<a data-lineage-switch href="paternal-timeline.html">Timeline view</a></div>'
+        '<h1>' + text(title) + '</h1><p class="eyebrow">Paternal branches and family history</p>'
+        '<p class="lead">Follow one line from its earliest published branch to the families recorded in this collection.</p>'
+        '<aside class="line-boundary">Each stage pairs the reported branch with the available family history. '
+        'Dates describe the branch model. They do not date an individual’s birth or prove where a family lived.</aside>'
+        '<ul class="lineage-key" role="list"><li>Branch evidence</li><li>Family history</li><li>Related branches</li></ul>'
+        '<a class="lineage-start" href="#lineage-trace">Follow the line ↓</a></header>'
+        '<section id="lineage-trace" aria-label="Paternal lineage" data-branch-history></section>'
+        '<p id="all-branches"><a href="paternal-timeline.html#all-branches">Browse all published branches</a>'
+        ' · <a href="paternal-evidence.html">Read the full evidence</a></p></div>'
     )

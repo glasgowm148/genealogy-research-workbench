@@ -2399,7 +2399,8 @@ class Reader:
             "Follow the branching sequence from each root. Dates are reproduced as reported. The order follows parent links, including branches without dates.",
             timeline,
             {"tier": "Branch level"},
-            before=(crosslinks + '<div data-branch-history></div><h2 id="all-branches">All branches</h2>'),
+            before=(crosslinks + '<p class="reader-links"><a data-lineage-switch href="paternal-lineage.html">Open lineage presentation →</a></p>'
+                    '<div data-branch-history></div><h2 id="all-branches">All branches</h2>'),
         )
         self.indexes.add(
             "branch-priorities",
