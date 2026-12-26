@@ -4064,6 +4064,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if path == "documents.html" or (path.startswith("references/") and
                                         ('data-reading="transcription"' in content or '<a data-copy' in content)):
             data_script += f'<script defer src="{prefix}assets/manuscript.js"></script>'
+        if path == "profile-matches.html" and "data/queue-directory.js" in reader_files:
+            data_script += '<script defer src="data/queue-directory.js"></script>'
         if f"data/{view}-directory.js" in reader_files and "/" not in path:
             data_script += f'<script defer src="data/{view}-directory.js"></script><script defer src="assets/directory.js"></script>'
         has_cohorts = path in {"statistics.html", "progress.html", "findings.html"} and bool(cohort_rows)

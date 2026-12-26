@@ -167,8 +167,8 @@ class Reader:
                 record_id=rid,
             )
 
-        # The standalone queue deals with active work. Its catalogue view can
-        # also look up a decision that already closed a public research question.
+        # The archive keeps closed decisions for browsing. Only open
+        # actions go into the editable review queue.
         def collect(row, entry, default="open"):
             status = str(row.get("status") or default).casefold()
             if status in OUTSTANDING:
@@ -332,7 +332,7 @@ class Reader:
             "queue",
             "Research",
             "Held and pending research",
-            "Follow active and parked questions, hypotheses, draft findings and changes still to review.",
+            "Review open research and check earlier decisions. Closed entries are read-only.",
             pending,
             {
                 "kind": "Item type",
@@ -341,9 +341,12 @@ class Reader:
                 "profiles": "External profiles",
                 "plan": "Research plan",
             },
-            before=shortcuts + '<p>Stage a decision here or in <a href="review.html">Review decisions</a>. '
-            'Staged items are saved only in this browser. Export them to share your decisions.</p>',
-            review=True, closed=closed,
+            before=shortcuts + (
+                '<p>Stage a decision here or in <a href="review.html">Review decisions</a>. '
+                'Staged items are saved only in this browser. Export them to share your decisions.</p>'
+                if pending else ""
+            ),
+            review=bool(pending), closed=closed,
         )
         add(
             "candidate-matches",
@@ -441,7 +444,7 @@ class Reader:
             "profile-matches",
             "People",
             "Profile matching audit",
-            "Check external identifiers before linking profiles. Two people sharing an identifier need a closer look.",
+            "Check profile identities alongside the research that mentions them. A shared identifier needs a closer look.",
             profiles,
             {"match": "Match", "merged": "ID history"},
             before=shortcuts + duplicate_link + (f"<p>{quick_links}</p>" if quick_links else ""),

@@ -11,7 +11,12 @@
     if(key.startsWith(prefix))params.append(key.slice(prefix.length),value);
   }
   const saveQuery=values=>writeQuery(Object.fromEntries(Object.entries(values).map(([key,v])=>[prefix+key,v])));
-  let data=window.GENEALOGY_DIRECTORY;
+  const view=box.dataset.directory;
+  let data=view==='queue'?window.GENEALOGY_QUEUE:window.GENEALOGY_DIRECTORY;
+  const queueRows=queue=>{
+    const tag=(rows,closure,closed)=>rows.map(r=>({...r,closed,tags:{...r.tags,closure}}));
+    return [...tag(queue.rows,'Open actions',false),...tag(queue.closed||[],'Closed decisions',true)];
+  };
   if(embedded){
     const openQueue=()=>{
       if(!['#research-queue','#wikitree-new-profiles'].includes(location.hash)) return;
@@ -31,15 +36,24 @@
     });
     box.setAttribute('aria-busy','true');
     try{
-      const queue=await loadScript('data/queue-directory','GENEALOGY_DIRECTORY',v=>Array.isArray(v?.rows));
-      const tagged=(rows,closure,closed)=>rows.map(r=>({...r,closed,tags:{...r.tags,closure}}));
-      data={...queue,facets:{...queue.facets,closure:'Open or closed'},rows:[
-        ...tagged(queue.rows,'Open actions',false),...tagged(queue.closed||[],'Closed decisions',true)
-      ]};
+      data=await loadScript('data/queue-directory','GENEALOGY_QUEUE',v=>Array.isArray(v?.rows));
     }catch{
       box.append(node('p','The interactive queue could not be loaded. '),anchor('queue.html','Open the full queue'));
       return;
     }finally{box.removeAttribute('aria-busy');}
+  }
+  if (data && view==='queue') {
+    window.GENEALOGY_DIRECTORY=data;
+    data={...data,facets:{...data.facets,closure:'Open or closed'},rows:queueRows(data)};
+  }
+  if (data && view==='profile-matches') {
+    const queue=window.GENEALOGY_QUEUE;
+    const reviews=queue?queueRows(queue).filter(r=>r.tags.profiles):[];
+    const profiles=data.rows.map(r=>({...r,tags:{...r.tags,kind:'Profile identity',closure:'Profile inventory'}}));
+    const work=reviews.map(r=>({...r,tags:{
+      kind:r.tags.kind,status:r.tags.status,match:r.tags.profiles,closure:r.tags.closure
+    }}));
+    data={...data,facets:{kind:'Work',status:'Status',...data.facets,closure:'Open or closed'},rows:[...profiles,...work]};
   }
   if (!data?.rows?.length) return;
   const results = box.querySelector('.reader-list');
@@ -48,7 +62,6 @@
   const controls = node('form', '', 'reader-filters');
   controls.setAttribute('role', 'search');
   controls.setAttribute('aria-label',embedded?'Filter the research queue':'Filter this collection');
-  const view=box.dataset.directory;
   const selection = view==='events' ? await window.GenealogyReader.readSelection() : null;
   const fields = new Map();
   function add(key, label, input) {
@@ -123,6 +136,19 @@
   }
   if (view === 'candidate-matches' && !params.has('sex') && /^(1|true|yes)$/i.test(params.get('malesOnly')||params.get('males_only'))) {
     params.set('sex', 'Male');
+  }
+  if (view==='queue'||view==='profile-matches') {
+    const aliasesByField={
+      kind:{'research question':'Question','wikitree amendment':'Amendment'},
+      closure:{closed:'Closed decisions',open:'Open actions','closed identity reviews':'Closed decisions'},
+      review:{reviewed:'complete','needs review':'pending'},
+      status:{'open question':'Open','draft review':'Draft'},
+      [view==='queue'?'profiles':'match']:{'already linked':'All named people linked','partly matched':'Some people linked'}
+    };
+    for (const [key,options] of Object.entries(aliasesByField)) {
+      const value=fold(params.get(key)).replace(/[_-]/g,' ');
+      if(Object.hasOwn(options,value))params.set(key,options[value]);
+    }
   }
   if (view === 'queue' && !params.has('draft') && ['pending','complete'].includes(params.get('review'))) {
     params.set('draft', params.get('review') === 'complete' ? 'staged' : 'pending');

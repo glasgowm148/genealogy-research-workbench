@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 
 from genealogy.case import CaseStore
 from genealogy.config import ProjectConfig
-from genealogy.models import AccessLevel, Event, LivingStatus, Name, Person
+from genealogy.models import AccessLevel, Event, LivingStatus, Name, Person, ResearchQuestion
 from genealogy.server import UploadServer
 from genealogy.site import SOURCES_PER_PAGE, build_site
 
@@ -50,6 +50,8 @@ class BrowserSiteTests(unittest.TestCase):
         demo.links = [{'from': 'lantern', 'to': 'willow', 'status': 'probable', 'evidence_ids': ['evidence:parent:5']},
                       {'from': 'willow', 'to': 'ember', 'status': 'possible', 'note': 'A shared surname only.'}]
         demo.next_records = ['The Willowmere returns for 1811.']
+        case.add(ResearchQuestion("q-closed-test", "Was the harbour reference resolved?", ["person:01"],
+                                  status="resolved", sensitivity=AccessLevel.PUBLIC))
         build_site(case, config, cls.root / 'nested')
         from test_scale import PEOPLE, large_case  # tests/ is on the path under unittest discovery
         cls.large_people = PEOPLE
@@ -336,6 +338,24 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertNotIn('rq-q=', page.url)
         self.assertIn('first=Ada', page.url)
         self.assertGreater(page.locator('[data-catalogue-queue] .review-editor').count(), 0)
+
+    def test_queue_and_profile_audit_filter_history_without_staging_it(self):
+        page = self.page
+        for route in ('queue', 'profile-matches'):
+            with self.subTest(route=route):
+                page.goto(self.base + route + '.html?closure=closed&kind=Research+question')
+                self.assertEqual('Closed decisions', page.locator('select[name=closure]').input_value())
+                self.assertEqual('Question', page.locator('select[name=kind]').input_value())
+                self.assertIn('Was the harbour reference resolved?', page.locator('.reader-list').inner_text())
+                self.assertEqual(0, page.locator('.review-editor').count())
+                page.locator('select[name=closure]').select_option('Open actions')
+                page.reload()
+                self.assertNotIn('Was the harbour reference resolved?', page.locator('.reader-list').inner_text())
+                self.assertGreater(page.locator('.reader-list li').count(), 0)
+                if route == 'queue':
+                    self.assertGreater(page.locator('.review-editor').count(), 0)
+                else:
+                    self.assertEqual(0, page.locator('.review-editor').count())
 
     def test_catalogue_one_tree_restores_filters_and_exports_expanded_matches(self):
         page = self.page

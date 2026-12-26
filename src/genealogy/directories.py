@@ -214,10 +214,10 @@ class Directories:
             self.pages[route] = intro + f'<p class="empty-state">{text(empty)}</p>' + after
             if not closed:
                 return
-        available = entries or closed or []
+        available = [*entries, *(closed or [])]
         facets = {k: label for k, label in facets.items() if any(e.tags.get(k) for e in available)}
         self.files[f"data/{view}-directory.js"] = (
-            "window.GENEALOGY_DIRECTORY="
+            ("window.GENEALOGY_QUEUE=" if view == "queue" else "window.GENEALOGY_DIRECTORY=")
             + script_data(
                 {
                     "facets": facets,
@@ -231,6 +231,12 @@ class Directories:
             + ";\n"
         )
         if not entries:
+            # Closed actions remain read-only. Give the interactive history
+            # a host even when the open list is empty.
+            self.pages[route] += (
+                f'<section class="reader-directory" data-directory="{view}" aria-label="{text(heading)}">'
+                '<ol class="reader-list" role="list"></ol></section>'
+            )
             return
         total = len(entries)
         last = (total + PAGE_SIZE - 1) // PAGE_SIZE

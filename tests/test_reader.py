@@ -301,7 +301,13 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual([], data["rows"])
             self.assertEqual(["Did the two harbour entries agree?"], [r["title"] for r in data["closed"]])
             self.assertNotIn("PRIVATE DRAFT", str(data))
-            self.assertNotIn("Did the two harbour entries agree?", paths["queue.html"].read_text())
+            self.assertFalse(data["review"])
+            queue = paths["queue.html"].read_text()
+            self.assertNotIn("Did the two harbour entries agree?", queue)
+            self.assertIn('data-directory="queue"', queue)
+            self.assertNotIn('Stage a decision here', queue)
+            for route in ("queue.html", "profile-matches.html"):
+                self.assertIn('src="data/queue-directory.js"', paths[route].read_text())
 
     def test_research_subjects_and_queue_have_individual_readings(self):
         work = json.loads(self.paths["data/research-queue.json"].read_text())
