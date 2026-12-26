@@ -261,13 +261,15 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  bar.append(actions);
  const swatches=el('ul',undefined,'atlas-swatches');swatches.setAttribute('aria-label','Colour key');tools.append(swatches);
  const layout=el('div',undefined,'atlas-layout'),stage=el('div',undefined,'atlas-stage'),canvas=el('canvas');canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.dataset.atlasCanvas='';
- const help=el('p','Drag to pan, scroll or pinch to zoom, select a dot to read about a person. With the keyboard: arrow keys pan, + and − zoom, 0 fits the tree, Escape clears the selection; the search box and the readable family list reach every person.','hint');help.id=`${uid}-help`;canvas.setAttribute('aria-describedby',help.id);
+ const help=el('p','Drag to pan, scroll or pinch to zoom. Select a dot to read about a person. At the overview, select a shaded area or use the Family directory to focus on one group. Arrow keys pan, + and − zoom, 0 fits the tree and Escape clears the selection.','hint');help.id=`${uid}-help`;canvas.setAttribute('aria-describedby',help.id);
  const pad=el('div',undefined,'atlas-pad');pad.setAttribute('role','group');pad.setAttribute('aria-label','Move the view');
  for(const [text,label,dx,dy] of [['↑','Move up',0,1],['←','Move left',1,0],['↓','Move down',0,-1],['→','Move right',-1,0]]){const b=el('button',text);b.setAttribute('aria-label',label);b.dataset.move=label.split(' ')[1];b.addEventListener('click',()=>pan(dx*90,dy*90));pad.append(b);}
  const zoomBar=el('div',undefined,'atlas-zoom'),minus=el('button','−'),level=el('button','100%'),plus=el('button','+'),fitButton=el('button','Fit');zoomBar.setAttribute('role','group');zoomBar.setAttribute('aria-label','Zoom');
  minus.setAttribute('aria-label','Zoom out');plus.setAttribute('aria-label','Zoom in');level.setAttribute('aria-label','Zoom level 100%: return to 100%');fitButton.setAttribute('aria-label','Fit the whole tree');level.dataset.atlasZoom='';zoomBar.append(minus,level,plus,fitButton);
  const mini=el('canvas',undefined,'atlas-minimap');mini.setAttribute('aria-hidden','true');mini.width=mini.height=0;
- stage.append(canvas,pad,zoomBar,mini);
+ const hint=el('div',undefined,'atlas-hover');
+ hint.hidden=true;hint.setAttribute('aria-hidden','true');
+ stage.append(canvas,pad,zoomBar,mini,hint);
  const panel=el('aside',undefined,'atlas-panel');panel.hidden=true;panel.dataset.atlasPanel='';panel.setAttribute('aria-labelledby',`${uid}-person`);
  layout.append(stage,panel);
  const count=el('p','','atlas-count');
@@ -287,13 +289,28 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   ((state.minimum===null&&state.born===null)||(!n.est&&n.year!==null&&n.year>=(state.minimum??lo)&&n.year<=(state.born??hi)))&&
   (state.show!=='grandparents'||grand.has(n.id));
  const cut=()=>state.born===null?hi:state.born;
- function positions(){for(const n of all){const r=radius(n);n.r=r;n.x=Math.cos(n.angle)*r;n.y=Math.sin(n.angle)*r;}shown=all.filter(visible);}
+ const counts=new Map();
+ function positions(){
+  clearHover();
+  for(const n of all){const r=radius(n);n.r=r;n.x=Math.cos(n.angle)*r;n.y=Math.sin(n.angle)*r;}
+  shown=all.filter(visible);counts.clear();
+  for(const n of shown)counts.set(n.sector,(counts.get(n.sector)||0)+1);
+ }
  function view(){width=stage.clientWidth||800;height=stage.clientHeight||560;const fitScale=Math.min(width,height)/(2*(R1+RIM+70));scale=fitScale*state.k;tx=width/2-state.cx*scale;ty=height/2-state.cy*scale;}
  const step=hi-lo>300?100:hi-lo>120?50:hi-lo>50?25:10;
  function paint(){frame=0;if(dead)return;view();const dpr=Math.min(window.devicePixelRatio||1,2);if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);ctx.save();ctx.translate(tx,ty);ctx.scale(scale,scale);const px=1/scale;
   // Sector tints, then the time or generation rings.
-  for(const s of sectors){const top=s.members.map(id=>nodes.get(id)).filter(visible);if(!top.length)continue;ctx.beginPath();ctx.moveTo(Math.cos(s.a0)*R0,Math.sin(s.a0)*R0);ctx.arc(0,0,R1+4,s.a0,s.a1);ctx.arc(0,0,R0,s.a1,s.a0,true);ctx.closePath();ctx.globalAlpha=.07;ctx.fillStyle=dominant(s);ctx.fill();ctx.globalAlpha=1;}
+  const focused=state.line==='family'?nodes.get(state.focus)?.sector:null;
+  const tint=Math.min(1,Math.max(0,2.8-state.k));
+  if(tint)for(const s of sectors){
+   if(!counts.has(s))continue;
+   const active=s===hoverSector||s===focused;
+   ctx.beginPath();ctx.arc(0,0,R1+4,s.a0,s.a1);ctx.arc(0,0,R0,s.a1,s.a0,true);ctx.closePath();
+   ctx.globalAlpha=tint*(active ? .17 : .07);ctx.fillStyle=dominant(s);ctx.fill();
+   if(active){ctx.globalAlpha=tint*.65;ctx.strokeStyle=dominant(s);ctx.lineWidth=1.2*px;ctx.stroke();}
+   ctx.globalAlpha=1;
+  }
   ctx.strokeStyle='#d9dbcf';ctx.lineWidth=px;ctx.setLineDash([]);
   const rings=state.arrange==='generation'?Array.from({length:maxGen+1},(_,g)=>[R0+g/maxGen*(R1-R0),`Generation ${g+1}`]):Array.from({length:Math.floor((hi-lo)/step)+1},(_,i)=>[R0+i*step/(hi-lo)*(R1-R0),String(lo+i*step)]);
   for(const [r] of rings){ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.stroke();}
@@ -328,7 +345,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   }
   if(sel&&on.has(sel.id)){ctx.beginPath();ctx.arc(sel.x,sel.y,dot+4*px,0,TAU);ctx.strokeStyle='#193e32';ctx.lineWidth=2*px;ctx.stroke();}
   // The rim: one band per family group, in the colour most of its people share.
-  for(const s of sectors){ctx.beginPath();ctx.arc(0,0,R1+RIM*.75,s.a0,s.a1);ctx.strokeStyle=dominant(s);ctx.lineWidth=RIM*.5;ctx.globalAlpha=.85;ctx.stroke();ctx.globalAlpha=1;}
+  for(const s of sectors){ctx.beginPath();ctx.arc(0,0,R1+RIM*.75,s.a0,s.a1);ctx.strokeStyle=dominant(s);ctx.lineWidth=RIM*(s===hoverSector||s===focused ? .72 : .5);ctx.globalAlpha=counts.has(s) ? .85 : .15;ctx.stroke();ctx.globalAlpha=1;}
   ctx.restore();
   // Text in screen pixels: ring years, the centre, group names round the rim and people's names.
   ctx.font='11px system-ui,sans-serif';ctx.textBaseline='middle';ctx.lineJoin='round';const boxes=[];
@@ -338,7 +355,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   if(R0*scale>26){label(state.arrange==='generation'?`${maxGen+1} generations`:`${lo}–${cut()}`,cx,cy-7,{align:'center',weight:'600 ',force:true});label(h.plural(shown.length,'person'),cx,cy+8,{align:'center',colour:'#5b635a',force:true});}
   for(const [r,text] of rings)label(text,cx,cy-r*scale,{align:'center',colour:'#5b635a'});
   if(sel&&on.has(sel.id)){const near=[sel,...[...parents.get(sel.id)||[],...children.get(sel.id)||[],...partners.get(sel.id)||[]].map(x=>nodes.get(x.id)).filter(n=>n&&on.has(n.id))];for(const n of near)personLabel(n,n===sel);}
-  for(const s of sectors){const mid=(s.a0+s.a1)/2,r=(R1+RIM+8)*scale,x=cx+Math.cos(mid)*r,y=cy+Math.sin(mid)*r;if((s.a1-s.a0)*r<14&&s.gi>12)continue;label(rimText(s),x+(Math.cos(mid)<0?-4:4),y,{align:Math.cos(mid)<0?'right':'left',colour:'#193e32',weight:'600 '});}
+  for(const s of sectors){if(!counts.has(s))continue;const mid=(s.a0+s.a1)/2,r=(R1+RIM+8)*scale,x=cx+Math.cos(mid)*r,y=cy+Math.sin(mid)*r;if((s.a1-s.a0)*r<14&&s.gi>12)continue;label(rimText(s),x+(Math.cos(mid)<0?-4:4),y,{align:Math.cos(mid)<0?'right':'left',colour:'#193e32',weight:'600 '});}
   if(matches)for(const id of [...matches].slice(0,40)){const n=nodes.get(id);if(n&&on.has(id))personLabel(n);}
   // Names fill in as the zoom gives them room.
   if(state.k>=2.2){let drawn=0;for(const n of shown){if(drawn>260)break;const x=n.x*scale+tx,y=n.y*scale+ty;if(x<0||y<0||x>width||y>height)continue;if(personLabel(n))drawn++;}}
@@ -363,14 +380,64 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  function pan(dx,dy){view();state.cx-=dx/scale;state.cy-=dy/scale;changed();}
  function fit(){state.k=1;state.cx=state.cy=0;changed();}
  function centreOn(n){view();state.k=Math.max(state.k,3);state.cx=n.x;state.cy=n.y;}
- function changed(){updateDirectory();level.textContent=`${Math.round(state.k*100)}%`;level.setAttribute('aria-label',`Zoom level ${Math.round(state.k*100)}%: return to 100%`);schedule();}
+ function changed(){clearHover();updateDirectory();level.textContent=`${Math.round(state.k*100)}%`;level.setAttribute('aria-label',`Zoom level ${Math.round(state.k*100)}%: return to 100%`);schedule();}
  minus.addEventListener('click',()=>zoom(1/1.4));plus.addEventListener('click',()=>zoom(1.4));level.addEventListener('click',()=>{state.k=1;changed();});fitButton.addEventListener('click',fit);
  const pointers=new Map;let drag=null,pinch=null;
- canvas.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,[e.clientX,e.clientY]);canvas.setPointerCapture(e.pointerId);if(pointers.size===2){const [a,b]=[...pointers.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),k:state.k};drag=null;}else drag={x:e.clientX,y:e.clientY,cx:state.cx,cy:state.cy,moved:false};});
+ let hoverFrame=0,hoverSector=null,point=null;
+ // Use the drawing transform. Nearby people take precedence over the
+ // family behind them, including when a filter hides other members.
+ function hit(clientX,clientY){
+  view();
+  const rect=canvas.getBoundingClientRect(),x=(clientX-rect.left-tx)/scale,y=(clientY-rect.top-ty)/scale;
+  let person=null,limit=(12/scale)**2;
+  for(const n of shown){
+   const distance=(n.x-x)**2+(n.y-y)**2;
+   if(distance<limit){person=n;limit=distance;}
+  }
+  if(person)return {person};
+  const radius=Math.hypot(x,y);
+  if(state.k>=2.8||radius<R0||radius>R1+RIM+4/scale)return {};
+  const theta=Math.atan2(y,x),angle=theta< -Math.PI/2?theta+TAU:theta;
+  const sector=sectors.find(s=>angle>=s.a0&&angle<=s.a1);
+  return sector?.anchor&&counts.has(sector)?{sector}:{};
+ }
+ function clearHover(){
+  if(hoverFrame)cancelAnimationFrame(hoverFrame);
+  hoverFrame=0;point=null;
+  hint.hidden=true;canvas.classList.remove('atlas-hit');
+  if(hoverSector){hoverSector=null;schedule();}
+ }
+ function previewHit(){
+  hoverFrame=0;
+  if(dead||!point)return;
+  const {person,sector}=hit(...point);
+  const active=sector||person?.sector||null;
+  if(hoverSector!==active){hoverSector=active;schedule();}
+  hint.hidden=!(person||sector);
+  canvas.classList.toggle('atlas-hit',!hint.hidden);
+  if(person)hint.textContent=[name(person.p),h.lifespan(person.p)].filter(Boolean).join(' · ');
+  else if(sector)hint.textContent=sector.title+' · '+counts.get(sector).toLocaleString()+' shown · Show family';
+ }
+ canvas.addEventListener('pointerleave',clearHover);
+ canvas.addEventListener('pointermove',e=>{
+  if(pointers.size||e.buttons||e.pointerType==='touch'||playing)return;
+  point=[e.clientX,e.clientY];
+  if(!hoverFrame)hoverFrame=requestAnimationFrame(previewHit);
+ });
+ canvas.addEventListener('pointerdown',e=>{clearHover();pointers.set(e.pointerId,[e.clientX,e.clientY]);canvas.setPointerCapture(e.pointerId);if(pointers.size===2){const [a,b]=[...pointers.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),k:state.k};drag=null;}else drag={x:e.clientX,y:e.clientY,cx:state.cx,cy:state.cy,moved:false};});
  canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,[e.clientX,e.clientY]);
   if(pinch&&pointers.size===2){const [a,b]=[...pointers.values()],rect=canvas.getBoundingClientRect();zoom(pinch.k*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d/state.k,(a[0]+b[0])/2-rect.left,(a[1]+b[1])/2-rect.top);return;}
   if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;if(drag.moved){view();state.cx=drag.cx-dx/scale;state.cy=drag.cy-dy/scale;schedule();}});
- const lift=e=>{const tap=drag&&!drag.moved&&pointers.size===1;pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;if(tap&&e.type==='pointerup'){view();const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left-tx)/scale,y=(e.clientY-rect.top-ty)/scale;let best=null,d=(12/scale)**2;for(const n of shown){const q=(n.x-x)**2+(n.y-y)**2;if(q<d){best=n;d=q;}}if(best)select(best.id);}drag=null;};
+ const lift=e=>{
+  const tap=drag&&!drag.moved&&pointers.size===1;
+  pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;
+  if(tap&&e.type==='pointerup'){
+   const {person,sector}=hit(e.clientX,e.clientY);
+   if(person)select(person.id);
+   else if(sector)focusFamily(sector);
+  }
+  drag=null;
+ };
  canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel',lift);
  canvas.addEventListener('wheel',e=>{e.preventDefault();const rect=canvas.getBoundingClientRect();zoom(e.deltaY>0?1/1.15:1.15,e.clientX-rect.left,e.clientY-rect.top);},{passive:false});
  canvas.addEventListener('keydown',e=>{const keys={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]};if(keys[e.key]){e.preventDefault();pan(...keys[e.key]);}else if(e.key==='+'||e.key==='='){e.preventDefault();zoom(1.4);}else if(e.key==='-'||e.key==='_'){e.preventDefault();zoom(1/1.4);}else if(e.key==='0'){e.preventDefault();fit();}else if(e.key==='Escape'&&state.selected){e.preventDefault();clear();}});
@@ -503,6 +570,12 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  }
  function setLine(mode,id){
   scope=new Set();
+  const sector=nodes.get(id)?.sector;
+  if(mode==='family'&&sector?.anchor){
+   state.line=mode;state.focus=sector.anchor;
+   scope=new Set(sector.members);
+   return;
+  }
   if(!nodes.has(id)||!['ancestors','descendants'].includes(mode)){state.line=state.focus='';return;}
   state.line=mode;state.focus=id;
   const graph=mode==='ancestors'?parents:children;
@@ -513,25 +586,38 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    for(const link of graph.get(key)||[])if(nodes.has(link.id)&&!scope.has(link.id))queue.push(link.id);
   }
  }
+ function focusFamily(sector,fromDirectory=false){
+  if(!sector?.anchor)return;
+  if(state.line!=='family'||state.focus!==sector.anchor||fromDirectory)remember();
+  stopPlay();closeDirectory(false);
+  if(fromDirectory)clearCriteria();
+  setLine('family',sector.anchor);
+  if(state.selected&&!scope.has(state.selected))clear();
+  refresh();fit();canvas.focus();
+  announce.textContent=sector.title+' · '+h.plural(shown.length,'person')+' shown.';
+ }
  function focusLine(mode){
   if(!state.selected)return;
   remember();stopPlay();setLine(mode,state.selected);
   clearCriteria();refresh();fit();canvas.focus();
  }
+ const wholeFamily=action('Show family',()=>focusFamily(nodes.get(state.selected)?.sector));
  const ancestors=action('Ancestors',()=>focusLine('ancestors'));
  const descendants=action('Descendants',()=>focusLine('descendants'));
  const scopeBar=el('div',undefined,'atlas-scope');
- scopeBar.append(familyFocus,ancestors,descendants,resetScope);directory.after(scopeBar);
+ scopeBar.append(familyFocus,wholeFamily,ancestors,descendants,resetScope);directory.after(scopeBar);
  setLine(hash.get('line')||hash.get('lens')||state.line,h.personId(hash.get('focus')||hash.get('person'))||state.focus);
  function syncScope(){
   scopeBar.hidden=!state.selected&&!state.focus;
   resetScope.hidden=!state.focus;
+  wholeFamily.hidden=!nodes.get(state.selected)?.sector?.anchor||state.line==='family';
+  ancestors.hidden=descendants.hidden=!state.selected;
   back.hidden=!undo.length;
   for(const [input,key,graph] of [[ancestors,'ancestors',parents],[descendants,'descendants',children]]){
    input.disabled=!graph.get(state.selected)?.length;
    input.setAttribute('aria-pressed',String(state.line===key&&state.selected===state.focus));
   }
-  familyFocus.textContent=state.focus?(state.line==='ancestors'?'Ancestors':'Descendants')+' of '+name(nodes.get(state.focus).p):
+  familyFocus.textContent=state.line==='family'?nodes.get(state.focus).sector.title:state.focus?(state.line==='ancestors'?'Ancestors':'Descendants')+' of '+name(nodes.get(state.focus).p):
    state.selected?name(nodes.get(state.selected).p):'';
  }
  const earliest=years.length ? Math.min(...years) : 0;
@@ -574,6 +660,12 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    const url=h.links[row.id];
    if(url)li.append(anchor(url,'Profile'));
    if(url&&kind!=='families'&&savePerson)li.append(savePerson(row.id));
+   const sector=nodes.get(row.id)?.sector;
+   if(kind==='families'&&sector?.anchor){
+    const group=action('Show family',()=>focusFamily(sector,true));
+    group.classList.add('atlas-directory-focus');group.setAttribute('aria-label','Show family · '+row.label);
+    li.append(group);
+   }
    return li;
   }));
   nav.update(page,Math.ceil(selectedRows.length/12));
@@ -647,6 +739,6 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  positions();const asked=menu?.value&&nodes.has(menu.value)?menu.value:null;
  if(asked&&asked!==state.selected)select(asked,{centre:visible(nodes.get(asked))});else if(asked)fill(nodes.get(asked));else{state.selected=null;}
  sync();changed();
- return {zoom:f=>zoom(f),fit,dispose(){dead=true;window.removeEventListener('genealogy:notebookchange',savedChanged);stopPlay();clearTimeout(updateTimer);if(frame)cancelAnimationFrame(frame);observer?.disconnect();}};
+ return {zoom:f=>zoom(f),fit,dispose(){dead=true;if(hoverFrame)cancelAnimationFrame(hoverFrame);window.removeEventListener('genealogy:notebookchange',savedChanged);stopPlay();clearTimeout(updateTimer);if(frame)cancelAnimationFrame(frame);observer?.disconnect();}};
 };
 })();

@@ -183,6 +183,33 @@ class AtlasBrowserTests(unittest.TestCase):
         page.locator('.atlas-tools').get_by_role('button', name='Clear filters').click()
         self.assertIn('7 people shown of 7', count.inner_text())
 
+    def test_atlas_sector_highlights_and_filters_the_family_without_selecting_a_person(self):
+        page = self.open('atlas/tree.html#view=atlas')
+        canvas = page.locator('[data-atlas-canvas]')
+        canvas.scroll_into_view_if_needed()
+        box = canvas.bounding_box()
+        x = box['x'] + box['width'] / 2 + min(box['height'], box['width']) * .33
+        y = box['y'] + box['height'] / 2
+        page.mouse.move(x, y)
+        hint = page.locator('.atlas-hover')
+        hint.wait_for()
+        self.assertIn('Bram Fable', hint.inner_text())
+        self.assertIn('Show family', hint.inner_text())
+        page.mouse.click(x, y)
+        self.assertIn('line=family', self.hash())
+        self.assertIn('focus=p0002', self.hash())
+        self.assertNotIn('person=', self.hash())
+        self.assertIn('6 people shown of 7', page.locator('.atlas-count').inner_text())
+        page.reload(wait_until='networkidle')
+        self.assertIn('6 people shown of 7', page.locator('.atlas-count').inner_text())
+        page.get_by_role('button', name='Close family').click()
+        self.assertIn('7 people shown of 7', page.locator('.atlas-count').inner_text())
+        page.get_by_role('button', name='Family directory').click()
+        page.locator('.atlas-directory-focus').first.press('Enter')
+        self.assertIn('line=family', self.hash())
+        page.get_by_role('button', name='Back to view').click()
+        self.assertNotIn('line=', self.hash())
+
     def test_atlas_directory_and_family_focus_use_the_drawn_graph(self):
         page = self.open("atlas/tree.html#view=all&person=p0003")
         def button(label):
