@@ -148,6 +148,20 @@ class BrowserRunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'checker is unavailable'):
             page.add_script_tag(content='fictional axe source')
 
+    def test_pressure_before_setup_stops_the_suite_without_starting_a_driver(self):
+        with patch('tools.browser_check.memory_pressure', return_value=2), self.assertRaises(PressureStop):
+            self.owner.start()
+        self.factory.assert_not_called()
+        self.assertTrue(self.owner.pressure_stop)
+
+    def test_pressure_after_setup_stops_the_suite_without_starting_a_browser(self):
+        runtime = self.owner.start()
+        with patch('tools.browser_check.memory_pressure', return_value=2), self.assertRaises(PressureStop):
+            runtime.chromium.launch()
+        self.runtime.chromium.launch.assert_not_called()
+        self.owner.close()
+        self.runtime.stop.assert_called_once()
+
     def test_pressure_interrupts_the_next_operation_outside_the_navigation_listener(self):
         lease = self.owner.start().chromium.launch()
         page = lease.new_page()

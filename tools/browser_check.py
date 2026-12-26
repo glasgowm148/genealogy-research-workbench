@@ -60,7 +60,9 @@ class BrowserOwner:
         self.snapshots = []
         self.pressure_stop = False
 
-    def check_pressure(self):
+    def check_pressure(self, *, refresh=False):
+        if refresh and memory_pressure() not in (None, 1):
+            self.pressure_stop = True
         if self.pressure_stop:
             raise PressureStop('Memory pressure is elevated. Stopping browser validation.')
 
@@ -73,15 +75,14 @@ class BrowserOwner:
         return False
 
     def start(self):
+        self.check_pressure(refresh=self.runtime is None)
         if self.runtime is None:
             self.runtime = self.factory().start()
         return SimpleNamespace(chromium=SimpleNamespace(launch=self.lease), stop=lambda: None)
 
     def lease(self, **kwargs):
-        self.check_pressure()
+        self.check_pressure(refresh=self.browser is None)
         if self.browser is None:
-            if memory_pressure() not in (None, 1):
-                raise RuntimeError('Memory pressure is elevated; no browser was launched')
             executable = os.environ.get('GENEALOGY_BROWSER_EXECUTABLE')
             if executable and not kwargs.get('executable_path'):
                 kwargs['executable_path'] = executable
@@ -171,6 +172,7 @@ class BrowserLease:
         self.owner, self.contexts = owner, []
 
     def new_context(self, **kwargs):
+        self.owner.check_pressure()
         context = self.owner.browser.new_context(**kwargs)
         self.contexts.append(context)
         context.on('close', lambda _: self.contexts.remove(context) if context in self.contexts else None)
@@ -297,13 +299,18 @@ def main(argv=None):
     tests = [test for test in tests if test.id() not in completed]
     # Validate the formerly stalled DNA case first, in the same browser used
     # for every subsequent contract; there is no separate retry browser.
-    tests.sort(key=lambda t: ('test_browser_dna_page' not in t.id(), t.id()))
+    # Paired public pages need no test databases. Capture their measurements
+    # before the larger generated fixtures, keeping each class contiguous.
+    tests.sort(key=lambda t: ('test_browser_dna_page' not in t.id(),
+                              not t.id().startswith('test_rendered_reader.'), t.id()))
     result = None
     started = time.monotonic()
     owner.snapshot('before launch')
     class FixtureSuite(unittest.TestSuite):
         def _handleClassSetUp(self, test, result):
-            progress('fixture setup ' + type(test).__name__)
+            if type(test) != getattr(result, '_previousTestClass', None):
+                owner.check_pressure(refresh=True)
+                progress('fixture setup ' + type(test).__name__)
             return super()._handleClassSetUp(test, result)
 
     def save(result, *, finished=False):
