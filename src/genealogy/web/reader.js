@@ -339,7 +339,9 @@
     const params = Object.fromEntries(['from','to','country'].map(key=>[key,query.get(key)]));
     const band = node('div', null, 'selected-person');
     const label = node('p', null, 'eyebrow');
-    const all = anchor(root + (profile ? 'catalogue.html' : group?.overview ? group.place ? 'place-index.html' : 'family-groups.html' : current), 'Show everyone', 'button');
+    const overviewList = group?.area ? 'branches.html' : group?.place ? 'place-index.html' : 'family-groups.html';
+    const all = anchor(root + (profile ? 'catalogue.html' : group?.overview ? overviewList : current),
+      group?.area ? 'Clear selection & show all' : 'Show everyone', 'button');
     const tabs = node('nav');
     const scope = select([['','Just this person'],['family','Immediate family']]);
     scope.setAttribute('aria-label','People to include');
@@ -359,6 +361,7 @@
       const entries = [[article+'#main-content','Overview']];
       if (!group) entries.push([article+'#family-heading','Family']);
       else if (group.tree) entries.push([group.tree,'Family']);
+      else if (group.area) entries.push([article+(group.id.startsWith('region-')?'#study-map':'#study-evidence'),'Families']);
       else if (group.place) entries.push(['catalogue.html?place='+encodeURIComponent(group.title),'People']);
       entries.push(
         ['map.html?'+terms,'Map'],['events.html?'+terms,'Life events'],
@@ -373,7 +376,7 @@
       tabs.replaceChildren();
       for (const [path,title] of entries) {
         const link = anchor(path.startsWith('#') ? path : root + path, title);
-        if (profile ? path==='#main-content' : path.split(/[?#]/)[0]===current) link.setAttribute('aria-current','page');
+        if (profile ? path==='#main-content' : path.split(/[?#]/)[0]===current && !(group?.overview && title!=='Overview')) link.setAttribute('aria-current','page');
         tabs.append(link);
       }
     }
@@ -455,7 +458,20 @@
       if (group.title) label.append(node('strong',group.title));
       tabs.setAttribute('aria-label','Explore this group');
       links();
-      document.querySelector('.site-header').after(band);
+      const intro = group.overview && group.place && document.querySelector('.place-hero .place-origin');
+      if(intro){
+        band.classList.add('place-links');
+        tabs.setAttribute('aria-label','Explore this place');
+        band.replaceChildren(tabs);
+        const fallback=intro.parentElement.querySelector('nav.reader-links');
+        const region=fallback?.lastElementChild;
+        if(region)tabs.append(region);
+        fallback?.remove();
+        tabs.firstElementChild.remove();
+        tabs.querySelector('a[href*="map.html?"]')?.classList.add('button');
+        tabs.append(all);
+        intro.before(band);
+      }else document.querySelector('.site-header').after(band);
     } else pick(profile?.id || query.get('person'));
     return api;
   }
@@ -465,6 +481,16 @@
   async function selectedGroup(key, id, source) {
     const group = {key,id,members:new Set()};
     if (!source) return group;
+    if (key==='studyGroup') {
+      if(!/^(?:s|region)-[0-9a-f]{64}$/.test(id))return group;
+      const path=(id.startsWith('s-')?'studies/':'branches/')+id+'.html';
+      let rows;
+      try {rows=await loadScript('data/map-studies','GENEALOGY_MAP_STUDIES',v=>!!v && typeof v==='object');}
+      catch {return group;}
+      if(!Object.hasOwn(rows,path))return group;
+      const [title,ids]=rows[path];
+      return {...group,title,url:path,area:true,members:new Set(ids)};
+    }
     if (key==='familyGroup') {
       let rows;
       try {rows=await loadScript('data/map-families','GENEALOGY_MAP_FAMILIES');}
@@ -494,6 +520,7 @@
   }
   async function readSelection(source) {
     const query=new URLSearchParams(location.search);
+    const study = query.get('studyGroup');
     const family = query.get('familyGroup') || (!['advanced-map','ydna','dna'].includes(view) && query.get('branch'));
     const legacy = query.get('place');
     // Records also accepts a free-text place search. Only a place ID
@@ -501,7 +528,7 @@
     const place = query.get('placeGroup') || (view==='records'
       ? query.get('place_id') || (/^(?:pl-[0-9a-f]{64}$|place:)/.test(legacy) && legacy) : legacy);
     const person = query.get('person');
-    if (!person && !family && !place) return source ? selection(source) : null;
+    if (!person && !family && !place && !study) return source ? selection(source) : null;
     if (!source) {
       try {
         source = await loadScript('data/site-data','GENEALOGY_SITE_DATA',s => Array.isArray(s?.people));
@@ -509,6 +536,7 @@
     }
     let group;
     if (!person) {
+      if (study) return selection(source,null,await selectedGroup('studyGroup',study,source));
       group = family ? await selectedGroup('familyGroup',family,source) : await selectedGroup('placeGroup',place,source);
       if (!group.title && place && !query.has('placeGroup') && !family) return source ? selection(source) : null;
       if (family && !query.has('familyGroup')) group.alias='branch';
@@ -520,8 +548,13 @@
   function groupOverview() {
     const family = current.match(/^branches\/g-([0-9a-f]{64})\.html$/);
     const place = current.match(/^places\/(pl-[0-9a-f]{64})\.html$/);
-    if (!family && !place) return;
+    const study=document.body.dataset.studyGroup;
+    if (!family && !place && !study) return;
     const title=document.querySelector('main h1').textContent;
+    if (study) {
+      selection(null,null,{key:'studyGroup',id:study,title,url:current,overview:true,area:true});
+      return;
+    }
     const tree = document.querySelector('main .reader-links a[href*="tree.html#view=branches"]');
     const group = {key:family?'familyGroup':'placeGroup', id:(family||place)[1], title,
       url:current, overview:true, place:!!place, tree:tree?.getAttribute('href').replace(/^\.\.\//,'')};
@@ -1229,6 +1262,19 @@
       li.append(anchor('#'+h.id,h.textContent.trim()));
       list.append(li);
     }
+    const sections=headings.filter(h=>h.closest('.study-body'));
+    const tier=sections.map(h=>h.tagName).sort()[0];
+    const contents=sections.filter(h=>h.tagName===tier);
+    const county=main.querySelector('.county-introduction');
+    if(county){
+      const chapters=node('ol',null,'county-chapters');
+      for(const h of contents.slice(0,12)){
+        const item=node('li');
+        item.append(anchor('#'+h.id,h.textContent.trim()));
+        chapters.append(item);
+      }
+      if(chapters.childElementCount)county.querySelector('.study-meta').before(chapters);
+    }
     const reading=node('div',null,'study-reading-text');
     while(stats.nextSibling)reading.append(stats.nextSibling);
     layout.append(nav,reading);
@@ -1239,11 +1285,13 @@
       let fragment;
       try {fragment=decodeURIComponent(location.hash.slice(1));}catch(_){return;}
       const key=fragment.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'');
-      const aliases={'study-hero':'.study-header','study-story':'.study-body','study-question':'.study-question',
-        'county-sources':'.study-links','study-map':'.study-locator'};
+      const aliases={'study-hero':'.study-opening','study-story':'.study-body','study-question':'.study-question',
+        'study-families':'.study-groups,.study-links','county-sources':'.study-links','study-map':'.study-locator'};
       const target=document.getElementById(fragment)||document.getElementById('study-body-section-'+key)||
+        (key.startsWith('chapter-')&&(document.getElementById('study-body-section-'+key.slice(8))||
+          (/^chapter-\d+$/.test(key)&&contents[Number(key.slice(8))])))||
         (Object.hasOwn(aliases,key)&&main.querySelector(aliases[key]));
-      if(target&&reading.contains(target)){
+      if(target&&main.contains(target)){
         if(target.matches('details'))target.open=true;
         target.scrollIntoView({block:'start'});
       }

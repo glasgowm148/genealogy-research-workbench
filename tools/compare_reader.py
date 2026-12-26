@@ -74,9 +74,11 @@ TEMPLATES = [
 # presentation classes without reporting project-specific slugs.
 BRANCH_LAYOUTS = (
     (b'bd-regional-studymap', "Regional family guides", "branches/region-*.html"),
-    (b'cs-county', "County studies", "studies/s-*.html"),
-    (b'sp-hero', "Place studies", "studies/s-*.html"),
+    (b'cs-county', "County studies", "studies/s-*.html#county-study"),
+    (b'sp-hero', "Place studies", "studies/s-*.html#place-study"),
 )
+STUDY_MARKERS = {target: f'id="{target.split("#")[1]}"'.encode() for _, _, target in BRANCH_LAYOUTS if "#" in target}
+
 # Collapsed parts of a dossier live in separate files on large builds. A
 # plain profile cannot stand in for an actual comparison or source notebook.
 PROFILE_SECTIONS = (
@@ -185,8 +187,12 @@ def counterparts(site: Path, target: str):
         if path.name == "index.html" and target.endswith("*.html"):
             continue
         if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root):
-            if target not in PROFILE_MARKERS or contains(path, PROFILE_MARKERS[target]):
-                yield path
+            marker = PROFILE_MARKERS.get(target) or STUDY_MARKERS.get(target)
+            if marker and not contains(path, marker):
+                continue
+            if target == "studies/s-*.html" and any(contains(path, m) for m in STUDY_MARKERS.values()):
+                continue
+            yield path
 
 
 def compare(reference: Path, site: Path):

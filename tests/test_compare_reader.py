@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.compare_reader import classify, compare
+from tools.compare_reader import classify, compare, counterparts
 
 
 class CompareReaderTests(unittest.TestCase):
@@ -43,8 +43,8 @@ class CompareReaderTests(unittest.TestCase):
             path = Path(temp) / "index.html"
             for marker, section, page in (
                 ("bd-regional-studymap", "Regional family guides", "branches/region-*.html"),
-                ("sp-hero", "Place studies", "studies/s-*.html"),
-                ("cs-county", "County studies", "studies/s-*.html"),
+                ("sp-hero", "Place studies", "studies/s-*.html#place-study"),
+                ("cs-county", "County studies", "studies/s-*.html#county-study"),
                 ("r-group-stats", "Family groups", "branches/g-*.html"),
             ):
                 path.write_text(f'<main><div class="{marker}"></div></main>')
@@ -54,6 +54,21 @@ class CompareReaderTests(unittest.TestCase):
         self.assertEqual("readings/families.html", classify("research/transcriptions/early-families/index.html", {})[1])
         self.assertEqual("readings/r-*.html", classify("research/transcriptions/invented/index.html", {})[1])
         self.assertEqual("paternal-timeline.html", classify("ydna/story/reference/supplied-timeline.html", {})[1])
+
+    def test_area_studies_require_the_matching_layout_and_do_not_replace_ordinary_readings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            (site / "studies").mkdir()
+            target = "studies/s-*.html"
+            ordinary = site / "studies/s-1.html"
+            ordinary.write_text('<main><h1>Ordinary study</h1></main>')
+            for kind in ("county", "place"):
+                layout = target + "#" + kind + "-study"
+                self.assertFalse(list(counterparts(site, layout)))
+                area = site / f"studies/s-{kind}.html"
+                area.write_text(f'<main><header id="{kind}-study">Local study</header></main>')
+                self.assertEqual([area], list(counterparts(site, layout)))
+            self.assertEqual([ordinary], list(counterparts(site, target)))
 
     def test_embedded_readings_resolve_to_the_matching_profile_sections(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1034,6 +1034,39 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .family-overview p {margin:0}
 .family-overview .reader-links {margin:10px 0 0}
 .family-overview .reader-links a,.family-context section>a {display:inline-flex;align-items:center;gap:8px;border:1px solid #b8c6ad;padding:9px 15px;border-radius:4px;font-size:13px;text-decoration:none;margin:0}
+/* The study's introduction precedes the common reading and evidence sections. */
+.study-opening {min-width:0;overflow-wrap:anywhere}
+.study-opening .back-link,.study-opening .study-meta {font-size:14px;margin:10px 0}
+.study-opening .eyebrow {margin:0 0 12px}
+.study-opening .lead {max-width:61ch;line-height:1.5}
+.study-opening .reader-links {align-items:center;margin:18px 0}
+.study-opening .reader-links .button {color:#fff;padding:10px 15px;text-decoration:none}
+.study-summary {display:flex;flex-wrap:wrap;gap:0 20px;align-items:center}
+#document-study .lead {font:17px/1.55 var(--sans);max-width:78ch;margin:8px 0}
+#document-study+.study-stats {margin:14px 0 24px;padding:10px 0;gap:8px 24px}
+#document-study+.study-stats strong {display:inline;margin-right:4px;font:600 15px var(--sans)}
+#place-study .back-link {margin:0 0 36px}
+#place-study .lead {font:400 clamp(20px,2vw,28px)/1.45 var(--serif);max-width:54ch}
+#county-study:has(.study-places) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.85fr);
+ gap:clamp(22px,3vw,48px);align-items:center}
+#county-study .lead {font:400 clamp(18px,1.5vw,23px)/1.4 var(--serif)}
+#county-study .study-locator {max-width:none;margin:0}
+#county-study .study-places {min-width:0}
+#county-study .study-places h2 {margin:0 0 12px;font-size:20px}
+#county-study .study-map-frame svg {aspect-ratio:1.32;background:#e8efec}
+#county-study .study-meta {margin-top:23px}
+.county-chapters {list-style:none;padding:0;counter-reset:chapter;border-bottom:1px solid var(--line)}
+.county-chapters a {display:flex;align-items:baseline;gap:13px;padding:9px 0;border-top:1px solid var(--line);font-size:15px;
+ font-weight:600;text-decoration:none;counter-increment:chapter}
+.county-chapters a:before {content:counter(chapter,decimal-leading-zero);font:12px var(--sans);color:var(--muted)}
+.county-chapters a:hover {text-decoration:underline}
+@media(max-width:990px){
+ #county-study:has(.study-places) {display:block}
+ #county-study .study-places {margin-top:25px}
+ #county-study .study-map-frame svg {aspect-ratio:1.6}
+ #place-study .back-link {margin-bottom:24px}
+ .study-opening .reader-links {gap:10px 16px}
+}
 .study-map-frame {display:grid;gap:10px;min-width:0}
 .study-map-frame .place-map {display:block;width:100%;height:auto;aspect-ratio:2;cursor:grab;touch-action:none}
 .study-map-frame .place-map:active {cursor:grabbing}
@@ -1106,6 +1139,15 @@ body[data-view=family-groups] main .family-context h2 {font:700 11px/1.5 var(--s
 .family-regions h3 {margin:0 0 12px}
 .place-hero {display:grid;gap:clamp(20px,4vw,52px);grid-template-columns:minmax(0,1.65fr) minmax(265px,1fr);align-items:start;margin:0 0 28px}
 .place-hero .place-totals {grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.place-hero .place-totals {gap:12px;background:none;box-shadow:none;border:none;padding:0}
+.place-hero .place-totals div {border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:14px;min-height:94px}
+.place-hero .place-totals dd {font:400 26px/1.25 var(--serif);margin:4px 0 0}
+.selected-person.place-links {display:block;margin:18px 0;border:none;padding:0;background:none}
+.place-links nav {flex-wrap:wrap;align-items:center;gap:7px 16px;overflow:visible;margin:0}
+.place-links nav a {font-size:14px;padding:6px 0;white-space:normal;border-width:2px}
+.place-links nav a.button {padding:9px 12px;color:#fff;border:1px solid var(--forest)}
+.place-links nav a[href*="/map.html?"] {order:-2}
+.place-links nav a[href*="/records.html?"] {order:-1}
 .place-hero h1 {overflow-wrap:anywhere;margin-top:10px}
 .place-hero .place-locator {margin:15px 0 0}
 .place-hero .reader-links {align-items:baseline}

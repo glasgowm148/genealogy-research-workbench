@@ -827,7 +827,7 @@
     update();
   }
   function show(move) {
-    const linked = !location.hash && ['person','familyGroup','placeGroup'].some(k=>query.has(k));
+    const linked = !location.hash && ['person','familyGroup','placeGroup','studyGroup'].some(k=>query.has(k));
     const aliases=new Map([['story-reading','overview'],['pedigree-subtree','mutation-tree'],
       ['story-arrival','overview'],['story-north','overview'],['story-surname','overview'],
       ['story-ulster','overview'],['story-family','overview'],['story-next','next-steps'],

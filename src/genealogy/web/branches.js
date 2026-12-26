@@ -64,7 +64,7 @@
     ({branch,id,name,url,note,external,places, search:fold([name,id,note,external,places,branch.name].join(' '))})));
   const linesBox = document.querySelector('[data-line-explorer]');
   const address=new URLSearchParams(location.search);
-  const scoped=['person','familyGroup','placeGroup'].some(key=>address.get(key));
+  const scoped=['person','familyGroup','placeGroup','studyGroup'].some(key=>address.get(key));
   if (!linesBox && scoped && document.querySelector('.line-reader')) window.GenealogyReader.readSelection();
   if (linesBox && lines.length) {
     let selection;

@@ -67,6 +67,7 @@ class Reader:
     region: Callable[[Row], str]
     indexes: Directories
     similar: dict[str, list[tuple[str, duplicates.Comparison]]] = field(default_factory=dict)
+    area_members: dict[str, tuple[str, list[str]]] = field(default_factory=dict)
 
     def __post_init__(self):
         self.pages = self.indexes.pages
@@ -2225,6 +2226,7 @@ class Reader:
         self.place_views()
         members = [[g["id"], g["title"], g["people"]] for g in self.family_index if len(g["people"]) > 1]
         self.files["data/map-families.js"] = "window.GENEALOGY_MAP_FAMILIES=" + script_data(members) + ";\n"
+        self.files["data/map-studies.js"] = "window.GENEALOGY_MAP_STUDIES=" + script_data(self.area_members) + ";\n"
         counts = Counter()
         for row in self.events.values():
             if row.get("place_id") in self.places:

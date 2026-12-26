@@ -28,6 +28,10 @@ class BrowserDossierHeroTests(unittest.TestCase):
         paths = build_site(hero_case(), config, cls.root, directory_urls=True)
         cls.ada = next(key for key, path in paths.items() if key.startswith('people/') and 'data-person-id="ada"' in path.read_text())
         cls.quill = next(key for key, path in paths.items() if key.startswith('people/p-') and 'data-person-id="quill"' in path.read_text())
+        from test_study_page import study_case
+        areas = build_site(study_case(), config, cls.root / 'areas', directory_urls=True)
+        cls.areas = {kind: 'areas/' + next(key for key, path in areas.items() if key.startswith('studies/s-')
+                                          and f'id="{kind}-study"' in path.read_text()) for kind in ('county', 'place')}
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(cls.root)))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -71,6 +75,36 @@ class BrowserDossierHeroTests(unittest.TestCase):
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
         area.locator('a', has_text='Explore this place').click()
         self.assertTrue(page.locator('.place-totals').is_visible())
+
+    def test_county_chapters_and_place_study_filters_follow_public_people(self):
+        page = self.open(1440)
+        page.goto(self.base + self.areas['county'])
+        bar = page.locator('.selected-person')
+        self.assertIn('Across the county', bar.inner_text())
+        self.assertEqual(['At the mill', 'At the quay'], page.locator('.county-chapters a').all_inner_texts())
+        page.locator('.county-chapters a').last.click()
+        self.assertIn('#study-body-section-at-the-quay', page.url)
+        page.goto(self.base + self.areas['county'] + '#chapter-0')
+        page.wait_for_function("() => document.getElementById('study-body-section-at-the-mill').getBoundingClientRect().top < 100")
+        page.get_by_role('link', name='Dated events', exact=True).click()
+        self.assertTrue(page.locator('#study-timeline').evaluate('el=>el.open'))
+        bar.get_by_role('link', name='Life events').click()
+        count = page.locator('[data-directory] > .reader-count')
+        self.assertIn('3 of 5', count.inner_text())
+        self.assertIn('studyGroup=s-', page.url)
+        bar.get_by_role('link', name='Map', exact=True).click()
+        self.assertIn('Across the county', bar.inner_text())
+        bar.get_by_role('link', name='Overview').click()
+        self.assertIn(self.areas['county'], page.url)
+        page.set_viewport_size({'width':390,'height':844})
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),391)
+        page.goto(self.base + self.areas['place'])
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),391)
+        bar.get_by_role('link', name='Life events').click()
+        self.assertIn('4 of 5', count.inner_text())
+        bar.get_by_role('link', name='Clear selection').click()
+        self.assertNotIn('studyGroup=', page.url)
+        self.assertIn('5 of 5', count.inner_text())
 
     def test_hero_layout_wide_and_stacked(self):
         for width in (1280, 390):

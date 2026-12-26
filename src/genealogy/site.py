@@ -19,7 +19,7 @@ from .reader import Reader, document_target, family_path
 from .study_editions import profile_updates
 from .public_profiles import PublicProfiles
 from . import statistics as stats
-from . import shell, source_collections
+from . import shell, source_collections, study_page
 from .directories import external_url as _url
 from . import haplogroups
 from .case import ResearchCase
@@ -108,7 +108,7 @@ DATA_FILES = {"data/site.json", "data/site.csv", "data/places.geojson", "data/ro
               "data/public-tree.ged", "sitemap.xml", "findings.xml", "data/redirects.json", "_redirects"}
 DATA_FILES.update(public_index.DISCOVERY)
 DATA_FILES.update({"data/dna-branches.csv", "data/navigation.js", "data/chunks.json", "data/entry-points.json", "data/search-records.js",
-                   "data/record-facets.js", "data/record-places.js", "data/family-places.js", "data/map-families.js", "data/branch-model.js", "data/paternal.js", "ydna/lines.json", "data/compare-index.js", "data/cohorts.js"})
+                   "data/record-facets.js", "data/record-places.js", "data/family-places.js", "data/map-families.js", "data/map-studies.js", "data/branch-model.js", "data/paternal.js", "ydna/lines.json", "data/compare-index.js", "data/cohorts.js"})
 DATA_FILES.update(f"data/{route[:-5]}-directory.js" for route in directories.DIRECTORY_ROUTES)
 DATA_FILES.add("data/progress-history.json")  # kept between builds: the progress page appends to it
 # The counts a progress snapshot keeps; a previous build's file is read back only for these.
@@ -1726,6 +1726,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return list(found.values())
 
     study_histories: dict[str, str] = {}
+    area_members: dict[str, tuple[str, list[str]]] = {}
 
     def study_timeline(sid, evs, who, prefix):
         """Keep every dated public event available beyond the chart's lane limit."""
@@ -1858,22 +1859,25 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         who = study_people(row)
         evs = study_events(row, who)
         findings_linked = {rid for rid in linked if collection_of.get(rid) == "findings"} | {f["id"] for f in project["findings"] if sid in f.get("related_ids", [])}
-        content = (f'<p class="back-link"><a href="{prefix}studies.html">← Studies</a></p>'
-                   f'<p class="eyebrow">Research study</p><h1>{_text(row["title"])}</h1><p>{study_kind(row)}{study_meta(row, prefix)}</p>')
-        content += study_stats([(len(who), "person", "people"), (len(linked), "linked record", "linked records"),
-                                (len(evs), "event", "events"), (len(findings_linked), "finding linked", "findings linked")])
-        question = (f'<p class="lead">{_text(row["summary"])}</p>' if row.get("summary") else "") + ('<h2>Why this study</h2>' + prose(row["rationale"], prefix, "study-why") if row.get("rationale") else "")
-        locator = study_locator(row, evs, who, prefix)
-        if question or locator:
-            content += f'<div class="study-header{" with-map" if locator else ""}"><div class="study-question">{question}</div>{locator}</div>'
+        timeline = study_timeline(sid, evs, who, prefix)
+        evidence = study_links(row, sid, who, prefix)
+        if study_page.layout(row) != "document" and who:
+            area_members[study_urls[sid]] = (row["title"], who)
+        content = study_page.opening(
+            row, meta=study_kind(row) + study_meta(row, prefix),
+            stats=study_stats([(len(who), "person", "people"), (len(linked), "linked record", "linked records"),
+                               (len(evs), "event", "events"), (len(findings_linked), "finding linked", "findings linked")]),
+            rationale=prose(row["rationale"], prefix, "study-why") if row.get("rationale") else "",
+            locator=study_locator(row, evs, who, prefix), has_timeline=bool(timeline),
+            has_evidence='id="study-evidence"' in evidence,
+        )
         if row.get("body"):
-            content += '<section class="study-body">' + prose(row["body"], prefix, "study-body") + '</section>'
+            content += '<section class="study-body" id="study-story">' + prose(row["body"], prefix, "study-body") + '</section>'
         content += chronology(row, prefix)
         content += study_groups(row, prefix)
         content += study_limits(row)
         content += '<h2>Current conclusion</h2>' + (prose(row["conclusion"], prefix, "study-conclusion") if row.get("conclusion") else '<p class="empty-state">No conclusion has been reached yet.</p>')
-        content += study_links(row, sid, who, prefix)
-        content += study_timeline(sid, evs, who, prefix)
+        content += evidence + timeline
         pages[study_urls[sid]] = (content + editorial.correction_link(
             routes, study_urls[sid], study=row["title"], question=row.get("question")
         ) + research_pages.notes())
@@ -4230,7 +4234,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, cohort_edges, dated, record_routes, history, networks)
         pages["findings.html"] = "".join([log[0], '<div id="research-progress" data-cohorts="findings"></div>', *log[1:]])
     reader = Reader(project, config, routes, record_routes, readable, place_region_of,
-                    directories.Directories(pages, extra_titles, reader_files), similar=similar)
+                    directories.Directories(pages, extra_titles, reader_files), similar=similar, area_members=area_members)
     reader.finding_indexes(finding_groups, newest_finding, subject_paths)
     reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS, rejected)
     profiles = PublicProfiles(reader, PARENT_KINDS, PARTNER_KINDS, SIBLING_KINDS, base_url) if directory_urls else None
@@ -4301,7 +4305,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         prefix = "../" if "/" in path else ""
         view, title = routes[path] if path in routes else ("study", study_titles[path]) if path in study_titles else extra_titles[path] if path in extra_titles else ("person", person_titles[path])
         person_attribute = f' data-person-id="{_text(person_ids_by_path[path])}"' if path in person_ids_by_path else ""
-        nav = shell.sidebar_nav(path, prefix, view, routes, config.catalogue_views)
+        if path in area_members:
+            person_attribute += ' data-study-group="' + Path(path).stem + '"'
+        section = "branches" if path in area_members and view == "study" else view
+        nav = shell.sidebar_nav(path, prefix, section, routes, config.catalogue_views)
         # Dossiers need only the menu enhancement. Interactive pages share one
         # data script rather than embedding the whole collection in each page.
         # The paged pages of a large site are plain lists and need no data.
@@ -4371,7 +4378,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         payload = {"site": {"root": prefix}}
         corrections_link = f' · <a href="{prefix}corrections.html">Corrections</a>' if "corrections.html" in routes else ""
         canonical = f'<link rel="canonical" href="{_text(base_url + quote(path))}">' if base_url else ""
-        outputs[path] = f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{_text(description)}"><title>{_text(title)} — {_text(config.name)}</title>{canonical}<link rel="icon" href="{prefix}assets/favicon.svg"><meta name="theme-color" content="#193f33"><link rel="stylesheet" href="{prefix}assets/site.css"><link rel="stylesheet" href="{prefix}assets/reader.css"><script defer src="{prefix}data/navigation.js"></script><script defer src="{prefix}assets/reader.js"></script>{data_script}<script defer src="{prefix}assets/site.js"></script></head><body data-view="{view}"{person_attribute}><a class="skip-link" href="#main-content">Skip to content</a><div class="site-shell"><aside class="site-sidebar" id="site-sidebar">{shell.brand(prefix, *config.brand, short=bool((config.raw.get("site") or {}).get("brand_name")))}<nav aria-label="Main navigation">{nav}</nav></aside><div class="site-content"><header class="site-header"><button id="menu-toggle" aria-controls="site-sidebar" aria-expanded="false">Menu</button>{shell.breadcrumb(path, prefix, view, title, routes)}{stamp}{search_form(prefix)}</header><main id="main-content">{content}</main><footer class="site-footer"><p>Public research edition · <a href="{prefix}sitemap.html">Site index and downloads</a> · <a href="{prefix}evidence.html">Reading the evidence</a> · <a href="{prefix}privacy.html">Privacy</a>{corrections_link}</p><p>Missing information is unknown; confidence and status remain attached to recorded claims.</p></footer></div></div><script type="application/json" id="site-data">{_json(payload)}</script></body></html>'
+        outputs[path] = f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{_text(description)}"><title>{_text(title)} — {_text(config.name)}</title>{canonical}<link rel="icon" href="{prefix}assets/favicon.svg"><meta name="theme-color" content="#193f33"><link rel="stylesheet" href="{prefix}assets/site.css"><link rel="stylesheet" href="{prefix}assets/reader.css"><script defer src="{prefix}data/navigation.js"></script><script defer src="{prefix}assets/reader.js"></script>{data_script}<script defer src="{prefix}assets/site.js"></script></head><body data-view="{view}"{person_attribute}><a class="skip-link" href="#main-content">Skip to content</a><div class="site-shell"><aside class="site-sidebar" id="site-sidebar">{shell.brand(prefix, *config.brand, short=bool((config.raw.get("site") or {}).get("brand_name")))}<nav aria-label="Main navigation">{nav}</nav></aside><div class="site-content"><header class="site-header"><button id="menu-toggle" aria-controls="site-sidebar" aria-expanded="false">Menu</button>{shell.breadcrumb(path, prefix, section, title, routes)}{stamp}{search_form(prefix)}</header><main id="main-content">{content}</main><footer class="site-footer"><p>Public research edition · <a href="{prefix}sitemap.html">Site index and downloads</a> · <a href="{prefix}evidence.html">Reading the evidence</a> · <a href="{prefix}privacy.html">Privacy</a>{corrections_link}</p><p>Missing information is unknown; confidence and status remain attached to recorded claims.</p></footer></div></div><script type="application/json" id="site-data">{_json(payload)}</script></body></html>'
     # The atlas draws only on the tree page, and before site.js, which offers it as the first tree view.
     outputs["tree.html"] = outputs["tree.html"].replace('<script defer src="assets/site.js"></script>', '<script defer src="assets/atlas-research.js"></script><script defer src="assets/atlas.js"></script><script defer src="assets/site.js"></script>', 1)
     # A moved page is a stub, not a route: it stays out of routes.json and the

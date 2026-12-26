@@ -108,6 +108,8 @@ def region_guides(reader, places, members, groups, studies, by_place, records):
         path = "branches/region-" + sha256(area.encode()).hexdigest() + ".html"
         addresses[area] = path
         people = {pid for key in ids for pid in members[key]}
+        if people:
+            reader.area_members[path] = (area, sorted(people))
         families = {g["id"]: g for key in ids for g in groups[key]}
         papers = sorted(studies[area], key=lambda sid: (reader.label(sid).casefold(), sid))
         query = quote(area, safe="")

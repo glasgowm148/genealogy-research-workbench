@@ -112,7 +112,7 @@ def add_example(project):
             source_id=source, summary="The account gives the cost of lime for the quay wall. It names no worker.",
             date_original="1821", date_start="1821", date_kind="exact", place_id="place:quay", access="public",
         )
-        research.add_citation(
+        repairs = research.add_citation(
             tx, id="cite:quay-repairs", source_id=source, record_id=unassigned, locator="entry 9", access="public"
         )
         record = research.add_record(
@@ -266,6 +266,27 @@ def add_example(project):
                 tx, study_id=comparison, id="group:distances-" + key, title=title,
                 access="public", extra={"original_id": key},
             )
+        research.add_study(
+            tx, id="study:cross", title="The Harrows of Thimble Cross", kind="county",
+            summary="Four Harrows have births recorded in the district. Which of them can we follow to East Quay?",
+            rationale="Two entries for Ren are only a year apart. A shared name and district leave both identities open.",
+            body="# Thimble Cross\n\nThe birth entries span 1767 to 1800. They give a district without a street or household.\n\n"
+                 "# East Quay\n\nIona’s occupation places her at the quay in 1822. The harbour account names Otis as well.",
+            conclusion="The account connects Iona and Otis through a payment. It gives no relationship for either Ren.",
+            limitations="A district marker shows an approximate location.",
+            links=["person:otis", "person:iona", "person:ren", "person:ren2", "place:cross", "place:quay", citation],
+            access="public", updated_on="2026-10-27",
+        )
+        research.add_study(
+            tx, id="study:quay", title="At East Quay, Fennwick", kind="place",
+            summary="Two accounts describe work on the quay a year apart. Which one names the people who did the work?",
+            rationale="The repairs and the payment for plates appear in the same harbour book.",
+            body="# The quay wall\n\nThe 1821 entry covers lime for the wall and names no workers.\n\n"
+                 "# The engraved plates\n\nThe entry for 12 May 1822 names Iona and records Otis collecting her payment.",
+            conclusion="Only the later entry supports a connection between the Harrows and the work at East Quay.",
+            links=["person:iona", "person:otis", "place:quay", repairs, citation],
+            access="public", updated_on="2026-10-28",
+        )
         research.add_study(
             tx,
             id="study:timeline",

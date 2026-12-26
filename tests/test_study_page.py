@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from html import unescape
+import json
 from pathlib import Path
 import re
 import tempfile
@@ -42,6 +43,9 @@ def study_case():
               limitations="Shared places do not establish kinship.\n\nThe register is a <copy>.",
               related_ids=["ada", "rowan", "register", "q1", "f1"],
               groups=[{"id": "g", "title": "The lodgers", "member_ids": ["cara"]}], updated_on="2026-10-01", sensitivity=A.PUBLIC),
+        Study("district", "Across the county", kind="County-study", summary="Two river crossings.",
+              body="## At the mill\n\nThe birth register.\n\n## At the quay\n\nThe marriage register.",
+              related_ids=["ada", "rowan"], sensitivity=A.PUBLIC),
         Study("plain", "An unlocated study", related_ids=["pip"], sensitivity=A.PUBLIC),
         Study("withheld", "SECRET-STUDY", kind="SECRET-KIND", limitations="SECRET-LIMITS", related_ids=["ada"], sensitivity=A.PRIVATE),
     ]:
@@ -59,6 +63,7 @@ class StudyPageTests(unittest.TestCase):
         cls.paths = build_site(case, ProjectConfig(name="Fictional"), cls.root)
         pages = {name: path.read_text() for name, path in cls.paths.items() if name.startswith("studies/s-")}
         cls.page = next(html for html in pages.values() if "<h1>The Fable marriage</h1>" in html)
+        cls.county = next(html for html in pages.values() if "<h1>Across the county</h1>" in html)
         cls.plain = next(html for html in pages.values() if "<h1>An unlocated study</h1>" in html)
 
     @classmethod
@@ -79,7 +84,9 @@ class StudyPageTests(unittest.TestCase):
 
     def test_locator_marks_each_located_place_of_the_studys_people(self):
         header = re.search(r'<div class="study-header with-map">.*?</section></div>', self.page).group(0)
-        self.assertIn('<p class="lead">Where Ada and Rowan married.</p><h2>Why this study</h2>', header)
+        self.assertIn('<p class="lead">Where Ada and Rowan married.</p>', self.page)
+        self.assertIn('<h2>Why this study</h2>', header)
+        self.assertLess(self.page.index('Where Ada and Rowan married.'), self.page.index('class="study-stats"'))
         svg = re.search(r'<svg class="place-map".*?</svg>', header).group(0)
         self.assertIn('role="img" aria-label="Map of 3 places in this study"', svg)
         self.assertIn('href="../assets/world.svg"', svg)
@@ -103,6 +110,22 @@ class StudyPageTests(unittest.TestCase):
         # No located place: no map and a one-column header.
         self.assertNotIn('<svg class="place-map"', self.plain.split("<h2>Current conclusion</h2>")[0])
         self.assertNotIn("with-map", self.plain)
+
+    def test_area_layouts_use_the_public_members_and_one_map(self):
+        self.assertIn('id="place-study"', self.page)
+        self.assertIn('id="county-study"', self.county)
+        self.assertIn('id="document-study"', self.plain)
+        self.assertNotIn('data-study-group=', self.plain)
+        self.assertLess(self.county.index('class="study-places"'), self.county.index('class="study-stats"'))
+        manifest = self.paths['data/map-studies.js'].read_text()
+        rows = json.loads(manifest.split('=', 1)[1].strip().removesuffix(';'))
+        for html, expected in ((self.county, ['ada', 'rowan']), (self.page, ['ada', 'rowan', 'cara'])):
+            key = re.search(r'data-study-group="(s-[a-f0-9]{64})"', html).group(1)
+            self.assertEqual(expected, rows['studies/' + key + '.html'][1])
+            self.assertEqual(1, html.count('class="place-locator study-locator"'))
+            self.assertIn('href="#study-story"', html)
+            self.assertIn('href="#study-timeline"', html)
+            self.assertIn('href="#study-evidence"', html)
 
     def test_limits_callout_then_conclusion_then_grouped_links(self):
         limits = re.search(r'<aside class="study-limits".*?</aside>', self.page).group(0)
