@@ -160,6 +160,7 @@ const view=document.body.dataset.view;
 function fillPeople(menu){if(menu.options.length>1)return;const sorted=[...people].sort((x,y)=>name(x).localeCompare(name(y))||x.id.localeCompare(y.id));const fragment=document.createDocumentFragment();sorted.forEach(p=>fragment.append(option(p.id,name(p))));menu.append(fragment);}
 // Older addresses can carry a public external ID or a complete name.
 // Never collapse namesakes or assign a shared identifier to the first profile.
+const personIdentifiers=p=>[p.id,p.external_id,...(p.alternate_ids||[]),...(p.external_ids||[]).map(r=>r.value)].filter(Boolean);
 let addressIndex;
 function personId(value){
  if(!value)return null;
@@ -173,7 +174,7 @@ function personId(value){
    index.set(word,index.has(word)&&index.get(word)!==id?null:id);
   };
   for(const p of people){
-   for(const id of [p.id,p.external_id,...(p.alternate_ids||[])])add(identifiers,id,p.id);
+   for(const id of personIdentifiers(p))add(identifiers,id,p.id);
    for(const n of p.names||[])add(names,n.value,p.id);
   }
   addressIndex={identifiers,names};
@@ -263,15 +264,16 @@ function picker(menu,label,{hide=false,placeholder='Type a name or ID'}={}){
  if(focused)(large||hide?input:menu).focus();
  // Names, the ID and each name's canonical surname, folded, so any listed spelling finds the person.
  let index,matches=[],active=-1;
- const entries=()=>index||(index=[...people].sort((x,y)=>name(x).localeCompare(name(y))||x.id.localeCompare(y.id)).map(p=>({p,first:fold(name(p)),text:fold([...(p.names||[]).map(x=>x.value),name(p),p.id,p.external_id,...(p.alternate_ids||[]),...(p.names||[]).map(x=>canonical(x.surname))].join(' '))})));
+ const entries=()=>index||(index=[...people].sort((x,y)=>name(x).localeCompare(name(y))||x.id.localeCompare(y.id)).map(p=>({p,first:fold(name(p)),text:fold([...(p.names||[]).map(x=>x.value),name(p),...personIdentifiers(p),...(p.names||[]).map(x=>canonical(x.surname))].join(' '))})));
  const sync=()=>{const p=personBy.get(menu.value);input.value=p?name(p):'';};
  pickerSync.set(menu,sync);
  const close=()=>{list.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1;};
  const move=i=>{active=i;[...list.children].forEach((li,j)=>li.setAttribute('aria-selected',String(j===i)));const li=list.children[i];if(li){input.setAttribute('aria-activedescendant',li.id);li.scrollIntoView?.({block:'nearest'});}};
  const choose=p=>{menu.value=p.id;menu.dispatchEvent(new Event('change',{bubbles:true}));close();status.textContent=`${name(p)} chosen.`;};
  function search(){const words=fold(input.value).trim().split(/\s+/).filter(Boolean);if(!words.length){matches=[];list.replaceChildren();close();status.textContent='';return;}
-  // Names starting with the first word come first, then names with a word starting with it, each alphabetical.
-  const rank=e=>e.first.startsWith(words[0])?0:e.first.split(/\s+/).some(t=>t.startsWith(words[0]))?1:2;
+  // Resolve a unique ID or full name before truncating the suggestions.
+  const exact=personId(input.value.trim());
+  const rank=e=>e.p.id===exact?-1:e.first.startsWith(words[0])?0:e.first.split(/\s+/).some(t=>t.startsWith(words[0]))?1:2;
   const found=entries().filter(e=>words.every(w=>e.text.includes(w))).map(e=>[rank(e),e]).sort((x,y)=>x[0]-y[0]).map(([,e])=>e);matches=found.slice(0,12);
   const names=new Map;matches.forEach(e=>names.set(name(e.p),(names.get(name(e.p))||0)+1));
   list.replaceChildren(...matches.map((e,i)=>{const li=el('li');li.id=`${list.id}-${i}`;li.setAttribute('role','option');const span=lifespan(e.p),meta=[span,names.get(name(e.p))>1||!span?e.p.id:''].filter(Boolean).join(' · ');li.append(el('span',name(e.p)));if(meta)li.append(el('span',meta,'meta'));
@@ -884,7 +886,7 @@ let openTreeView=null;
 // One helper object for the atlas and the tree page's person drawer, both drawn by atlas.js.
 let atlasH=null;
 const atlasHelpers=()=>{if(atlasH)return atlasH;const studyUrls=data.site?.study_urls||{};
- return atlasH={portable,data,people,personBy,placeBy,kin,name,selectPerson,personId,lifespan,shownDates,pe,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year,byDate,prefix:root,
+ return atlasH={portable,data,people,personBy,placeBy,kin,name,selectPerson,personId,personIdentifiers,lifespan,shownDates,pe,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year,byDate,prefix:root,
   studies:list('studies'),claimsOf:id=>claimsByPerson.get(id)||[],studyUrl:id=>root+(studyUrls[id]||`studies/s-${sha256(id)}.html`),open:(value,id)=>openTreeView?.(value,id)};};
 TREE_VIEWS.atlas=(output,menu)=>{if(typeof window.GenealogyAtlas!=='function'){output.append(empty('The atlas could not be loaded. Choose another view.'));return NO_VIEW;}
  return window.GenealogyAtlas(output,menu,atlasHelpers());};
@@ -1162,7 +1164,7 @@ function map(){
  const recordMap=geography?.dataset.geography==='map';
  let spread;
  const startGeography=(draw,fitPlaces)=>window.GenealogyGeography?.({geography,host,draw,fitPlaces,broad:BROAD,people,personBy,places,placeBy,
-  events,relationships,links,name,year,pe,lifespan,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,surnameFacets,svgEl});
+  events,relationships,links,name,personId,personIdentifiers,year,pe,lifespan,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,surnameFacets,svgEl});
  if(!located.length){if(geography)startGeography(null);return;}
  const panel=el('div',undefined,'map-panel'),svg=svgEl('svg',{viewBox:'0 0 900 470',role:'group',tabindex:0,'aria-label':'Interactive recorded places on a Natural Earth world overview','aria-describedby':'map-instructions'});const xy=(lon,lat)=>[(lon+180)*2.5,(90-lat)*2.5];
  for(let lon=-180;lon<=180;lon+=30){const [x]=xy(lon,0);svg.append(svgEl('path',{d:`M${x} 0V450`,class:'map-grid'}));}for(let lat=-60;lat<=60;lat+=30){const [,y]=xy(0,lat);svg.append(svgEl('path',{d:`M0 ${y}H900`,class:'map-grid'}));}

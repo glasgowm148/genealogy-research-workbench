@@ -481,19 +481,18 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   playing=setInterval(()=>{const next=(state.born??lo)+by;state.born=next>=hi?null:next;if(state.born===null)stopPlay();refresh();},90);refresh();});
  toolsButton.addEventListener('click',()=>{research.closePanels();state.tools=!state.tools;sync();schedule();});
  // Search within the tree: matches stay bright on the drawing and the first eight are listed to choose from.
- const identifiers=n=>[n.id,n.p.external_id,...(n.p.alternate_ids||[]),...(n.p.external_ids||[]).map(r=>r.value)].filter(Boolean);
  const searchText=new Map(all.map(n=>{
   const events=h.pe(n.p);
   const places=new Set([...events.map(e=>e.place_id),...(A.record_places?.[n.id]||[])]);
-  return [n.id,h.fold([...(n.p.names||[]).map(x=>x.value),...identifiers(n),...events.map(e=>h.eventDate(e,'')),n.year,n.country,
+  return [n.id,h.fold([...(n.p.names||[]).map(x=>x.value),...h.personIdentifiers(n.p),...events.map(e=>h.eventDate(e,'')),n.year,n.country,
    ...[...places].map(id=>h.placeBy.get(id)?.name)].join(' '))];
  }));
  function find(){const query=h.fold(search.value).trim(),words=query.split(/\s+/).filter(Boolean);if(!words.length){matches=null;resultList.replaceChildren();resultStatus.textContent='';results.hidden=true;schedule();return;}
   // Enter selects the first result. An exact identifier must win even if more
   // than eight other people's identifiers start with the same characters.
   const found=all.filter(n=>words.every(w=>searchText.get(n.id).includes(w)));
-  const exact=new Set(found.filter(n=>identifiers(n).some(id=>h.fold(id)===query)));
-  found.sort((a,b)=>exact.has(b)-exact.has(a)||name(a.p).localeCompare(name(b.p)));
+  const exact=h.personId(search.value.trim());
+  found.sort((a,b)=>(b.id===exact)-(a.id===exact)||name(a.p).localeCompare(name(b.p)));
   matches=new Set(found.map(n=>n.id));results.hidden=false;
   resultStatus.textContent=found.length?`${h.plural(found.length,'person')} match${found.length===1?'es':''}${found.length>8?'; the first 8 are listed':''}. Matches stay bright in the drawing.`:'No public person in the tree matches.';
   resultList.replaceChildren(...found.slice(0,8).map(n=>{const li=el('li'),b=button(name(n.p),'atlas-result');const span=h.lifespan(n.p);if(span)b.append(el('span',` ${span}`,'meta'));b.addEventListener('click',()=>select(n.id,{centre:true,focus:true}));li.append(b);return li;}));schedule();}

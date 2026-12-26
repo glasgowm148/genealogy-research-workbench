@@ -389,6 +389,20 @@ class AtlasBrowserTests(unittest.TestCase):
             page.go_back()
             page.locator("#profile-tree-links").wait_for()
 
+    def test_exact_identifiers_win_in_person_pickers_and_former_ids_work_on_the_map(self):
+        page = self.open('atlas/compare.html')
+        first = page.locator('form[data-person-form] input[role=combobox]').first
+        first.fill('fable-2')
+        first.press('Enter')
+        self.assertEqual('p0002', page.locator('[data-compare-a]').input_value())
+        page.goto(self.base + 'atlas/advanced-map.html')
+        menu = page.locator('.geo-picker').first
+        search = menu.get_by_role('searchbox')
+        search.fill('Fable-20')
+        self.assertEqual('p0001', menu.locator('option').nth(1).get_attribute('value'))
+        search.fill('Fable-2')
+        self.assertEqual('p0002', menu.locator('option').nth(1).get_attribute('value'))
+
     def test_search_within_the_tree(self):
         page = self.open('atlas/tree.html')
         search = page.get_by_role('searchbox', name='Search within the family tree')

@@ -2,7 +2,7 @@
 window.GenealogyGeography = async api => {
   'use strict';
   const {geography, host, draw, fitPlaces, broad, people, personBy, places, placeBy, events, relationships, links,
-    name, year, regionOfPlace, assess, PARENT_KINDS, relativeIndex, givenPart, surnamePart, surnameFacets} = api;
+    name, personId, personIdentifiers, year, regionOfPlace, assess, PARENT_KINDS, relativeIndex, givenPart, surnamePart, surnameFacets} = api;
   const {node, anchor, fold, field, select, saveQuery, pager, download} = window.GenealogyReader;
   const advanced = geography.dataset.geography === 'advanced-map';
   const site = window.GENEALOGY_SITE_DATA.site;
@@ -369,8 +369,12 @@ window.GenealogyGeography = async api => {
           if (key==='movementRoot'&&!children.has(p.id)) return false;
         } else if (roots.value && (!children.has(p.id) || (roots.value==='heads' && hasParent.has(p.id)))) return false;
         if (!overlay&&minimum.value && descendantCount(p.id)<Number(minimum.value)) return false;
-        return terms.every(t => fold([name(p),p.id,p.external_id].join(' ')).includes(t));
+        const text=fold([name(p),...personIdentifiers(p),...(p.names||[]).map(n=>n.value)].join(' '));
+        return terms.every(t => text.includes(t));
       });
+      const exact=personId(search.value.trim());
+      const index=exact ? candidates.findIndex(p => p.id===exact) : -1;
+      if (index>0) candidates.unshift(...candidates.splice(index,1));
       const shortlist = candidates.slice(0,100);
       if (personBy.has(id) && !shortlist.some(p => p.id === id)) shortlist.unshift(personBy.get(id));
       picker.replaceChildren(new Option(search.value || !overlay&&(roots.value || minimum.value) ? `${candidates.length} matches · choose one` : overlay?'None selected':'All people',''));
