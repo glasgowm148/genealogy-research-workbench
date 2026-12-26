@@ -190,6 +190,12 @@ The reader uses local assets and relative links. Use ⌘K, Ctrl+K or `/` to open
 
 Pages name every record in words. Dates read as a reader writes them ("24 May 1731", "c. 1801", "1754" for a date recorded to the year; see [Date precision](research.md#date-precision)), with the recorded value kept in the markup. A family link reads the right way round ("Ada Fable is the mother of Cara Fable", "Ada Fable and Bram Fable are spouses"), as does each step of a connection ("Cara Fable is the daughter of Ada Fable"). A reference to a place, event, source, claim or finding shows its name ("Death of Ada Fable, c. 1808"), never its record ID; the record ID stays on each dossier and place page as small "Record ID: …" text. Connected groups on **Families & branches** and **Research progress** are named after their earliest-born person ("Group of 42 people around Ada Fable"), and short lists of places, events, names or relatives are shown as pills.
 
+### Illustrated biographies
+
+The Notables page groups public biographies and claims of distinction by their connection to the project surname. A supported `notability_field` claim supplies the field of work and a supported `notability_rank` claim supplies an optional numeric reading order.
+
+To illustrate a biography, add a supported public `portrait` claim about that person. Put the caption and credit in the claim value. Cite the source of the portrait directly and approve the image for publication through the usual document workflow. Exactly one approved image must match those citations. When the match is ambiguous or no image has been approved, the card stays text-only. A portrait by itself does not add someone to Notables.
+
 ### Atlas and connection links
 
 In the atlas, **Family directory** searches across the members of a family and orders groups by earliest year, size or name. **Visible records** lists the points within the current frame after zoom and filtering. **Early roots** uses the first fifty years in the data, or years through 1699 if the dates span 1700. Select a person to follow only their recorded ancestors or descendants. **Back to view** restores an earlier selection. These lists can be downloaded separately.

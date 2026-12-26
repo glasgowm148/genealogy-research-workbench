@@ -272,7 +272,14 @@
   const viewer = document.querySelector('[data-document-viewer]');
   function item(row,level=2) {
     const li = node('li');
-    const year=view==='notables'&&row.year?'Born '+row.year:row.year;
+    if (row.portrait) {
+      const [href,caption,source]=row.portrait;
+      const figure=node('figure',null,'notable-portrait'),image=node('img'),link=anchor(href,'');
+      image.alt=caption;image.loading='lazy';image.src=href;link.append(image);
+      const credit=node('figcaption',caption+' · ');
+      credit.append(anchor(source,'Image source'));figure.append(link,credit);li.append(figure);
+    }
+    const year=row.dates||row.year;
     const tags = [year, ...Object.values(row.tags || {})].filter(Boolean);
     if (tags.length) li.append(node('p', tags.join(' · '), 'eyebrow'));
     const title = node('h'+level);
@@ -287,7 +294,11 @@
         related.append(anchor(url, label));
         if (view==='events'&&url.startsWith('people/p-')) related.append(peek('person',url,label));
       });
-      li.append(related);
+      if(view==='notables'){
+        const more=node('details');
+        more.append(node('summary','Sources and connections'),related);
+        li.append(more);
+      }else li.append(related);
     }
     if (view==='events') {
       const source=row.tags.mode==='Record mentions';
@@ -390,7 +401,7 @@
     const grouped={notables:'connection','early-records':'era',library:'kind',transcriptions:'collection','source-copies':'route'};
     const group=query.display==='list'||(view==='transcriptions'&&(query.q||batch.length<2))?'':grouped[view];
     if (columns) comparison(batch);
-    else if (group&&!query.order) {
+    else if (group&&(!query.order||view==='notables')) {
       const parts=new Map();
       for (const entry of batch) {
         const label=entry.tags?.[group]||'';

@@ -168,6 +168,31 @@ class ReaderTests(unittest.TestCase):
         self.assertIn("Illustrated the text", a["detail"])
         self.assertNotIn("Not for publication", str(directory))
 
+    def test_notable_portraits_require_one_approved_image_and_a_supported_public_caption(self):
+        case = ResearchCase("portraits", "Fictional biographies")
+        case.add(Person("a", names=[Name("Ada Alder")], living=L.DECEASED, sensitivity=A.PUBLIC))
+        case.add(Claim("award", "a", "distinction", "Won a prize", sensitivity=A.PUBLIC))
+        case.add(Source("album", "Fictional photo album", "photograph", sensitivity=A.PUBLIC))
+        case.add(Citation("plate", "album", locator="plate 1", sensitivity=A.PUBLIC))
+        case.add(Claim("pic", "a", "portrait", "Ada & her sketchbook", ["plate"],
+                       status=ClaimStatus.SUPPORTED, sensitivity=A.PUBLIC))
+        case.add(Claim("note", "a", "portrait", "WITHHELD CAPTION", ["plate"],
+                       status=ClaimStatus.SUPPORTED, sensitivity=A.PRIVATE))
+        with tempfile.TemporaryDirectory() as tmp:
+            files = {"images/A & B.jpg": ("plate",), "images/notes.pdf": ("plate",)}
+            paths = build_site(case, ProjectConfig(), Path(tmp), published_files=files)
+            row = script(paths["data/notables-directory.js"])["rows"][0]
+            self.assertEqual(["images/A%20%26%20B.jpg", "Ada & her sketchbook"], row["portrait"][:2])
+            self.assertIn(row["portrait"][2], paths)
+            html = paths["notables.html"].read_text()
+            self.assertIn('alt="Ada &amp; her sketchbook"', html)
+            self.assertNotIn("WITHHELD CAPTION", html)
+            files["images/other.jpg"] = ("plate",)
+            for approved in (files, {"https://invalid.example/x.jpg": ("plate",)}, {}):
+                paths = build_site(case, ProjectConfig(), Path(tmp), published_files=approved)
+                self.assertNotIn("portrait", script(paths["data/notables-directory.js"])["rows"][0])
+                self.assertNotIn("notable-portrait", paths["notables.html"].read_text())
+
     def test_events_include_all_public_participants_for_selection(self):
         rows = script(self.paths["data/events-directory.js"])["rows"]
         facets = {row[4]: row[3] for row in script(self.paths["data/record-facets.js"]).values()}

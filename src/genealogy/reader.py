@@ -494,6 +494,12 @@ class Reader:
         featured = {}
         fields = {}
         ranks = {}
+        portraits = {}
+        deaths = {}
+        for eid, event in self.events.items():
+            if event["kind"].casefold() == "death" and event.get("date"):
+                for pid in self.participants[eid]:
+                    deaths[pid] = year_of(event["date"])
         related = defaultdict(set)
         surname = self.config.catalogue_surname
         variants = self.config.name_variants
@@ -516,7 +522,18 @@ class Reader:
             if claim.get("status") != "supported":
                 continue
             pid, key, value = claim["subject_id"], claim["predicate"].casefold(), str(claim["value"]).strip()
-            if key == "notability_field":
+            # A supported portrait caption identifies its subject explicitly.
+            # Never choose from unrelated or ambiguous archival scans.
+            if key == "portrait" and value and pid not in portraits:
+                images = [
+                    (url, short(value, 240), self.references[cid])
+                    for cid in claim.get("citation_ids", []) if cid in self.references
+                    for url, filename in self.copies.get(cid, [])
+                    if PurePosixPath(filename).suffix.lower() not in {".pdf", ".txt"}
+                ]
+                if len(images) == 1:
+                    portraits[pid] = images[0]
+            elif key == "notability_field":
                 fields[pid] = short(value, 88)
             elif key == "notability_rank" and value.isdecimal() and 0 < len(value) <= 5:
                 ranks[pid] = int(value)
@@ -581,12 +598,16 @@ class Reader:
                               "Partner connections" if related[pid] else "Other connections")
             status = joined(*dict.fromkeys(r.tags.get("status") for r in entries))
             details = joined(*dict.fromkeys(r.detail for r in entries))
-            year = year_of(self.births.get(pid, {}).get("date"))
+            first = self.births.get(pid, {})
+            year = year_of(first.get("date"))
+            dates = joined(f"{words(first.get('kind'))} {year}" if year else "",
+                           f"Death {deaths[pid]}" if deaths.get(pid) else "")
             related_links = self.links(sorted(related[pid]))
             links = list(dict.fromkeys([ln for r in entries for ln in r.links] + related_links))
             notables.append(Entry(self.label(pid), self.urls[pid], short(details, 530),
                                   {"connection": connection, "field": fields.get(pid, entries[0].tags.get("field", "")),
-                                   "status": status}, links[:12], year, terms=details))
+                                   "status": status}, links[:12], year, terms=joined(details, dates),
+                                  portrait=portraits.get(pid), dates=dates))
         connections = Counter(e.tags["connection"] for e in notables if e.tags["connection"])
         groups = '<nav class="reader-links" aria-label="Biographical groups">' + " ".join(
             link("notables.html?connection=" + quote(k, safe=""), f"{k} ({n:,})") for k, n in connections.items()

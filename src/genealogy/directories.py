@@ -133,19 +133,29 @@ class Entry:
     people: list[tuple[str, str]] = field(default_factory=list)  # ID and public label for a reading filter
     ids: list[str] = field(default_factory=list)  # participant IDs include people beyond the visible links
     evidence_urls: list[str] = field(default_factory=list)  # citations for an event or recorded relationship
+    portrait: tuple[str, str, str] | None = None  # approved image, caption, citation page
+    dates: str = ""
     reviewed_on: str = ""  # retain the date precision supplied in the finding
 
     def public(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v or v == 0}
 
     def render(self, prefix: str) -> str:
-        labels = [str(self.year)] if self.year is not None else []
+        portrait = ""
+        if self.portrait:
+            image, caption, source = self.portrait
+            portrait = (
+                f'<figure class="notable-portrait"><a href="{text(prefix + image)}">'
+                f'<img loading="lazy" src="{text(prefix + image)}" alt="{text(caption)}"></a>'
+                f'<figcaption>{text(caption)} · {link(prefix + source, "Image source")}</figcaption></figure>'
+            )
+        labels = [self.dates or str(self.year)] if self.dates or self.year is not None else []
         labels.extend(v for v in self.tags.values() if v)
         kicker = f'<p class="eyebrow">{text(" · ".join(labels))}</p>' if labels else ""
         detail = f"<p>{text(self.detail)}</p>" if self.detail else ""
         related = " · ".join(link(prefix + url, label) for url, label in self.links if url)
         return (
-            f"<li>{kicker}<h2>{link(prefix + self.url if self.url else '', self.title)}</h2>{detail}"
+            f"<li>{portrait}{kicker}<h2>{link(prefix + self.url if self.url else '', self.title)}</h2>{detail}"
             + (f'<p class="meta">{related}</p>' if related else "")
             + "</li>"
         )
