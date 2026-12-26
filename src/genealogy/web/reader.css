@@ -755,6 +755,19 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .profile-tools {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .profile-tools :is(button,a) {font-size:14px;line-height:1.4;padding:7px 10px}
 .profile-tools+.hint textarea {width:100%;min-height:130px}
+.source-notebook {margin:16px 0 0;border-block:1px solid var(--line);padding-block:12px;min-width:0}
+.source-notebook summary {font-weight:600;color:var(--forest);cursor:pointer;padding:5px 0;overflow-wrap:anywhere}
+.source-notebook :is(ol,li,details) {min-width:0}
+.source-notebook ol {padding-left:2rem}
+.source-notebook li {margin:8px 0;padding:8px 0;border-bottom:1px solid var(--line)}
+.source-notebook img {display:block;max-width:100%;max-height:420px;margin-block:10px}
+.source-notebook :is(input[type=search],select) {max-width:100%;min-width:0}
+.source-notebook input[type=search] {width:100%}
+.notebook-controls:not([hidden]) {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.notebook-controls label {display:flex;gap:6px;align-items:center;cursor:pointer}
+.notebook-passage {position:relative;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:var(--surface);border:1px solid var(--line);max-height:42vh;overflow:auto;font:18px/1.6 var(--serif)}
+.notebook-passage mark {background:#fbe793;color:#332606}
+.notebook-passage.notebook-large {font-size:25px;max-height:66vh}
 .profile-records {list-style:none;padding:0}
 .profile-records li {display:grid;grid-template-columns:minmax(90px,22%) minmax(0,1fr);gap:16px;padding:16px 4px;border-top:1px solid var(--line)}
 .profile-records .profile-date {font-variant-numeric:tabular-nums;font-size:14px;color:#52614e}

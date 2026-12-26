@@ -1076,6 +1076,45 @@ class Reader:
                 + "".join(body) + '</tbody></table></div>'
                 '<a href="../candidate-matches.html#duplicate-matches">All ranked duplicate comparisons →</a></section>')
 
+    def source_notebook(self, pid, citations):
+        """Only the people who open a notebook need the source readings."""
+        if not self.publish_readings or (len(citations) <= 24 and not any(cid in self.reading_targets for cid in citations)):
+            return ""
+        rows = []
+        for cid in citations:
+            record = self.citations[cid]
+            source = self.sources[record["source_id"]]
+            path = self.references[cid]
+            item = {
+                "title": record.get("record_title") or self.label(cid),
+                "date": display_date(record.get("record_date")),
+                "source": joined(source["title"], record.get("locator"), self.places.get(record.get("place_id"), {}).get("name")),
+                "url": path,
+            }
+            if self.copies[cid]:
+                item["copies"] = self.copies[cid]
+            if guide := self.transcription_paths.get(cid):
+                item["reading"] = guide
+            for field in ("transcription", "quotation", "abstract"):
+                if record.get(field):
+                    # A register may name hundreds of people. Write its words only once.
+                    key = PurePosixPath(path).stem
+                    script = f"data/notebooks/{key}.js"
+                    if script not in self.files:
+                        self.files[script] = ("window.GENEALOGY_NOTEBOOK_" + key.replace('-', '_') + "="
+                                              + script_data(record[field]) + ";\n")
+                    item.update(kind=field.capitalize(), passage=key)
+                    break
+            rows.append(item)
+        key = PurePosixPath(self.urls[pid]).stem
+        self.files[f"data/notebooks/{key}.js"] = "window.GENEALOGY_NOTEBOOK_" + key.replace('-', '_') + "=" + script_data(rows) + ";\n"
+        return (
+            f'<details class="source-notebook" id="source-notebook" data-notebook="{key}">'
+            f'<summary>Source notebook ({len(rows):,})</summary>'
+            '<p class="meta">Read the linked records here or open a source for its full evidence and citations.</p>'
+            '<div data-notebook-body></div></details>'
+        )
+
     def profile_records(self, pid: str, groups) -> str:
         """Show a dated source separately from an event inferred from it."""
         def order(cid):
@@ -1111,7 +1150,8 @@ class Reader:
             '<p>These records are cited for the person, their family or a finding about them. '
             'The dates below belong to the records and can differ from the dates of life events.</p>'
             '<ol class="profile-records">' + "".join(items) + '</ol>'
-            + f'<p>{link("../records.html?person=" + quote(pid, safe=""), f"See all linked records ({count:,})")}</p></section>'
+            + f'<p>{link("../records.html?person=" + quote(pid, safe=""), f"See all linked records ({count:,})")}</p>'
+            + self.source_notebook(pid, citations) + '</section>'
         )
 
     def profiles(self, profiles) -> None:

@@ -107,6 +107,33 @@ class RecordsBrowserTests(unittest.TestCase):
         self.assertEqual(texts.last.input_value(), action.value.path().read_text())
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
 
+    def test_biography_notebook_reads_a_copy_beyond_the_preview(self):
+        from test_reader import manuscript_example
+
+        paths, _ = manuscript_example(self.root / 'notebook', extra=24)
+        target = next(k for k in paths if k.startswith('people/p-') and k.endswith('.html'))
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.goto(self.base + 'notebook/' + target + '#source-notebook')
+        notebook = page.locator('#source-notebook')
+        notebook.get_by_role('button', name='Next records').click()
+        notebook.locator('li summary').click()
+        guide = notebook.get_by_role('combobox', name='Reading guide')
+        guide.select_option('0')
+        self.assertEqual('An invented entry for Arda.', notebook.locator('mark').inner_text())
+        notebook.get_by_role('checkbox', name='Enlarge').check()
+        self.assertTrue(notebook.locator('.notebook-large').is_visible())
+        self.assertIn('images/A%20%26%20B.png', notebook.locator('img').get_attribute('src'))
+        guide.select_option('')
+        self.assertEqual(0, notebook.locator('mark').count())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        self.axe()
+        search = notebook.get_by_role('searchbox')
+        search.fill('Older register 20')
+        self.assertEqual(1, notebook.locator('li').count())
+        search.fill('Withheld')
+        self.assertEqual(0, notebook.locator('li').count())
+
     def test_published_study_opens_an_earlier_copy_and_downloads_the_full_draft(self):
         from test_reader import edition_case
 

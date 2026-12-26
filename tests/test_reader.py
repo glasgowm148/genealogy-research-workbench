@@ -115,7 +115,7 @@ def quay_records():
     return case
 
 
-def manuscript_example(root):
+def manuscript_example(root, extra=0):
     """A fictional transcript and a one-pixel PNG stand in for an approved scan."""
     from base64 import b64decode
 
@@ -124,7 +124,10 @@ def manuscript_example(root):
     body = "An invented entry for Arda.\n" + "Another entry. " * 30 + "At the quayside."
     case.add(Citation("r1", "book", locator="entry 1", transcription=body, sensitivity=A.PUBLIC))
     case.add(Person("a", names=[Name("Arda"), Name("Ard", kind="alias")], living=L.DECEASED, sensitivity=A.PUBLIC))
-    case.add(Claim("name", "a", "name", "Arda", citation_ids=["r1"], sensitivity=A.PUBLIC))
+    additional = [f"earlier-{i}" for i in range(extra)]
+    for i, cid in enumerate(additional):
+        case.add(Citation(cid, "book", record_title=f"Older register {i}", record_date=str(1800 + i), sensitivity=A.PUBLIC))
+    case.add(Claim("name", "a", "name", "Arda", citation_ids=["r1", *additional], sensitivity=A.PUBLIC))
     case.add(Citation("r2", "book", locator="entry 2", transcription="Withheld reading", sensitivity=A.PRIVATE))
     name = "images/A & B.png"
     paths = build_site(case, ProjectConfig(), root, published_files={name: ("r1",)}, directory_urls=True)
@@ -1312,6 +1315,31 @@ class ReaderTests(unittest.TestCase):
             self.assertNotIn("Withheld reading", str(reading))
             self.assertNotIn("Withheld reading", html)
             self.assertFalse(check_site(Path(tmp))["broken"])
+
+    def test_source_notebook_keeps_records_past_the_preview_and_only_approved_copies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths, body = manuscript_example(root, extra=24)
+            profile, = [p for p in paths if p.startswith("people/p-") and p.endswith(".html")]
+            html = paths[profile].read_text()
+            self.assertEqual(24, html.count('class="profile-date"'))
+            self.assertIn('id="source-notebook"', html)
+            index = "data/notebooks/" + Path(profile).stem + ".js"
+            rows = script(paths[index])
+            self.assertEqual(25, len(rows))
+            record = rows[-1]
+            self.assertIn(record["reading"], paths)
+            self.assertIn(record["url"], paths)
+            self.assertEqual([["images/A%20%26%20B.png", "A & B.png"]], record["copies"])
+            key = "data/notebooks/" + record["passage"] + ".js"
+            self.assertEqual(body, script(paths[key]))
+            files = {k for k in paths if k.startswith("data/notebooks/")}
+            self.assertEqual({index, key}, files)
+            self.assertTrue(all(map(_owned, files)))
+            self.assertFalse(_owned("data/notebooks/my-research.js"))
+            self.assertNotIn("Withheld reading", str(rows))
+            build_site(quay_records(), ProjectConfig(), root, directory_urls=True)
+            self.assertFalse(any((root / name).exists() for name in files))
 
     def test_continuation_pages_share_one_unabridged_reading_and_line_ids(self):
         case = ResearchCase("long", "A long transcription")

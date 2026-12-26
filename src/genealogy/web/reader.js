@@ -676,6 +676,26 @@
     familyTables(family?.querySelector('.family-summary'));
     const timeline=section('timeline',['events'],'Life and records','Events','events');
     const sources=section('source-reading',['sources','claims'],'','Sources and evidence');
+    const notebook=sources?.querySelector('[data-notebook]');
+    if(notebook){
+      async function openNotebook(){
+        if(!notebook.open||notebook.hasAttribute('aria-busy'))return;
+        notebook.setAttribute('aria-busy','true');
+        const body=notebook.querySelector('[data-notebook-body]');
+        const read=(key,valid)=>loadScript('data/notebooks/'+key,'GENEALOGY_NOTEBOOK_'+key.replace('-','_'),valid);
+        try{
+          const [show,rows]=await Promise.all([
+            loadScript('assets/source-notebook','GenealogySourceNotebook',fn=>typeof fn==='function'),
+            read(notebook.dataset.notebook)]);
+          show(body,rows,{node,anchor,fold,read,root});
+          notebook.removeEventListener('toggle',openNotebook);
+        }catch{
+          body.replaceChildren(node('p','The notebook could not be loaded. Close and reopen to try again.'));
+        }finally{notebook.removeAttribute('aria-busy');}
+      }
+      notebook.addEventListener('toggle',openNotebook);
+      openNotebook();
+    }
     section('suggested-update',['updates'],'','Suggested update');
     if (timeline) {
       const dates=node('details',null,'section-details');
@@ -769,7 +789,7 @@
         const li=node('li');li.append(anchor('#'+id,label));return li;
       }));
     }
-    const aliases={'wikitree-update':'updates',sources:'source-reading',family:'family-heading',about:'overview',
+    const aliases={'wikitree-update':'updates',sources:'source-reading','source-register':'source-notebook',family:'family-heading',about:'overview',
       'review-provenance':'archive-tools','research-tools':'archive-tools','original-notes':'archive-tools'};
     const move=()=>{
       const key=location.hash.slice(1),resolved=document.getElementById(key)||document.getElementById(aliases[key]);
