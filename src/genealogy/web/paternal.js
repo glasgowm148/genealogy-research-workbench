@@ -789,7 +789,19 @@
     const brief=node('button','Overview'),all=node('button','Full evidence');
     brief.type=all.type='button';
     bar.append(brief,all);
-    root.querySelector('.line-mast').after(bar);
+    const mast=root.querySelector('.line-mast'), index=root.querySelector('.line-nav');
+    mast.after(bar);
+    // A phone opens on the study itself. The chapter list sticks beneath
+    // the site bar while reading, with the same order for the keyboard.
+    const narrow=matchMedia('(max-width:760px)');
+    function arrange() {
+      const focused=index.contains(document.activeElement) && document.activeElement;
+      if (narrow.matches) mast.after(index);
+      else mast.before(index);
+      if (focused) focused.focus({preventScroll:true});
+    }
+    arrange();
+    narrow.addEventListener('change',arrange);
     function update() {
       const entries=[...disclosures];
       all.setAttribute('aria-pressed',String(entries.every(([,d])=>d.open)));

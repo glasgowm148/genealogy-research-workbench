@@ -227,6 +227,7 @@ class BrowserDnaPageTests(unittest.TestCase):
         page = self.page
         page.set_viewport_size({'width': 390, 'height': 844})
         page.goto(self.base + "paternal-evidence.html#roots")
+        self.assertTrue(page.locator('.line-mast + .line-nav').is_visible())
         controls = page.get_by_role("group", name="Evidence detail")
         self.assertEqual(4, page.locator(".line-disclosure[open]").count())
         controls.get_by_role("button", name="Full evidence").click()
@@ -237,6 +238,8 @@ class BrowserDnaPageTests(unittest.TestCase):
         self.assertFalse(page.locator('[data-line-sources]').is_visible())
         page.locator('.line-nav a[href="#sources"]').click()
         page.locator('[data-line-sources]').wait_for()
+        self.assertGreaterEqual(page.locator('#sources summary').first.bounding_box()['y'],
+                                page.locator('.line-nav').bounding_box()['y'] + page.locator('.line-nav').bounding_box()['height'] - 1)
         self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
 
     def test_continuous_evidence_filters_public_identifiers_and_preserves_the_selected_chapter(self):

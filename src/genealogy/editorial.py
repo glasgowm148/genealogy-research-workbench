@@ -392,7 +392,7 @@ def transcription_guide(reader, transcripts, kinship=""):
         '<nav class="reader-links" aria-label="Reading library"><a href="records.html">Records</a> · '
         '<a href="sources.html">Sources</a> · <a href="source-copies.html">Copies to obtain</a></nav>'
         '<header class="reading-hero"><div><p class="eyebrow">Transcriptions</p>'
-        '<h1>Read the records.<br>Follow the evidence.</h1>'
+        '<h1>Read the text.<br>Follow the evidence.</h1>'
         '<p class="lead">Check a reading against its citation or start from the original record. Index descriptions and abstracts are labelled separately.</p>'
         '<a class="button" href="#readings">Search the full text ↓</a></div>'
         f'<figure class="reading-cover">{cover}</figure></header>'

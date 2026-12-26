@@ -1996,7 +1996,7 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 @media (max-width:760px){
   .line-bar {flex-wrap:wrap;padding-block:10px}
   .line-bar strong {min-width:0;overflow-wrap:anywhere}
-  .line-continuous .line-chapter {scroll-margin-top:51px}
+  .line-continuous .line-chapter {scroll-margin-top:calc(var(--bar-height) + 58px)}
   .line-continuous .line-mast h1 {font-size:clamp(2.35rem,11.5vw,2.75rem);line-height:.98}
 }
 .line-clades {margin:38px 0 10px;scroll-margin-top:16px}
@@ -2512,14 +2512,15 @@ body[data-view=data] main :is(td,code) {overflow-wrap:anywhere}
 }
 
 /* Reading room and archive catalogue. */
-.reading-hero {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:clamp(24px,3.5vw,52px);
-  align-items:center;padding:14px 0 28px}
+.reading-hero {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(28px,3.5vw,48px);
+  align-items:center;padding:28px 0 42px}
 .reading-hero .button {display:inline-flex;padding:12px 18px;font-size:13px;text-decoration:none}
-body[data-view=transcriptions] .reading-hero h1 {max-width:12ch}
+body[data-view=transcriptions] .reading-hero h1 {max-width:10ch}
+.reading-hero .eyebrow {margin:0;font-size:10px;line-height:1.5}
 body[data-view=transcriptions] nav[aria-label="Reading library"] {margin:0 0 16px;font-size:13px}
 .reading-hero+.reader-links {font-size:13px;margin:0 0 14px}
 .reading-hero h1 {margin:14px 0 24px}
-.reading-hero .lead {font:400 clamp(17px,1.5vw,22px)/1.5 var(--serif)}
+.reading-hero .lead {font:400 16px/1.7 var(--sans);color:#52634d;max-width:48ch}
 .reading-cover {margin:0;min-width:0;overflow:hidden;background:#e6debf;border:1px solid #a6ad91;
   box-shadow:0 10px 24px #18291c12;transform:rotate(1.5deg)}
 .reading-cover img {display:block;width:100%;height:clamp(220px,23vw,360px);object-fit:cover;object-position:center top}
@@ -2563,6 +2564,8 @@ body[data-view=transcriptions] nav[aria-label="Reading library"] {margin:0 0 16p
   .reading-groups nav {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:790px) {
+  .reading-hero {gap:30px;padding-top:15px}
+  body[data-view=transcriptions] .reading-hero h1 {max-width:none}
   .reading-hero,.reading-groups nav,[data-directory=transcriptions] .directory-section>.reader-list {grid-template-columns:minmax(0,1fr)}
   .reading-cover {margin:0 4px}
   .reading-people ul {columns:auto}
@@ -3078,10 +3081,10 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
  .site-header:has(.line-bar) .build-stamp {display:none}
  .line-continuous .line-nav {padding:8px var(--gutter)}
  .line-continuous .line-chapter,.line-continuous .line-folds {padding-inline:var(--gutter)}
- .line-continuous .line-mast {padding-block:36px 18px}
+ .line-continuous .line-mast {padding-block:29px 18px}
  .line-continuous .line-mast>.eyebrow {padding:0;border:0;margin:0 0 10px}
- .line-continuous .line-mast h1 {margin:0 0 20px;max-width:820px}
- .line-continuous .line-mast .lead {line-height:1.5;max-width:64ch}
+ .line-continuous .line-mast h1 {margin:0 0 18px}
+ .line-continuous .line-mast .lead {line-height:1.58;max-width:64ch}
  .line-continuous .line-clades {margin:24px var(--gutter);scroll-margin-top:74px}
  .line-continuous .line-totals {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;
    background:none;margin:24px 0 18px;padding:0;border:0}
@@ -3142,8 +3145,9 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
  .site-header .line-bar :is(a,button) {font-size:12px;padding-inline:5px}
  .site-header .line-bar [data-lineage-switch] {display:inline-block}
  .site-header:has(.line-bar) .site-search:focus-within:not(:has(.search-palette)) {background:var(--paper)}
- .line-continuous .line-mast {padding-top:24px}
- .line-continuous .line-mast h1 {line-height:1.03}
+ .line-continuous {--gutter:16px}
+ .line-continuous .line-mast {padding-top:37px;scroll-margin-top:var(--bar-height)}
+ .line-continuous .line-mast .lead {font-size:.98rem;line-height:1.55}
  .line-continuous.line-dark .line-chapter {padding-inline:var(--gutter)}
  .lineage-key {gap:7px 15px}
  .lineage-presentation .lead {font-size:18px;margin:26px auto}
