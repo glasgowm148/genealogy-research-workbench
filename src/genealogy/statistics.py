@@ -136,6 +136,31 @@ def family_sizes(branches):
     )
 
 
+def generation_counts(people):
+    """Include undated and unclassified records so totals reconcile with the catalogue."""
+    counts = defaultdict(Counter)
+    for p in people:
+        century = p[3] // 100 * 100 if p[3] else None
+        counts[century][p[6]] += 1
+    rows = []
+    for century in sorted(counts, key=lambda y: (y is None, y)):
+        row = counts[century]
+        male, female, total = row["Male"], row["Female"], sum(row.values())
+        label = f"{century}s" if century is not None else "Undated"
+        rows.append(f'<tr><th scope="row">{label}</th><td>{male:,}</td><td>{female:,}</td>'
+                    f'<td>{total - male - female:,}</td><td>{total:,}</td></tr>')
+    return ('<details class="stat-generations"><summary>Exact counts by century</summary>'
+            '<div class="table-wrap"><table class="statistics-detail"><caption>Recorded sex by birth century</caption>'
+            '<thead><tr><th scope="col">Birth century</th><th scope="col">Male</th><th scope="col">Female</th>'
+            '<th scope="col">Other or unknown</th><th scope="col">Total</th></tr></thead><tbody>'
+            + "".join(rows) + '</tbody></table></div></details>'
+            '<details><summary>How these generations are counted</summary>'
+            '<p>The 1800s cover 1800 through 1899. The shorter bars cover half a century each. '
+            'A dated baptism or christening stands in for a missing birth year. Each person counts once, '
+            'including those without a year in the undated row. Other or unknown includes all records '
+            'without a female or male designation.</p></details>')
+
+
 def sections(panel, tables, people, partners, branches, parent_links, *, project, linked, footprint, anchors):
     if not people:
         return panel + '<p class="empty-state">No public people are available.</p>'
@@ -143,8 +168,26 @@ def sections(panel, tables, people, partners, branches, parent_links, *, project
         f'<a href="#statistics-view-{key}">{text(title)}</a>' for key, title in VIEWS
     ) + "</nav>"
 
+    methods = {
+        "birth-centuries": "A person without a dated birth, baptism or christening counts in the undated row.",
+        "given-names": "A name can be common within one century and rare in the whole collection. Use the first name filters to compare periods.",
+        "event-kinds": "A shared event counts once even when several public profiles are attached to it.",
+        "surnames": "Follow a surname to see the people counted under it in the catalogue.",
+        "birth-regions": "A baptism with a location can supply a birthplace when no birth location is recorded.",
+        "places": "These counts include all public events located at a place, including events without a date or coordinates.",
+        "families": "A child with two recorded parents contributes to each parent's count. A large family here means many recorded children.",
+        "migrations": "Each pair joins two recorded places. These endpoints cannot tell us the intermediate stops or whether a move was permanent.",
+    }
+
     def cards(*keys):
-        content = "".join(tables[key] for key in keys)
+        def chart(key):
+            if not tables[key]:
+                return ""
+            about = ('<details class="stat-about"><summary>About this chart</summary>'
+                     f'<p>{text(methods[key])}</p></details>')
+            return tables[key].removesuffix("</section>") + about + "</section>"
+
+        content = "".join(chart(key) for key in keys)
         return f'<div class="chart-grid">{content}</div>' if content else ""
 
     def section(key, content):
@@ -192,9 +235,7 @@ def sections(panel, tables, people, partners, branches, parent_links, *, project
                   + '<p>These counts include alternative parents. They exclude disproved links.</p></section></div>'
                   + cards("event-kinds", "surnames"))
         + section("time", f'<h2>{time_title}</h2><p>{time_note}</p><div data-generation-chart></div>'
-                  '<details><summary>Exact counts by century</summary>'
-                  + bars([(f"{y}–{y + 99}", n) for y, n in sorted(generations.items())]
-                         + [("Undated", total - known(3))], total) + "</details>")
+                  + generation_counts(people))
         + section("places", '<section class="stat-atlas"><div><p class="eyebrow">Geography</p>'
                   '<h2>Places and families</h2><p>Compare the regions in the records with the families '
                   'connected through the tree.</p><a href="places.html">Visit the place index →</a></div>'
@@ -204,7 +245,9 @@ def sections(panel, tables, people, partners, branches, parent_links, *, project
                      + '<p><a href="family-groups.html">Browse all connected families →</a></p></section>' if family else '')
                   + ('<section><h3>Surnames joined by marriage or partnership</h3>'
                      + bars(married, max(joined.values())) + '</section>' if married else '')
-                  + '</div>' + cards("birth-regions", "places", "families"))
+                  + '</div>' + cards("birth-regions", "places", "families")
+                  + ('<details data-branch-comparison><summary>Compare all exported family branches</summary>'
+                     '<p><a href="family-groups.html">Browse the family index →</a></p></details>' if family else ''))
         + section("journeys", '<h2>From birth to death</h2>'
                   f'<p>Both regions are recorded for {both:,} of {total:,} people. The same region appears for {stayed:,}. '
                   f'The two regions differ for {both - stayed:,}.</p>'

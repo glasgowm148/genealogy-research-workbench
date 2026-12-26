@@ -89,7 +89,8 @@
     wrap.append(table); target.append(wrap);
     const body = table.createTBody();
     return (label,values) => {
-      const tr = body.insertRow(), th = node('th',label);
+      const tr = body.insertRow(), th = node('th');
+      th.append(label);
       th.scope = 'row'; tr.append(th);
       values.forEach(v => tr.insertCell().textContent = typeof v === 'number' ? fmt(v) : v);
     };
@@ -209,6 +210,48 @@
     const f = group.filter(p => p.sex === 'Female').length, m = group.filter(p => p.sex === 'Male').length;
     composition(band(key),[f,m,group.length-f-m,group.filter(p=>p.birth).length,group.filter(p=>p.death).length]);
   }
+
+  const families=document.querySelector('[data-branch-comparison]');
+  async function showFamilies(){
+    if(!families.open||families.hasAttribute('aria-busy'))return;
+    families.setAttribute('aria-busy','true');
+    try{
+      const groups=await window.GenealogyReader.loadScript('data/map-families','GENEALOGY_MAP_FAMILIES');
+      const index=new Map(people.map(p=>[p.id,p]));
+      const rows=groups.map(([id,title,members])=>{
+        const profiles=members.map(key=>index.get(key)).filter(Boolean);
+        const years=profiles.map(p=>p.year).filter(Boolean).sort((a,b)=>a-b);
+        const regions=new Set(profiles.map(p=>p.birth).filter(Boolean));
+        const words=[title,...profiles.map(p=>p.name),...regions].join(' ');
+        return {id,title,words:window.GenealogyReader.fold(words),size:profiles.length,
+          first:years[0]||'—',last:years.at(-1)||'—',regions:regions.size};
+      });
+      const tools=node('div',null,'reader-filters'),results=node('div');
+      const query=node('input');query.type='search';
+      const order=select([['size','Largest first'],['first','Earliest first'],['name','Name']]);
+      tools.append(field('Find a branch, person or region',query),field('Order branches by',order));
+      const pages=pager('Family branch comparisons',draw);
+      families.append(tools,results,pages.element);
+      function draw(page=0){
+        const words=window.GenealogyReader.fold(query.value).split(/\s+/).filter(Boolean);
+        const shown=rows.filter(row=>words.every(w=>row.words.includes(w)));
+        shown.sort((a,b)=>(order.value==='size'?b.size-a.size:order.value==='first'?
+          (Number(a.first)||Infinity)-(Number(b.first)||Infinity):0)||byName(a.title,b.title));
+        results.replaceChildren();
+        const add=makeTable(results,fmt(shown.length)+' of '+fmt(rows.length)+' family branches',
+          ['Branch','People','Earliest birth','Latest birth','Birth regions']);
+        for(const r of shown.slice(page*20,page*20+20)){
+          add(anchor('branches/g-'+r.id+'.html',r.title),[r.size,r.first,r.last,r.regions]);
+        }
+        pages.update(page,Math.ceil(shown.length/20));
+      }
+      query.oninput=order.onchange=()=>draw();
+      draw();
+      families.removeEventListener('toggle',showFamilies);
+    }catch(_){ /* The family index link still works without the optional data file. */ }
+    finally{families.removeAttribute('aria-busy');}
+  }
+  families?.addEventListener('toggle',showFamilies);
 
   const journeys = document.querySelector('[data-journey-chart]');
   const known = people.filter(p => p.birth && p.death);

@@ -116,6 +116,18 @@ class StatisticsPageTests(unittest.TestCase):
         self.assertIn('Births peak in the 1800s', self.html)
         self.assertIn('Two or more named parents', self.html)
 
+    def test_interactive_charts_retain_exact_counts_and_links_without_scripts(self):
+        self.assertIn('<summary>All catalogue totals</summary>', self.html)
+        self.assertEqual(8, self.html.count('<summary>About this chart</summary>'))
+        self.assertIn('Compare all exported family branches', self.html)
+        self.assertIn('href="family-groups.html"', self.html)
+        table = self.html.split('class="stat-generations"', 1)[1].split('</details>', 1)[0]
+        rows = re.findall(r'<th scope="row">([^<]+)</th>(.*?)</tr>', table)
+        counts = {name: [int(n) for n in re.findall(r'<td>(\d+)</td>', row)] for name, row in rows}
+        self.assertEqual(3, counts["1800s"][-1])
+        self.assertEqual(6, sum(row[-1] for row in counts.values()))
+        self.assertTrue(all(sum(row[:-1]) == row[-1] for row in counts.values()))
+
     def test_mapped_events_and_connected_families_in_the_overview(self):
         self.assertEqual(2, self.html.count('class="stat-footprint"'))
         points = json.loads(unescape(re.search(r'data-region-points="([^"]+)"', self.html)[1]))

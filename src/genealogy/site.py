@@ -2738,13 +2738,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         ))
         share = f"{100 * assessed / len(project['relationships']):.0f}%" if project["relationships"] else "—"
         kpi = lambda value, words, url: f'<div><dt><a href="{url}">{_text(words)}</a></dt><dd>{value}</dd></div>'
-        panel = ('<section class="stat-panel" aria-labelledby="at-a-glance"><h2 id="at-a-glance" class="sr-only">At a glance</h2><dl>'
+        panel = ('<section class="stat-panel" aria-labelledby="at-a-glance"><h2 id="at-a-glance" class="sr-only">At a glance</h2>'
+                 '<details><summary>All catalogue totals</summary><dl>'
                  + kpi(f"{len(people):,}", "people" if len(people) != 1 else "person", "catalogue.html")
                  + kpi(f"{len(project['events']):,}", "events" if len(project["events"]) != 1 else "event", "timeline.html")
                  + kpi(f"{len(project['places']):,}", "places" if len(project["places"]) != 1 else "place", "places.html")
                  + kpi(f"{len(project['sources']):,}", "sources" if len(project["sources"]) != 1 else "source", "sources.html")
                  + kpi(share, f"of {len(project['relationships']):,} family {'link' if len(project['relationships']) == 1 else 'links'} assessed", "progress.html")
-                 + kpi(f"{questions:,}", "open questions" if questions != 1 else "open question", "research.html") + "</dl></section>")
+                 + kpi(f"{questions:,}", "open questions" if questions != 1 else "open question", "research.html") + "</dl></details></section>")
         partners = ((pid, partner) for pid, links in partners_of.items() for r, partner in links
                     if pid < partner and not rejected(r))
         branches = [(person_name(earliest_of(group)), family_path(earliest_of(group)), len(group))

@@ -1232,7 +1232,14 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .statistics-tabs a[aria-selected=true] {font-weight:600}
 .statistics-view {min-width:0;scroll-margin-top:10px}
 .statistics-view>h2 {margin:11px 0 15px;font:400 clamp(26px,2.6vw,39px)/1.16 var(--serif)}
-.statistics-view .stat-panel {margin-top:0}
+.statistics-view .stat-panel {margin-top:0;padding:0;background:transparent;border-width:1px 0 0;border-radius:0}
+.statistics-view .stat-panel summary,.stat-about summary,.stat-counts summary {padding:13px 0;color:var(--forest);font-weight:600}
+.stat-panel details[open] dl {background:#e7ecdf;border-radius:var(--radius);padding:12px 0}
+.stat-about,.stat-counts {margin-top:15px;border-top:1px solid var(--line)}
+.stat-about p {font-size:15px;line-height:1.55;margin:0 0 13px}
+.statistics-detail .stat-pick {min-height:36px;background:transparent;padding:0;text-decoration:underline;color:var(--forest);text-align:left;white-space:normal}
+.statistics-detail .stat-pick[aria-pressed=true] {font-weight:bold}
+[data-branch-comparison] th:first-child {white-space:normal;min-width:150px}
 .statistics-view .chart-grid,.statistics-view>.stat-columns {margin-bottom:26px}
 .statistics-view .table-wrap {overflow-x:auto;max-width:100%}
 .statistics-view .stat-columns {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:26px}

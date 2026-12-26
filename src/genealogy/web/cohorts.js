@@ -83,6 +83,53 @@
     let matched = [], groups = [], groupPage = 0;
     const names = pager('People in this group', showPeople);
     const pages = pager('Statistics groups', showGroups);
+    const details = node('details',null,'stat-counts');
+    const toggle = node('summary'), wrap = node('div',null,'table-wrap');
+    const table = node('table',null,'statistics-detail'), title = node('caption');
+    table.append(title);
+    const headings = table.createTHead().insertRow(), body = table.createTBody();
+    const label = node('th');
+    for(const cell of [label,node('th','People'),node('th','Share')]){
+      cell.scope='col';headings.append(cell);
+    }
+    const groupCounts = pager('Exact counts for this selection', showCounts);
+    wrap.append(table);
+    details.append(toggle,wrap,groupCounts.element);
+    const method = node('details',null,'stat-about');
+    method.append(node('summary','How these names are counted'),
+      node('p','Each profile contributes its first recorded given name. The share uses everyone with a value for the selected measure after filtering. Grey shows the groups outside the current chart. The table includes names that occur only once.'));
+    function pick(key,rows,control){
+      const expand=control.getAttribute('aria-pressed')!=='true';
+      for(const parent of [bars,body])for(const button of parent.querySelectorAll('button')){
+        button.setAttribute('aria-pressed',String(expand&&button.dataset.group===key));
+      }
+      selected.hidden=!expand;
+      if(!expand)return;
+      heading.textContent=key+' · '+fmt(rows.length);
+      matched=[...rows].sort((a,b)=>a.name.localeCompare(b.name));
+      showPeople(0);
+      selected.scrollIntoView({block:'nearest'});
+    }
+    function showCounts(page){
+      const total=groups.reduce((sum,[,rows])=>sum+rows.length,0);
+      const type=metric.value;
+      const term={given:'First name',surname:'Surname',period:'Birth century',birth:'Birth region',death:'Death region',move:'Region pair'}[type];
+      details.hidden=!total;
+      method.hidden=type!=='given';
+      toggle.textContent=type==='given'?'View all name counts':'View all counts';
+      label.textContent=term;
+      title.textContent=term+' counts for '+fmt(total)+' represented '+(total===1?'person':'people');
+      body.replaceChildren();
+      for(const [key,rows] of groups.slice(page*40,page*40+40)){
+        const row=body.insertRow(),th=node('th'),button=node('button',key,'stat-pick');
+        button.dataset.group=key;button.type='button';button.setAttribute('aria-pressed','false');
+        button.onclick=()=>pick(key,rows,button);
+        th.scope='row';th.append(button);row.append(th);
+        row.insertCell().textContent=fmt(rows.length);
+        row.insertCell().textContent=(100*rows.length/total).toFixed(1)+'%';
+      }
+      groupCounts.update(page,Math.ceil(groups.length/40));
+    }
     selected.append(names.element);
     function showPeople(page) {
       entries.replaceChildren(...matched.slice(page * 20, page * 20 + 20).map(p => {
@@ -95,6 +142,7 @@
     function showGroups(page) {
       groupPage = page;
       selected.hidden = true;
+      body.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed','false'));
       const max = groups.reduce((highest, [,rows]) => Math.max(highest, rows.length), 1);
       const total = groups.reduce((sum,[,rows]) => sum+rows.length,0);
       const bands = [];
@@ -113,17 +161,8 @@
         track.append(fill);
         b.setAttribute('aria-pressed','false');
         b.append(node('span',key), track, node('strong',fmt(rows.length)));
-        b.onclick = () => {
-          const expand = b.getAttribute('aria-pressed') === 'false';
-          bars.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', 'false'));
-          selected.hidden = !expand;
-          if (!expand) return;
-          b.setAttribute('aria-pressed','true');
-          heading.textContent = key + ' · ' + fmt(rows.length);
-          matched = [...rows].sort((a,b) => a.name.localeCompare(b.name));
-          showPeople(0);
-          selected.scrollIntoView({block:'nearest'});
-        };
+        b.dataset.group=key;
+        b.onclick=()=>pick(key,rows,b);
         li.append(b);
         return li;
       }));
@@ -139,7 +178,7 @@
     host.classList.add('cohort-panel');
     host.append(node('p','Statistics explorer','eyebrow'), node('h2','First names, places and dates'),
       node('p','Select a bar to see the people behind it. Births include baptisms where birth information is missing. Deaths include burials.'),
-      controls, summary, composition, pages.element, selected);
+      controls, summary, composition, pages.element, details, method, selected);
     listen(() => {
       const buckets = new Map();
       let total = 0, counted = 0;
@@ -157,6 +196,7 @@
       }
       groups = [...buckets].sort(([a,x],[b,y]) => (!order.value && y.length-x.length) || a.localeCompare(b,undefined,{numeric:true}));
       summary.textContent = fmt(counted) + ' of ' + fmt(total) + ' selected people represented · ' + fmt(groups.length) + ' groups';
+      showCounts(0);
       showGroups(0);
     });
   }
