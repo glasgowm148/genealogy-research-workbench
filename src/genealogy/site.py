@@ -4264,13 +4264,13 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     reader.build(records_index=records_index, parent_kinds=PARENT_KINDS, download_table=download_table(downloads),
                  dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
                  reference_pages=reference_pages, profiles=profiles, record_locations=record_locations,
-                 collections=collection_pages,
-                 source_links=[(target, type_label(slug)) for slug, target in source_sections.items() if target != "sources.html"])
+                 collections=collection_pages)
     if dna_branches:
         paternal.build(reader, parent_links, sex, rejected)
     pages["candidate-matches.html"] += duplicate_preview
-    shortcuts = shell.reader_sections(routes, config.catalogue_views,
-                                     [(url, type_label(slug)) for slug, url in source_sections.items()], pages)
+    source_links = [(url, type_label(slug)) for slug, url in source_sections.items() if url != "sources.html"]
+    shortcuts = shell.reader_sections(routes, config.catalogue_views, source_links, pages)
+    reader.navigation(shortcuts)
     pages["sitemap.html"] = pages["sitemap.html"].replace("<!--site-index-->",
         editorial.site_index(routes, shortcuts, extra_titles, downloads))
     shared = browser_data(project, people_urls, {sid: route for sid, route in record_routes.items() if sid in sources} if compact_sources else None,

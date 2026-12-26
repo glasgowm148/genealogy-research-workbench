@@ -77,12 +77,18 @@
   const stages = node('ol',null,'line-stages');stages.id='line-stages';
   box.append(intro,filters,jumps,stages);
 
+  const timelineMenu = !presentation && document.querySelector('#nav-dna [data-view="paternal-timeline"]');
+  const periodLinks = new Map();
   function show(index) {
     if (!cards[index] || index === active) return;
     cards[active]?.link.removeAttribute('aria-current');
     active=index;
     const {link,row,studies} = cards[index];
     link.setAttribute('aria-current','step');
+    for (const [era, item] of periodLinks) {
+      if (era===period(row.date)) item.setAttribute('aria-current','step');
+      else item.removeAttribute('aria-current');
+    }
     now.textContent=period(row.date)+' · '+row.name+' · '+(row.date||'Date unknown');
     const title = studies.length ? 'Sources and context' : 'History and placements';
     references.replaceChildren(anchor('#history-'+slug(row),title),anchor(row.url,row.name));
@@ -214,6 +220,18 @@
       groups.get(era).append(card.link);
     }
     links.replaceChildren(...groups.values());
+    if (timelineMenu) {
+      for (const item of periodLinks.values()) item.parentElement.remove();
+      periodLinks.clear();
+      const items = document.createDocumentFragment();
+      for (const [era, group] of groups) {
+        const item = node('li',null,'nav-period');
+        const jump = anchor(group.firstElementChild.getAttribute('href'),era);
+        periodLinks.set(era,jump);
+        item.append(jump); items.append(item);
+      }
+      timelineMenu.parentElement.after(items);
+    }
     data.onclick=()=>download('paternal-line.json',JSON.stringify(visible,null,2)+'\n');
     active=-1; show(0);
     if (save) {

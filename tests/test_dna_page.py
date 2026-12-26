@@ -122,6 +122,19 @@ class DnaPageTests(unittest.TestCase):
     def text(self, path):
         return (self.out / path).read_text()
 
+    def test_shared_menu_and_site_index_link_to_the_published_chapters(self):
+        from genealogy.paternal import CHAPTERS
+
+        menu = self.text("data/navigation.js").split("window.GENEALOGY_SECTIONS=", 1)[1]
+        urls = {url for url, _ in json.loads(menu.split(";\n", 1)[0])["dna"]}
+        page, index = self.text("ydna.html"), self.text("sitemap.html")
+        for document in ("ydna.html", "paternal-evidence.html", "paternal-lineage.html", "paternal-timeline.html"):
+            self.assertIn(document, urls)
+        for key in CHAPTERS:
+            self.assertIn("ydna.html#" + key, urls)
+            self.assertIn(f'id="{key}"', page)
+            self.assertIn(f'href="ydna.html#{key}"', index)
+
     def test_one_page_per_public_branch_and_a_dedicated_dna_section(self):
         self.assertEqual(["dna.html", "dna/r-fable1.html", "dna/r-fable2.html", "dna/r-fable3.html", "dna/r-fable4.html"],
                          sorted(r for r in self.routes if r.startswith("dna")))

@@ -191,6 +191,29 @@ class BrowserDnaPageTests(unittest.TestCase):
         page.get_by_label("Find a documentary line").fill("Cora")
         self.assertEqual(["Cora Fable · R-FABLE2"], page.locator(".public-lines h3").all_inner_texts())
 
+    def test_sidebar_tracks_chapters_and_periods_on_the_selected_line(self):
+        page = self.page
+        page.goto(self.base + 'ydna.html?branch=h-mid#marker-placement')
+        menu = page.locator('#nav-dna')
+        chapter = menu.locator('[data-line-chapter][aria-current]')
+        self.assertEqual('roots', chapter.get_attribute('data-line-chapter'))
+        menu.locator('[data-line-chapter="compare"]').click()
+        page.locator('#compare').wait_for()
+        self.assertEqual('compare', chapter.get_attribute('data-line-chapter'))
+        self.assertIn('branch=h-mid', page.url)
+        page.go_back()
+        page.locator('#roots').wait_for()
+        self.assertEqual('roots', chapter.get_attribute('data-line-chapter'))
+
+        page.goto(self.base + 'paternal-timeline.html?branch=h-tip')
+        periods = menu.locator('.nav-period a')
+        self.assertEqual(['Medieval', 'Other dates'], periods.all_inner_texts())
+        periods.last.click()
+        self.assertIn('#stage-r-fable3', page.url)
+        page.get_by_label('Trace one branch').select_option('h-side')
+        self.assertEqual(['Medieval', 'Early modern'], periods.all_inner_texts())
+        self.assertEqual(1, menu.locator('.nav-period [aria-current]').count())
+
     def test_published_fragments_reveal_the_matching_chapter(self):
         for fragment, target in [('story-family', 'overview'), ('story-next', 'next-steps'),
                                  ('origin-dates', 'origins'), ('marker-placement', 'roots')]:

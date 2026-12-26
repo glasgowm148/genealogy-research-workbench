@@ -803,6 +803,13 @@ body[data-view=paternal-timeline] .stage-card:first-child .reader-links {justify
 .site-sidebar .nav-cluster>a[data-group] {padding-inline:9px 1px;gap:8px}
 .site-sidebar .nav-cluster ul {grid-column:1/-1;border-left:1px solid #829a75;list-style:none;margin:-1px 0 7px 15px;padding:6px 0 6px 11px}
 .site-sidebar .nav-cluster ul[hidden] {display:none}
+.site-sidebar .nav-section-label {
+  display:block;font-size:10px;line-height:1.45;letter-spacing:.1em;color:#bacdb4;
+  font-weight:650;text-transform:uppercase;padding:13px 8px 4px
+}
+.site-sidebar li:first-child .nav-section-label {padding-top:3px}
+.site-sidebar .nav-cluster .nav-period a {padding-left:18px}
+.site-sidebar .nav-cluster .nav-period [aria-current] {color:white;background:#49664c}
 .site-sidebar .nav-cluster ul a {font-size:12.5px;line-height:1.4;padding:6px 8px;color:#d9e3d3}
 .site-sidebar .nav-cluster ul a:is(:focus-visible,:hover) {background:#3b5d4f;color:white}
 .site-sidebar .nav-disclosure {background:transparent;color:#d7e2d3;display:grid;place-items:center;min-width:0;border:0;padding:0;width:100%;height:100%;box-shadow:none}

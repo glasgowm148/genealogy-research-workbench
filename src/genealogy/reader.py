@@ -12,7 +12,7 @@ from urllib.parse import quote
 from . import browse as catalogue_indexes, candidates, duplicates, family_page, research_pages, source_collections, study_editions
 from .editorial import collection_status, correction_link, explore, maintainer, record_groups, research_tools, resources, study_library, transcription_guide
 from .transcription import family_guide, guided_reading
-from .shell import ICONS, latest_date, readable_date, reader_sections
+from .shell import ICONS, latest_date, readable_date
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
 from .directories import Directories, Entry, cards, external_url, header, link, script_data, short, text
@@ -2478,7 +2478,6 @@ class Reader:
         reference_pages,
         profiles,
         record_locations,
-        source_links,
         collections,
     ) -> None:
         self.collections = collections
@@ -2530,8 +2529,10 @@ class Reader:
         self.files["data/search-records.js"] = (
             "window.GENEALOGY_SEARCH_RECORDS=" + script_data(self.search_rows) + ";\n"
         )
+
+    def navigation(self, sections) -> None:
+        """Write shared links once all optional pages and chapters exist."""
         navigation = [{"t": title, "u": path, "k": "page", "v": view} for path, (view, title) in self.routes.items()]
-        sections = reader_sections(self.routes, self.config.catalogue_views, source_links, self.pages)
         self.files["data/navigation.js"] = (
             "window.GENEALOGY_ICONS=" + script_data(ICONS) + ";\n"
             "window.GENEALOGY_SECTIONS=" + script_data(sections) + ";\n"

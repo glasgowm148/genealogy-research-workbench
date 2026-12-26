@@ -279,6 +279,15 @@
             a.dataset.view=info.v;
             if (active && info.v===here) a.setAttribute('aria-current',current===doc?'page':'true');
           }
+          if (key==='dna') {
+            const sectionName = {'ydna.html':'Y-DNA study','ydna.html#compare':'Compare & research',
+              'dna.html':'Published evidence','paternal-timeline.html':'Timeline'}[url];
+            if (sectionName) li.append(node('span',sectionName,'nav-section-label'));
+            if (doc==='ydna.html') {
+              a.dataset.lineChapter=url.split('#')[1]||'dna-overview';
+              if (current===doc) a.setAttribute('href','#'+a.dataset.lineChapter);
+            }
+          }
           if (current===doc && url.includes('#')) a.setAttribute('href',url.slice(url.indexOf('#')));
           li.append(a);list.append(li);
         }

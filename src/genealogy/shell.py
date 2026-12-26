@@ -5,6 +5,8 @@ from html import escape
 import re
 from typing import Any, Iterable
 
+from .paternal import CHAPTERS
+
 # The sidebar's sections, in order, each with its pages; a page that is not
 # built (an optional route switched off) is left out. A route listed in no
 # section is shown under the last one, so a new page is never unreachable.
@@ -185,6 +187,8 @@ def reader_sections(routes, catalogue, source_links, pages):
     ]
     if "dna.html" in routes:
         tree.append(("tree.html#view=dna", routes["dna.html"][1]))
+    chapters = [("ydna.html#" + key, title) for key, title in CHAPTERS.items()
+                if f'id="{key}"' in pages.get("ydna.html", "")]
     links = {
         "people": [
             ("catalogue.html", "People catalogue"), ("statistics.html", "Statistics"), *searches,
@@ -196,9 +200,10 @@ def reader_sections(routes, catalogue, source_links, pages):
         "places": [*families, ("family-groups.html", "Browse family groups"), ("places.html", "Research places"), ("place-index.html", "Places A–Z")],
         "family": [*tree, ("map.html", "Map"), ("advanced-map.html", "Compare places and journeys"),
                    ("family-list.html", "Readable family list"), ("timeline.html", "Life events")],
-        "dna": [("ydna.html", "Overview"), ("dna.html", "Branch model"), ("branch-comparison.html", "Compare branches"),
-                ("branch-priorities.html", "Priorities"), ("paternal-timeline.html", "Paternal timeline"),
-                ("paternal-evidence.html", "Full evidence"), ("paternal-lineage.html", "Lineage presentation")],
+        "dna": [("ydna.html", "Overview"), *chapters, ("dna.html", "Branch model"),
+                ("branch-comparison.html", "Compare branches"), ("branch-priorities.html", "Priorities"),
+                ("paternal-evidence.html", "Full evidence"), ("paternal-timeline.html", "Paternal timeline"),
+                ("paternal-lineage.html", "Lineage presentation")],
         "records": [("sources.html", "All source types"), *list(source_links)[:8],
                     ("references.html", "All collected references"), ("collections.html", "Browse source collections"), ("records.html", "Records by person"),
                     ("source-copies.html", "Source copies to obtain"), ("transcriptions.html", "Transcriptions"),

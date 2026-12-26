@@ -772,6 +772,7 @@
   const visited = new Set();
   const chapters = [...root.querySelectorAll('.line-chapter')];
   const nav = [...root.querySelectorAll('.line-nav a')];
+  if (!continuous) nav.push(...document.querySelectorAll('#nav-dna [data-line-chapter]'));
   // Keep every chapter addressable in the long edition. One set of controls
   // opens all evidence or restores the shorter reading route.
   const disclosures=new Map();
