@@ -66,6 +66,11 @@ class BrowserHomePageTests(unittest.TestCase):
         self.page.mouse.click(box['x'] + box['width'] - 12, box['y'] + box['height'] - 12)  # a corner, away from the heading link
         self.page.wait_for_url('**/places.html')
         self.page.goto(self.base + 'demo/index.html')
+        preview = self.page.locator('.home-preview.atlas-preview')
+        if self.page.locator('.home-canopy').count():
+            self.assertTrue(preview.locator('.home-region-key').is_visible())
+            self.assertTrue(self.page.locator('.reader-start a.home-sun-link').is_visible())
+            self.assertAlmostEqual(preview.bounding_box()['height'], preview.locator('.home-canopy').bounding_box()['height'], delta=2)
         self.page.locator('a.home-sun-link').click()
         self.page.wait_for_url('**/tree.html?person=*&view=sun')
         self.page.locator('svg[data-sun]').wait_for()

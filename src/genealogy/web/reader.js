@@ -684,6 +684,22 @@
     more.onclick = () => {limit += 24;find();};
     apply(false);
   }
+  function homeTree() {
+    const preview=document.querySelector('.home-preview');
+    const guide=document.querySelector('.reader-start');
+    const sun=preview?.querySelector('.home-sun-link');
+    const caption=preview?.querySelector('figcaption');
+    const key=preview?.querySelector('.home-region-key');
+    if (!guide||!sun||!caption||!key) return;
+    // Preserve the illustrated descendant example in the reading guide. Without
+    // scripts it remains in the same figure as the family preview.
+    const example=node('figure',null,'home-sun-example');
+    example.append(sun,caption);guide.append(example);
+    const legend=node('figcaption');
+    key.setAttribute('role','navigation');key.setAttribute('aria-label','Explore family trees by region');
+    legend.append(key);preview.append(legend);
+    preview.classList.add('atlas-preview');
+  }
   function locators() {
     for (const svg of document.querySelectorAll('svg.home-priority-map,.place-locator svg.place-map')) {
       const initial = svg.getAttribute('viewBox').split(/\s+/).map(Number);
@@ -784,6 +800,7 @@
     target.append(area);
   }
   researchExtract();
+  homeTree();
   locators();
   rail();
   selectedPerson();
