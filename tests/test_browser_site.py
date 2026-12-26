@@ -233,12 +233,12 @@ class BrowserSiteTests(unittest.TestCase):
         box = page.locator('[data-collection="accounts"]')
         box.locator('.reference-table tbody tr').first.wait_for()
         self.assertEqual(1, box.locator('.reference-table tbody tr').count())
-        box.get_by_label("Search references").fill("Fictional register")
+        box.get_by_role("searchbox", name="Search references", exact=True).fill("Fictional register")
         self.assertEqual(1, box.locator('.reference-table tbody tr').count())
         box.get_by_role("link", name="Search all collections").click()
         self.assertEqual('Fictional register', page.locator('[name=ref_q]').input_value())
         page.go_back(wait_until="networkidle")
-        box.get_by_label("Search references").fill("Withheld reading")
+        box.get_by_role("searchbox", name="Search references", exact=True).fill("Withheld reading")
         self.assertEqual(0, box.locator('.reference-table tbody tr').count())
         box.get_by_role("button", name="Clear reference filters").click()
         box.locator('.reference-table tbody tr a').first.click()
@@ -381,7 +381,7 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertNotIn('page=2', page.url)
         self.filter(page.get_by_label('Match location')).select_option('5')
         self.assertEqual(0, page.locator('tr[data-person-id]:visible').count())
-        page.get_by_label('Location', exact=True).fill('Reedhaven')
+        page.get_by_role('combobox', name='Location', exact=True).fill('Reedhaven')
         self.assertGreaterEqual(page.locator('tr[data-person-id]:visible').count(), 14)
         page.get_by_role('button', name='Done', exact=True).click()
         page.locator('.catalogue-chip-remove').first.click()
@@ -762,7 +762,7 @@ class BrowserSiteTests(unittest.TestCase):
             if position == 'sticky':
                 self.assertLess(abs(menu['y']), 1)  # held at the top of the window
                 self.assertGreaterEqual(heading['x'], menu['x'] + menu['width'] - 1)  # beside the menu, never under it
-                self.assertGreaterEqual(heading['y'], -1)
+                self.assertGreaterEqual(heading['y'], self.page.locator('.site-header').bounding_box()['height'] - 1)
                 self.assertLess(heading['y'], 100)  # the jump lands at the top of the window
                 # Numbered 01, 02 … by a counter outside each link, so the link's name stays the section's.
                 self.assertEqual('counter(toc, decimal-leading-zero)', nav.locator('ol > li').first.evaluate("li => getComputedStyle(li, '::before').content"))
@@ -1308,7 +1308,7 @@ class BrowserSiteTests(unittest.TestCase):
         page.goto(self.base + 'advanced-map.html?missingParents=one&group=county')
         rows = page.locator('[data-geography] table tbody tr')
         self.assertGreater(rows.count(), 0)
-        page.locator('.geo-checks summary').first.click()
+        page.locator('.geo-checks > summary', has_text='Include regions').click()
         page.get_by_role('button', name='None · Include regions').click()
         self.assertEqual(0, rows.count())
         page.reload()

@@ -203,7 +203,7 @@ class CatalogueTableBrowserTests(unittest.TestCase):
         self.assertEqual('1', self.query()['mapOnly'])
         view.get_by_label('Map only').uncheck()
         self.assertTrue(table.is_visible())
-        locations = view.get_by_label('Map locations', exact=True)
+        locations = view.get_by_role('combobox', name='Map locations', exact=True)
         self.assertEqual('all', locations.input_value())
         locations.select_option('birth')
         markers = view.locator('.catalogue-map-marker')

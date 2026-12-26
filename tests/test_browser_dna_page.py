@@ -168,14 +168,14 @@ class BrowserDnaPageTests(unittest.TestCase):
     def test_continuous_evidence_filters_public_identifiers_and_preserves_the_selected_chapter(self):
         page = self.page
         page.goto(self.base + "summary/ydna.html#roots")
-        page.get_by_label("Public identifiers", exact=True).select_option("linked")
+        page.get_by_role("combobox", name="Public identifiers", exact=True).select_option("linked")
         self.assertEqual(1, page.locator(".public-lines>li").count())
         page.locator("[data-line-switch]").click()
         page.wait_for_url("**/paternal-evidence.html?identifier=linked#roots")
         self.assertEqual(11, page.locator(".line-chapter:visible").count())
         self.assertIn("Fable-10", page.locator(".public-lines").inner_text())
         self.assertEqual(4, page.locator("[data-line-matrix] tbody tr").count())
-        page.get_by_label("Public identifiers", exact=True).select_option("unlinked")
+        page.get_by_role("combobox", name="Public identifiers", exact=True).select_option("unlinked")
         self.assertEqual(2, page.locator(".public-lines>li").count())
         page.locator(".line-nav a[href='#sources']").click()
         page.locator("[data-line-switch]").click()

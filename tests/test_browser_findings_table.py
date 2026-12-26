@@ -154,9 +154,9 @@ class FindingsTableBrowserTests(unittest.TestCase):
             page.get_by_role('button', name='Export findings').click()
         self.assertEqual(120, len(json.loads(event.value.path().read_text())))
         page.get_by_role('button', name='Reset', exact=True).click()
-        page.get_by_label('Status', exact=True).select_option('father-certain')
+        page.get_by_role('combobox', name='Status', exact=True).select_option('father-certain')
         self.assertEqual(self.shown(), ['change'])
-        page.get_by_label('Status', exact=True).select_option('first-father')
+        page.get_by_role('combobox', name='Status', exact=True).select_option('first-father')
         self.assertEqual(self.shown(), ['initial'])
 
     def test_an_archive_page_filters_its_own_rows(self):

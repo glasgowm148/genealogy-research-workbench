@@ -62,6 +62,8 @@ class BrowserHomePageTests(unittest.TestCase):
     def test_a_whole_question_card_opens_its_page(self):
         self.page.goto(self.base + 'demo/index.html', wait_until='networkidle')
         card = self.page.locator('.home-question', has_text='Where did they live?')
+        # The featured study and atlas can put this row below the fold.
+        card.scroll_into_view_if_needed()
         box = card.bounding_box()
         self.page.mouse.click(box['x'] + box['width'] - 12, box['y'] + box['height'] - 12)  # a corner, away from the heading link
         self.page.wait_for_url('**/places.html')

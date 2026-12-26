@@ -155,7 +155,8 @@ window.GenealogyGeography = async api => {
   const studyNames=new Map((window.GENEALOGY_SITE_DATA.studies||[]).map(s=>[s.id,s.title]));
   // A multi-selection remains distinct from a single-region bookmark.
   function checklist(key,label,options) {
-    if (!options.length || (options.length<2&&!params.has(key))) return;
+    // Even a single region can be switched off and restored from a link.
+    if (!options.length || (key!=='regions'&&options.length<2&&!params.has(key))) return;
     const section=node('details',null,'geo-checks');
     const header=node('summary',label), choices=node('div'),entries=new Map();
     const actions=node('div',null,'reader-links');
