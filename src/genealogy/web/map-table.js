@@ -18,15 +18,23 @@
       firstName:'first',lastName:'last',surname:'last',tableLocation:'locationSearch',earlyBearers:'early',
       ydna:'timeline',majorRoots:'major',generations:'depth',minDescendants:'descendants',hasDescendants:'has_children',
       hasProfile:'has_profile',hasSuffix:'suffix',estimatedLocation:'estimated_location',marriedSurname:'married_surname',
-      rootA:'person',rootB:'compare',until:'to'
+      rootA:'person',rootB:'compare',dateFrom:'from',dateTo:'to',until:'to',year:'to',
+      missingLocation:'missingVital',glasgowWives:'married_surname',path:'paths'
     })) fallback(key,consume(alias));
+    if (!params.has('regions')) {
+      const countries=['scotland','ireland','britain'].filter(k=>params.get(k)==='1');
+      if (countries.length) params.set('regions',countries.join(','));
+    }
+    for (const key of ['scotland','ireland','britain']) consume(key);
+    if (['1','0'].includes(params.get('lines'))) params.set('lines',params.get('lines')==='1'?'family':'off');
     if (consume('males')==='1') fallback('sex','M');
     if (consume('undated')==='1') fallback('dateMode','include');
     if (consume('relationships')==='1') fallback('lines','family');
     fallback('source',({profiles:'event',records:'record'})[consume('basis')]);
     if (params.get('missingParents')==='1') params.set('missingParents','one');
     if (params.get('missingVital')==='1') params.set('missingVital','any');
-    if (['individuals','locations'].includes(params.get('view'))) {
+    if (['individuals','locations','roots'].includes(params.get('view'))) {
+      if (params.get('view')==='roots') fallback('roots','heads');
       if (params.get('view')==='individuals') fallback('pins','people');
       params.delete('view');
     }

@@ -25,3 +25,13 @@ assert.equal(override.searchParams.get('study'),'two');
 assert.equal(override.searchParams.get('region'),'North');
 assert.equal(override.hash,'#view=all');
 assert.equal(resolve('sources.html#collection','?q=book').hash,'#collection');
+
+const simpleMap = resolve('map.html','?q=Ada&person=person%3A1&from=1790&to=1850&country=North');
+assert.equal(simpleMap.pathname,'/trees/map.html');
+for(const filter of ['display=table','view=roots','missingLocation=1','firstName=Ada','year=1850']) {
+  const specialist=resolve('map.html','?'+filter+'&tag=one&tag=two','#north');
+  assert.equal(specialist.pathname,'/trees/advanced-map.html');
+  assert.deepEqual(specialist.searchParams.getAll('tag'),['one','two']);
+  assert.equal(specialist.hash,'#north');
+}
+assert.equal(resolve('records.html','?firstName=Ada').pathname,'/trees/records.html');

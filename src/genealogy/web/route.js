@@ -7,6 +7,22 @@
   for (const key of new Set(incoming.keys())) url.searchParams.delete(key);
   for (const [key, value] of incoming) url.searchParams.append(key, value);
   if (location.hash) url.hash = location.hash;
+  // Older /map/ bookmarks combined both tools. Only specialised controls
+  // change the destination. A year range or family alone stays on the map.
+  if (url.pathname.endsWith('/map.html')) {
+    const fields = new Set([
+      'firstName','lastName','dateFrom','dateTo','spouse','father','mother','tableLocation','excludeDeath',
+      'groupClusters','groupLocations','locationLevel','males','missingParents','missingLocation',
+      'estimatedLocation','hasDescendants','hasProfile','glasgowWives','hasSuffix','hideColumns',
+      'year','undated','regions','scotland','britain','ireland','ydna','earlyBearers','generations',
+      'minDescendants','lines','majorRoots','unresolved','basis','movement','movementRoot','path',
+      'rootA','rootB','evidence','precision','clusters'
+    ]);
+    if (['individuals','locations','roots'].includes(incoming.get('view')) ||
+        ['map','table'].includes(incoming.get('display')) || [...incoming.keys()].some(k=>fields.has(k))) {
+      url.pathname=url.pathname.replace(/map\.html$/,'advanced-map.html');
+    }
+  }
   // The public One Tree family link opens the ancestor/descendant view.
   // A lens requests an older focused atlas and keeps its own parameters.
   if (url.pathname.endsWith('/tree.html')) {

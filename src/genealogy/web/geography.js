@@ -216,7 +216,10 @@ window.GenealogyGeography = async api => {
     let preset;
     try {preset=JSON.parse(params.get(key));} catch {preset=null;}
     if (!Array.isArray(preset) && params.has(key)) {
-      const requested=new Set(params.get(key).split(/[~,]/).map(fold));
+      const requested=new Set(params.getAll(key).flatMap(v=>v.split(/[~,]/)).map(v=>fold(v.trim())));
+      if (key==='regions'&&requested.has('britain')) {
+        for (const region of ['england','wales','great britain']) requested.add(region);
+      }
       preset=options.filter(([id,title])=>requested.has(fold(id))||requested.has(fold(title))).map(([id])=>id);
     }
     for (const [id,title] of options) {
@@ -808,6 +811,31 @@ window.GenealogyGeography = async api => {
       if (earlyLayer?.checked) show(early,'Early documentary context');
     }
   }
+  // Keep bookmarkable context when crossing between maps. Do not apply
+  // advanced-only constraints to a page which cannot show or clear them.
+  function updateMapLinks() {
+    const target=advanced?'map.html':'advanced-map.html', path=new URL(target,location.href).pathname;
+    const controls=['q','from','to','region','source','kind','dateMode','location','precision','view','group'];
+    const query=new URLSearchParams(location.search);
+    if (advanced) {
+      const shared=new Set([...controls,'person','fromPerson','scope','familyGroup','studyGroup','placeGroup','place']);
+      for (const key of [...query.keys()]) if (!shared.has(key)) query.delete(key);
+    } else if (query.has('branch')) {
+      if (!query.has('familyGroup')) query.set('familyGroup',query.get('branch'));
+      query.delete('branch');
+    }
+    // Include unsaved changes too, for file readers that restrict replaceState.
+    query.delete('country');
+    for (const key of controls) {
+      const value=fields.get(key).value;
+      if (value && !(key==='group'&&advanced&&['county','study'].includes(value))) query.set(key,value);
+      else query.delete(key);
+    }
+    const link=target+(query.size?'?'+query:'')+(advanced?'':location.hash);
+    for (const a of document.querySelectorAll('.reader-links a, .selected-person a, #nav-family a')) {
+      if (a.pathname===path) a.setAttribute('href',link);
+    }
+  }
   function filter(save = true) {
     const terms=fold(q.value.trim()).split(/\s+/);
     if (advanced && first.picker.value !== selection.id) selection.pick(first.picker.value);
@@ -934,6 +962,7 @@ window.GenealogyGeography = async api => {
       columns:advanced&&visibleColumns().length<personColumns.length?visibleColumns().map(([key])=>key).join(','):'',
       ...Object.fromEntries(Object.entries({regions,groups,clusters,evidence,precisions})
         .map(([key,values])=>[key,values?JSON.stringify([...values]):'']))});
+    updateMapLinks();
   }
   // Export all matching rows, including pages beyond the one shown in the table.
   csvButton.onclick = () => {

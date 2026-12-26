@@ -1470,6 +1470,38 @@ class BrowserSiteTests(unittest.TestCase):
         page.reload(wait_until="networkidle")
         self.assertFalse(toggle.is_checked())
 
+    def test_map_bookmarks_preserve_specialist_controls_and_ordinary_filters(self):
+        page = self.page
+        page.goto(self.base + 'map/?firstName=Ada&dateFrom=1750&dateTo=1850&missingLocation=1'
+                  '&display=table&view=individuals&lines=1&regions=North&regions=South#results')
+        page.locator('.geo-workspace').wait_for()
+        self.assertTrue(urlsplit(page.url).path.endswith('/advanced-map.html'))
+        self.assertEqual(['North', 'South'], parse_qs(urlsplit(page.url).query)['regions'])
+        self.assertEqual('results', urlsplit(page.url).fragment)
+        for key, value in [('from', '1750'), ('to', '1850'), ('first', 'Ada'), ('missingVital', 'any'),
+                           ('lines', 'family'), ('view', 'table'), ('pins', 'people')]:
+            self.assertEqual(value, page.locator(f'[data-geography] [name="{key}"]').input_value())
+        ordinary = page.locator('main .reader-links a[href^="map.html"]').first
+        shared = parse_qs(urlsplit(ordinary.get_attribute('href')).query)
+        self.assertNotIn('firstName', shared)
+        self.assertNotIn('regions', shared)
+        self.assertEqual(['1750'], shared['from'])
+
+        page.goto(self.base + 'map/?person=person%3A01&from=1760&to=1840')
+        search = page.locator('#r-map-q')
+        search.fill('Lanternford')
+        self.assertTrue(urlsplit(page.url).path.endswith('/map.html'))
+        advanced = page.locator('main .reader-links a[href^="advanced-map.html"]').first
+        page.wait_for_function("""() => [...document.querySelectorAll('main .reader-links a')]
+            .some(a => a.pathname.endsWith('/advanced-map.html') && a.search.includes('q=Lanternford'))""")
+        advanced.click()
+        page.locator('.geo-workspace').wait_for()
+        query = parse_qs(urlsplit(page.url).query)
+        self.assertEqual(['person:01'], query['person'])
+        self.assertEqual(['1760'], query['from'])
+        self.assertEqual(['1840'], query['to'])
+        self.assertEqual(['Lanternford'], query['q'])
+
     def test_record_map_lists_visible_locations_and_counts_records_without_pins(self):
         page = self.page
         page.set_viewport_size({"width": 390, "height": 844})
