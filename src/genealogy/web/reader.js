@@ -778,6 +778,10 @@
         for (let el=resolved;el&&el!==profile;el=el.parentElement) {
           if (el.matches('details:not([open])')) {el.open=true;revealed=true;}
         }
+        if (['updates','suggested-update','wikitree-update'].includes(key)) {
+          const first=profile.querySelector('.profile-update-disclosure');
+          if (first&&!first.open) {first.open=true;revealed=true;}
+        }
         if (key==='timeline'||key==='events') {
           const content=timeline?.querySelector('.section-details');
           if (content&&!content.open) {content.open=true;revealed=true;}
@@ -1189,21 +1193,30 @@
           const data=await loadScript('data/studies/'+key,'GENEALOGY_EDITION_'+key,
             value=>typeof value?.draft==='string');
           const columns=node('div',null,'edition-columns');
+          const profile=area.classList.contains('profile-update-disclosure')&&typeof data.biography==='string';
           function panel(title,value,label,filename,type){
             const block=node('div'),reading=node('textarea');
-            reading.readOnly=true;reading.rows=15;reading.value=value;
+            reading.readOnly=true;reading.rows=profile?28:15;reading.value=value;
+            if(profile)reading.className='profile-draft';
             block.append(field(title,reading),textActions(reading,label,filename,type));
             columns.append(block);
           }
           if(data.snapshot){
             const {date,label,text}=data.snapshot;
-            panel('Earlier publication · '+label+(date?' · accessed '+date:''),text,
+            const caption=profile?'Captured biography':'Earlier publication';
+            panel(caption+' · '+label+(date?' · accessed '+date:''),text,
               'earlier text','earlier-publication.txt');
           }
-          panel('Current study · Markdown',data.draft,'draft','study-draft.md','text/markdown');
+          if(profile){
+            if(data.snapshot){
+              const source=anchor('../'+data.snapshot.url,'Read the captured biography and its citation');
+              area.append(source);
+            }else area.append(node('p','No earlier biography is linked to this draft.','meta'));
+            panel('Suggested biography',data.biography,'suggested biography','suggested-biography.txt');
+          }else panel('Current study · Markdown',data.draft,'draft','study-draft.md','text/markdown');
           if(data.changes){
             const difference=node('details',null,'edition-difference');
-            difference.append(node('summary','Compare the study body line by line'),
+            difference.append(node('summary',profile?'Compare the biographies line by line':'Compare the study body line by line'),
               node('p','A minus marks earlier wording. A plus marks new wording. Generated titles and source lists are excluded.','meta'),
               node('pre',data.changes));
             area.append(difference);

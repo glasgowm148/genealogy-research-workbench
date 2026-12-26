@@ -86,6 +86,23 @@ def edition_case():
     return case
 
 
+def profile_edition_case():
+    case = edition_case()
+    case.add_many([
+        Person("ada", names=[Name("Ada Shell")], living=L.DECEASED, sensitivity=A.PUBLIC),
+        Person("jay", names=[Name("Jay Shell")], living=L.DECEASED, sensitivity=A.PUBLIC),
+        Study("replace", "Check the family name", kind="profile-update", status="draft", body="A family\nAda Shell.",
+              related_ids=["ada", "first", "second", "register"], sensitivity=A.PUBLIC),
+        Study("later", "Private correction", kind="profile-update", status="draft", body="PRIVATE DRAFT",
+              related_ids=["ada"], sensitivity=A.PRIVATE),
+        Study("group", "Two people", kind="profile-update", body="This is a group.", related_ids=["ada", "jay"],
+              sensitivity=A.PUBLIC),
+        Study("done", "Earlier version", kind="profile-update", status="reviewed", body="Checked.",
+              related_ids=["jay"], sensitivity=A.PUBLIC),
+    ])
+    return case
+
+
 def quay_records():
     case = ResearchCase("quay", "Quay records")
     case.add_many([
@@ -705,6 +722,23 @@ class ReaderTests(unittest.TestCase):
             rows = script(paths["data/record-places.js"])
             self.assertEqual(set(r["url"] for r in script(paths["data/references-directory.js"])["rows"]),
                              {r["u"] for r in rows})
+
+    def test_profile_update_uses_the_authored_body_for_one_named_subject(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(profile_edition_case(), ProjectConfig(), Path(tmp), directory_urls=True)
+            panels = [page.read_text() for key, page in paths.items()
+                      if key.startswith("people/p-") and "profile-update-disclosure" in page.read_text()]
+            page, = panels
+            self.assertIn('data-person-id="ada"', page)
+            self.assertIn('href="#updates"', page)
+            self.assertEqual(1, page.count("profile-update-disclosure"))
+            token = re.search(r'data-edition="([^"]+)"', page)[1]
+            data = script(paths[f"data/studies/{token}.js"])
+            self.assertEqual("A family\nAda Shell.", data["biography"])
+            self.assertEqual("A family\nBefore </textarea>.", data["snapshot"]["text"])
+            self.assertIn("+++ Suggested biography", data["changes"])
+            self.assertNotIn("PRIVATE", page + str(data))
+            self.assertFalse(check_site(Path(tmp))["broken"])
 
     def test_study_text_and_comparison_use_only_linked_public_edition_copies(self):
         with tempfile.TemporaryDirectory() as tmp:

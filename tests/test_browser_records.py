@@ -80,6 +80,23 @@ class RecordsBrowserTests(unittest.TestCase):
             "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations.map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`)")
         self.assertEqual([], violations)
 
+    def test_profile_draft_opens_from_a_bookmark_and_downloads_only_the_biography(self):
+        from test_reader import profile_edition_case
+
+        paths = build_site(profile_edition_case(), ProjectConfig(), self.root / 'biography', directory_urls=True)
+        target = next(k for k in paths if k.startswith('people/p-') and "profile-update-disclosure" in paths[k].read_text())
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.goto(self.base + 'biography/' + target + '#wikitree-update')
+        texts = page.locator('#suggested-update textarea')
+        self.assertIn("Before </textarea>.", texts.first.input_value())
+        self.assertEqual("A family\nAda Shell.", texts.last.input_value())
+        self.assertTrue(texts.evaluate_all("nodes => nodes.length === 2 && nodes.every(el => el.readOnly)"))
+        with page.expect_download() as action:
+            page.get_by_role("button", name="Download suggested biography").click()
+        self.assertEqual(texts.last.input_value(), action.value.path().read_text())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+
     def test_published_study_opens_an_earlier_copy_and_downloads_the_full_draft(self):
         from test_reader import edition_case
 

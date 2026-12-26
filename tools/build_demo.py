@@ -141,6 +141,29 @@ def add_example(project):
             tx, id="cite:plates", source_id=source, record_id=record, copy_id=copy, locator="entry 16", access="public"
         )
         research.add_transcription(tx, id="reading:plates", record_id=record, text=READING, access="public")
+        earlier = research.register_source(
+            tx, id="src:earlier-profile", title="Fennwick family notes (invented)", kind="publication-snapshot",
+            access="public",
+        )
+        biography = research.add_record(
+            tx, id="record:earlier-profile", title="A profile of Otis Harrow", source_id=earlier, access="public",
+        )
+        captured = research.add_citation(
+            tx, id="cite:earlier-profile", source_id=earlier, record_id=biography, locator="Otis Harrow",
+            accessed_on="2026-10-28", access="public",
+        )
+        research.add_transcription(
+            tx, id="reading:earlier-profile", record_id=biography, access="public",
+            text="Otis Harrow lived at Thimble Cross.\nHe received payment for two plates in 1822.",
+        )
+        research.add_study(
+            tx, id="study:collector", title="Who collected the engraver’s fee?", kind="profile-update",
+            status="draft", access="public", updated_on="2026-10-31",
+            summary="The earlier wording could be read as crediting Otis with the engraving.",
+            body="Otis Harrow lived at Thimble Cross.\nOn 12 May 1822 he collected payment for two plates "
+                 "engraved by his daughter Iona. The payment appears in entry 16 of the Harbour Book of Fennwick.",
+            links=["person:otis", captured, citation],
+        )
         relation = research.relationship_claim(
             tx, id="rel:iona", child_id="person:iona", relative_id="person:otis", role="father", access="public"
         )

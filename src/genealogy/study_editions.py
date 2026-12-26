@@ -6,21 +6,50 @@ from difflib import unified_diff
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
-from .directories import link, script_data, text
+from .directories import link, script_data, short, text
+from .labels import OUTSTANDING
 from .markup import references
 
 if TYPE_CHECKING:
     from .reader import Reader
 
 
-def changes(earlier, current):
+def changes(earlier, current, target="Current study body"):
     """Compare the writing itself, without mixing generated headings and citations into the diff."""
     before, after = earlier.splitlines(), current.splitlines()
     if before == after:
         return "The two readings agree line by line."
     if len(before) + len(after) > 3_000:
         return "These readings differ. Use the two complete texts below to compare long documents."
-    return "\n".join(unified_diff(before, after, "Earlier publication", "Current study body", lineterm=""))
+    return "\n".join(unified_diff(before, after, "Earlier publication", target, lineterm=""))
+
+
+def is_profile_update(study):
+    return ((study.get("kind") or "").strip().casefold() == "profile-update"
+            and study.get("status", "").casefold() in OUTSTANDING and bool((study.get("body") or "").strip()))
+
+
+def profile_updates(studies, people, urls):
+    """Only an explicit, outstanding draft with one named subject belongs on a dossier."""
+    panels = {}
+    for sid, study in studies.items():
+        if not is_profile_update(study):
+            continue
+        subjects = people.keys() & set(study.get("related_ids", []))
+        if len(subjects) != 1:
+            continue
+        pid = subjects.pop()
+        token = PurePosixPath(urls[sid]).stem
+        date = " · " + text(study["updated_on"]) if study.get("updated_on") else ""
+        panels.setdefault(pid, []).append((
+            study.get("updated_on") or "", sid,
+            f'<details class="study-edition profile-update-disclosure" data-edition="{text(token)}">'
+            f'<summary>Suggested biography{date}</summary>'
+            '<p>Check the wording against the sources before making a change. '
+            'Copying or saving this draft leaves the published profile unchanged.</p>'
+            + '<p>' + link("../" + urls[sid], short(study["title"], 150)) + ' · Read the study and its sources</p></details>'
+        ))
+    return {pid: "".join(html for _, _, html in sorted(rows, reverse=True)) for pid, rows in panels.items()}
 
 
 def reading(reader: Reader, sid: str) -> dict:
@@ -47,11 +76,13 @@ def reading(reader: Reader, sid: str) -> dict:
     if refs:
         parts.append("## Sources\n\n" + "\n".join(refs))
     data = {"draft": "\n\n".join(parts) + "\n"}
+    if is_profile_update(row):
+        data["biography"] = body
     if copies:
         date, cid, label, previous = max(copies)
         data["snapshot"] = {"label": label, "date": date, "url": reader.references[cid], "text": previous}
         if body:
-            data["changes"] = changes(previous, body)
+            data["changes"] = changes(previous, body, "Suggested biography" if "biography" in data else "Current study body")
     return data
 
 
@@ -62,7 +93,7 @@ def publish(reader: Reader) -> dict[str, str]:
         path = reader.urls[sid]
         if not row.get("body") and sid not in reader.proposals:
             continue
-        if not reader.publish_readings and sid not in reader.proposals:
+        if not reader.publish_readings and sid not in reader.proposals and not is_profile_update(row):
             continue
         token = PurePosixPath(path).stem
         data = reading(reader, sid)

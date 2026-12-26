@@ -15,6 +15,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 from . import cohorts, directories, editorial, exports, paternal, portable, progress, public_index, research_pages, routes as web_routes
 from .reader import Reader, document_target, family_path
+from .study_editions import profile_updates
 from .public_profiles import PublicProfiles
 from . import statistics as stats
 from . import shell, source_collections
@@ -2445,6 +2446,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                                   else f'<p class="result-count">{total_searches} search{"" if total_searches == 1 else "es"}, newest first.</p>' if total_searches else "")
                                + pager + empty([search_item(r) for r in searches_newest[:LATEST_SEARCHES]], "No public searches recorded.").replace('class="record-list"', 'class="record-list research-log"', 1) + pager)
 
+    biography_updates = profile_updates(studies, people, study_urls)
+
     def pending_updates_section(pid: str, person: dict[str, Any]) -> str:
         """The dossier's "Pending <tree> updates": each change still to make on the online tree, as the catalogue's tree
         menu counts it (catalogue_facets): a finding neither "reviewed" nor "applied" that changed a relationship of this
@@ -2504,13 +2507,17 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         linked_pages = connected_pages(pid, personal_claims)
         jumps.append(("connected", "Connected pages", linked_pages))
         updates = pending_updates_section(pid, person)
-        jumps.insert([key for key, _, _ in jumps].index("relationships"), ("updates", f'Pending {config.tree_name or "tree"} updates', updates))
+        update_link = "Pending updates" if updates else "Suggested biography"
+        update_title = f'Pending {config.tree_name or "tree"} updates' if updates else update_link
+        if pid in biography_updates:
+            updates = (updates or '<h2 id="updates">Suggested biography</h2>') + biography_updates[pid]
+        jumps.insert([key for key, _, _ in jumps].index("relationships"), ("updates", update_title, updates))
         explore = [(f"tree.html#view=branches&person={quote(pid)}", "Family tree"), (f"connections.html?a={quote(pid)}", "Find a connection"), (f"compare.html?a={quote(pid)}", "Compare")]
         explore.insert(1, (f"tree.html#view=atlas&person={quote(pid)}", "Atlas"))  # the whole-tree atlas, this person selected
         if canonical_surname(pid):
             explore.append((f"catalogue.html?surname={quote(canonical_surname(pid))}", f"Everyone surnamed {canonical_surname(pid)}"))
         if updates:
-            explore.append((people_urls[pid] + "#updates", "Pending updates"))
+            explore.append((people_urls[pid] + "#updates", update_link))
         # The researcher's own notes, when there are any, open the page instead of generated sentences.
         content = dossier_hero(pid, span, recorded_sex, explore, "" if person.get("notes") else introduction(pid)) + '<div class="dossier-layout">'
         if any(filled for _, _, filled in jumps):
