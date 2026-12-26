@@ -48,12 +48,21 @@ def process_inventory():
             if pid in descendants and pid not in (os.getpid(), inventory_pid)]
 
 
+class PressureStop(KeyboardInterrupt):
+    """Interrupt a test loop at a safe boundary, outside Playwright's event dispatcher."""
+
+
 class BrowserOwner:
     def __init__(self, playwright_factory, axe_source=None):
         self.factory, self.axe_source = playwright_factory, axe_source
         self.runtime = self.browser = self.page = None
         self.launches = self.navigations = self.peak_pages = 0
         self.snapshots = []
+        self.pressure_stop = False
+
+    def check_pressure(self):
+        if self.pressure_stop:
+            raise PressureStop('Memory pressure is elevated. Stopping browser validation.')
 
     def __enter__(self):
         # Support both with sync_playwright() and sync_playwright().start().
@@ -69,6 +78,7 @@ class BrowserOwner:
         return SimpleNamespace(chromium=SimpleNamespace(launch=self.lease), stop=lambda: None)
 
     def lease(self, **kwargs):
+        self.check_pressure()
         if self.browser is None:
             if memory_pressure() not in (None, 1):
                 raise RuntimeError('Memory pressure is elevated; no browser was launched')
@@ -78,9 +88,11 @@ class BrowserOwner:
             self.browser = self.runtime.chromium.launch(**{**kwargs, 'timeout': 20000})
             self.launches += 1
             self.snapshot('after launch')
+            self.check_pressure()
         return BrowserLease(self)
 
     def new_page(self, context, new_page):
+        self.check_pressure()
         # A no-JavaScript check replaces the previous working tab, rather than
         # leaving an idle rendered page behind it.
         if self.page is not None and not self.page.is_closed():
@@ -90,8 +102,17 @@ class BrowserOwner:
         self.peak_pages = max(self.peak_pages, sum(len(c.pages) for c in self.browser.contexts))
         if self.peak_pages > 1:
             raise AssertionError('Browser validation exceeded its single-tab budget')
+        original_goto = page.goto
+
+        def goto(*args, **kwargs):
+            self.check_pressure()
+            response = original_goto(*args, **kwargs)
+            self.check_pressure()
+            return response
+        page.goto = goto
         original_evaluate = page.evaluate
         def evaluate(expression, arg=None):
+            self.check_pressure()
             if 'axe.run' in expression:
                 wrapped = '''async arg => { let timer; try { return await Promise.race([
                     (%s)(arg), new Promise((_, reject) => {timer=setTimeout(() => reject(new Error('Accessibility audit exceeded 20s')),20000);})
@@ -127,7 +148,9 @@ class BrowserOwner:
                                'open_pages': sum(len(c.pages) for c in self.browser.contexts) if self.browser else 0,
                                'memory_pressure_level': pressure, 'processes': rows})
         if self.browser and pressure not in (None, 1):
-            raise RuntimeError('Memory pressure is elevated; stopping browser validation')
+            # Never throw from framenavigated. It can interrupt a pending
+            # Route.continue_ and prevent Playwright from cleaning up.
+            self.pressure_stop = True
 
     def close(self):
         try:
@@ -283,13 +306,36 @@ def main(argv=None):
             progress('fixture setup ' + type(test).__name__)
             return super()._handleClassSetUp(test, result)
 
+    def save(result, *, finished=False):
+        passed = sorted(completed | set(result.passed_test_ids if result else []))
+        report = {'passed_test_ids': passed, 'selected_test_ids': selected_test_ids,
+                  'total_passed': len(passed), 'complete': finished and set(passed) == set(selected_test_ids),
+                  'tests_run': result.testsRun if result else None,
+                  'failures': len(result.failures) if result else None,
+                  'errors': len(result.errors) if result else None,
+                  'skipped': len(result.skipped) if result else None,
+                  'test_failures': [{'test': test.id(), 'traceback': trace} for test, trace in (result.failures + result.errors)] if result else [],
+                  'browser_launches': owner.launches, 'peak_open_pages': owner.peak_pages,
+                  'navigations': owner.navigations, 'seconds': round(time.monotonic() - started, 2),
+                  'pressure_stop': owner.pressure_stop, 'accessibility_enabled': bool(axe_source),
+                  'resource_snapshots': owner.snapshots}
+        args.receipt.parent.mkdir(parents=True, exist_ok=True)
+        partial = args.receipt.with_suffix(args.receipt.suffix + '.tmp')
+        partial.write_text(json.dumps(report, indent=2) + '\n')
+        partial.replace(args.receipt)
+
     class CheckedResult(BoundedResult):
-        def check_resources(self):
-            try:
-                owner.snapshot('test failure')
-            except RuntimeError:
+        def stopTest(self, test):
+            super().stopTest(test)
+            if owner.pressure_stop:
                 self.stop()
-            if owner.browser and not owner.browser.is_connected():
+            if self.shouldStop or self.testsRun % 10 == 0:
+                save(self)
+
+        def check_resources(self):
+            owner.snapshot('test failure')
+            save(self)
+            if owner.pressure_stop or (owner.browser and not owner.browser.is_connected()):
                 self.stop()
 
         def addFailure(self, test, err):
@@ -309,27 +355,19 @@ def main(argv=None):
         with patch('playwright.sync_api.sync_playwright', lambda: owner):
             result = unittest.TextTestRunner(verbosity=2, failfast=not args.collect_failures,
                                              resultclass=CheckedResult).run(FixtureSuite(tests))
+    except PressureStop as error:
+        print(error, file=sys.stderr)
     finally:
+        result = result or CheckedResult.latest
         try:
             progress('cleanup')
-            owner.close()
+            save(result)
         finally:
-            result = result or CheckedResult.latest
-            passed = sorted(completed | set(result.passed_test_ids if result else []))
-            report = {'passed_test_ids': passed, 'selected_test_ids': selected_test_ids,
-                      'total_passed': len(passed), 'complete': set(passed) == set(selected_test_ids),
-                      'tests_run': result.testsRun if result else None,
-                      'failures': len(result.failures) if result else None,
-                      'errors': len(result.errors) if result else None,
-                      'skipped': len(result.skipped) if result else None,
-                      'test_failures': [{'test': test.id(), 'traceback': trace} for test, trace in (result.failures + result.errors)] if result else [],
-                      'browser_launches': owner.launches, 'peak_open_pages': owner.peak_pages,
-                      'navigations': owner.navigations, 'seconds': round(time.monotonic() - started, 2),
-                      'accessibility_enabled': bool(axe_source), 'resource_snapshots': owner.snapshots}
-            args.receipt.parent.mkdir(parents=True, exist_ok=True)
-            args.receipt.write_text(json.dumps(report, indent=2) + '\n')
-    return 0 if result and result.wasSuccessful() else 1
-
+            try:
+                owner.close()
+            finally:
+                save(result, finished=not owner.pressure_stop)
+    return 0 if result and result.wasSuccessful() and not owner.pressure_stop else 1
 
 
 def supervise(args):

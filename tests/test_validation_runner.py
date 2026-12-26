@@ -10,13 +10,14 @@ import os
 import subprocess
 from unittest.mock import Mock, patch
 
-from tools.browser_check import BrowserOwner, browser_suite, flatten, supervise
+from tools.browser_check import BrowserOwner, PressureStop, browser_suite, flatten, supervise
 
 
 class Page:
     def __init__(self, context):
         self.context, self.closed = context, False
         self.add_script_tag = Mock()
+        self.goto = Mock()
         self.evaluate = Mock(return_value=True)
         self.main_frame = object()
         self.on = Mock()
@@ -146,6 +147,26 @@ class BrowserRunnerTests(unittest.TestCase):
         page.evaluate = Mock(return_value=False)
         with self.assertRaisesRegex(AssertionError, 'checker is unavailable'):
             page.add_script_tag(content='fictional axe source')
+
+    def test_pressure_interrupts_the_next_operation_outside_the_navigation_listener(self):
+        lease = self.owner.start().chromium.launch()
+        page = lease.new_page()
+        self.owner.snapshot = BrowserOwner.snapshot.__get__(self.owner)
+        callback = page.on.call_args.args[1]
+        with patch('tools.browser_check.memory_pressure', return_value=2), \
+                patch('tools.browser_check.process_inventory', return_value=[]):
+            for _ in range(10):
+                callback(page.main_frame)
+            self.assertTrue(self.owner.pressure_stop)
+            with self.assertRaises(PressureStop):
+                page.goto('https://example.invalid')
+            with self.assertRaises(PressureStop):
+                page.evaluate('axe.run(document)')
+            with self.assertRaises(PressureStop):
+                lease.new_page()
+        self.owner.close()
+        self.runtime.stop.assert_called_once()
+        self.assertEqual('after cleanup', self.owner.snapshots[-1]['reason'])
 
     def test_runtime_stops_and_final_inventory_runs_even_when_browser_close_fails(self):
         self.owner.start().chromium.launch()
