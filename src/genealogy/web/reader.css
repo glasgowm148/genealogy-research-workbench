@@ -2036,7 +2036,27 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .atlas-stage .atlas-intro .hint {font:12px/1.5 var(--sans)}
 .atlas-workspace .atlas-panel {margin:12px}
 .atlas-workspace .atlas-count {margin:8px 0}
-.atlas-quick-time {display:none}
+.atlas-quick-time,.atlas-family-order {display:none}
+.atlas-family-matches {display:grid;justify-items:start;gap:6px;background:var(--soft);border-radius:5px;padding:10px;margin:10px 0}
+.atlas-family-matches a {overflow-wrap:anywhere;font-weight:500}
+.atlas-family-matches .meta {font-size:12px;margin:0}
+.atlas-colour-controls:not([hidden]) {
+ display:flex;align-items:center;gap:8px;position:absolute;top:16px;right:14px;z-index:2;
+ background:#fbfaf4f5;border-bottom:1px solid var(--line);padding:3px 6px;max-width:calc(100% - 32px)
+}
+.atlas-colour-controls label {margin:0;font:600 10px/1.2 var(--sans);text-transform:uppercase;color:var(--muted);letter-spacing:.09em}
+.atlas-stage .atlas-colour-controls select {border:none;background:transparent;width:auto;min-width:0;min-height:32px;padding:4px;font:13px var(--sans)}
+.atlas-stage .atlas-colour-controls button {min-height:28px;min-width:28px;border-radius:50%;font:13px var(--sans);padding:3px}
+.atlas-colour-note {
+ position:absolute;top:100%;right:0;margin-top:4px;font:14px/1.5 var(--sans);padding:13px;
+ background:#fffef9;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 12px #18392c17
+}
+@media(min-width:1150px){
+ .atlas-layout:not(:has(.atlas-panel:not([hidden]))) .atlas-quick-time:not([hidden])+.atlas-colour-controls {top:142px}
+}
+@media(max-width:700px) {
+ .atlas-colour-controls:not([hidden]) {top:118px;left:16px;right:auto}
+}
 @media(min-width:1150px){
  .atlas-layout:not(:has(.atlas-panel:not([hidden]))) .atlas-quick-time {
    display:grid;position:absolute;top:12px;right:12px;gap:8px;padding:12px;
@@ -2080,6 +2100,10 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
  .atlas-stage .atlas-intro h2 {font-size:20px;margin:4px 0}
  .atlas-directory.family-index {padding:14px;background:#f6f6ed}
  .atlas-directory.family-index .reader-filters label {flex:1 1 100%}
+ .atlas-directory.family-index .reader-filters .atlas-sort {display:none}
+ .atlas-directory.family-index .atlas-family-order {display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+ .atlas-directory .atlas-family-order button {font-size:12px;font-weight:500;line-height:1.2;padding:7px 9px;min-height:36px}
+ .atlas-directory .atlas-family-order button[aria-pressed=true] {background:var(--forest);color:#fff}
  .atlas-directory.family-index .atlas-directory-list {display:block}
  .atlas-directory.family-index .atlas-directory-list li {padding:16px 0}
  .atlas-directory.family-index .atlas-directory-list button:first-child {font:400 21px/1.25 var(--serif)}

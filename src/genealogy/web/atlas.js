@@ -71,7 +71,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  for(const branch of window.GENEALOGY_BRANCHES||[])for(const [pid] of branch.people)dna.set(pid,branch);
  state.markers ??= hash.get('markers')!=='off';
  state.region ??= hash.get('geo')||'';
- state.split ??= hash.get('split')==='1';
+ state.split ??= hash.get('split')!=='0'&&hash.get('colour-mode')!=='first';
 
  // Layout: each group a sector as wide as its share of the people; within it every person has a span of
  // slots, a parent centred over their children and a partner beside them (site.py's atlas_forest).
@@ -121,9 +121,22 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const firstPlace=n=>{const ev=h.pe(n.p),e=YEARLY.map(k=>ev.find(x=>x.kind===k&&h.placeBy.has(x.place_id))).find(Boolean)||ev.find(x=>h.placeBy.has(x.place_id));return e?h.placeBy.get(e.place_id):null;};
  for(const n of all){const place=firstPlace(n);n.country=place?h.regionOfPlace(place)||'Location unknown':'Location unknown';const end=h.pe(n.p).find(e=>['death','burial'].includes(e.kind)&&h.placeBy.has(e.place_id));n.end=end?h.regionOfPlace(h.placeBy.get(end.place_id)):null;n.family=h.canonical(h.surnameOf(n.p))||'No surname recorded';
   const fams=(parents.get(n.id)||[]).map(x=>family(x.r));n.evidence=BEST.find(f=>fams.includes(f))||(fams.length?'unassessed':'none');}
+ const journeys=all.some(n=>n.end&&n.end!==n.country);
  const categories={};
  for(const key of ['country','family']){const counts=new Map;for(const n of all)counts.set(n[key],(counts.get(n[key])||0)+1);const ranked=[...counts].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0])));
-  const colour=new Map(ranked.slice(0,PALETTE.length).map(([v],i)=>[v,PALETTE[i]]));categories[key]={colour:v=>colour.get(v)||OTHER,legend:[...ranked.slice(0,PALETTE.length).map(([v,c])=>[v,c,colour.get(v)]),...(ranked.length>PALETTE.length?[['Other',ranked.slice(PALETTE.length).reduce((s,[,c])=>s+c,0),OTHER]]:[])]};}
+  const ends=new Map();
+  if(key==='country'&&journeys)for(const n of all)if(n.end)ends.set(n.end,(ends.get(n.end)||0)+1);
+  // A place can first appear as someone's final destination. Give it a
+  // stable colour and a legend entry even when no one was born there.
+  for(const [place] of [...ends].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])))
+   if(!counts.has(place))ranked.push([place,0]);
+  const shown=ranked.slice(0,PALETTE.length), rest=ranked.slice(PALETTE.length);
+  const colour=new Map(shown.map(([place],i)=>[place,PALETTE[i]]));
+  const legend=shown.map(([place,n])=>[place,n,colour.get(place),ends.get(place)||0]);
+  if(rest.length)legend.push(['Other',rest.reduce((sum,[,n])=>sum+n,0),OTHER,
+    rest.reduce((sum,[place])=>sum+(ends.get(place)||0),0)]);
+  categories[key]={colour:place=>colour.get(place)||OTHER,legend};
+ }
  {const colour=new Map(EVIDENCE.map(([k,,c])=>[k,c]));categories.evidence={colour:v=>colour.get(v),legend:EVIDENCE.map(([k,label,c])=>[label,all.filter(n=>n.evidence===k).length,c]).filter(([,c])=>c)};}
  const colourOf=n=>research.colour(n.id)||categories[state.colour].colour(n[state.colour]);
  const regions=[...new Set(all.map(n=>n.country))].sort((a,b)=>a.localeCompare(b));
@@ -155,10 +168,25 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const toggle=(label,key)=>{
   const b=el('button',label);b.type='button';b.setAttribute('aria-pressed',String(state[key]));
   b.onclick=()=>{state[key]=!state[key];b.setAttribute('aria-pressed',String(state[key]));refresh();};
-  options.append(b);
+  options.append(b);return b;
  };
  if(dna.size)toggle('◆ DNA markers','markers');
- if(all.some(n=>n.end&&n.end!==n.country))toggle('Split birth and death colours','split');
+ const splitButton=journeys&&toggle('Split birth and death colours','split');
+ const colourBox=el('div',undefined,'atlas-colour-controls'),colourMode=el('select');
+ colourMode.id=uid+'-colour-mode';
+ const modeLabel=el('label','Colour by');modeLabel.htmlFor=colourMode.id;
+ colourMode.add(new Option('Birth → death','journeys'));
+ colourMode.add(new Option('Birth / first place','first'));
+ colourMode.options[0].disabled=!journeys;
+ colourMode.onchange=()=>{state.split=colourMode.value==='journeys';sync();schedule();};
+ const colourHelp=el('button','?'),keyText=el('p',undefined,'atlas-colour-note');
+ colourHelp.type='button';colourHelp.setAttribute('aria-label','How place colours work');
+ keyText.id=uid+'-colour-note';keyText.hidden=true;
+ colourHelp.setAttribute('aria-controls',keyText.id);colourHelp.setAttribute('aria-expanded','false');
+ const explain=show=>{keyText.hidden=!show;colourHelp.setAttribute('aria-expanded',String(show));};
+ colourHelp.onclick=()=>explain(keyText.hidden);
+ colourBox.onkeydown=e=>{if(e.key==='Escape'&&!keyText.hidden){e.stopPropagation();explain(false);colourHelp.focus();}};
+ colourBox.append(modeLabel,colourMode,colourHelp,keyText);
  tools.append(options);
  // Restrict dates to years taken from a birth or baptism. The atlas
  // still draws its hollow estimates when neither bound is set.
@@ -270,7 +298,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const mini=el('canvas',undefined,'atlas-minimap');mini.setAttribute('aria-hidden','true');mini.width=mini.height=0;
  const hint=el('div',undefined,'atlas-hover');
  hint.hidden=true;hint.setAttribute('aria-hidden','true');
- stage.append(canvas,pad,zoomBar,mini,hint,quickTime);
+ stage.append(canvas,pad,zoomBar,mini,hint,quickTime,colourBox);
  const panel=el('aside',undefined,'atlas-panel');panel.hidden=true;panel.dataset.atlasPanel='';panel.setAttribute('aria-labelledby',`${uid}-person`);
  layout.append(stage,panel);
  const count=el('p','','atlas-count');
@@ -350,7 +378,12 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   if(!state.marks.length&&state.split&&state.colour==='country'){
    for(const n of shown)if(n.end&&n.end!==n.country){
     ctx.beginPath();ctx.moveTo(n.x,n.y);ctx.arc(n.x,n.y,dot,-Math.PI/2,Math.PI/2);ctx.closePath();
-    ctx.fillStyle=categories.country.colour(n.end);ctx.fill();
+    ctx.globalAlpha=matches&&!matches.has(n.id)?.18:1;
+    if(n.est||n.year===null){
+     ctx.beginPath();ctx.arc(n.x,n.y,dot,-Math.PI/2,Math.PI/2);
+     ctx.lineWidth=1.2*px;ctx.strokeStyle=categories.country.colour(n.end);ctx.stroke();
+    }else{ctx.fillStyle=categories.country.colour(n.end);ctx.fill();}
+    ctx.globalAlpha=1;
    }
   }
   if(state.markers&&dna.size){
@@ -488,7 +521,21 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   quickTime.hidden=state.tools;
   if(state.tools&&lowerRow.parentNode!==tools)tools.prepend(lowerRow,yearRow);
   if(!state.tools&&lowerRow.parentNode!==quickTime)quickTime.append(lowerRow,yearRow);
-  swatches.replaceChildren(...(research.legend()||categories[state.colour].legend).map(([words,n,c])=>{const li=el('li'),sw=el('span',undefined,'atlas-swatch');sw.style.background=c;sw.setAttribute('aria-hidden','true');li.append(sw,`${words} `,el('span',n.toLocaleString(),'meta'));return li;}));
+  const split=journeys&&state.split;
+  colourBox.hidden=state.colour!=='country'||state.marks.length>0;
+  colourMode.value=split?'journeys':'first';
+  if(splitButton)splitButton.setAttribute('aria-pressed',String(split));
+  keyText.textContent=split?'The left half marks birth or the first known place. The right half shows a different death or burial region. Counts show first and final places.':
+    'Each colour marks a birth region or the first place recorded. Hollow dots have an estimated or unknown birth year.';
+  const legend=research.legend()||categories[state.colour].legend;
+  swatches.replaceChildren(...legend.flatMap(([words,n,c,finalCount])=>{
+   const ends=split?finalCount:0;
+   if(!n&&!ends)return [];
+   const li=el('li'),sw=el('span',undefined,'atlas-swatch');
+   sw.style.background=c;sw.setAttribute('aria-hidden','true');
+   const count=ends?n.toLocaleString()+' first · '+ends.toLocaleString()+' final':n.toLocaleString();
+   li.append(sw,words+' ',el('span',count,'meta'));return [li];
+  }));
   const named=sectors.filter(s=>s.anchor).length;count.textContent=`${h.plural(shown.length,'person')} shown of ${all.length.toLocaleString()} · ${h.plural(named,'family group')} around the edge${sectors.length>named?', and those with no recorded relatives':''}`;
   canvas.setAttribute('aria-label',`Atlas of the whole tree: ${h.plural(shown.length,'person')} on rings by ${state.arrange==='generation'?'generation':`birth year from ${lo} to ${cut()}`}, coloured by ${state.colour}, in ${h.plural(sectors.length,'sector')}.${state.selected?` ${name(personBy.get(state.selected))} is selected.`:''}`);
   const q=new URLSearchParams({view:'atlas'});if(state.selected)q.set('person',state.selected);for(const key of ['colour','arrange','show'])if(state[key]!==MODES[key][0][0])q.set(key,state[key]);if(state.born!==null)q.set('born',String(state.born));
@@ -496,7 +543,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   if(state.minimum!==null)q.set('bornFrom',state.minimum);
   for(const key of ['sex','surname','location'])if(state[key])q.set(key,state[key]);
   if(state.line){q.set('line',state.line);q.set('focus',state.focus);}
-  if(state.region)q.set('geo',state.region);if(state.split)q.set('split','1');if(dna.size&&!state.markers)q.set('markers','off');
+  if(state.region)q.set('geo',state.region);if(journeys&&!state.split)q.set('split','0');if(dna.size&&!state.markers)q.set('markers','off');
   try{history.replaceState(history.state,'','#'+q);}catch(_){/* a file:// page in some browsers */}}
  function refresh(){dominantCache.clear();positions();sync();schedule();}
  slider.addEventListener('input',()=>{const v=Number(slider.value);state.born=v>=hi?null:v;if(state.minimum!==null&&v<state.minimum)state.minimum=v===lo?null:v;stopPlay();refresh();});
@@ -538,6 +585,13 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   people:[['name','Name'],['early','Earliest year'],['id','Person ID']]
  };
  const sortBy=optionsMenu([]),sorting=field('Order by',sortBy);
+ sorting.classList.add('atlas-sort');
+ const familyOrder=el('div',undefined,'atlas-family-order');
+ familyOrder.setAttribute('role','group');familyOrder.setAttribute('aria-label','Order families');
+ for(const [value,label] of orders.families){
+  const choose=action(label,()=>{sortBy.value=value;filterDirectory();});
+  choose.dataset.order=value;familyOrder.append(choose);
+ }
  const country=optionsMenu([['','All places'],...regions.map(r=>[r,r])]);
  const countryField=field('Birth or first known region',country);
  const savedOnly=el('input');savedOnly.type='checkbox';
@@ -588,7 +642,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const filters=el('div',undefined,'reader-filters');
  filters.append(field('Search this list',directorySearch),sorting,countryField,savedField,saveRows,csvRows,returnToMap);
  directoryTitle.tabIndex=-1;
- directory.append(directoryTitle,filters,summary,list,nav.element);
+ directory.append(directoryTitle,familyOrder,filters,summary,list,nav.element);
  const undo=[];
  function remember(){
   undo.push({selected:state.selected,region:state.region,show:state.show,born:state.born,
@@ -671,7 +725,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   const n=nodes.get(s.anchor)||candidates.find(n=>n.year===year)||candidates[0];
   if(!n)return null;
   return {id:n.id,label:s.title,year,count:s.members.length,description:h.plural(s.members.length,'person')+' · '+name(n.p),
-   search:fold([s.title,...candidates.map(n=>[name(n.p),n.country,n.id].join(' '))].join(' '))};
+   search:fold([s.title,...candidates.map(n=>searchText.get(n.id))].join(' '))};
  }).filter(Boolean);}
  function peopleRows(){
   view();
@@ -687,8 +741,30 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    return {id:n.id,label:name(n.p),year:n.year,description,search:fold([searchText.get(n.id),description].join(' '))};
   });
  }
+ function familyMatches(li,sector,terms){
+  if(!sector||!terms.length)return;
+  const ids=sector.members.filter(id=>terms.every(term=>searchText.get(id)?.includes(term)));
+  if(!ids.length)return;
+  const matches=el('div',undefined,'atlas-family-matches');
+  const title=el('p',ids.length===1?'Matching person':ids.length.toLocaleString()+' matching people','meta');
+  const more=action('More matches',append);
+  let start=0;
+  function append(){
+   const links=ids.slice(start,start+4).map(id=>{
+    const n=nodes.get(id);
+    const label=[name(n.p),n.year].filter(Boolean).join(' · ');
+    return h.links[id]?anchor(h.links[id],label):action(label,()=>{
+     closeDirectory(false);select(id,{centre:true,focus:true});changed();
+    });
+   });
+   more.before(...links);
+   if(start)links[0]?.focus();
+   start+=links.length;more.hidden=start>=ids.length;
+  }
+  matches.append(title,more);append();li.append(matches);
+ }
  function drawDirectory(){
-  const start=page*12;
+  const start=page*12,terms=fold(directorySearch.value).trim().split(/\s+/).filter(Boolean);
   list.replaceChildren(...selectedRows.slice(start,start+12).map(row=>{
    const li=el('li');
    const open=action(row.label,()=>{
@@ -699,6 +775,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    if(url)li.append(anchor(url,'Profile'));
    if(url&&kind!=='families'&&savePerson)li.append(savePerson(row.id));
    const sector=nodes.get(row.id)?.sector;
+   if(kind==='families')familyMatches(li,sector,terms);
    if(kind==='families'&&sector?.anchor){
     const group=action('Show family',()=>focusFamily(sector,true));
     group.classList.add('atlas-directory-focus');group.setAttribute('aria-label','Show family · '+row.label);
@@ -715,6 +792,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
     (!savedOnly.checked||hasSavedPerson(r.id))&&words.every(w=>r.search.includes(w)));
   selectedRows.sort(sortBy.value==='early'?byYear:sortBy.value==='large'?(a,b)=>b.count-a.count||byYear(a,b):
     sortBy.value==='id'?(a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}):(a,b)=>a.label.localeCompare(b.label)||byYear(a,b));
+  for(const b of familyOrder.children)b.setAttribute('aria-pressed',String(sortBy.value===b.dataset.order));
   summary.textContent=selectedRows.length.toLocaleString()+' of '+records.length.toLocaleString()+
    (kind==='families'?' family groups':kind==='visible'?' people in this frame':' people');
   csvRows.disabled=saveRows.disabled=!selectedRows.length;page=0;drawDirectory();
@@ -737,6 +815,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    const families=kind==='families';
    directoryLabel(families);
    directory.classList.toggle('family-index',families);
+   directorySearch.placeholder=families?'Name, place or ID…':'Person, family, place or ID';
    if(state.tools){state.tools=false;sync();}
    sortBy.replaceChildren(...orders[families?'families':'people'].map(([value,label])=>new Option(label,value)));
    if(kind==='early')sortBy.value='early';
