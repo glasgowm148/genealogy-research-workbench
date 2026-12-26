@@ -1151,6 +1151,8 @@ class Reader:
             choices.append(("data/people-index.json", "people-index.json", "Start with names, public identifiers and links to profiles."))
         if person:
             choices.extend([
+                ("assets/unified/atlas-standalone.html", "Offline family atlas",
+                 "Open the interactive tree and save the single HTML file to explore without a connection."),
                 (person["json_url"], "Per-person dossier", "Inspect published claims, sources and findings."),
                 (person["network_url"], "Immediate-family network", "Check close relatives and each link’s assessment."),
                 ("data/resolve/index.json", "Static name resolver", "Find possible matches for each recorded name."),

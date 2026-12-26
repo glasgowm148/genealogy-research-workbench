@@ -22,6 +22,7 @@ ENTRY_POINTS = {
     "catalogue/browse/": "person-index.html",
     "branches/": "branches.html",
     "onetree/": "tree.html",
+    "assets/research/atlas-standalone.html": "assets/unified/atlas-standalone.html",
     "onetree/progress/": "progress.html",
     "map/": "map.html",
     "map/advanced.html": "advanced-map.html",

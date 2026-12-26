@@ -113,7 +113,7 @@ DATA_FILES.add("data/progress-history.json")  # kept between builds: the progres
 PROGRESS_COUNTS = ("people", "with_assessed_parent", "parent_links", "assessed_parent_links", "connected_groups", "family_heads",
                    "open_questions", "draft_findings")
 DATA_FILES |= {"data/search-index.json", "data/search-index.js"}  # the sidebar search: titles and one short line per record
-DATA_FILES.update({"data/portable-atlas.js", "assets/crest.svg"})
+DATA_FILES.update({"data/portable-atlas.js", portable.STANDALONE, "assets/crest.svg"})
 DATA_FILES.add("data/records-index.js")  # the records table: one compact row per public citation
 DATA_FILES.add("data/findings-index.js")  # a long findings log's filters search every finding, not only the newest
 # The fields the browser script reads. ``data/site.json`` keeps every public
@@ -4199,7 +4199,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         else:
             raise FileNotFoundError(f"website asset missing: {asset}")
     if people:
-        outputs["data/portable-atlas.js"] = portable.atlas(outputs, pages["tree.html"], config.name)
+        portable.publish_atlas(outputs, pages["tree.html"], config.name, standalone=directory_urls)
     if directory_urls:
         web_routes.directory_routes(outputs, {**routes, **extra_titles}, base_url, source_sections, reader)
         public_index.discover(outputs, reader, cohort_rows, finding_subjects, base_url, build_date,

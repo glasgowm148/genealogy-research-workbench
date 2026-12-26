@@ -65,9 +65,9 @@ TEMPLATES = [
     (r"ydna/[^/]+/[^/]+/supplied-timeline\.html", "Supplied paternal timeline", "paternal-timeline.html"),
     (r"ydna/[^/]+/[^/]+/[^/]+\.html", "Paternal-line readings", "ydna.html"),
     (r"ydna/[^/]+/index\.html", "Embedded paternal-line explorer", "ydna.html"),
-    (r"onetree/[^/]+/template\.html", "Atlas page template", "tree.html"),
+    (r"onetree/[^/]+/template\.html", "Atlas page template", "assets/unified/atlas-standalone.html"),
     (r"onetree/[^/]+/index\.html", "Older atlas addresses", "tree.html"),
-    (r"assets/(?:research|unified)/atlas-standalone\.html", "Embedded atlas", "tree.html"),
+    (r"assets/(?:research|unified)/atlas-standalone\.html", "Embedded atlas", "assets/unified/atlas-standalone.html"),
     (r"assets/research/fragments/[^/]+\.html", "Embedded readings", "references/r-*.html"),
 ]
 # Different templates share the same address shape. Identify them by

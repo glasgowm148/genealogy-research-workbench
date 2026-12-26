@@ -8,7 +8,10 @@ from html import escape
 from io import BytesIO
 
 
-def atlas(files: dict[str, str], tree: str, title: str) -> str:
+STANDALONE = "assets/unified/atlas-standalone.html"
+
+
+def publish_atlas(files: dict[str, str], tree: str, title: str, *, standalone: bool) -> None:
     """Bundle only the workspace and the static resources it uses.
 
     Work from the same public scripts as the main tree. No browser storage,
@@ -20,10 +23,13 @@ def atlas(files: dict[str, str], tree: str, title: str) -> str:
         scripts.append("data/branch-model.js")
     scripts += ["assets/branches.js", "assets/atlas-research.js", "assets/atlas.js", "assets/site.js"]
     content = tree.partition('<footer class="tree-legend">')[0]
+    parts = []
     stream = BytesIO()
     with GzipFile(fileobj=stream, mode="wb", compresslevel=6, mtime=0) as bundle:
         def write(text: str) -> None:
             bundle.write(text.encode("utf-8"))
+            if standalone:
+                parts.append(text)
 
         write('<!doctype html><html lang="en"><head><meta charset="utf-8">'
               '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -45,4 +51,6 @@ def atlas(files: dict[str, str], tree: str, title: str) -> str:
             write("\n</script>")
         write("</body></html>\n")
     encoded = b64encode(stream.getvalue()).decode("ascii")
-    return f'window.GENEALOGY_PORTABLE_ATLAS="{encoded}";\n'
+    if standalone:
+        files[STANDALONE] = "".join(parts)
+    files["data/portable-atlas.js"] = f'window.GENEALOGY_PORTABLE_ATLAS="{encoded}";\n'

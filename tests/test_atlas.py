@@ -96,6 +96,24 @@ class AtlasPageTests(unittest.TestCase):
         self.assertNotRegex(html, r'<script[^>]+src=|<link[^>]+rel="stylesheet"')
         self.assertNotIn("portable-atlas.js", self.tree)
 
+    def test_published_atlas_matches_the_download_and_retires_both_addresses(self):
+        path = "assets/unified/atlas-standalone.html"
+        old = "assets/research/atlas-standalone.html"
+        self.assertFalse((self.out / path).exists())
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            config = ProjectConfig(name="Fictional atlas")
+            build_site(atlas_case(), config, out, directory_urls=True)
+            encoded = (out / "data/portable-atlas.js").read_text().split("=", 1)[1].strip().removesuffix(";")
+            self.assertEqual((out / path).read_bytes(), gzip.decompress(base64.b64decode(json.loads(encoded))))
+            self.assertIn(path, (out / "data.html").read_text())
+            self.assertIn(path, (out / "data/manifest.json").read_text())
+            self.assertIn("../unified/atlas-standalone.html", (out / old).read_text())
+            build_site(ResearchCase("empty", "Empty"), config, out, directory_urls=True)
+            for name in (path, old, "data/portable-atlas.js"):
+                self.assertFalse((out / name).exists(), name)
+            self.assertNotIn(path, (out / "data.html").read_text())
+
     def test_readable_family_list_nests_children_under_a_parent_with_partners_beside(self):
         section = re.search(r'<section class="atlas-families".*?</section>', self.tree, re.S)[0]
         self.assertIn('<h2 id="atlas-families-heading">Readable family list</h2>', section)

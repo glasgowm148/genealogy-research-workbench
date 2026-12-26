@@ -50,6 +50,7 @@ BULK = {
     "data/site.csv": "Public records by entity type",
     "data/places.geojson": "Places with supplied coordinates",
     "data/public-tree.ged": "Public tree, GEDCOM 5.5.1",
+    "assets/unified/atlas-standalone.html": "Interactive family atlas, self-contained HTML",
     "data/dna-branches.csv": "Public documentary placements",
     "data/chunks.json": "Collection chunk directory",
     **INDEX_FILES,
