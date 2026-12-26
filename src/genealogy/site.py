@@ -171,7 +171,7 @@ def _profile_address(person: dict[str, Any], shown_id: str) -> str | None:
 
 def _json(value: Any) -> str:
     # Script elements are raw-text even when their type is application/json.
-    return json.dumps(value, ensure_ascii=False, sort_keys=True).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
 def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_urls: dict[str, str] | None = None,

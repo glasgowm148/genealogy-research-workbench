@@ -1720,8 +1720,11 @@ class Reader:
             year = year_of(row.get("date"))
             kind = words(row["kind"])
             who = sorted(self.participants[eid] & self.people.keys(), key=lambda p: (self.label(p).casefold(), p))
-            names = " ".join(self.label(p) for p in who)
             links = self.links(([place["id"]] if place else []) + who)
+            # Link labels are already searchable. Keep only names beyond the
+            # link limit or shortened for display in the extra search terms.
+            linked = {label for _, label in links}
+            names = " ".join(name for name in map(self.label, who) if name not in linked)
             detail = short(joined(display_date(row.get("date"), row.get("date_precision")), row.get("description")))
             entry = Entry(
                 short(self.label(eid), 170),
