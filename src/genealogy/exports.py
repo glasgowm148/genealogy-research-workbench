@@ -248,7 +248,8 @@ def to_gedcom(project: Mapping[str, Any]) -> str:
             family(tuple(row["object_id"] for row in group))["children"][child] = pedigrees.pop() if len(pedigrees) == 1 else None
     for row in events.values():
         tag = _GEDCOM_FAMILY_EVENTS.get(row.get("kind", ""))
-        participants = tuple(sorted(pid for pid in row.get("participant_ids", []) if pid in pointers))
+        participants = tuple(sorted(pid for pid in row.get("participant_ids", [])
+                                    if pid in pointers and pid not in row.get("non_principal_ids", [])))
         if tag and len(participants) == 2:
             family(participants)["events"].append((tag, row))
     family_pointers = {key: f"F{number}" for number, key in enumerate(sorted(families), 1)}
@@ -293,7 +294,7 @@ def to_gedcom(project: Mapping[str, Any]) -> str:
         for eid in sorted(set(person.get("event_ids", [])) | {e["id"] for e in events.values() if pid in e.get("participant_ids", []) and e.get("kind") in _GEDCOM_EVENTS}):
             row = events.get(eid)
             tag = _GEDCOM_EVENTS.get(row.get("kind", "")) if row else None
-            if tag:
+            if tag and pid not in row.get("non_principal_ids", []):
                 lines += event_lines(1, tag, row)
         for key, pointer in family_pointers.items():
             if pid in families[key]["children"]:

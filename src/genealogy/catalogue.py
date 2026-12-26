@@ -29,9 +29,9 @@ def render_catalogue(project: Mapping[str, Any]) -> str:
     event_by_person: dict[str, list[Mapping[str, Any]]] = {}
     for event in project.get("events", []):
         for person_id in event.get("person_ids", []):
-            event_by_person.setdefault(str(person_id), []).append(event)
+            event_by_person.setdefault(str(person_id), []).append(personal_event(event, person_id))
         for person_id in event.get("participant_ids", []):
-            event_by_person.setdefault(str(person_id), []).append(event)
+            event_by_person.setdefault(str(person_id), []).append(personal_event(event, person_id))
     for person in people:
         lines.append(f"- **{display_name(person)}** (`{person.get('id', '')}`)")
         for event in event_by_person.get(str(person.get("id")), []):
@@ -49,6 +49,14 @@ def render_catalogue(project: Mapping[str, Any]) -> str:
     if not project.get("findings", []):
         lines.append("- None recorded.")
     return "\n".join(lines) + "\n"
+
+
+def personal_event(event, person_id):
+    """Describe the named person's part without altering the underlying event."""
+    if person_id not in event.get("non_principal_ids", ()):
+        return event
+    kind = event["kind"].replace("_", " ")
+    return {**event, "kind": f"mention in {kind} record"}
 
 
 def catalogue_data(project: Mapping[str, Any]) -> dict[str, Any]:
@@ -89,7 +97,7 @@ def catalogue_data(project: Mapping[str, Any]) -> dict[str, Any]:
     people = []
     for person in sorted(public_people, key=lambda item: display_name(item).casefold()):
         person_id = str(person.get("id", ""))
-        events = sorted((dict(event) for event in events_by_person.get(person_id, [])),
+        events = sorted((dict(personal_event(event, person_id)) for event in events_by_person.get(person_id, [])),
                         key=lambda item: (date_sort_key(item.get("date")), str(item.get("id", ""))))
         summary: dict[str, Any] = {}
         for event in events:

@@ -8,6 +8,7 @@ import shutil
 import unittest
 
 from genealogy.adapters import resolve_adapter
+from genealogy.catalogue import catalogue_data
 from genealogy.cli import main
 from genealogy.store import open_project
 from genealogy.store.assets import prepare_managed, register_asset
@@ -21,6 +22,7 @@ from genealogy.store import proposals
 from genealogy.store.wikitree_sync import compare, verify_applied
 
 from store_fixtures import GEDCOM_7, Fixture
+from test_atlas import shared_data
 
 
 def research_project(fx: Fixture) -> dict[str, str]:
@@ -116,6 +118,86 @@ class PublicationAndBuild(unittest.TestCase):
     def _all_text(self, root: Path) -> str:
         return "\n".join(path.read_text(encoding="utf-8", errors="replace") + path.as_posix()
                          for path in root.rglob("*") if path.is_file())
+
+    def test_rejected_death_leaves_the_witness_link_but_no_death_in_the_rebuilt_tree(self):
+        fx, out = self.fx, self.fx.root / "site"
+        witness, subject = self.ids["isaac"], self.ids["wren"]
+        with fx.write() as tx:
+            place = fx.research.create_place(tx, name="East Wick")
+            own = fx.research.add_event(tx, kind="death", date_start="1899", date_kind="exact", place_id=place,
+                                        participants=[(witness, "principal")], access="public")
+            claim = fx.research.create_claim(tx, kind="vital", subject_person_id=witness, event_id=own,
+                                             predicate="death", proposition="A proposed death", access="private")
+            fx.research.assess(tx, claim, new=True, confidence="probable")
+            other = fx.research.add_event(tx, kind="death", date_start="1867", date_kind="exact", place_id=place,
+                                          participants=[(subject, "principal"), (witness, "witness")], access="public")
+        build_from_database(fx.project, out)
+        self.assertIn(own, {e["id"] for e in shared_data(out)["events"]})
+        with fx.write() as tx:
+            fx.research.assess(tx, claim, expected_revision=1, confidence="disproved")
+        build_from_database(fx.project, out)
+        public = json.loads((out / "data/site.json").read_text())
+        for dataset in (public, shared_data(out)):
+            events = {e["id"]: e for e in dataset["events"]}
+            self.assertNotIn(own, events)
+            self.assertEqual([witness], events[other]["non_principal_ids"])
+            self.assertEqual({subject, witness}, set(events[other]["participant_ids"]))
+            self.assertEqual("death", events[other]["kind"])
+        people = {p["id"]: p for p in catalogue_data(public)["people"]}
+        self.assertEqual("1867", people[subject]["death_date"])
+        self.assertNotIn("death_date", people[witness])
+        self.assertNotIn("death_place", people[witness])
+        self.assertIn("mention in death record", [e["kind"] for e in people[witness]["events"]])
+        html = next(h for path in (out / "people").glob("p-*.html")
+                    if f'data-person-id="{witness}"' in (h := path.read_text()))
+        self.assertIn("mention in death record", html)
+        self.assertNotIn("d. 1867", html.split('id="family-heading"')[0])
+        self.assertNotIn("1899", html)
+        ged = (out / "data/public-tree.ged").read_text()
+        self.assertEqual(1, ged.count("1 DEAT"))
+        self.assertNotIn("1899", ged)
+
+    def test_rejected_evidence_cannot_place_an_unknown_person_before_the_privacy_cutoff(self):
+        fx = self.fx
+        fx.project.config.grades["ruled_out"] = {"label": "Ruled out", "meaning": "Wrong person", "confidence": "disproved"}
+        people = [fx.person("Example " + surname, living="unknown") for surname in ("Birch", "Rowan", "Ash", "Alder")]
+        with fx.write() as tx:
+            for kind, pid in zip(("birth", "death", "census"), people):
+                event = fx.research.add_event(tx, kind=kind, date_start="1793", participants=[(pid, "principal")], access="public")
+                claim = fx.research.create_claim(tx, kind="vital", predicate=kind, proposition="Proposed date",
+                                                 subject_person_id=pid, event_id=event,
+                                                 publication_status="withheld" if kind == "census" else "unreviewed")
+                if kind == "birth":
+                    fx.research.assess(tx, claim, new=True, confidence="disproved")
+                elif kind == "death":
+                    fx.research.assess(tx, claim, new=True, grade="ruled_out")
+            record = fx.research.add_record(tx, title="Old register", date_start="1793", access="public")
+            mention = fx.research.add_mention(tx, record_id=record)
+            identity = fx.research.identity_claim(tx, mention_id=mention, person_id=people[-1])
+            fx.research.assess(tx, identity, new=True, confidence="disproved")
+        projected, _ = public_case(fx.project, build_year=2026)
+        self.assertFalse(set(people) & {row.id for row in projected.record_sets["Person"]})
+
+    def test_current_assessed_father_outside_the_project_surname_reaches_the_atlas(self):
+        fx = self.fx
+        fx.project.config.names["surname"] = "Harrow"
+        child = fx.person("Nell Fen", birth="1824")
+        father = fx.person("Bram Fen", birth="1800")
+        with fx.write() as tx:
+            link = fx.research.relationship_claim(tx, child_id=child, relative_id=father, role="father", access="public")
+            fx.research.add_evidence(tx, claim_id=link, citation_id=self.ids["citation"], interpretation="Names the father.")
+            fx.research.assess(tx, link, new=True, status="proved", confidence="documented",
+                               estimate_percent=95, estimate_kind="subjective", working_selection=True)
+        out = fx.root / "site"
+        build_from_database(fx.project, out)
+        data = shared_data(out)
+        self.assertEqual([child], data["site"]["atlas"]["kids"][father])
+        edge = next(r for r in data["relationships"] if r["subject_id"] == child)
+        self.assertEqual((father, "documented", 95), (edge["object_id"], edge["confidence"], edge["estimate"]))
+        with fx.write() as tx:
+            fx.research.assess(tx, link, expected_revision=1, confidence="disproved")
+        build_from_database(fx.project, out)
+        self.assertNotIn(child, shared_data(out)["site"]["atlas"]["kids"].get(father, []))
 
     def test_private_material_is_absent_from_every_public_file(self) -> None:
         out = self.fx.root / "site"

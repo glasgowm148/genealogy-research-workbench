@@ -147,6 +147,15 @@ class Event(Record):
     description: str | None = None
     external_ids: list[ExternalIdentifier] = field(default_factory=list)
     sensitivity: Sensitivity = Sensitivity.PUBLIC
+    # Other named participants (for example, a witness) belong in the record
+    # without making its date and place their own birth or death.
+    non_principal_ids: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        data = Record.to_dict(self)
+        if not self.non_principal_ids:  # Keep earlier import fingerprints.
+            del data["non_principal_ids"]
+        return data
 
 
 @dataclass(slots=True)

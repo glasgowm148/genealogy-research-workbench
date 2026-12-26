@@ -97,6 +97,16 @@ class AtlasPageTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.directory.cleanup()
 
+    def test_event_mentions_are_checked_against_participants_and_legacy_exports_stay_stable(self):
+        case = atlas_case()
+        row = next(e for e in case.records(Event) if e.id == "p0001-b")
+        self.assertNotIn("non_principal_ids", row.to_dict())
+        row.non_principal_ids = ["p0002"]
+        self.assertTrue(any("non_principal_ids" in message for message in validate_case(case)))
+        row.participant_ids.append("p0002")
+        self.assertEqual([], validate_case(case))
+        self.assertEqual(case.to_dict(), ResearchCase.from_dict(case.to_dict()).to_dict())
+
     def test_the_atlas_script_loads_on_the_tree_page_only_and_before_site_js(self):
         self.assertTrue((self.out / "assets/atlas.js").is_file())
         self.assertIn('<script defer src="assets/atlas.js"></script><script defer src="assets/site.js"></script>', self.tree)

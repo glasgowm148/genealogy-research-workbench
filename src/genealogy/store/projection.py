@@ -164,18 +164,38 @@ def public_case(project: Project, *, build_year: int | None = None,
             place.parent_id = None
     case.add_many(list(places.values()))
 
+    # A withdrawn event must not supply an apparent birth year, including
+    # indirectly through the oldest known appearance of a person.
+    rejected_events, rejected_identities = set(), set()
+    if not everything:
+        for claim in store.all(
+            "SELECT c.id, c.kind, c.event_id, c.publication_status, r.confidence, r.grade "
+            "FROM claim c LEFT JOIN assessment a ON a.claim_id=c.id AND a.scope_id='project' "
+            "LEFT JOIN assessment_revision r ON r.assessment_id=a.id AND r.revision=a.current_revision "
+            "WHERE c.event_id IS NOT NULL OR c.kind='identity'"
+        ):
+            if (withheld_status(claim) or claim["confidence"] == "disproved"
+                    or grades.get(claim["grade"], {}).get("confidence") == "disproved"):
+                if claim["event_id"]:
+                    rejected_events.add(claim["event_id"])
+                if claim["kind"] == "identity":
+                    rejected_identities.add(claim["id"])
+
     # ------------------------------------------------------------ people
     births: dict[str, str | None] = {}
-    for row in store.all("SELECT p.person_id, e.date_start, e.date_original FROM event_participant p "
+    for row in store.all("SELECT p.person_id, e.id, e.date_start, e.date_original FROM event_participant p "
                          "JOIN event e ON e.id = p.event_id WHERE e.kind='birth' AND p.role='principal' "
                          "ORDER BY e.date_start"):
-        births.setdefault(row["person_id"], row["date_start"] or row["date_original"])
+        if row["id"] not in rejected_events:
+            births.setdefault(row["person_id"], row["date_start"] or row["date_original"])
     # Appearing in a record or event dated before the cut-off implies a birth before it too.
     earliest: dict[str, int] = {}
-    for row in store.all("SELECT p.person_id AS pid, e.date_start AS d FROM event_participant p JOIN event e ON "
+    for row in store.all("SELECT p.person_id AS pid, e.date_start AS d, e.id AS event, NULL AS identity_id FROM event_participant p JOIN event e ON "
                          "e.id=p.event_id WHERE e.date_start IS NOT NULL UNION ALL SELECT c.object_person_id, "
-                         "r.date_start FROM claim c JOIN mention m ON m.id=c.subject_mention_id JOIN record r ON "
+                         "r.date_start, NULL, c.id FROM claim c JOIN mention m ON m.id=c.subject_mention_id JOIN record r ON "
                          "r.id=m.record_id WHERE c.kind='identity' AND r.date_start IS NOT NULL"):
+        if row["event"] in rejected_events or row["identity_id"] in rejected_identities:
+            continue
         match = re.match(r"(\d{4})", row["d"] or "")
         if match:
             earliest[row["pid"]] = min(int(match.group(1)), earliest.get(row["pid"], 9999))
@@ -297,25 +317,22 @@ def public_case(project: Project, *, build_year: int | None = None,
     for row in store.all("SELECT * FROM event ORDER BY id"):
         roles = store.all("SELECT person_id, role FROM event_participant WHERE event_id=? ORDER BY sort_order, person_id", (row["id"],))
         participants = list(dict.fromkeys(p["person_id"] for p in roles))
-        rejected = store.one("SELECT 1 FROM claim c JOIN assessment a ON a.claim_id=c.id AND a.scope_id='project' "
-                             "JOIN assessment_revision r ON r.assessment_id=a.id AND r.revision=a.current_revision "
-                             "WHERE c.event_id=? AND (r.confidence='disproved' OR c.publication_status='withheld')",
-                             (row["id"],))
-        if not pub(row) or (rejected and not everything) or any(p not in people for p in participants):
+        if not pub(row) or row["id"] in rejected_events or any(p not in people for p in participants):
             withhold(row, "event", "not public, rejected, or concerns a withheld person")
             continue
         place_id = row["place_id"] if row["place_id"] in places else None
         description = row["description"]
         if not place_id and row["place_wording"]:
             description = f"{row['place_wording']}" + (f". {description}" if description else "")
+        principals = {item["person_id"] for item in roles if item["role"] == "principal"}
         events.append(Event(id=row["id"], kind=row["kind"], date=_iso(row["date_start"]) or row["date_original"],
                        date_precision=_extra(row).get("date_precision") or DATE_PRECISION.get(row["date_kind"], "unknown"),
                        place_id=place_id, participant_ids=participants, description=description, sensitivity=sens(row),
+                       non_principal_ids=[pid for pid in participants if pid not in principals],
                        external_ids=[ExternalIdentifier(system=x["system"], value=x["value"], url=x["url"])
                                      for x in external.get(row["id"], []) if everything or x["system"] in public_systems]))
-        for item in roles:
-            if item["role"] == "principal":
-                event_ids.setdefault(item["person_id"], []).append(row["id"])
+        for pid in principals:
+            event_ids.setdefault(pid, []).append(row["id"])
     case.add_many(events)
     public_event_ids = {event.id for event in events}
     for person_id, person in people.items():

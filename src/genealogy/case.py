@@ -12,7 +12,7 @@ from typing import Any
 from .markup import references as prose_references
 from .models import (
     CASE_SCHEMA_VERSION, CITATION_INFORMATION, CITATION_QUALITIES, MODEL_TYPES, Citation, Claim, ClaimStatus,
-    Confidence, Evidence, ExternalIdentifier, Finding, Hypothesis, ImportProvenance, LivingStatus, Name, PLACE_PRECISIONS,
+    Confidence, Event, Evidence, ExternalIdentifier, Finding, Hypothesis, ImportProvenance, LivingStatus, Name, PLACE_PRECISIONS,
     Person, Place, Record, ResearchQuestion, SEARCH_OUTCOMES, Search, Study, access_level, is_raw_dna, record_from_dict,
 )
 from .models import Haplogroup
@@ -155,7 +155,7 @@ def validate_case(case: ResearchCase) -> list[str]:
         if isinstance(record, Record) and isinstance(record.id, str) and record.id
     }
     references: dict[str, dict[str, str | tuple[str, ...] | None]] = {
-        "Event": {"place_id": "Place", "participant_ids": "Person"},
+        "Event": {"place_id": "Place", "participant_ids": "Person", "non_principal_ids": "Person"},
         "Person": {"event_ids": "Event", "haplogroup_id": "Haplogroup"},
         "Haplogroup": {"parent_id": "Haplogroup"},
         "Place": {"parent_id": "Place"},
@@ -383,12 +383,15 @@ def _validate_record_fields(record: Record) -> list[str]:
     if grade is not None and not (_string(grade) and re.fullmatch(GRADE_KEY, grade)):
         errors.append(f"{record.id}.grade must be a grade key (lower-case letters, digits, '_' or '-') or null")
     list_fields = (
-        "event_ids", "participant_ids", "claim_ids", "citation_ids", "related_ids",
+        "event_ids", "participant_ids", "non_principal_ids", "claim_ids", "citation_ids", "related_ids",
         "evidence_ids", "entity_ids", "former_ids",
     )
     for field_name in list_fields:
         if hasattr(record, field_name) and not _string_list(getattr(record, field_name)):
             errors.append(f"{record.id}.{field_name} must be a list of non-empty ids")
+    if (isinstance(record, Event) and _string_list(record.non_principal_ids) and _string_list(record.participant_ids)
+            and not set(record.non_principal_ids).issubset(record.participant_ids)):
+        errors.append(f"{record.id}.non_principal_ids must be participants in the same event")
     confidence = getattr(record, "confidence", None)
     if confidence is not None and not isinstance(confidence, Confidence):
         errors.append(f"{record.id}.confidence must be a recognised value")

@@ -42,8 +42,11 @@ const escapeRe=k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const FOLD_RE=FOLD.size?new RegExp('(?<![\\p{L}\\p{N}])(?:'+[...FOLD.keys()].sort((a,b)=>b.length-a.length).map(escapeRe).join('|')+')(?![\\p{L}\\p{N}])','gu'):null;
 const fold=v=>FOLD_RE?norm(v).replace(FOLD_RE,t=>FOLD.get(t)):norm(v);
 const eventsByPerson=new Map,relationsByPerson=new Map,claimsByPerson=new Map;
-for(const e of events)for(const id of e.participant_ids||[]){if(!eventsByPerson.has(id))eventsByPerson.set(id,new Map);eventsByPerson.get(id).set(e.id,e);}
-for(const p of people)for(const id of p.event_ids||[]){if(!eventsByPerson.has(p.id))eventsByPerson.set(p.id,new Map);if(eventBy.has(id))eventsByPerson.get(p.id).set(id,eventBy.get(id));}
+const personalEvent=(e,id)=>e.non_principal_ids?.includes(id)
+ ? {...e,kind:'mention in '+e.kind.replaceAll('_',' ')+' record'}:e;
+window.GenealogyReader.personalEvent=personalEvent;
+for(const e of events)for(const id of e.participant_ids||[]){if(!eventsByPerson.has(id))eventsByPerson.set(id,new Map);eventsByPerson.get(id).set(e.id,personalEvent(e,id));}
+for(const p of people)for(const id of p.event_ids||[]){if(!eventsByPerson.has(p.id))eventsByPerson.set(p.id,new Map);if(eventBy.has(id))eventsByPerson.get(p.id).set(id,personalEvent(eventBy.get(id),p.id));}
 for(const r of relationships)for(const id of new Set([r.subject_id,r.object_id])){if(!relationsByPerson.has(id))relationsByPerson.set(id,[]);relationsByPerson.get(id).push(r);}
 for(const c of claims){if(!claimsByPerson.has(c.subject_id))claimsByPerson.set(c.subject_id,[]);claimsByPerson.get(c.subject_id).push(c);}
 const CONFIDENCE={documented:'Documented',probable:'Probable',possible:'Possible',disproved:'Disproved'};
@@ -68,7 +71,8 @@ const surnameOf=p=>(p?.names||[]).find(n=>n.surname)?.surname||'';
 const QUALIFIER={BEF:'bef. ',BEFORE:'bef. ',AFT:'aft. ',AFTER:'aft. '};
 const lifespan=p=>{const ev=pe(p).sort(byDate);return [['birth','b.'],['death','d.']].map(([kind,label])=>{const e=ev.find(x=>x.kind===kind&&x.date);const y=e&&year(e.date);if(!y)return '';const q=/^\s*(ABOUT|ABT|EST|CAL|CIRCA|CA|C|BEF|BEFORE|AFT|AFTER|BET|FROM|INT)\b/i.exec(e.date);return `${label} ${q?(QUALIFIER[q[1].toUpperCase()]||'c. '):''}${y}`;}).filter(Boolean).join(' – ');};
 const linkTo=(id,label)=>{if(!links[id])return document.createTextNode(label);const a=el('a',label);a.href=links[id];return a;};
-const dates=p=>{const e=pe(p);return ['birth','death'].map(k=>e.find(x=>x.kind===k)?.date||'Unknown');};
+const vitalDates=p=>{const e=pe(p);return ['birth','death'].map(k=>e.find(x=>x.kind===k&&x.date));};
+const dates=p=>vitalDates(p).map(x=>x?.date||'Unknown');
 // Readable dates, worded as dates.display_date words them in the pages: "24 May 1731",
 // "1754" for a year-precision date, "c. 1754", "before 1800"; free text as recorded.
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MON3=MON.map(m=>m.toUpperCase());
@@ -97,7 +101,7 @@ const eventDate=(e,missing='Date unknown')=>showDate(e?.date,e?.date_precision)|
 const {peek}=window.GenealogyReader;
 window.GenealogyReader.eventDate=eventDate;
 // Birth and death as a reader writes them; dates() keeps the recorded values for sorting.
-const shownDates=p=>{const e=pe(p);return ['birth','death'].map(k=>{const x=e.find(x=>x.kind===k);return x?.date?eventDate(x):'Unknown';});};
+const shownDates=p=>vitalDates(p).map(x=>eventDate(x,'Unknown'));
 // One rule for every printed count: "1 study", "2 studies", "1 person".
 const PLURALS={person:'people',study:'studies',family:'families',search:'searches',match:'matches',child:'children'};
 const plural=(n,word)=>`${Number(n).toLocaleString()} ${n===1?word:PLURALS[word]||word+'s'}`;

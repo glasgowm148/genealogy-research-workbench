@@ -20,6 +20,7 @@ from .study_editions import profile_updates
 from .public_profiles import PublicProfiles
 from . import statistics as stats
 from . import shell, source_collections, study_page
+from .catalogue import personal_event
 from .directories import external_url as _url
 from . import haplogroups
 from .case import ResearchCase
@@ -123,7 +124,7 @@ DATA_FILES.add("data/findings-index.js")  # a long findings log's filters search
 # and parse on a large site.
 BROWSER_FIELDS = {
     "people": ("id", "names", "event_ids", "notes"),
-    "events": ("id", "kind", "date", "date_precision", "place_id", "participant_ids", "description"),
+    "events": ("id", "kind", "date", "date_precision", "place_id", "participant_ids", "non_principal_ids", "description"),
     "places": ("id", "name", "parent_id", "latitude", "longitude", "precision", "region"),
     "relationships": ("id", "subject_id", "object_id", "kind", "confidence", "grade", "estimate", "tree_status", "pedigree"),
     # A claim's citations, with each record's stated quality, let the catalogue
@@ -319,7 +320,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     events_sorted = sorted(project["events"], key=lambda e: (date_sort_key(e.get("date")), e["id"]))
     for event_row in events_sorted:
         for pid in set(event_row.get("participant_ids", [])) | event_owners[event_row["id"]]:
-            events_by_person[pid].append(event_row)
+            events_by_person[pid].append(personal_event(event_row, pid))
         if event_row.get("place_id"):
             events_by_place[event_row["place_id"]].append(event_row)
     for row in project["relationships"]:
@@ -883,7 +884,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         sections.append("<h3>Parents</h3>" + competing + empty(items, "No public parents recorded."))
         partner_items = []
         for row, other in all_partners:
-            shared = [e for e in events_by_person[pid] if e["kind"] in FAMILY_EVENTS and other in e.get("participant_ids", [])]
+            shared = [e for e in events_by_person[pid] if e["kind"] in FAMILY_EVENTS
+                      and other in e.get("participant_ids", []) and other not in e.get("non_principal_ids", [])]
             extra = "".join(f'<p class="meta">{_text(e["kind"].capitalize())}: {when(e.get("date"), e.get("date_precision"), "date unknown")}' + (f' · {_text(places[e["place_id"]]["name"])}' if e.get("place_id") in places else "") + "</p>" for e in shared)
             (set_apart if rejected(row) else partner_items).append(person_item(other, "Spouse or partner", row, prefix, extra))
         sections.append("<h3>Spouses and partners</h3>" + empty(partner_items, "No public spouses or partners recorded."))
@@ -1724,7 +1726,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return [rid for rid in dict.fromkeys([*row.get("related_ids", []), *(pid for g in row.get("groups", []) if isinstance(g, dict) for pid in g.get("member_ids", []))]) if rid in people]
 
     def study_events(row: dict[str, Any], who: list[str]) -> list[dict[str, Any]]:
-        found = {e["id"]: e for pid in who for e in events_by_person[pid]}
+        found = {e["id"]: events_by_id[e["id"]] for pid in who for e in events_by_person[pid]}
         found.update((rid, events_by_id[rid]) for rid in row.get("related_ids", []) if rid in events_by_id)
         return list(found.values())
 

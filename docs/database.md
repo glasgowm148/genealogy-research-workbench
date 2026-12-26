@@ -135,6 +135,14 @@ staged site for every withheld id, external id, name, file name and file hash,
 and refuses to replace the previous site if any appears. The omissions are
 written to the private build report (`private/exports/last-build-report.json`).
 
+On public event records, `participant_ids` includes everyone named. The optional
+`non_principal_ids` list distinguishes people mentioned in someone else’s record.
+For example, the witness to a death remains linked to that event. The witness’s
+profile and the atlas show a mention and leave their own death date and place
+open. A disproved or withheld event supplies no vital details. Neither that event
+nor a rejected identification can establish that a person of unknown living
+status is old enough for publication.
+
 ## Builds
 
 `genealogy build` renders into a fresh `.<output>.staging` directory from one

@@ -130,7 +130,8 @@ window.GenealogyGeography = async api => {
   for (const p of people) for (const eid of p.event_ids || []) owners.get(eid)?.add(p.id);
   const records = events.map(e => ({
     place:placeBy.get(e.place_id), y:year(e.date), date:e.date || 'Undated', type:e.kind.replaceAll('_', ' '),
-    title:e.description || '', ids:[...owners.get(e.id)], source:'event', precision:e.date_precision
+    title:e.description || '', ids:[...owners.get(e.id)], source:'event', precision:e.date_precision,
+    nonPrincipals:e.non_principal_ids
   }));
   for (const row of window.GENEALOGY_RECORD_PLACES || []) {
     records.push({place:placeBy.get(row.p), y:row.y, date:row.date || row.y || 'Undated', type:row.k,
@@ -269,6 +270,7 @@ window.GenealogyGeography = async api => {
   if (advanced) for (const row of records) {
     if (row.source!=='event'||!['birth','death'].includes(row.type)) continue;
     for (const id of row.ids) {
+      if (row.nonPrincipals?.includes(id)) continue;
       if (!vitalPlaces.has(id)) vitalPlaces.set(id,{birth:[],death:[],birthRows:[],deathRows:[]});
       vitalPlaces.get(id)[row.type+'Rows'].push(row);
       if (row.place) vitalPlaces.get(id)[row.type].push(fold(row.place.name));
@@ -658,9 +660,10 @@ window.GenealogyGeography = async api => {
   let page = 0, found = [], byPlace, tableData = [];
   function personLink(id) {return anchor(links[id], name(personBy.get(id)));}
   function placeLink(p) {return p ? anchor(urls[p.id],p.name) : 'No place supplied';}
-  function names(ids) {
+  const participantNote=(row,id)=>row?.nonPrincipals?.includes(id)?' (mentioned)':'';
+  function names(ids, row) {
     const span = node('span');
-    ids.forEach((id,i) => {if (i) span.append(', '); span.append(personLink(id));});
+    ids.forEach((id,i) => {if (i) span.append(', '); span.append(personLink(id),participantNote(row,id));});
     return ids.length ? span : '—';
   }
   function personCells(row, csv=false) {
@@ -682,7 +685,7 @@ window.GenealogyGeography = async api => {
       birth:()=>vital?.birthRows.map(r=>r.date).join(' | '), death:()=>vital?.deathRows.map(r=>r.date).join(' | '),
       birth_location:()=>placesFor(vital?.birthRows||[]), death_location:()=>placesFor(vital?.deathRows||[]),
       recorded_location:()=>placesFor(row.records), descendants:()=>descendantCount(row.key),
-      evidence:()=>[...new Set([...(person.qualities||[]),...row.records.map(r=>r.type)])].join(' | '),
+      evidence:()=>[...new Set([...(person.qualities||[]),...row.records.map(r=>r.nonPrincipals?.includes(row.key)?'mention in '+r.type+' record':r.type)])].join(' | '),
       profile_id:()=>person.external_id, events:()=>row.events, citations:()=>row.cited,
       first_year:()=>row.first, last_year:()=>row.last
     };
@@ -741,7 +744,7 @@ window.GenealogyGeography = async api => {
         by==='study'?studyNames.get(row.key)||'No study':by==='person'?personLink(row.key):
           by==='place'?placeLink(placeBy.get(row.key)):row.key||'Unknown',
         row.events, row.cited, row.first || '—', row.last || '—'
-      ] : [row.date, row.url ? anchor(row.url,row.title) : row.type, placeLink(row.place), names(row.matched), row.place?.precision || 'Unstated'];
+      ] : [row.date, row.url ? anchor(row.url,row.title) : row.type, placeLink(row.place), names(row.matched,row), row.place?.precision || 'Unstated'];
       for (const cell of cells) tr.insertCell().append(cell);
       if (['first','other','both'].includes(row.group)) tr.dataset.line = row.group;
     }
@@ -982,7 +985,7 @@ window.GenealogyGeography = async api => {
           by==='place' ? placeBy.get(r.key)?.name || 'No place supplied' : by==='study'?studyNames.get(r.key)||'No study':r.key || 'Unknown';
         rows.push([title,r.events,r.cited,r.first,r.last,by==='region'?'':r.key]);
       } else {
-        rows.push([r.date,r.type,r.title,r.place?.name,r.matched.map(id=>name(personBy.get(id))).join(' | '),
+        rows.push([r.date,r.type,r.title,r.place?.name,r.matched.map(id=>name(personBy.get(id))+participantNote(r,id)).join(' | '),
           r.place?.precision,r.place?.latitude,r.place?.longitude,r.matched.join(' | '),r.url]);
       }
     }
@@ -990,6 +993,7 @@ window.GenealogyGeography = async api => {
   };
   exportButton.onclick = () => download('mapped-records.json', JSON.stringify(found.map(r=>({
     date:r.date, kind:r.type, description:r.title, source:r.url, people:r.matched,
+    non_principal_ids:r.nonPrincipals?.filter(id=>r.matched.includes(id)),
     place:r.place?.name, latitude:r.place?.latitude, longitude:r.place?.longitude, precision:r.place?.precision
   })),null,2)+'\n');
   fields.forEach(f=>f.addEventListener(f.tagName==='SELECT'||f.type==='checkbox'?'change':'input',()=>filter()));

@@ -117,7 +117,8 @@
     if (!person) throw Error('No public profile');
     box.append(title(name(person)),node('p',person.external_id||id,'meta'));
     const owned=new Set(person.event_ids||[]);
-    const events=data.events.filter(e=>owned.has(e.id)||e.participant_ids?.includes(id));
+    const events=data.events.filter(e=>owned.has(e.id)||e.participant_ids?.includes(id))
+      .map(e=>window.GenealogyReader.personalEvent(e,id));
     const vitals=events.filter(e=>['birth','baptism','death','burial'].includes(e.kind));
     for (const e of (vitals.length?vitals:events).slice(0,4)) {
       box.append(node('p',join(e.kind.replaceAll('_',' '),eventDate(e),byPlace.get(e.place_id)),'preview-fact'));

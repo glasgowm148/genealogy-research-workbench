@@ -75,7 +75,7 @@ class PrivacyPolicy:
                 if value:
                     values.add(value)
             for field in (
-                "citation_ids", "claim_ids", "participant_ids", "event_ids",
+                "citation_ids", "claim_ids", "participant_ids", "non_principal_ids", "event_ids",
                 "related_ids", "evidence_ids",
             ):
                 values.update(value for value in getattr(record, field, []) if value)

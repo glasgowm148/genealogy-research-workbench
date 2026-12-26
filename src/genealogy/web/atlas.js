@@ -28,7 +28,10 @@ function personPanel(panel,id,h,o){
  panel.hidden=false;panel.replaceChildren();
  const head=el('div',undefined,'atlas-panel-head'),close=button('×','atlas-close');close.setAttribute('aria-label','Close the person profile');close.addEventListener('click',()=>o.close());head.append(el('p','Person profile','eyebrow'),close);
  const title=el('h3',name(p));title.id=uidp;title.tabIndex=-1;
- const [born,died]=h.shownDates(p);panel.append(head,el('p',p.external_id||id,'record-id'),title,el('p',[born,died].filter(v=>v!=='Unknown').join(' – ')||'Dates not recorded','lifespan'));
+ const [born,died]=h.shownDates(p);
+ const life=born==='Unknown'&&died==='Unknown'?'Dates not recorded':
+   born==='Unknown'?'Birth unknown · Died '+died:died==='Unknown'?'Born '+born+' · Death unknown':born+' – '+died;
+ panel.append(head,el('p',p.external_id||id,'record-id'),title,el('p',life,'lifespan'));
  const actions=el('p',undefined,'atlas-actions'),profile=A.profiles?.[id];
  if(profile){const a=linkTo(profile[1],`${profile[0]} ↗`,'button');a.target='_blank';a.rel='noopener noreferrer';actions.append(a,' ');}
  if(!h.portable)actions.append(linkTo(`${h.prefix}catalogue.html?q=${encodeURIComponent(p.external_id||id)}`,'Catalogue','button button-quiet'));panel.append(actions);
@@ -36,7 +39,7 @@ function personPanel(panel,id,h,o){
  const branch=window.GENEALOGY_BRANCHES?.find(b=>b.people.some(([pid])=>pid===id));
  if(branch)panel.append(linkTo(h.prefix+branch.url,'◆ '+branch.name+' · branch placement','person-branch'));
  const reads=el('ul',undefined,'atlas-reads');if(!h.portable&&h.links[id]){const li=el('li');li.append(linkTo(h.links[id],'Read current assessment & sources →'));reads.append(li);const ev=el('li');ev.append(linkTo(`${h.links[id]}#events`,'Open this person’s events and places'));reads.append(ev);}if(reads.childElementCount)panel.append(reads);
- const ev=h.pe(p).sort(h.byDate),regions=[];for(const e of ev){const pl=h.placeBy.get(e.place_id);const r=pl&&h.regionOfPlace(pl);if(r&&regions[regions.length-1]!==r)regions.push(r);}
+ const ev=h.pe(p).sort(h.byDate),regions=[];for(const e of ev){if(e.non_principal_ids?.includes(id))continue;const pl=h.placeBy.get(e.place_id);const r=pl&&h.regionOfPlace(pl);if(r&&regions[regions.length-1]!==r)regions.push(r);}
  if(regions.length)panel.append(el('p',regions.join(' → '),'atlas-route'));
  const tabs=el('div',undefined,'atlas-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',`About ${name(p)}`);const bodies=[];
  const overview=el('dl',undefined,'atlas-facts');for(const e of h.portable?ev:ev.slice(0,8)){const pl=h.placeBy.get(e.place_id),row=el('div');row.append(el('dt',e.kind.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase())));const dd=el('dd',h.eventDate(e));if(pl)dd.append(el('span',pl.name,'meta'));row.append(dd);overview.append(row);}
@@ -112,7 +115,8 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  // Years: the birth (or baptism) year; else one read from the person's other events or their relatives'
  // years, drawn hollow as an estimate; with none at all, the person sits on the "no dates" ring.
  const YEARLY=['birth','baptism','christening'],OFFSET={death:-60,burial:-60,marriage:-25};
- for(const n of all){const ev=h.pe(n.p);let y=null;for(const kind of YEARLY){const e=ev.find(x=>x.kind===kind&&h.year(x.date)!==null);if(e){y=h.year(e.date);break;}}
+ const personalEvents=n=>h.pe(n.p).filter(e=>!e.non_principal_ids?.includes(n.id));
+ for(const n of all){const ev=personalEvents(n);let y=null;for(const kind of YEARLY){const e=ev.find(x=>x.kind===kind&&h.year(x.date)!==null);if(e){y=h.year(e.date);break;}}
   if(y===null){const dated=ev.map(e=>[h.year(e.date),e.kind]).filter(([v])=>v!==null).sort((a,b)=>a[0]-b[0]);if(dated.length){y=dated[0][0]+(OFFSET[dated[0][1]]??-30);n.est=true;}}n.year=y;}
  const estimate=(x,offset)=>{const birth=nodes.get(x.id)?.year;return birth==null?null:birth+offset;};
  for(let pass=0;pass<8;pass++){let changed=false;for(const n of all){if(n.year!==null)continue;const ys=[...(parents.get(n.id)||[]).map(x=>estimate(x,28)),...(children.get(n.id)||[]).map(x=>estimate(x,-28)),...(partners.get(n.id)||[]).map(x=>nodes.get(x.id)?.year)].filter(v=>Number.isFinite(v));
@@ -134,7 +138,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
 
  // Colour categories, most common first; the swatch list names them with their counts.
  const BEST=['documented','probable','possible','unassessed'],family=r=>h.FAMILY[h.GRADES[r?.grade]?h.data.site?.grade_confidence?.[r.grade]:String(r?.confidence||'unknown')]||'unassessed';
- const firstPlace=n=>{const ev=h.pe(n.p),e=YEARLY.map(k=>ev.find(x=>x.kind===k&&h.placeBy.has(x.place_id))).find(Boolean)||ev.find(x=>h.placeBy.has(x.place_id));return e?h.placeBy.get(e.place_id):null;};
+ const firstPlace=n=>{const ev=personalEvents(n),e=YEARLY.map(k=>ev.find(x=>x.kind===k&&h.placeBy.has(x.place_id))).find(Boolean)||ev.find(x=>h.placeBy.has(x.place_id));return e?h.placeBy.get(e.place_id):null;};
  for(const n of all){const place=firstPlace(n);n.country=place?h.regionOfPlace(place)||'Location unknown':'Location unknown';const end=h.pe(n.p).find(e=>['death','burial'].includes(e.kind)&&h.placeBy.has(e.place_id));n.end=end?h.regionOfPlace(h.placeBy.get(end.place_id)):null;n.family=h.canonical(h.surnameOf(n.p))||'No surname recorded';
   const fams=(parents.get(n.id)||[]).map(x=>family(x.r));n.evidence=BEST.find(f=>fams.includes(f))||(fams.length?'unassessed':'none');}
  const journeys=all.some(n=>n.end&&n.end!==n.country);

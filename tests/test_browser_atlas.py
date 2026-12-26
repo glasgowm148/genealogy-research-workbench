@@ -149,7 +149,8 @@ class AtlasBrowserTests(unittest.TestCase):
         sample = atlas_case()
         sample.add_many([Place("origin", "Alder Harbour", region="North Coast"),
                          Place("end", "Fable Mill", region="East Moor"),
-                         Event("final", "death", date="1870", place_id="end", participant_ids=["p0001"])])
+                         Event("final", "death", date="1870", place_id="end", participant_ids=["p0001", "p0003"],
+                               non_principal_ids=["p0003"])])
         next(row for row in sample.records(Event) if row.id == "p0001-b").place_id = "origin"
         next(row for row in sample.records(Person) if row.id == "p0001").event_ids.append("final")
         build_site(sample, ProjectConfig(name="Journeys"), self.root / "journeys")
@@ -178,6 +179,15 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertEqual("true", split.get_attribute("aria-pressed"))
         split.click()
         self.assertEqual("first", mode.input_value())
+        page.goto(self.base + "journeys/advanced-map.html?missingVital=death&group=person")
+        page.locator(".individual-table-row").first.wait_for(state="attached")
+        names = page.locator(".individual-table-row td:first-child").all_inner_texts()
+        self.assertIn("Corin Fable", names)
+        self.assertNotIn("Ada Fable", names)
+        page.goto(self.base + "journeys/tree.html#view=atlas&person=p0003")
+        panel = page.locator("[data-atlas-panel]")
+        self.assertEqual("Born 1825 · Death unknown", panel.locator(".lifespan").inner_text())
+        self.assertIn("Mention in death record", panel.inner_text())
 
     def test_exported_atlas_searches_locally_without_the_rest_of_the_archive(self):
         page = self.open('atlas/tree.html')
@@ -430,6 +440,7 @@ class AtlasBrowserTests(unittest.TestCase):
         page = self.open('atlas/tree.html#view=atlas&person=p0003')
         panel = page.locator('[data-atlas-panel]')
         self.assertEqual('Corin Fable', panel.locator('h3').inner_text())
+        self.assertEqual('Born 1825 · Death unknown', panel.locator('.lifespan').inner_text())
         self.assertEqual('p0003', page.locator('#tree-root').input_value())
         # The atlas has its own search, so the tree's search box is out of sight here but keeps the choice.
         self.assertEqual('Corin Fable', page.locator('.tree-toolbar [role=combobox]').input_value())

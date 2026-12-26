@@ -227,7 +227,8 @@ class RecordLoader:
 
     def _Event(self, record: Event) -> None:
         # A person's own event list marks them as a principal; other participants keep a plain role.
-        participants = [(pid, "principal" if not self.person_events.get(raw) or record.id in self.person_events[raw]
+        participants = [(pid, "principal" if raw not in record.non_principal_ids
+                         and (not self.person_events.get(raw) or record.id in self.person_events[raw])
                          else "participant")
                         for raw, pid in zip(record.participant_ids, self.ids(record.participant_ids))
                         if self.store.entity_type(pid) == "person"]
