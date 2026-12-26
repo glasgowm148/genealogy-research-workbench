@@ -46,7 +46,13 @@
     input.type = 'number'; input.min = '1'; input.max = '99';
   }
   const orderLabel=view==='notables'?'Featured biographies':view==='library'?'Featured studies':'Collection order';
-  if (view==='library') add('display','Show',select([['','Collections'],['list','List']]));
+  if (['library','transcriptions','source-copies'].includes(view))
+    add('display','Show',select([['',view==='source-copies'?'By access route':'Collections'],['list','List']]));
+  if (view==='transcriptions') {
+    const people=new Map();
+    for (const row of data.rows) for (const [id,name] of row.people||[]) people.set(id,name);
+    if (people.size) add('person','Linked person',select([['','Everyone'],...[...people].sort((a,b)=>a[1].localeCompare(b[1]))]));
+  }
   add('order', 'Order', select([['', orderLabel], ['title', 'A–Z'], ['reverse', 'Z–A'],
     ...(scored ? [['estimate', 'Highest estimate']] : []),
     ...(data.years ? [['year', 'Earliest first'], ['newest', 'Latest first']] : [])]));
@@ -73,7 +79,7 @@
   if (selected) box.before(focusBar);
   const aliases = view === 'candidate-matches'
     ? {maxYear:'to', max_year:'to', minScore:'minimum', min_score:'minimum', parentRole:'role', parent_role:'role'}
-    : view === 'queue' ? {match:'profiles'} : {};
+    : view === 'queue' ? {match:'profiles'} : view==='transcriptions' ? {repository:'collection'} : {};
   for (const [old, current] of Object.entries(aliases)) {
     if (params.has(old) && !params.has(current)) params.set(current, params.get(old));
   }
@@ -284,7 +290,8 @@
     const locations = fold(query.location).split(/\s+/).filter(Boolean);
     const active = Object.keys(data.facets).filter(k => query[k]);
     focusBar.hidden = !selected;
-    const found = rows.filter(r => (!selected || r.key === selected) && terms.every(t => r.search.includes(t)) &&
+    const found = rows.filter(r => (!selected || r.key === selected) &&
+      (!query.person || r.people?.some(([id])=>id===query.person)) && terms.every(t => r.search.includes(t)) &&
       active.every(k => r.tags?.[k] === query[k]) &&
       locations.every(term => fold(r.terms).includes(term)) &&
       (!query.draft || drafts.has(r.key) === (query.draft === 'staged')) &&
@@ -308,7 +315,8 @@
     const batch = found.slice(page * data.size, (page + 1) * data.size);
     viewer?.replaceChildren();
     results.classList.toggle('study-cards',view==='library'&&query.display!=='list');
-    const group=view==='notables'?'connection':view==='early-records'?'era':view==='library'&&query.display!=='list'?'kind':'';
+    const grouped={notables:'connection','early-records':'era',library:'kind',transcriptions:'collection','source-copies':'route'};
+    const group=query.display==='list'||(view==='transcriptions'&&(query.q||batch.length<2))?'':grouped[view];
     if (columns) comparison(batch);
     else if (group&&!query.order) {
       const parts=new Map();
@@ -318,7 +326,7 @@
         parts.get(label).push(entry);
       }
       results.replaceChildren(...[...parts].flatMap(([label,entries])=>{
-        if (!label) return entries.map(item);
+        if (!label) return entries.map(entry=>item(entry));
         const chunk=node('li',null,'directory-section');
         const heading=node('h2',label);
         const list=node('ol',null,'reader-list');list.setAttribute('role','list');

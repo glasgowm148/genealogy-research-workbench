@@ -117,6 +117,7 @@ class Entry:
     terms: str = ""  # additional names to match even when the printed list is capped
     estimate: int | None = None  # a published assessment only, never a generated score
     record_id: str = ""  # public record the reviewer can look up in their project
+    people: list[tuple[str, str]] = field(default_factory=list)  # ID and public label for a reading filter
     reviewed_on: str = ""  # retain the date precision supplied in the finding
 
     def public(self) -> dict:
@@ -185,13 +186,14 @@ class Directories:
         facets: dict[str, str],
         *,
         before: str = "",
+        opening: str = "",
         empty: str = "No public entries in this collection.",
         years: bool = False,
         review: bool = False,
         after: str = "",
     ) -> None:
         route = view + ".html"
-        intro = header(section, heading, lead) + before
+        intro = (opening or header(section, heading, lead)) + before
         if not entries:
             self.pages[route] = intro + f'<p class="empty-state">{text(empty)}</p>' + after
             return

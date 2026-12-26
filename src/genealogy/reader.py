@@ -10,7 +10,7 @@ from typing import Any, Callable
 from urllib.parse import quote
 
 from . import research_pages
-from .editorial import explore, maintainer, research_tools
+from .editorial import explore, maintainer, record_groups, research_tools, transcription_guide
 from .shell import ICONS, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
@@ -1340,11 +1340,12 @@ class Reader:
                         title,
                         url,
                         short(row["transcription"], 280),
-                        {"type": kind, "repository": source.get("repository") or "",
+                        {"type": kind, "collection": source.get("repository") or source["title"],
                          "copy": "Published copy" if self.copies[cid] else "Text only"},
                         participants,
                         year,
                         terms=joined(names, row["transcription"]),
+                        people=[(pid, self.label(pid)) for pid in name_ids],
                     )
                 )
             if year:
@@ -1455,7 +1456,8 @@ class Reader:
             )
         sources.sort(key=lambda e: e.title.casefold())
         add = self.indexes.add
-        enquiries.sort(key=lambda r: (r.tags["repository"].casefold(), r.title.casefold()))
+        enquiries.sort(key=lambda r: (r.tags["route"], r.tags["repository"].casefold(), r.title.casefold()))
+        transcripts.sort(key=lambda r: (r.tags["collection"].casefold(), r.year or 10000, r.title.casefold()))
         references.sort(key=lambda e: (e.year is None, e.year or 0, e.title.casefold(), e.url))
         add(
             "references", "Records & sources", "Browse source references",
@@ -1475,6 +1477,11 @@ class Reader:
             enquiries,
             {"route": "Where to start", "type": "Record type", "repository": "Repository", "reading": "Transcription"},
             years=True,
+            before=record_groups(enquiries, "route", "source-copies.html", "Plan a search", {
+                "Archive enquiry": "Archive enquiries and reading rooms",
+                "Online catalogue": "Indexed records and image downloads",
+                "Locate a collection": "Identify the collection",
+            }),
             empty="There are no published citations without a linked copy.",
         )
         add(
@@ -1491,8 +1498,9 @@ class Reader:
             "Transcriptions",
             "Open a source to read its full public transcription alongside the citation and evidence.",
             transcripts,
-            {"type": "Record type", "repository": "Repository", "copy": "Published copy"},
+            {"type": "Record type", "collection": "Collection or repository", "copy": "Published copy"},
             years=True,
+            opening=transcription_guide(self, transcripts),
             empty="No approved transcriptions have been published.",
         )
         add(

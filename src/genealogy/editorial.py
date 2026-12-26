@@ -176,3 +176,84 @@ def explore(routes, name):
         + '<p class="research-more"><a href="research-tools.html">Research tools</a>'
           '<a href="sitemap.html">Browse the site map</a><a href="statistics.html">Statistics explorer</a></p>'
     )
+
+def record_groups(entries, field, path, title, labels=None):
+    """Keep the group jump links usable on compact pages and without scripts."""
+    from collections import defaultdict
+    from urllib.parse import quote
+
+    grouped = defaultdict(list)
+    for entry in entries:
+        grouped[entry.tags.get(field) or ""].append(entry)
+    if not grouped:
+        return ""
+    cards = []
+    for key, rows in sorted(grouped.items(), key=lambda item: (-len(item[1]), item[0].casefold()))[:24]:
+        years = sorted(r.year for r in rows if r.year)
+        dates = " · " + "–".join(str(y) for y in dict.fromkeys((years[0], years[-1]))) if years else ""
+        count = f"{len(rows):,} record" + ("s" if len(rows) != 1 else "")
+        label = (labels or {}).get(key, key)
+        url = path + "?" + field + "=" + quote(key, safe="") + "#readings"
+        cards.append(f'<a href="{text(url)}"><strong>{text(label)}</strong><span>{count}{dates}</span>'
+                     '<span aria-hidden="true">→</span></a>')
+    more = '<p>Use the filters to find every group.</p>' if len(grouped) > 24 else ""
+    return (f'<section class="reading-groups"><h2>{text(title)}</h2><nav aria-label="{text(title)}">'
+            + "".join(cards) + '</nav>' + more + '</section><div id="readings"></div>')
+
+
+def transcription_guide(reader, transcripts):
+    """A cover may use only a public reading and its own approved image."""
+    from collections import Counter
+    from urllib.parse import quote
+
+    if not transcripts:
+        return ""
+    originals = sum(r.tags.get("copy") == "Published copy" for r in transcripts)
+    people = Counter()
+    cover = ""
+    featured = None
+    for cid, record in reader.citations.items():
+        if not record.get("transcription"):
+            continue
+        people.update(reader.record_people[cid])
+        if not featured:
+            featured = (reader.references[cid], record)
+        image = next((url for url, _ in reader.copies[cid]
+                      if url.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif"))), "")
+        if image and not cover:
+            cover = (f'<a href="{text(reader.references[cid])}"><img src="{text(image)}" alt="Open the transcription '
+                     'and its published copy"></a>')
+    if not cover and featured:
+        url, record = featured
+        passage = record["transcription"].strip()
+        snippet = passage[:270].rstrip() + ("…" if len(passage) > 270 else "")
+        cover = (f'<blockquote>{text(snippet)}</blockquote><figcaption>'
+                 + link(url, record.get("record_title") or "Read the entry") + "</figcaption>")
+    guide = (
+        '<nav class="reader-links" aria-label="Reading library"><a href="records.html">Records</a> · '
+        '<a href="sources.html">Sources</a> · <a href="source-copies.html">Copies to obtain</a></nav>'
+        '<header class="reading-hero"><div><p class="eyebrow">Transcriptions</p>'
+        '<h1>Read the records.<br>Follow the evidence.</h1>'
+        '<p class="lead">Check a reading against its citation, the people linked to it and any published copy.</p>'
+        '<a href="#readings">Search the full text ↓</a></div>'
+        f'<figure class="reading-cover">{cover}</figure></header>'
+        '<dl class="reading-counts">'
+        + "".join(f'<div><dt>{label}</dt><dd>{count:,}</dd></div>' for label, count in (
+            ("Transcriptions", len(transcripts)), ("With a linked copy", originals),
+            ("Text only", len(transcripts) - originals)))
+        + "</dl>"
+    )
+    if people:
+        frequent = sorted(people, key=lambda pid: (-people[pid], reader.label(pid).casefold(), pid))[:24]
+        guide += (
+            '<details class="reading-people"><summary>People linked to the readings · '
+            + f'{len(people):,}</summary><p>A record may mention a witness, a relative or someone with the same name. '
+            'Check the source before joining two identities.</p><ul>'
+            + "".join(f'<li>{link(reader.urls[pid], reader.label(pid))} · '
+                      + link("transcriptions.html?person=" + quote(pid, safe="") + "#readings",
+                             f"{people[pid]} reading" + ("s" if people[pid] != 1 else ""))
+                      + '</li>' for pid in frequent)
+            + '</ul>' + ('<p>Showing the 24 most frequently linked people.</p>' if len(people) > 24 else "")
+            + '</details>'
+        )
+    return guide + record_groups(transcripts, "collection", "transcriptions.html", "Explore the collections")

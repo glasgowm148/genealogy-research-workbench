@@ -635,12 +635,40 @@ class ReaderTests(unittest.TestCase):
             self.assertFalse(any(root.glob("sources/c-*.html")))
             self.assertFalse((root / "sources/register/index.html").exists())
 
+    def test_reading_directory_has_collection_and_person_filters_and_copy_routes(self):
+        from urllib.parse import quote
+
+        readings = self.paths["transcriptions.html"].read_text()
+        rows = script(self.paths["data/transcriptions-directory.js"])["rows"]
+        self.assertIn('<figure class="reading-cover"><blockquote>', readings)
+        self.assertIn('class="reading-people"', readings)
+        for row in rows:
+            group = quote(row["tags"]["collection"], safe="")
+            self.assertIn(f'transcriptions.html?collection={group}#readings', readings)
+            for pid, name in row.get("people", []):
+                self.assertIn(f'transcriptions.html?person={quote(pid, safe="")}#readings', readings)
+                self.assertIn(name, row["terms"])
+        copies = self.paths["source-copies.html"].read_text()
+        routes = {r["tags"]["route"] for r in script(self.paths["data/source-copies-directory.js"])["rows"]}
+        self.assertTrue(routes)
+        for route in routes:
+            target = f'source-copies.html?route={quote(route, safe="")}#readings'
+            self.assertEqual(copies.count(target), 1)
+        self.assertEqual(copies.count('id="readings"'), 1)
+
     def test_the_full_transcript_is_searchable_and_copies_use_the_exact_site_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             paths, body = manuscript_example(Path(tmp))
             index = script(paths["data/transcriptions-directory.js"])
             self.assertEqual(len(index["rows"]), 1)
             entry = index["rows"][0]
+            landing = paths["transcriptions.html"].read_text()
+            self.assertIn('class="reading-cover"', landing)
+            self.assertIn('src="images/A%20%26%20B.png"', landing)
+            self.assertIn('class="reading-counts"', landing)
+            self.assertIn('transcriptions.html?collection=A%20fictional%20register#readings', landing)
+            self.assertNotIn("Withheld reading", landing)
+            self.assertNotIn("Withheld reading", str(index))
             self.assertIn("quayside", entry["terms"])
             self.assertNotIn("quayside", entry["detail"])
             self.assertEqual("Published copy", entry["tags"]["copy"])
