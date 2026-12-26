@@ -231,6 +231,8 @@ def browser_suite(loader):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('tests', nargs='*', help='Optional unittest names (defaults to all browser tests)')
+    parser.add_argument('--collect-failures', action='store_true',
+                        help='Check remaining pages in the same browser after assertion failures')
     parser.add_argument('--resume', action='store_true', help='Continue unfinished tests from the previous receipt')
     parser.add_argument('--receipt', type=Path, default=ROOT / 'output' / 'browser-validation.json')
     parser.add_argument('--compare', type=Path, nargs=3, metavar=('REFERENCE', 'SITE', 'REPORT'),
@@ -281,15 +283,38 @@ def main(argv=None):
             progress('fixture setup ' + type(test).__name__)
             return super()._handleClassSetUp(test, result)
 
+    class CheckedResult(BoundedResult):
+        def check_resources(self):
+            try:
+                owner.snapshot('test failure')
+            except RuntimeError:
+                self.stop()
+            if owner.browser and not owner.browser.is_connected():
+                self.stop()
+
+        def addFailure(self, test, err):
+            super().addFailure(test, err)
+            self.check_resources()
+
+        def addError(self, test, err):
+            super().addError(test, err)
+            self.check_resources()
+
+        def addSubTest(self, test, subtest, err):
+            super().addSubTest(test, subtest, err)
+            if err:
+                self.check_resources()
+
     try:
         with patch('playwright.sync_api.sync_playwright', lambda: owner):
-            result = unittest.TextTestRunner(verbosity=2, failfast=True, resultclass=BoundedResult).run(FixtureSuite(tests))
+            result = unittest.TextTestRunner(verbosity=2, failfast=not args.collect_failures,
+                                             resultclass=CheckedResult).run(FixtureSuite(tests))
     finally:
         try:
             progress('cleanup')
             owner.close()
         finally:
-            result = result or BoundedResult.latest
+            result = result or CheckedResult.latest
             passed = sorted(completed | set(result.passed_test_ids if result else []))
             report = {'passed_test_ids': passed, 'selected_test_ids': selected_test_ids,
                       'total_passed': len(passed), 'complete': set(passed) == set(selected_test_ids),
@@ -329,6 +354,8 @@ def supervise(args):
                    '--receipt', str(args.receipt.resolve())]
         if getattr(args, 'resume', False):
             command.append('--resume')
+        if getattr(args, 'collect_failures', False):
+            command.append('--collect-failures')
         if getattr(args, 'compare', None):
             command.extend(['--compare', *(str(path.resolve()) for path in args.compare)])
             if args.comparison_only:

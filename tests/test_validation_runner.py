@@ -188,7 +188,8 @@ class BrowserRunnerTests(unittest.TestCase):
         process.poll.return_value = None
         process.wait.side_effect = [subprocess.TimeoutExpired('owned worker', 10), -signal.SIGTERM]
         with self.assertRaises(TimeoutError):
-            supervise(SimpleNamespace(tests=[], receipt=__import__('pathlib').Path('/tmp/fictional-receipt.json')))
+            supervise(SimpleNamespace(tests=[], receipt=Path('/tmp/fictional-receipt.json'), collect_failures=True))
+        self.assertIn('--collect-failures', launch.call_args.args[0])
         process.send_signal.assert_called_once_with(signal.SIGINT)
         self.assertEqual([(12345, signal.SIGTERM), (12345, 0)],
                          [call.args for call in kill_group.call_args_list])
