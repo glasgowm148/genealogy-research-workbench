@@ -406,7 +406,10 @@ class ReaderTests(unittest.TestCase):
     def test_nested_shortcuts_match_their_own_content_and_can_be_retired(self):
         entries = json.loads(self.paths["data/entry-points.json"].read_text())
         self.assertIn('person-index.html?initial=A', self.paths[entries["people/by-name/a.html"]].read_text())
-        self.assertIn("people/early-bearers/", entries)
+        for alias in ("people/early-bearers/", "people/early-bearers.html"):
+            self.assertEqual("browse/early-bearers.html", entries[alias])
+            self.assertIn('href="../browse/early-bearers.html"' if alias.endswith(".html")
+                          else 'href="../../browse/early-bearers.html"', self.paths[entry_path(alias)].read_text())
         self.assertIn("people/locations/", " ".join(entries))
         for path in entries:
             self.assertTrue(_owned(entry_path(path)), path)
