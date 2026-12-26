@@ -83,6 +83,26 @@
     if (b.left < a.left || b.right > a.right) links.scrollLeft += b.left-a.left-12;
   }
 
+  function branchList(row,related,siblings) {
+    const group=node('details',null,'timeline-branches'),list=node('ul');
+    group.id=(siblings?'siblings-':'branches-')+slug(row);
+    const label=siblings?'Sister branches of ':'Younger branches from ';
+    group.append(node('summary',label+row.name+' · '+related.length.toLocaleString()),list);
+    for (const other of related) {
+      const li=node('li'),links=node('p',null,'reader-links');
+      const params=new URLSearchParams({branch:other.id});
+      if (full) params.set('ancestry','all');
+      const compare=new URLSearchParams({a:row.id,b:other.id});
+      const name=anchor('paternal-timeline.html?'+params+'#stage-'+slug(other),other.name);
+      const count=other.people.length;
+      li.append(name,' · '+(other.date||'Date unknown'),
+        node('p',count.toLocaleString()+' documentary placement'+(count===1?'':'s'),'meta'));
+      links.append(anchor(other.url,'Branch evidence'),anchor('branch-comparison.html?'+compare,'Compare with '+row.name));
+      li.append(links);list.append(li);
+    }
+    return group;
+  }
+
   function stage(row) {
     const studies = [...(readings.get(row.url)||[])];
     const id=slug(row), item=node('li'), era=period(row.date);
@@ -92,7 +112,7 @@
     const pair=node('div',null,'stage-pair');
     const evidence=node('section',null,'stage-card'), history=node('section',null,'stage-card');
     evidence.id='evidence-'+id; history.id='history-'+id;
-    history.tabIndex=-1;
+    evidence.tabIndex=history.tabIndex=-1;
     evidence.append(node('h3','Branch evidence'),anchor(row.url,row.name,'stage-branch'));
     const facts = node('dl');
     const fact=(term,value)=>{const dd=node('dd');dd.append(value);facts.append(node('dt',term),dd);};
@@ -113,6 +133,10 @@
     cross.append(anchor('branch-comparison.html?a='+encodeURIComponent(row.id),'Compare this branch'),
       anchor('dna.html?branch='+encodeURIComponent(row.id)+'#dna-lines','Documentary lines'));
     evidence.append(cross);
+    if (parent) {
+      const siblings=children.get(parent.id).filter(r=>r!==row);
+      if(siblings.length)evidence.append(branchList(row,siblings,true));
+    }
     history.append(node('h3','History and sources'));
     for (const study of studies) {
       const name=node('h4'); name.append(anchor(study.url,study.title));
@@ -135,7 +159,8 @@
     }
     if (!studies.length&&!row.people.length) history.append(node('p','No historical account or documentary placement is published for this stage.'));
     const next=children.get(row.id)||[];
-    if (next.length) {
+    if (next.length>1) history.append(branchList(row,next,false));
+    else if (next.length) {
       const onward=node('p',null,'reader-links');
       for (const r of next) onward.append(anchor('paternal-timeline.html?branch='+encodeURIComponent(r.id)+'#stage-'+slug(r),r.name));
       history.append(node('h4','Follow a younger branch'),onward);
@@ -186,8 +211,9 @@
     }
   }
   function follow(start=false) {
-    const history=location.hash.startsWith('#history-');
-    const row=history ? branches.find(r=>'#history-'+slug(r)===location.hash) : bookmarked();
+    const detail=location.hash.match(/^#(history|evidence|branches|siblings)-(.+)$/);
+    const history=detail&&['history','branches'].includes(detail[1]);
+    const row=detail ? branches.find(r=>slug(r)===detail[2]) : bookmarked();
     let index=cards.findIndex(c=>c.row===row);
     if (start || (row && index<0)) {
       if (row && !trace(branch.value).includes(row)) branch.value=row.id;
@@ -196,9 +222,13 @@
       index=cards.findIndex(c=>c.row===row);
     }
     if (row && index>=0) {
-      if (history) cards[index].switchTo('history');
+      if (detail) cards[index].switchTo(history?'history':'evidence');
       show(index);
-      const target=history ? document.getElementById('history-'+slug(row)) : cards[index].item;
+      let target=(detail&&document.getElementById(location.hash.slice(1)))||cards[index].item;
+      if (target.matches('details')) {
+        target.open=true;
+        target=target.querySelector('summary');
+      }
       target.focus({preventScroll:true});target.scrollIntoView({block:'start'});
     }
   }
