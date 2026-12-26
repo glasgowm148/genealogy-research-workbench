@@ -2123,7 +2123,7 @@ class Reader:
             return
         self.files["data/family-places.js"] = "window.GENEALOGY_FAMILY_PLACES=" + script_data(points) + ";\n"
         if self.publish_readings:
-            self.region_guides = family_page.region_guides(self, places_by_region, people, groups, studies_by_region)
+            self.region_guides = family_page.region_guides(self, places_by_region, people, groups, studies_by_region, studies, citations)
         cards_by_region = []
         for area, n in regions.most_common(36):
             items = sorted(studies_by_region[area], key=lambda i: (self.label(i).casefold(), i))

@@ -51,6 +51,23 @@ class BrowserDossierHeroTests(unittest.TestCase):
         page.goto(self.base + self.ada, wait_until='networkidle')
         return page
 
+    def test_region_map_opens_and_bookmarks_its_local_research(self):
+        page = self.open(390)
+        page.goto(self.base + 'branches.html')
+        page.locator('.family-regions h3 a').first.click()
+        page.locator('.family-map-key button').first.click()
+        guide = page.locator('.place-inspector a[href^="#study-area-"]')
+        fragment = guide.get_attribute('href')
+        guide.click()
+        page.wait_for_url('**' + fragment)
+        page.reload()
+        area = page.locator(fragment)
+        area.locator('a', has_text='Explore this place').wait_for()
+        self.assertTrue(area.evaluate('el=>el.open'))
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        area.locator('a', has_text='Explore this place').click()
+        self.assertTrue(page.locator('.place-totals').is_visible())
+
     def test_hero_layout_wide_and_stacked(self):
         for width in (1280, 390):
             with self.subTest(width=width):

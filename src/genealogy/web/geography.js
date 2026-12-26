@@ -12,6 +12,16 @@ window.GenealogyGeography = async api => {
   if (geography.dataset.geography==='families') {
     const {root}=window.GenealogyReader;
     const region=geography.dataset.area;
+    const guides=new Map([...document.querySelectorAll('[data-region-place]')].map(el=>[el.dataset.regionPlace,el]));
+    const reveal=()=>{
+      const area=document.getElementById(location.hash.slice(1));
+      if(!area?.matches('[data-region-place]'))return;
+      area.open=true;area.scrollIntoView({block:'start'});
+    };
+    if(guides.size){
+      window.addEventListener('hashchange',reveal);
+      reveal();
+    }
     const params=new URLSearchParams(location.search), selectors=node('div',null,'reader-filters');
     const list=node('ul',null,'family-map-key'),detail=node('section',null,'place-inspector');
     const intro=node('p',null,'reader-count');intro.setAttribute('role','status');
@@ -46,6 +56,12 @@ window.GenealogyGeography = async api => {
       const more=node('p',null,'reader-links');
       more.append(anchor(root+'family-groups.html?q='+encodeURIComponent(p.name),'All matching families'),
                   anchor(root+'map.html?q='+encodeURIComponent(p.name),'Explore the records'));
+      const guide=guides.get(p.id);
+      if(guide){
+        const read=anchor('#'+guide.id,'Local studies and families');
+        read.onclick=()=>{guide.open=true;};
+        more.append(read);
+      }
       const close=node('button','Close place');close.type='button';
       close.onclick=()=>{detail.hidden=true;(host.querySelector('svg')||q).focus();};
       detail.replaceChildren(heading,node('p',summary(row)),entries,more,close);

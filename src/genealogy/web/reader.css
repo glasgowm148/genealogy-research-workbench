@@ -935,6 +935,15 @@ body[data-view=family-groups] main .family-context h2 {font:700 11px/1.5 var(--s
 .generation-3 {--indent:9%}
 .generation-4 {--indent:12%}
 .generation-5 {--indent:15%}
+.regional-area {border-top:1px solid var(--line);padding:0 0 4px}
+.regional-area summary {cursor:pointer;display:flex;gap:16px;padding:14px 4px;align-items:center;color:var(--forest);font:600 20px/1.25 var(--serif)}
+.regional-area summary::-webkit-details-marker {display:none}
+.regional-area summary::after {content:'+';margin-left:auto;font-family:var(--sans)}
+.regional-area[open] summary::after {content:'−'}
+.regional-area small {display:block;font:400 14px/1.55 var(--sans);color:var(--muted);margin-top:5px}
+.region-rank {display:grid;place-items:center;flex:none;width:34px;height:34px;font:600 15px/1 var(--sans);background:var(--forest);border-radius:50%;color:white}
+.regional-area>p,.regional-area>ul {margin:0 0 15px 54px}
+.regional-area .meta {margin-left:6px}
 .family-map-key {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));list-style:none;padding:0;gap:10px}
 .family-map-key li {padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:6px;display:grid;align-content:start;gap:5px}
 .family-map-key button {text-align:left;font:500 18px/1.28 var(--serif);background:transparent;color:#264438;border:0;text-decoration:underline;text-underline-offset:3px;padding:2px 0;overflow-wrap:anywhere}

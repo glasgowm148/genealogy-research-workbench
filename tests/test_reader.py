@@ -6,6 +6,7 @@ import csv
 import hashlib
 from html.parser import HTMLParser
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -701,6 +702,14 @@ class ReaderTests(unittest.TestCase):
             self.assertIn("../data/family-places.js", html)
             self.assertIn("../assets/geography.js", html)
             self.assertIn("Places A–Z", html)
+            self.assertIn('id="study-map"', html)
+            self.assertIn('class="regional-area"', html)
+            self.assertNotIn("Withheld Example", html)
+            self.assertLessEqual(html.count('class="regional-area"'), 10)
+            totals = [int(n) for n in re.findall(r"<small>(\d+) (?:person|people) recorded</small>", html)]
+            self.assertTrue(totals)
+            self.assertEqual(sorted(totals, reverse=True), totals)
+            self.assertFalse(Targets(self.paths[path]).duplicates)
             alias = path.removesuffix(".html") + "/index.html"
             self.assertTrue(_owned(alias))
             self.assertIn("../" + Path(path).name, self.paths[alias].read_text())

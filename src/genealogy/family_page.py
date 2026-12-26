@@ -99,7 +99,7 @@ def region_groups(families):
     )
 
 
-def region_guides(reader, places, members, groups, studies):
+def region_guides(reader, places, members, groups, studies, by_place, records):
     """Build an index from each place, including families spanning several regions."""
     from hashlib import sha256
 
@@ -115,7 +115,7 @@ def region_guides(reader, places, members, groups, studies):
             '<header class="family-heading">'
             + header("Families & places", area, f"{len(ids):,} places · {len(people):,} people with records here · "
                      f"{len(families):,} connected families · {len(papers):,} studies")
-            + '</header><section class="family-locations"><h2>Study areas</h2>'
+            + f'</header><section class="family-locations" id="study-map"><h2>Study areas in {text(area)}</h2>'
             f'<div data-geography="families" data-area="{text(area)}"><div id="map-output"></div></div></section>'
             '<nav class="family-overview" aria-label="Explore this region"><p>Explore the wider records</p>'
             '<div class="reader-links"><a href="../branches.html">All families & places</a>'
@@ -148,8 +148,37 @@ def region_guides(reader, places, members, groups, studies):
                 for i in range(0, len(rows), 20)
             ]
 
+        def spotlight(rank, pid):
+            name = reader.label(pid)
+            count, n = len(members[pid]), len(records[pid])
+            local = sorted(by_place[pid], key=lambda s: (reader.label(s).casefold(), s))
+            branches = sorted(groups[pid], key=lambda g: (-len(g["people"]), g["title"].casefold(), g["id"]))
+            links = [(reader.urls[sid], reader.label(sid), reader.studies[sid].get("status", "")) for sid in local[:4]]
+            links += [(g["url"], g["title"], "Family") for g in branches[:4]]
+            choices = "".join(
+                f'<li>{link("../" + url, short(title, 130))}' +
+                (f' <span class="meta">{text(status)}</span>' if status else "") + "</li>"
+                for url, title, status in links
+            )
+            token = "study-area-" + sha256(pid.encode()).hexdigest()
+            return (
+                f'<details id="{token}" class="regional-area" data-region-place="{text(pid)}">'
+                f'<summary><span class="region-rank">{rank}</span><span>{text(name)}'
+                f'<small>{count:,} {"person" if count == 1 else "people"} recorded</small></span></summary>'
+                f'<p>{len(local):,} {"study" if len(local) == 1 else "studies"} · '
+                f'{len(branches):,} {"family" if len(branches) == 1 else "families"} · '
+                f'{n:,} {"record" if n == 1 else "records"}</p>'
+                + ('<ul>' + choices + '</ul>' if choices else "")
+                + '<p class="reader-links">' + link("../" + reader.urls[pid], "Explore this place")
+                + (link("../records.html?place_id=" + quote(pid, safe=""), "Inspect records") if n else "")
+                + '</p></details>'
+            )
+
+        active = (i for i in ids if members[i] or groups[i] or by_place[i] or records[i])
+        top = sorted(active, key=lambda i: (-len(members[i]), -len(by_place[i]), reader.label(i).casefold(), i))[:10]
         ordered = sorted(families.values(), key=lambda g: (-len(g["people"]), g["title"].casefold(), g["id"]))
         reader.indexes.article(path, "family-groups", area, lead, [
+            ("Localities by people recorded", [spotlight(i, pid) for i, pid in enumerate(top, 1)]),
             ("Studies in this region", [paper(sid) for sid in papers]),
             ("Connected families", listing(ordered, group)),
             ("Places A–Z", listing(ids, place)),
