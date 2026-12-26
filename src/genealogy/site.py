@@ -1462,8 +1462,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         text = readable(rid)
         return text if len(text) <= 90 else text[:87].rstrip() + "…"
 
-    def prose(text: str | None, prefix: str = "") -> str:
-        return render_prose(text, lambda rid: (prefix + record_routes[rid], record_label(rid)) if rid in record_routes else None, heading_offset=2)
+    def prose(text: str | None, prefix: str, scope: str) -> str:
+        return render_prose(text, lambda rid: (prefix + record_routes[rid], record_label(rid)) if rid in record_routes else None, heading_offset=2, scope=scope)
 
     def subject_item(rid: str, prefix: str) -> str:
         span = lifespan(rid) if rid in people else ""
@@ -1768,16 +1768,16 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                    f'<p class="eyebrow">Research study</p><h1>{_text(row["title"])}</h1><p>{study_kind(row)}{study_meta(row, prefix)}</p>')
         content += study_stats([(len(who), "person", "people"), (len(linked), "linked record", "linked records"),
                                 (len(evs), "event", "events"), (len(findings_linked), "finding linked", "findings linked")])
-        question = (f'<p class="lead">{_text(row["summary"])}</p>' if row.get("summary") else "") + ('<h2>Why this study</h2>' + prose(row["rationale"], prefix) if row.get("rationale") else "")
+        question = (f'<p class="lead">{_text(row["summary"])}</p>' if row.get("summary") else "") + ('<h2>Why this study</h2>' + prose(row["rationale"], prefix, "study-why") if row.get("rationale") else "")
         locator = study_locator(row, evs, prefix)
         if question or locator:
             content += f'<div class="study-header{" with-map" if locator else ""}"><div class="study-question">{question}</div>{locator}</div>'
         if row.get("body"):
-            content += '<section class="study-body">' + prose(row["body"], prefix) + '</section>'
+            content += '<section class="study-body">' + prose(row["body"], prefix, "study-body") + '</section>'
         content += chronology(row, prefix)
         content += study_groups(row, prefix)
         content += study_limits(row)
-        content += '<h2>Current conclusion</h2>' + (prose(row["conclusion"], prefix) if row.get("conclusion") else '<p class="empty-state">No conclusion has been reached yet.</p>')
+        content += '<h2>Current conclusion</h2>' + (prose(row["conclusion"], prefix, "study-conclusion") if row.get("conclusion") else '<p class="empty-state">No conclusion has been reached yet.</p>')
         content += study_links(row, sid, who, prefix)
         pages[study_urls[sid]] = (content + editorial.correction_link(
             routes, study_urls[sid], study=row["title"], question=row.get("question")

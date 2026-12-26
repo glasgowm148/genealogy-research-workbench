@@ -310,6 +310,16 @@ The prose fields use a small Markdown subset:
 
 Pipe tables work too: a header row, a separator row such as `|---|---|`, then one row per line. Cells may contain links and `[[record]]` references. Raw HTML is shown as text. Validation rejects a reference to a record that does not exist. A study is published only when it is public and **every** record it lists in `related_ids` or references in its prose is public, so it can never reveal a living or withheld person. Its free text is still your responsibility: the toolkit cannot detect a name typed as plain text.
 
+A heading such as `## First entry` can be linked from the same prose field with `[Jump to the entry](#first-entry)`. Repeated headings use `#first-entry-2`, `#first-entry-3` and so on. The rationale, body and conclusion have separate links and note lists.
+
+Use a named footnote to cite the same reading several times. Put its definition on a line of its own in the same field. Each note links back to every place it was cited.
+
+```markdown
+The payment names the engraver.[^book] A second person collected it.[^book]
+
+[^book]: See [[cite:plates|the East Quay payment]].
+```
+
 The study page opens with a **← Studies** link, the study's type, its status and a strip of counts: the people it concerns (those in `related_ids` and those in its groups), its linked records, those people's public events and the findings it links or that link it. Beside the summary and rationale, a small map marks every place with supplied coordinates where those people have a public event, or that the study links, on the bundled overview basemap; the map is left out when none has coordinates. Then come the body, the chronology and groups, a **What this does not show** callout, the conclusion, and the people and records grouped by type (People, Places, Sources, Findings, Questions, Hypotheses, Other records) with a count for each.
 
 - `kind` is your own type for the study, such as `family study`, `place study` or `documentary overview`, shown as a label (a `-` or `_` reads as a space). Leave it out for none; an empty string is rejected. The home page's **Featured studies** cards and **Priority studies** lists use it as the study's kicker ("Family study"), or "Study" when it is left out.

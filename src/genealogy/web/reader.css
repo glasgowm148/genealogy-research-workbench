@@ -721,7 +721,10 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .library-updates {margin-top:24px;padding:20px;background:var(--soft)}
 .library-updates summary {font-weight:700;cursor:pointer}
 .study-reading {display:grid;grid-template-columns:220px minmax(0,1fr);gap:38px}
-.study-reading :is(h2,h3),#research-studies,.library-updates {scroll-margin-top:90px}
+.study-notes {font-size:.92rem;padding:1rem 0;border-block-start:1px solid var(--line)}
+.study-notes li {margin:.6rem 0}
+.study-notes a[aria-label] {display:inline-block;padding:0 6px}
+.study-reading :is(h2,h3,h4,h5,h6,sup,.study-notes li),#research-studies,.library-updates {scroll-margin-top:90px}
 .study-contents {position:sticky;top:85px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;font-size:13px;line-height:1.65}
 .study-contents summary {font-weight:700;cursor:pointer}
 .study-contents ol {padding-left:18px}

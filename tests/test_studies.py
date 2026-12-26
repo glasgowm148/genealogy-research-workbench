@@ -21,6 +21,35 @@ def resolver(rid):
 
 
 class MarkupTests(unittest.TestCase):
+    def test_heading_links_and_repeatable_notes_are_local_to_the_study_section(self):
+        source = ("[Jump](#First_entry) [missing](#nonexistent)\n\n# First *entry*\n\n"
+                  "One[^book] and two[^book].\n\n# First entry\n\n"
+                  "| Name | Source |\n|---|---|\n| Ada | [^book] |\n\n"
+                  "[^book]: Read [[ada]] & [[hidden-id]] <script>\n"
+                  "[^second]: [jump](#first-entry-2)")
+        body = render(source, resolver, scope="study-body")
+        self.assertIn('id="study-body-section-first-entry"', body)
+        self.assertIn('href="#study-body-section-first-entry-2"', body)
+        self.assertNotIn('href="#nonexistent"', body)
+        self.assertEqual(3, body.count('href="#study-body-note-1"'))
+        self.assertEqual(1, body.count('id="study-body-note-1"'))
+        self.assertIn('<a href="people/ada.html">Ada Fable</a>', body)
+        self.assertIn('&lt;script&gt;', body)
+        self.assertNotIn("hidden-id", body)
+        page = body + render(source, resolver, scope="study-why")
+        ids = re.findall(r' id="([^"]+)"', page)
+        self.assertEqual(len(set(ids)), len(ids))
+        self.assertTrue(set(re.findall(r'href="#([^"]+)"', page)) <= set(ids))
+
+    def test_ids_use_the_rendered_heading_and_unresolved_notes_remain_text(self):
+        source = "# [[hidden-id]] and [[ada]]\n\n[^absent] and `[^code]`\n\n[^code]: Note"
+        html = render(source, resolver, scope="study-body")
+        self.assertIn('id="study-body-section-withheld-record-and-ada-fable"', html)
+        self.assertNotIn('hidden-id', html)
+        self.assertIn('[^absent]', html)
+        self.assertIn('<code>[^code]</code>', html)
+        self.assertNotIn('<sup', html)
+
     def test_subset_renders_and_escapes(self):
         html = render("## Heading <b>\n\nA *small* **bold** `x<y` [site](https://example.invalid/a?b=1&c=2) "
                       "[bad](javascript:alert(1)) [[ada]] [[ada|her]] [[secret-id]] [[secret-id|a cousin]]\n\n"

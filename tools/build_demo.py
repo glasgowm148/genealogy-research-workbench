@@ -165,7 +165,8 @@ def add_example(project):
             summary="A single payment records an engraver’s commission and names a relative.",
             rationale="Who made the plates, and what does the payment tell us about her family?",
             body="## Reading the entry\n\nThe clerk names [[person:iona]] as the engraver and [[person:otis]] as "
-            "the collector. The same entry describes their relationship. See [[cite:plates]].",
+            "the collector.[^payment] The same entry describes their relationship.\n\n"
+            "[^payment]: See [[cite:plates|the payment for the East Quay plates]].",
             limitations="The payment gives no address for Iona. The quay is the subject of the plates.",
             links=["person:iona", "place:quay", citation],
         )

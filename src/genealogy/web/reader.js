@@ -985,7 +985,7 @@
     const main=document.getElementById('main-content');
     const stats=main?.querySelector('.study-stats');
     if(!stats)return;
-    const headings=[...main.querySelectorAll('h2,.study-body h3')];
+    const headings=[...main.querySelectorAll('h2,.study-body :is(h3,h4,h5,h6)')];
     if(headings.length<2)return;
     const layout=node('div',null,'study-reading');
     const nav=node('nav',null,'study-contents'),details=node('details'),list=node('ol');
@@ -994,7 +994,7 @@
     details.append(node('summary','On this page'),list);nav.append(details);
     for(const [i,h] of headings.entries()){
       if(!h.id)h.id='study-heading-'+(i+1);
-      const li=node('li',null,h.tagName==='H3'?'study-subheading':'');
+      const li=node('li',null,h.tagName!=='H2'?'study-subheading':'');
       li.append(anchor('#'+h.id,h.textContent.trim()));
       list.append(li);
     }
@@ -1002,8 +1002,17 @@
     while(stats.nextSibling)reading.append(stats.nextSibling);
     layout.append(nav,reading);
     stats.after(layout);
-    const current=headings.find(h=>'#'+h.id===location.hash);
-    if(current)current.scrollIntoView({block:'start'});
+    // Older reading links used a bare topic or a topic with underscores.
+    function revealHeading(){
+      if(!location.hash)return;
+      let fragment;
+      try {fragment=decodeURIComponent(location.hash.slice(1));}catch(_){return;}
+      const key=fragment.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'');
+      const target=document.getElementById(fragment)||document.getElementById('study-body-section-'+key);
+      if(target&&reading.contains(target))target.scrollIntoView({block:'start'});
+    }
+    revealHeading();
+    window.addEventListener('hashchange',revealHeading);
   }
   function researchExtract() {
     const target = document.querySelector('[data-research-extract]');
