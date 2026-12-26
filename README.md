@@ -24,7 +24,7 @@ Imports and builds run on your computer with **no runtime dependencies or networ
 
 ## What you can build
 
-Run `make demo` from a checkout, then open `output/alderwick-parity/index.html`. Search for `Harrow-1798`, follow the evidence for the proposed father and read the published payment entry. The [reader guide](docs/parity.md) maps the Glasgow site’s sections to the workbench and explains which features depend on extra research.
+Run `make demo` from a checkout, then open `output/alderwick-parity/index.html`. Search for `Iona Harrow`, follow the evidence for the proposed father and read the published payment entry. The [reader guide](docs/parity.md) maps the Glasgow site’s sections to the workbench and explains which features depend on extra research.
 
 
 ![The fictional Alderwick family research website: a home page with the tree at a glance, question-led entry cards and the latest findings](docs/images/overview.webp)

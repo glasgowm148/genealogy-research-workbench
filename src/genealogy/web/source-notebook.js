@@ -39,8 +39,9 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
     source.setAttribute('aria-label',row.kind+' · '+row.title);
     target.append(node('strong',row.kind),controls,source);
   }
-  function entry(row, open){
+  function entry(row, open, section){
     const item=node('li'),details=node('details');
+    if(section)item.append(node('h4',section,'notebook-group'));
     const summary=node('summary',[row.date,row.title].filter(Boolean).join(' · '));
     const links=node('p',null,'reader-links');
     links.append(anchor(root+row.url,'Source record'));
@@ -48,6 +49,13 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
     details.append(summary,node('p',[row.collection,row.source].filter(Boolean).join(' · '),'meta'),links);
     const target=node('div');
     details.append(target);
+    for(const [key,title] of [['findings','Related findings'],['claims','Related claims']]){
+      if(!row[key]?.length)continue;
+      const context=node('div',null,'notebook-evidence');
+      context.append(node('strong',title));
+      for(const [path,label] of row[key])context.append(anchor(root+path,label));
+      details.append(context);
+    }
     async function show(){
       if(!details.open||details.hasAttribute('aria-busy'))return;
       details.setAttribute('aria-busy','true');
@@ -91,10 +99,19 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
     ['copies','With public copies',row=>row.copies?.length], ['citation','Citations only',row=>!row.passage&&!row.copies?.length]
   ].filter(([, , check])=>rows.some(check) && !rows.every(check));
   const format = kinds.length ? menu('Available material', [['','All records'], ...kinds]) : null;
+  const order=collection?menu('Notebook order',[['','By date'],['type','Group by source type']]):null;
+  const together=node('input');
+  together.type='checkbox';
+  if(rows.length>1){
+    const label=node('label');
+    label.append(together,' Read together');
+    filters.append(label);
+    together.onchange=()=>{size=together.checked?8:24;render(Math.floor(start/size)*size);};
+  }
   search.type='search';search.placeholder='Source, title, place or date';
   search.setAttribute('aria-label','Search the source notebook');
   status.setAttribute('role','status');
-  const size=24;
+  let size=24;
   let matches=rows,start=0;
   const back=button('Previous records',()=>render(start-size)),next=button('Next records',()=>render(start+size));
   function render(offset){
@@ -106,7 +123,10 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
     // register stays closed until the reader asks for an individual record.
     const batch = matches.slice(start,end);
     const first = batch.find(row=>row.passage || row.copies?.length);
-    list.replaceChildren(...batch.map(row=>entry(row, matches.length<=size && row===first)));
+    list.replaceChildren(...batch.map((row,i)=>{
+      const group=order?.value==='type' && (!i || batch[i-1].collection!==row.collection);
+      return entry(row,together.checked || matches.length<=size && row===first,group ? row.collection : '');
+    }));
     back.disabled=start===0;next.disabled=end===matches.length;
     bar.hidden=matches.length<=size;
   }
@@ -118,6 +138,7 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
       const text=fold([row.title,row.date,row.source,row.collection,row.kind].join(' '));
       return terms.every(term=>text.includes(term));
     });
+    if(order?.value==='type')matches.sort((a,b)=>a.collection.localeCompare(b.collection));
     render(0);
   }
   search.oninput=filter;

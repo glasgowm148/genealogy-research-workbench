@@ -935,7 +935,11 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .profile-tools {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .profile-tools :is(button,a) {font-size:14px;line-height:1.4;padding:7px 10px}
 .profile-tools+.hint textarea {width:100%;min-height:130px}
-.source-notebook {margin:16px 0 0;min-width:0}
+.notebook-heading {font:400 26px/1.25 var(--serif);margin:28px 0 12px}
+.source-notebook {margin:12px 0 0;min-width:0}
+.notebook-evidence {display:grid;gap:4px;border-top:1px solid var(--line);padding:12px 0 4px;margin-top:12px}
+.notebook-group {font:400 24px/1.25 var(--serif);margin:16px 0 6px}
+.source-notebook details[open] {padding:0 12px 12px;background:var(--surface);border-radius:6px}
 .source-notebook>summary span {font-weight:400}
 .source-notebook li details[open]>summary {font:500 1.3rem/1.3 var(--serif)}
 .source-notebook summary {font-weight:600;color:var(--forest);cursor:pointer;padding:5px 0;overflow-wrap:anywhere}

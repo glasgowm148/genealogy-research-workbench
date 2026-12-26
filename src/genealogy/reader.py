@@ -1126,6 +1126,9 @@ class Reader:
                 "source": joined(source["title"], record.get("locator"), self.places.get(record.get("place_id"), {}).get("name")),
                 "url": path,
             }
+            for label, ids in (("findings", self.findings.get(cid)), ("claims", self.cited_by.get(cid))):
+                if ids:
+                    item[label] = self.links(ids)
             if self.copies[cid]:
                 item["copies"] = self.copies[cid]
             if guide := self.transcription_paths.get(cid):
@@ -1144,6 +1147,7 @@ class Reader:
         key = PurePosixPath(self.urls[pid]).stem
         self.files[f"data/notebooks/{key}.js"] = "window.GENEALOGY_NOTEBOOK_" + key.replace('-', '_') + "=" + script_data(rows) + ";\n"
         return (
+            '<h3 class="notebook-heading">Source notebook</h3>'
             f'<details class="source-notebook" id="source-notebook" data-notebook="{key}">'
             f'<summary>Read the complete source notebook <span>({len(rows):,})</span></summary>'
             '<p class="meta">Read the linked records here or open a source for its full evidence and citations.</p>'
