@@ -1031,6 +1031,8 @@ class Reader:
     def profiles(self, profiles) -> None:
         """Index public subjects once, including events attended and research on a family link."""
         self.dossier_paths = {}
+        originals = {row["id"]: row for key in ("questions", "hypotheses", "findings", "searches")
+                     for row in self.project[key]} if profiles else {}
         related = defaultdict(lambda: defaultdict(list))
         for event_id, participants in self.participants.items():
             for pid in sorted(participants):
@@ -1080,6 +1082,9 @@ class Reader:
                     f'<p class="dossier-data"><a download href="../{identity["json_url"]}">Download this public profile (JSON)</a>'
                     f' · <a download href="../{identity["network_url"]}">Immediate family (JSON)</a></p>'
                 )
+                archive = research_pages.archive(self, pid, groups, originals, actions)
+                if archive:
+                    actions += '<p class="dossier-material">' + link("../" + archive, "Original research notes") + "</p>"
             refs = [
                 r
                 for kind in ("questions", "hypotheses", "findings", "studies", "searches")
@@ -1101,7 +1106,7 @@ class Reader:
                 "Questions" if groups.get("questions") else "Findings" if groups.get("findings") else "Other research"
             )
             material = research_pages.subject(self, pid, groups, detail)
-            actions += '<p class="reader-links">' + link("../" + material, "Research material") + "</p>"
+            actions += '<p class="reader-links dossier-material">' + link("../" + material, "Research material") + "</p>"
             self.add_profile_actions(person_url, actions)
             rows.append(
                 Entry(

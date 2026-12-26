@@ -25,7 +25,7 @@ class BrowserDossierHeroTests(unittest.TestCase):
         cls.root = Path(cls.temp.name)
         config = ProjectConfig(name='Fictional heroes', raw={'site': {'contact_email': 'corrections@example.invalid'}})
         config.validate()
-        paths = build_site(hero_case(), config, cls.root)
+        paths = build_site(hero_case(), config, cls.root, directory_urls=True)
         cls.ada = next(key for key, path in paths.items() if key.startswith('people/') and 'data-person-id="ada"' in path.read_text())
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(cls.root)))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
@@ -75,6 +75,20 @@ class BrowserDossierHeroTests(unittest.TestCase):
                         "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations"
                         ".map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`)")
                     self.assertEqual([], violations, width)
+
+    def test_archive_retains_profile_and_family_downloads_in_the_enhanced_dossier(self):
+        page = self.open(390)
+        archive = page.locator('#archive-tools')
+        archive.locator(':scope > summary').click()
+        self.assertEqual(2, archive.locator('.profile-tools a[download]').count())
+        archive.get_by_role("link", name="Original research notes").click()
+        page.wait_for_url('**/subjects/notes-*.html')
+        notes = page.locator('.reading-disclosure')
+        self.assertIn("Ada Fable's father is Tobin Fable.", notes.inner_text())
+        self.assertEqual(2, notes.locator('a[download]').count())
+        self.assertNotIn('SECRET-', notes.inner_text())
+        page.get_by_role('link', name='Back to biography').click()
+        self.assertTrue(page.url.endswith(self.ada))
 
     def test_connected_groups_open_without_javascript(self):
         page = self.open(1280, javascript=False)

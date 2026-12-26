@@ -228,7 +228,7 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_ur
 def _owned(name: str) -> bool:
     return (web_routes.owned(name) or name in ROUTES or name in OPTIONAL_ROUTES or name in DATA_FILES or name in {f"assets/{asset}" for asset in ASSETS}
             or bool(re.fullmatch(r"people/p-[0-9a-f]{64}(?:\.network)?\.json|data/resolve/[a-z0-9]+(?:-[a-z0-9]+)+\.json", name))
-            or bool(re.fullmatch(r"(?:data/dossiers/p-[0-9a-f]{64}\.json|(?:references/r|branches/g|sources/c|queue/q|subjects/s|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
+            or bool(re.fullmatch(r"(?:data/dossiers/p-[0-9a-f]{64}\.json|(?:references/r|branches/g|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
             or bool(re.fullmatch(r"data/chunks/(?:(?:people|records|families)-index|people|names|events|places|relationships|sources|citations|claims|evidence|hypotheses|questions|findings|studies|searches|haplogroups)-[1-9][0-9]*\.json", name))
             or any(re.fullmatch(rf"browse/{route[:-5]}-[1-9][0-9]*\.html", name) for route in directories.DIRECTORY_ROUTES)
             or bool(re.fullmatch(r"(?:people/p|studies/s|places/pl)-[0-9a-f]{64}\.html|(?:findings|catalogue|sources|studies)/page-[1-9][0-9]*\.html"

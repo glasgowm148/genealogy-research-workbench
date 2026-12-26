@@ -167,7 +167,8 @@ class Directories:
     titles: dict[str, tuple[str, str]]
     files: dict[str, str]
 
-    def article(self, path: str, view: str, title: str, lead: str, sections: list[tuple[str, list[str]]]) -> None:
+    def article(self, path: str, view: str, title: str, lead: str, sections: list[tuple[str, list[str]]],
+                *, disclosure: str = "") -> None:
         """Split a long reading at a block boundary. Repeat the section title on continuation pages."""
         batches = [[]]
         size = 0
@@ -199,7 +200,11 @@ class Directories:
                     f"<span>Page {n} of {len(batches)}</span>{more}</nav>"
                 )
             self.titles[page] = (view, short(title, 110) + (f", page {n}" if n > 1 else ""))
-            self.pages[page] = lead + nav + "".join(parts) + nav
+            body = "".join(parts)
+            if disclosure:
+                body = (f'<details open class="reading-disclosure"><summary>{text(disclosure)}</summary>'
+                        + body + '</details>')
+            self.pages[page] = lead + nav + body + nav
 
     def add(
         self,

@@ -148,6 +148,57 @@ def queue(reader: Reader) -> dict[str, str]:
     return articles
 
 
+def archive(reader: Reader, pid, groups, originals, downloads: str) -> str:
+    """Original public wording beside, but separate from, the interpreted dossier."""
+    person = reader.people[pid]
+    profile = reader.urls[pid]
+    sections = []
+    if person.get("notes"):
+        sections.append(("Research notes as originally written", paragraphs(person["notes"])))
+    for key, title, fields in (
+        ("questions", "Research questions", (("question", ""), ("resolves", "Evidence needed"), ("next_record", "Next record"))),
+        ("hypotheses", "Hypotheses", (("statement", ""), ("supports", "In favour"), ("objections", "Against"))),
+        ("findings", "Findings", (("conclusion", ""), ("limitations", "Limitations"))),
+        ("searches", "Search history", (("search", ""), ("result", "Result"), ("limitation", "Search limits"))),
+    ):
+        blocks = []
+        for rid in dict.fromkeys(groups.get(key, [])):
+            record = originals[rid]
+            url = reader.queue_paths.get(rid) or reader.urls[rid]
+            date = record.get("recorded_on") or record.get("searched_on") or ""
+            blocks.append('<p class="archive-link">' + link("../" + url, "Read entry") + " " + text(date) + "</p>")
+            for field, label in fields:
+                contents = record.get(field)
+                if contents:
+                    if label:
+                        blocks.append(f"<p><strong>{label}</strong></p>")
+                    for item in contents if isinstance(contents, list) else [contents]:
+                        blocks.extend(paragraphs(item))
+        if blocks:
+            sections.append((title, blocks))
+    parents = []
+    for parent, assessment, compare, row in reader.parent_candidates.get(pid, []):
+        parents.append("<p>" + link("../" + reader.urls[parent], reader.label(parent)) + " · " + text(assessment)
+                       + " · " + link("../" + compare, "Compare evidence") + "</p>")
+        parents.extend(paragraphs(row.detail))
+    if parents:
+        sections.append(("Parent comparisons for review", parents))
+    studies = ["<p>" + link("../" + reader.urls[sid], short(reader.label(sid))) + "</p>"
+               for sid in dict.fromkeys(groups.get("studies", []))]
+    if studies:
+        sections.append(("Related studies", studies))
+    if not sections:
+        return ""
+    path = "subjects/notes-" + profile.removeprefix("people/p-")
+    title = reader.label(pid)
+    lead = ('<p class="reader-links">' + link("../" + profile, "Back to biography") + "</p>"
+            + header("Research material", title, "These public notes preserve the wording of earlier research. "
+                     "Check the current profile and its sources before relying on a conclusion."))
+    sections.append(("Research data and downloads", [downloads]))
+    reader.indexes.article(path, "subjects", title, lead, sections, disclosure="Original notes and downloads")
+    return path
+
+
 def subject(reader: Reader, pid, groups, detail):
     profile = reader.urls[pid]
     path = "subjects/s-" + profile.removeprefix("people/p-")

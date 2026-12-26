@@ -144,11 +144,12 @@ def item_routes(reader, outputs):
         if match:
             route, key = match.groups()
             if route == "subjects/s":
-                targets[f"people/research-material/p-{key}/"] = file
                 targets[f"research/subjects/p-{key}/"] = file
             else:
                 prefix = {"branches/g": "branches/g", "studies/s": "free-space/s", "queue/q": "research/queue/q"}[route]
                 targets[f"{prefix}-{key}/"] = file
+        if archive := re.fullmatch(r"subjects/notes-([0-9a-f]{64})\.html", file):
+            targets[f"people/research-material/p-{archive[1]}/"] = file
         if page := re.fullmatch(r"browse/(person-index|family-groups|references)-(\d+)\.html", file):
             section = {"person-index": "catalogue", "family-groups": "branches", "references": "sources"}[page[1]]
             targets[f"{section}/browse/page-{page[2]}.html"] = file

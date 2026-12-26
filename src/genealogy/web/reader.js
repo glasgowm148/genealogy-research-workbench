@@ -579,6 +579,8 @@
       a.target='_blank';a.rel='noopener noreferrer';
     }
     const tabs = document.querySelector('.dossier-layout .page-sections ol');
+    const resources = [...profile.querySelectorAll('.dossier-data,.dossier-material')];
+    for (const row of resources) row.remove();
     const active = new Set([...tabs?.querySelectorAll('a')||[]].map(a=>a.hash.slice(1)));
     const groups = new Map();
     let group;
@@ -639,8 +641,7 @@
     const add=(label,fn)=>{
       const b=node('button',label);b.type='button';b.addEventListener('click',fn);tools.append(b);return b;
     };
-    const data=document.querySelector('.dossier-data a[download]');
-    if (data) {tools.append(data);document.querySelector('.dossier-data').remove();}
+    for (const row of resources) tools.append(...row.querySelectorAll('a'));
     const msg=node('p',null,'hint');msg.setAttribute('role','status');
     async function copy(value,label) {
       try {await navigator.clipboard.writeText(value);msg.textContent=label+' copied.';}

@@ -1478,6 +1478,11 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
 .dossier-fact dt {font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .dossier-fact dd {margin:4px 0 0;font:400 16px/1.5 var(--serif)}
 .dossier-fact:nth-last-child(-n+2) {border:0}
+.reading-disclosure {margin:26px 0;padding:18px 22px;background:#eef2e9;border-radius:6px}
+.reading-disclosure>summary {cursor:pointer;font-weight:650;color:var(--forest)}
+.reading-disclosure h2 {font:400 25px/1.28 var(--serif);margin:24px 0 12px}
+.reading-disclosure .reading-prose {max-width:76ch;white-space:pre-wrap;overflow-wrap:anywhere}
+.reading-disclosure .archive-link {padding-top:14px;border-top:1px solid var(--line)}
 .profile-section.dossier-archive {padding:0;background:#eef2e9;margin:20px 0;border-radius:6px}
 .profile-section .section-details>summary,.dossier-archive>summary {padding:14px 16px;font-weight:650;color:var(--forest);cursor:pointer}
 .profile-section .section-details>summary {padding-inline:0}

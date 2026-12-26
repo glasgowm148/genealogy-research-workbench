@@ -396,6 +396,29 @@ class ReaderTests(unittest.TestCase):
             for route in ("queue.html", "profile-matches.html"):
                 self.assertIn('src="data/queue-directory.js"', paths[route].read_text())
 
+    def test_profile_archive_preserves_public_wording_and_both_downloads(self):
+        case = ResearchCase("archive", "Fictional profile material")
+        case.add_many([
+            Person("a", names=[Name("Anna Bay")], sensitivity=A.PUBLIC, living=L.DECEASED,
+                   notes="Harbour <notes>\nSee two entries."),
+            Search("lookup", "The harbour index", "Entry under a variant.", ["a"], sensitivity=A.PUBLIC),
+            Search("hidden", "Not for release", "Private search.", ["a"], sensitivity=A.PRIVATE),
+        ])
+        with tempfile.TemporaryDirectory() as temp:
+            paths = build_site(case, ProjectConfig(), Path(temp), directory_urls=True)
+            alias = json.loads(paths["data/entry-points.json"].read_text())
+            target, = [v for k, v in alias.items() if k.startswith("people/research-material/")]
+            self.assertTrue(target.startswith("subjects/notes-"))
+            self.assertTrue(_owned(target))
+            page = paths[target].read_text()
+            self.assertIn("Harbour &lt;notes&gt;\nSee two entries.", page)
+            self.assertIn("Entry under a variant.", page)
+            self.assertNotIn("Private search", page)
+            self.assertIn("Original notes and downloads", page)
+            self.assertEqual(2, page.count("<a download "))
+            self.assertIn(".network.json", page)
+            self.assertFalse(check_site(Path(temp))["broken"])
+
     def test_research_subjects_and_queue_have_individual_readings(self):
         work = json.loads(self.paths["data/research-queue.json"].read_text())
         self.assertTrue(work)

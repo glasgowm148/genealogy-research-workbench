@@ -43,7 +43,7 @@ TEMPLATES = [
     (r"people/by-name/[^/]+\.html", "Name indexes", "browse/names-*.html"),
     (r"people/locations/[^/]+\.html", "Regional indexes", "browse/region-*.html"),
     (r"people/clusters/[^/]+\.html", "Possible groups", "browse/group-*.html"),
-    (r"people/research-material/[^/]+/index\.html", "Profile research material", "subjects/s-*.html"),
+    (r"people/research-material/[^/]+/index\.html", "Profile research material", "subjects/notes-*.html"),
     (r"people/[^/]+\.html", "People", "people/p-*.html"),
     (r"places/[^/]+\.html", "Places", "places/pl-*.html"),
     (r"branches/browse/page-\d+\.html", "Family index pages", "family-groups.html"),
