@@ -204,9 +204,9 @@
   function changeLog(target) {
     if (!data.findings.length) return;
     const days = new Map();
-    for (const [date,title,url,changes,assessments=[]] of data.findings) {
+    for (const [date,title,url,changes,assessments=[],replacements=[]] of data.findings) {
       if (!days.has(date)) days.set(date,[]);
-      days.get(date).push({title,url,changes,assessments});
+      days.get(date).push({title,url,changes,assessments,replacements});
     }
     const legend = node('ul',null,'daily-key');
     const chart = node('div',null,'daily-chart'), detail = node('div',null,'daily-detail');
@@ -214,19 +214,54 @@
     const navigation = node('div',null,'daily-pager');
     const older = node('button','Earlier dates'), newer = node('button','Later dates');
     navigation.append(older,newer);
-    const labels = ['First assessments','Ratings raised','Ratings lowered','Findings'];
+    const labels = ['New links','Ratings raised','Ratings lowered','Findings','Replacements'];
+    const grades = ['Disproved','Unassessed','Possible','Probable','Documented'];
+    const table = node('table'), tableWrap = node('div',null,'table-wrap');
+    tableWrap.append(table);
+    table.createCaption().textContent='Changes in the chart by date';
+    const dailyRows=table.createTBody();
     let range, offset, scope, line, minimum;
     const pageSize = 30;
+    function matching(item) {
+      if (!item.assessments.length) return [];
+      const eligible = i => {
+        const [child,parent,role,from,to]=item.assessments[i];
+        return scope.has(child) && scope.has(parent) && (line==='all'||role===line) &&
+          to!==from && (to>=minimum || (from!=null && from>=minimum));
+      };
+      // A replacement counts once, and only when both links pass the filters.
+      const replaced=new Map(), withdrawn=new Set();
+      for (const [old,next] of item.replacements) if (eligible(old) && eligible(next)) {
+        replaced.set(next,item.assessments[old]); withdrawn.add(old);
+      }
+      const rows=[];
+      item.assessments.forEach(([child,parent,role,from,to],i)=>{
+        if (!withdrawn.has(i)&&eligible(i)) rows.push({child,parent,role,from,to,old:replaced.get(i)});
+      });
+      return rows;
+    }
     function summarize(items) {
-      const counts = [0,0,0,items.length];
-      for (const item of items) {
-        for (const [child,parent,role,from,to] of item.assessments) {
-          if (!scope.has(child) || !scope.has(parent) || (line !== 'all' && role !== line)) continue;
-          if (to === from || (to < minimum && (from == null || from < minimum))) continue;
-          counts[from == null ? 0 : to > from ? 1 : 2]++;
-        }
+      const counts = [0,0,0,items.length,0];
+      for (const item of items) for (const {from,to,old} of matching(item)) {
+        counts[old ? 4 : from == null ? 0 : to > from ? 1 : 2]++;
       }
       return counts;
+    }
+    function dayDetail(items) {
+      const ul=node('ul',null,'daily-findings');
+      for (const item of items) {
+        const li=node('li');
+        li.append(anchor(item.url,item.title));
+        for (const {child,parent,role,from,to,old} of matching(item)) {
+          const change=node('p',null,'daily-change');
+          change.append(profile(child),' · '+role+' · ');
+          if (old) change.append(profile(old[1]),' ('+grades[old[3]+1]+', withdrawn) → ');
+          change.append(profile(parent),' · '+(from==null?'New link':grades[from+1])+' → '+grades[to+1]);
+          li.append(change);
+        }
+        ul.append(li);
+      }
+      detail.append(ul);
     }
     const label = (date, counts) => [date, ...counts.map((n,i)=>labels[i]+' '+fmt(n))].join(' · ');
     function plot() {
@@ -239,14 +274,21 @@
       older.disabled = offset+pageSize >= dates.length;
       newer.disabled = offset === 0;
       const series = rows.reverse().map(([date,items]) => ({date,items,counts:summarize(items)}));
-      const totals = series.reduce((sum,row) => row.counts.map((n,i) => sum[i]+n),[0,0,0,0]);
-      const ratings = totals[0]+totals[1]+totals[2] > 0;
-      const top = Math.max(1,...series.map(({counts:c})=>ratings ? c[0]+c[1] : c[3]));
+      const totals = series.reduce((sum,row) => row.counts.map((n,i) => sum[i]+n),[0,0,0,0,0]);
+      const ratings = totals[0]+totals[1]+totals[2]+totals[4] > 0;
+      const seriesKeys = ratings ? [0,1,4,2] : [3];
+      const top = Math.max(1,...series.map(({counts:c})=>ratings ? c[0]+c[1]+c[4] : c[3]));
       const bottom = Math.max(...series.map(({counts:c})=>c[2]));
       legend.replaceChildren();
       detail.replaceChildren();
       chart.replaceChildren();
-      for (const i of ratings ? [0,1,2] : [3]) {
+      table.tHead?.remove();
+      const header=table.createTHead().insertRow();
+      for (const name of ['Date',...seriesKeys.map(i=>labels[i])]) {
+        const th=node('th',name);th.scope='col';header.append(th);
+      }
+      dailyRows.replaceChildren();
+      for (const i of seriesKeys) {
         const item = node('li',null,'daily-series-'+i);
         item.append(labels[i]+' ',node('strong',fmt(totals[i])));
         legend.append(item);
@@ -272,7 +314,7 @@
         b.setAttribute('aria-label',b.title);
         b.disabled = !items.length;
         const up = node('span',null,'daily-gain');
-        if (ratings) up.append(segment(counts[0],0,top),segment(counts[1],1,top));
+        if (ratings) up.append(...[0,1,4].map(i=>segment(counts[i],i,top)));
         else up.append(segment(counts[3],3,top));
         b.append(up);
         if (bottom) {
@@ -291,19 +333,23 @@
           if (!selected) return;
           b.setAttribute('aria-pressed','true');
           detail.append(node('strong',b.title));
-          const ul = node('ul');
-          for (const {url,title} of items) {
-            const li = node('li');
-            li.append(anchor(url,title));
-            ul.append(li);
-          }
-          detail.append(ul);
+          dayDetail(items);
         };
+        if (items.length) {
+          const row=dailyRows.insertRow(), cell=node('th'), button=node('button',date);
+          cell.scope='row'; button.type='button';
+          button.onclick=()=>{
+            if (selected!==b) b.click();
+            detail.focus();
+          };
+          cell.append(button);row.append(cell);
+          for (const key of seriesKeys) row.insertCell().textContent=fmt(counts[key]);
+        }
         columns.append(b);
       }
       columns.scrollLeft = columns.scrollWidth;
       explanation.textContent = (ratings
-        ? 'Bars above zero show first assessments and stronger ratings. Lower ratings appear below zero. '
+        ? 'Bars above zero show new links, stronger ratings and replacements. Lower ratings appear below zero. '
         : 'No parent ratings changed in this selection. Bars count all dated findings. ') +
         'Select a day to see its findings.';
     }
@@ -350,11 +396,17 @@
     const daily = node('details',null,'progress-section');
     daily.id = 'progress-history'; daily.open = true;
     const entries = node('details',null,'daily-entries');
-    entries.id = 'research-history-table';
+    detail.tabIndex=-1;
+    const breakdown=node('details',null,'daily-entries');
+    breakdown.id='research-history-table';
+    breakdown.append(node('summary','Changes per day'),tableWrap,
+      node('p','A replacement counts once when the same finding rules out one birth parent and records another in the same role. Both links must meet the filters.','meta'));
     entries.append(node('summary','Findings by date'),list,more);
     const bar = node('div',null,'daily-explanation');
     bar.append(explanation,tools);
-    daily.append(node('summary','What changed each day'),count,legend,bar,chart,navigation,detail,entries);
+    const title=node('summary');
+    title.append(node('h2','What changed each day'));
+    daily.append(title,count,legend,bar,chart,navigation,detail,breakdown,entries);
     target.append(daily);
     return (ids,role,limit) => {
       if (ids === scope && role === line && limit === minimum) return;
@@ -685,7 +737,10 @@
   } else {
     const compact = host.dataset.cohorts === 'findings';
     const target = node(compact ? 'details' : 'section', null, 'cohort-panel');
-    target.append(node(compact ? 'summary' : 'h2', compact ? 'Research progress' : 'Explore research progress'));
+    const heading=node('h2',compact?'Research progress':'Explore research progress');
+    if (compact) {
+      const disclosure=node('summary');disclosure.append(heading);target.append(disclosure);
+    } else target.append(heading);
     host.append(target);
     progress(target, changeLog(target));
     target.append(anchor(compact ? 'progress.html' : 'findings.html', compact ? 'See all progress measures →' : 'Open the full findings log →'));

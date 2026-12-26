@@ -103,6 +103,28 @@ class ProgressPageTests(unittest.TestCase):
         self.assertNotIn("bram-ada", raw)
         self.assertNotIn("SECRET", raw)
 
+    def test_replacements_require_an_unambiguous_same_finding_and_birth_role(self):
+        from genealogy.cohorts import index
+
+        rows = [[name, name, "", None, "", "", "Male"] for name in ("Child", "Old", "New", "Other")]
+        links = [dict(id=p, subject_id="Child", object_id=p, kind="parent") for p in ("Old", "New", "Other")]
+        changes = [dict(record_id=p, before=before, after=after) for p, before, after in [
+            ("Old", "probable", "disproved"), ("New", None, "documented"), ("Other", None, "possible")]]
+        findings = [dict(id="f", conclusion="Follow the register", recorded_on="1789", changes=part)
+                    for part in [changes[:2], changes, changes[1::-1], changes[:1], changes[1:2]]]
+
+        def calendar():
+            script = index(rows, [], findings, {"f": "findings.html"}, [], {}, links, {})
+            log = json.loads(script.split("=", 1)[1].rstrip(";\n"))["findings"]
+            return [row[5] if len(row) > 5 else [] for row in log]
+
+        self.assertEqual(calendar(), [[[0, 1]], [], [[1, 0]], [], []])
+        for pedigree in ("adopted", "step"):
+            links[1]["pedigree"] = pedigree
+            self.assertEqual([], calendar()[0])
+        links[1].update(kind="mother", pedigree="birth")
+        self.assertEqual([], calendar()[0])
+
     def test_progress_directory_opens_the_calendar_when_published(self):
         config = ProjectConfig(name="Example", grades=GRADES)
         build_site(case(), config, self.out, directory_urls=True)

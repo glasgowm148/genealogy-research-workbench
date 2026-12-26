@@ -1682,7 +1682,15 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
  .research-table td:before {content:attr(data-label);display:block;color:var(--muted);font-weight:600;font-size:12px}
 }
 
-[data-cohorts=findings]>.cohort-panel {background:transparent;border:0;padding:0;margin:0 0 36px}
+#research-progress[data-cohorts] {scroll-margin-top:4.5rem}
+[data-cohorts=findings]>.cohort-panel {background:transparent;border:0;padding:14px 0;margin:0 0 36px}
+.cohort-panel summary>h2 {display:inline;font:inherit;color:inherit;margin:0;letter-spacing:inherit}
+.daily-detail .daily-change {margin:4px 0 10px;font-size:14px}
+.daily-entries caption {padding:8px 0}
+.daily-entries th,.daily-entries td {padding:7px 10px;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+.daily-entries tr>:first-child {text-align:left}
+.daily-entries button {font-weight:500;white-space:nowrap;background:none;border:0;color:var(--forest);text-decoration:underline}
+.daily-detail:focus-visible {outline:2px solid var(--forest);outline-offset:3px}
 [data-cohorts=findings]>.cohort-panel>summary {font-size:clamp(1.2rem,2.5vw,1.65rem);padding-block:18px;border-block:1px solid var(--line)}
 .publication-history {border-top:1px solid var(--line);margin-top:18px;padding:18px 0}
 .publication-history>summary {font:normal 21px/1.3 var(--serif)}
@@ -1704,7 +1712,6 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .cohort-panel>.reader-filters a:first-of-type {margin-inline-start:auto}
 .progress-intro .eyebrow {font-size:11px}
 .progress-intro p {margin:10px 0;display:flex;flex-wrap:wrap;gap:14px}
-[data-cohorts=findings]>.cohort-panel {background:transparent;padding:14px 0;border-top:0}
 [data-cohorts=findings]>.cohort-panel>summary,[data-cohorts=findings] .progress-section>summary {
   font-family:inherit;font-size:clamp(18px,1.5vw,23px);font-weight:600}
 [data-cohorts=findings] .progress-section {padding-block:24px}
@@ -1714,6 +1721,7 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .daily-series-0 {--daily-color:#157b65}
 .daily-series-1,.daily-series-3 {--daily-color:#236fbc}
 .daily-series-2 {--daily-color:#c63634}
+.daily-series-4 {--daily-color:#96702a}
 .daily-key li:before {content:"";display:inline-block;width:10px;height:10px;margin-right:7px;background:var(--daily-color);border-radius:3px}
 .daily-explanation p {margin:0;flex:1 1 24rem}
 .daily-explanation .daily-range {margin:0 0 0 auto;gap:3px}
@@ -1743,7 +1751,13 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .daily-detail ul {margin:6px 0 0}
 .daily-entries {margin-top:12px}
 @media(max-width:760px){
+  #research-progress[data-cohorts] {scroll-margin-top:5.75rem}
+  .cohort-panel>.reader-filters {gap:6px 10px}
+  .cohort-panel>.reader-filters :is(button,select) {font-size:14px;padding:6px;min-height:34px}
   .cohort-panel>.reader-filters a:first-of-type {margin-left:0}
+  .daily-key {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+  .daily-key li {display:flex;align-items:center;padding:9px;border-radius:8px;font-size:13px}
+  .daily-key strong {margin-left:auto;font-size:16px}
   .cohort-panel>.reader-filters label {flex:1 1 100%;justify-content:space-between}
   .cohort-panel>.reader-filters select {flex:0 1 65%;min-width:0}
   .daily-explanation .daily-range {margin-inline:0}

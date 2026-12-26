@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import Any, Callable
 
 from .directories import script_data, short
-from .labels import relationship_label
+from .labels import parent_role, relationship_label
 
 
 def sex_label(value: str | None) -> str:
@@ -46,6 +47,30 @@ def parent_edges(
     return edges
 
 
+def _replacements(assessments, links, rows):
+    """Pair an explicitly withdrawn birth parent with a new one in the same finding.
+
+    A confidence change, a different pedigree or several alternatives do not
+    establish a one-for-one reassignment. Keep those assessments separate.
+    """
+    roles = defaultdict(list)
+    for i, (change, link) in enumerate(zip(assessments, links)):
+        child, parent, role, before, after = change
+        if parent_role(link, rows[parent][6]) in {"Father", "Mother"}:
+            roles[child, role].append(i)
+    pairs = []
+    for indices in roles.values():
+        if len(indices) != 2:
+            continue
+        old, new = sorted(indices, key=lambda i: assessments[i][4])
+        _, previous, _, before, withdrawn = assessments[old]
+        _, current, _, initial, after = assessments[new]
+        if (previous != current and before is not None and before >= 0 and withdrawn == -1
+                and initial is None and after >= 0):
+            pairs.append([old, new])
+    return pairs
+
+
 def index(rows, edges, findings, urls, history, networks, parent_links, grades) -> str:
     positions = {row[0]: i for i, row in enumerate(rows)}
     parents = {link["id"]: link for link in parent_links}
@@ -64,13 +89,19 @@ def index(rows, edges, findings, urls, history, networks, parent_links, grades) 
             if after is None or (change.get("before") and before is None):
                 continue
             child, parent = positions[link["subject_id"]], positions[link["object_id"]]
-            yield [child, parent, _role(link, rows[parent]), before, after]
+            yield [child, parent, _role(link, rows[parent]), before, after], link
 
     log = []
     for finding in findings:
         date = finding["recorded_on"]
-        log.append([date, short(finding["conclusion"], 130), urls[finding["id"]],
-                    len(finding.get("changes", [])), list(assessments(finding))])
+        changes, links = [], []
+        for assessment, link in assessments(finding):
+            changes.append(assessment)
+            links.append(link)
+        entry = [date, short(finding["conclusion"], 130), urls[finding["id"]], len(finding.get("changes", [])), changes]
+        if len(changes) >= 2 and (pairs := _replacements(changes, links, rows)):
+            entry.append(pairs)
+        log.append(entry)
     data = {"people": rows, "links": edges, "findings": log, "history": history,
             "networks": {k: v for k, v in networks.items() if k != "current"}}
     return "window.GENEALOGY_COHORTS=" + script_data(data) + ";\n"

@@ -1137,14 +1137,16 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertIn('findings.html?days=30#research-progress', page.url)
         self.assertEqual(30, chart.locator('.daily-columns button').count())
         totals = chart.locator('.daily-key strong')
-        self.assertEqual(['1', '1', '1'], totals.all_text_contents())
+        self.assertEqual(['1', '1', '0', '1'], totals.all_text_contents())
         last = chart.locator('.daily-columns button').last
         last.press('Enter')
-        self.assertEqual(['Conclusion f4.', 'Conclusion f3.'], chart.locator('.daily-detail a').all_text_contents())
+        self.assertEqual(['Conclusion f4.', 'Conclusion f3.'],
+                         chart.locator('.daily-findings > li > a').all_text_contents())
+        self.assertIn('Probable → Disproved', chart.locator('.daily-change').inner_text())
         last.press('Enter')
         self.assertFalse(chart.locator('.daily-detail a').count())
         page.locator('[name=confidence]').first.select_option('3')
-        self.assertEqual(['1', '0', '0'], totals.all_text_contents())
+        self.assertEqual(['1', '0', '0', '0'], totals.all_text_contents())
         chart.get_by_role('button', name='14 days').click()
         self.assertIn('Findings 2', chart.locator('.daily-key').inner_text())
         self.assertEqual(14, chart.locator('.daily-columns button').count())
@@ -1153,6 +1155,31 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertEqual(4, chart.locator('.daily-columns button').count())
         chart.locator('.daily-columns button').first.click()
         self.assertIn('Conclusion f5.', chart.locator('.daily-detail').inner_text())
+
+    def test_chart_and_daily_table_count_a_replaced_parent_once(self):
+        from test_progress_page import C, GRADES, case, finding, parent
+        out = self.root / 'daily-replacement'
+        sample = case([finding('switch', '2026-11-09', [
+            ('ivo-hal', 'probable', 'disproved'), ('ivo-finn', None, 'documented')])])
+        sample.add(parent("ivo-finn", "ivo", "finn", C.DOCUMENTED))
+        for link in sample.records("Relationship"):
+            if link.id in ("ivo-hal", "ivo-finn"):
+                link.kind = "father"
+        build_site(sample, ProjectConfig(name="Example", grades=GRADES), out, directory_urls=True)
+        page = self.page
+        page.goto(urljoin(self.base, '../daily-replacement/findings.html#research-history-table'))
+        table = page.locator('#research-history-table table')
+        table.wait_for()
+        self.assertEqual(['0', '0', '1', '0'], table.locator('tbody td').all_inner_texts())
+        self.assertEqual(['0', '0', '1', '0'], page.locator('.daily-key strong').all_inner_texts())
+        table.get_by_role('button', name='2026-11-09').click()
+        change = page.locator('.daily-change')
+        self.assertEqual(3, change.get_by_role('link').count())
+        self.assertIn('Probable, withdrawn', change.inner_text())
+        self.assertIn('New link → Documented', change.inner_text())
+        self.assertTrue(page.locator('.daily-detail').evaluate('el => el === document.activeElement'))
+        page.locator('[name=confidence]').first.select_option('3')
+        self.assertEqual(['1', '0', '0', '0'], table.locator('tbody td').all_inner_texts())
 
     def test_priorities_distinguish_working_pairs_from_documented_gains_and_count_family_heads(self):
         from test_progress_page import GRADES, case
