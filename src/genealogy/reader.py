@@ -1406,6 +1406,7 @@ class Reader:
         by_source = defaultdict(list)
         locations = {self.urls[pid]: p for pid, p in self.places.items()}
         transcripts, early, events, enquiries, references = [], [], [], [], []
+        proposed = {pid for pid, _ in self.proposals.values()}
         self.dated_mentions = []
         record_facets = {}
         evidence_urls = defaultdict(set)
@@ -1476,6 +1477,10 @@ class Reader:
                 {k: v for k, v in preview.items() if v},
             ]
             self.record_page(cid, kind, quality, year, place)
+            held = ("Image or document" if self.copies[cid] else "Transcription" if row.get("transcription")
+                    else "Record entry" if row.get("abstract") else "Citation only")
+            profiles = ("Profile pending" if name_ids and proposed.issuperset(name_ids)
+                        else "Linked profile" if name_ids else "No profile")
             references.append(
                 Entry(
                     short(row.get("record_title") or self.label(cid), 170), self.references[cid],
@@ -1484,7 +1489,9 @@ class Reader:
                      "use": "Linked to people" if name_ids else "No person linked",
                      "quality": words(row.get("quality")), "status": tag,
                      "reading": "Transcribed" if row.get("transcription") else "",
-                     "copy": "Published copy" if self.copies[cid] else ""},
+                     "copy": "Published copy" if self.copies[cid] else "", "held": held, "profile": profiles},
+                    record_id=cid, source=(row["source_id"], source["title"]),
+                    record_place=(self.urls[place["id"]], place["name"]) if place else None,
                     collection=self.collection_by_source[row["source_id"]].key if self.collections else "",
                     links=participants, year=year, terms=joined(names, source.get("author"), source.get("publication"), row.get("record_date")),
                 )
@@ -1632,7 +1639,8 @@ class Reader:
                         source["title"], self.urls[sid],
                         short(joined(source.get("author"), source.get("publication"), source.get("access_note"))),
                         {"type": words(source.get("source_type")), "repository": source.get("repository") or "",
-                         "use": "Bibliography only", "status": "No citations"},
+                         "use": "Bibliography only", "status": "No citations", "profile": "No profile"},
+                        record_id=sid, source=(sid, source["title"]),
                         collection=self.collection_by_source[sid].key if self.collections else "",
                     )
                 )
@@ -1668,7 +1676,8 @@ class Reader:
             "references", "Records & sources", "Browse source references",
             "Dated and undated citations, including records with no person attached and sources awaiting their first citation.",
             references, {"type": "Collection", "repository": "Repository", "area": "Region", "use": "People",
-                         "quality": "Source quality", "status": "Citation status", "reading": "Text", "copy": "Image or document"},
+                         "quality": "Source quality", "status": "Citation status", "reading": "Text", "copy": "Image or document",
+                         "held": "Evidence held", "profile": "Linked profile"},
             before='<p class="reader-links"><a href="sources.html">Explore all sources</a> · '
                    '<a href="records.html">Records linked to people</a></p>',
             years=True,

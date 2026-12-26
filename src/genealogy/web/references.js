@@ -10,17 +10,66 @@
   const group=box.dataset.collection;
   const rows=data.rows.filter(r=>(!other||r.tags.use!=='Linked to people')&&(!group||r.collection===group));
   const params=new URLSearchParams(location.search);
-  const search=new Map(rows.map(r=>[r,fold([r.title,r.detail,r.year,r.terms,...Object.values(r.tags||{})].join(' '))]));
-  const controls=node('form',null,'reader-filters reference-search'), filters=new Map();
+  // Older collection links use unprefixed filters, including named date intervals.
+  const aliases=['q','sort','from','to','cat','coll','country','provider','century','decade','year','period','linked','level','ev','id'];
+  const normalized=value=>fold(value).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  if (!other) {
+    function translate(key, value) {
+      const name='ref_'+key;
+      if (value && !params.has(name)) params.set(name,value);
+    }
+    for(const name of ['q','from','to','id'])translate(name,params.get(name));
+    const sort=params.get('sort');
+    if(sort)translate('sort',['name','-name'].includes(sort)?sort.replace('name','people'):sort);
+    const choice=(key, value)=>{
+      if(!value)return;
+      const match=rows.find(r=>normalized(r.tags[key])===normalized(value));
+      translate(key,match?.tags[key]||value);
+    };
+    choice('area',params.get('country')==='unresolved'?'Not recorded':params.get('country'));
+    choice('repository',params.get('provider'));
+    choice('quality',params.get('level'));
+    const slug=params.get('cat');
+    choice('type',rows.find(r=>r.collection===slug)?.tags.type||slug);
+    const collection=params.get('coll');
+    if(collection){
+      const entry=rows.find(r=>r.source?.[0]===collection||normalized(r.source?.[1])===normalized(collection));
+      if(entry)translate('source',entry.source[1]);
+      else if(rows.some(r=>r.collection===collection))choice('type',rows.find(r=>r.collection===collection).tags.type);
+      else translate('source',collection);
+    }
+    const held=new Map([['i','Image or document'],['t','Transcription'],['r','Record entry'],['m','Matching record found'],['c','Citation only']]);
+    const profiles=new Map([['yes','Linked profile'],['pending','Profile pending'],['no','No profile']]);
+    choice('held',held.get(params.get('ev'))||params.get('ev'));
+    choice('profile',profiles.get(params.get('linked'))||params.get('linked'));
+    const periods=new Map([['before-1800',['','1799']],['1800-1849',['1800','1849']],['1850-1899',['1850','1899']],
+      ['1900-1949',['1900','1949']],['1950-onwards',['1950','']]]);
+    let range=periods.get(params.get('period'));
+    for(const [key,length] of [['century',100],['decade',10],['year',1]]){
+      const value=params.get(key);
+      if(key==='year'&&value==='undated')translate('dated','Undated');
+      else if(/^\d{1,4}s?$/.test(value||'')){
+        const year=parseInt(value,10);
+        range=[String(year),String(year+length-1)];
+      }
+    }
+    if(range){translate('from',range[0]);translate('to',range[1]);}
+  }
+  function facet(row,key) {
+    if(key==='source')return row.source?.[1]||'';
+    if(key==='dated')return row.year==null?'Undated':'Dated';
+    if(key==='repository'||key==='area')return row.tags[key]||'Not recorded';
+    if(key==='quality')return row.tags[key]||'Not assessed';
+    return row.tags[key]||'';
+  }
+  const search=new Map(rows.map(r=>[r,fold([r.title,r.detail,r.year,r.terms,r.record_id,r.record_place?.[1],...Object.values(r.tags||{})].join(' '))]));
+  const controls=node('form',null,'reader-filters reference-search'), filters=new Map(),labels=new Map();
   controls.setAttribute('role','search');
   controls.setAttribute('aria-label',other?'Find other references':'Find a collected reference');
   function add(key,label,input) {
     input.name='ref_'+key;
-    let value=params.get(input.name);
-    if(value===null&&!other&&['q','sort','from','to'].includes(key)){
-      value=params.get(key);
-      if(group && key==='sort' && ['name','-name'].includes(value))value=value.replace('name','people');
-    }
+    labels.set(key,label);
+    const value=params.get(input.name);
     if (value!==null) {
       input.value=value;
       if (input.tagName==='SELECT'&&input.selectedIndex<0) input.selectedIndex=0;
@@ -31,17 +80,41 @@
   }
   const q=add('q','Search references',node('input'));q.type='search';q.placeholder='Name, place, title or locator';
   const choices=[];
-  for (const [key,label] of Object.entries(data.facets)) {
-    const values=[...new Set(rows.map(r=>r.tags[key]).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-    if (!values.length||(group&&key==='type'&&values.length===1)||(other&&key==='use'&&values.length===1)) continue;
+  const facets=other ? data.facets : {...data.facets,source:'Source collection',dated:'Date available'};
+  for (const [key,label] of Object.entries(facets)) {
+    const values=[...new Set(rows.map(r=>facet(r,key)).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    const value=params.get('ref_'+key);
+    if (value&&!values.includes(value)) values.unshift(value);
+    if (!value&&(!values.length||(group&&key==='type'&&values.length===1)||(other&&key==='use'&&values.length===1))) continue;
     choices.push([key,add(key,label,select([['','All'],...values.map(v=>[v,v])]))]);
   }
+  const record=params.get('ref_id')?add('id','Reference ID',node('input')):null;
   const low=add('from','First year',node('input')),high=add('to','Last year',node('input'));
   for (const n of [low,high]) {n.type='number';n.min=1;n.max=9999;}
   const order=add('sort','Reference order',select([
     ['','Oldest first'],['-date','Newest first'],['name','Record A–Z'],['-name','Record Z–A'],
-    ['collection','Collection A–Z'],['-collection','Collection Z–A'],['people','People A–Z'],['-people','People Z–A']
+    ['place','Place A–Z'],['-place','Place Z–A'],['collection','Collection A–Z'],['-collection','Collection Z–A'],['people','People A–Z'],['-people','People Z–A']
   ]));
+  const active=node('div',null,'reference-active');
+  const showFilters=()=>{
+    const visible=[];
+    for(const [key,input] of filters) {
+      if(!input.value||key==='sort')continue;
+      const button=node('button',labels.get(key)+' · '+input.value+' ×');
+      button.type='button';
+      button.setAttribute('aria-label','Remove '+labels.get(key)+' filter · '+input.value);
+      button.onclick=()=>{
+        input.value='';refresh();
+        const target=active.querySelector('button');
+        if(target)target.focus();
+        else if(!other&&!controls.closest('details').open)controls.closest('details').querySelector('summary').focus();
+        else q.focus();
+      };
+      visible.push(button);
+    }
+    active.replaceChildren(...visible);
+    active.hidden=!visible.length;
+  };
   const clear=node('button','Clear reference filters'),save=node('button','Export references');
   clear.type='reset';save.type='button';controls.append(clear,save);
   const status=node('p','','reader-count');status.setAttribute('role','status');
@@ -50,7 +123,7 @@
   table.append(caption);
   const head=table.createTHead().insertRow(),body=table.createTBody();
   const sorters=[];
-  for (const [label,key] of [['Year','date'],['Record','name'],['Collection','collection'],['People','people']]) {
+  for (const [label,key] of [['Year','date'],['Record','name'],['People','people'],['Place','place'],['Source','collection']]) {
     const th=node('th');th.scope='col';
     const button=node('button',label);button.type='button';button.className='reference-sort';
     button.onclick=()=>{
@@ -91,8 +164,6 @@
     const title=cell('Record');title.append(anchor(root+r.url,r.title));
     if (r.url.startsWith('references/r-')) title.append(window.GenealogyReader.peek('record',r.url,r.title));
     if (r.detail) title.append(node('p',r.detail,'meta'));
-    const collection=cell('Collection');collection.append(r.tags.type||'Other');
-    collection.append(node('p',[r.tags.repository,r.tags.area,r.tags.quality,r.tags.status].filter(Boolean).join(' · '),'meta'));
     const people=cell('People');
     if (!r.links?.length) people.append(r.tags.use||'—');
     else {
@@ -102,6 +173,12 @@
         if (url.startsWith('people/p-')) people.append(window.GenealogyReader.peek('person',url,title));
       }
     }
+    const place=cell('Place');
+    if (r.record_place) place.append(anchor(root+r.record_place[0],r.record_place[1]));
+    else place.append(r.tags.area||'—');
+    const collection=cell('Source');
+    collection.append(r.source?.[1]||r.tags.type||'Other');
+    collection.append(node('p',[r.tags.type,r.tags.repository,r.tags.quality,r.tags.status,r.tags.held].filter(Boolean).join(' · '),'meta'));
   }
   function draw(start=0) {
     if (!start) {body.replaceChildren();compact.replaceChildren();}
@@ -169,18 +246,39 @@
     const chosen=choices.filter(([,input])=>input.value);
     const key=(order.value||'date').replace(/^-/,'');
     const dir=order.value.startsWith('-')?-1:1;
-    const eligible=rows.filter(r=>shared(r)&&tokens.every(t=>search.get(r).includes(t))&&
-      chosen.every(([k,input])=>r.tags[k]===input.value));
+    const tallies=new Map(choices.map(([key])=>[key,new Map()]));
+    const eligible=[];
+    for(const row of rows){
+      if (!shared(row)||!tokens.every(t=>search.get(row).includes(t))) continue;
+      if(record?.value && record.value!==row.record_id && record.value!==row.url)continue;
+      const miss=chosen.filter(([k,input])=>facet(row,k)!==input.value);
+      if (!miss.length)eligible.push(row);
+      if(miss.length>1)continue;
+      for (const [key,tally] of tallies) {
+        if(miss.length&&miss[0][0]!==key)continue;
+        const v=facet(row,key);
+        if (v)tally.set(v,(tally.get(v)||0)+1);
+      }
+    }
+    for(const [k,input] of choices){
+      for(const option of input.options)if(option.value){
+        const label=option.value+' ('+(tallies.get(k).get(option.value)||0).toLocaleString()+')';
+        if(option.textContent!==label)option.textContent=label;
+      }
+    }
+    showFilters();
     if(!other){
       updateChart(eligible);
       for(const [a,path,prefix] of [[records,'records.html',''],[all,'sources.html','ref_']]){
         const query=new URLSearchParams();
-        for(const [k,input] of [['q',q],['from',low],['to',high]])if(input.value)query.set(prefix+k,input.value);
+        const common=prefix?filters:[['q',q],['from',low],['to',high]];
+        for(const [k,input] of common)if(input.value)query.set(prefix+k,input.value);
         a.setAttribute('href',root+path+(query.size?'?'+query:''));
       }
     }
     found=eligible.filter(r=>(!low.value||r.year>=+low.value)&&(!high.value||r.year<=+high.value));
-    const word=r=>key==='name'?r.title:key==='people'?r.links?.[0]?.[1]||'':group?r.tags.repository||r.tags.type||'':r.tags.type||'';
+    const word=r=>key==='name'?r.title:key==='people'?r.links?.[0]?.[1]||'':
+      key==='place'?r.record_place?.[1]||r.tags.area||'':r.source?.[1]||r.tags.type||'';
     if (order.value) found.sort((a,b)=>{
       if (key==='date') return Number(!a.year)-Number(!b.year)||dir*((a.year||0)-(b.year||0));
       const x=word(a),y=word(b);
@@ -192,7 +290,7 @@
     }
     if (persist) {
       const state=Object.fromEntries([...filters.values()].map(n=>[n.name,n.value]));
-      if (!other) {state.q='';state.sort='';state.from='';state.to='';}
+      if (!other) for (const key of aliases) state[key]='';
       saveQuery(state);
     }
     limit=size;draw();
@@ -204,12 +302,12 @@
     const target=other?compact.children[start]:body.rows[start];
     target?.querySelector('a')?.focus();
   };
-  save.onclick=()=>download('references.json',JSON.stringify(found.map(({title,detail,url,tags,year,links})=>
-    ({title,detail,url,tags,year,links})),null,2)+'\n');
+  save.onclick=()=>download('references.json',JSON.stringify(found.map(({title,detail,url,tags,year,links,record_id,record_place,source})=>
+    ({title,detail,url,tags,year,links,record_id,record_place,source})),null,2)+'\n');
   if(other){
     const details=node('details'),summary=node('summary','Refine or export these references');
     details.open=!document.querySelector('[data-records-filters]')||[...filters.values()].some(input=>input.value);
-    details.append(summary,controls,wrap);
+    details.append(summary,controls,active,wrap);
     box.append(compact,status,more,details);
   }else {
     timeline();
@@ -217,7 +315,7 @@
     const details=node('details',null,'reference-filters');
     details.open=true;
     details.append(node('summary','Filters'),controls);
-    box.append(chart,details,cross,status,wrap,more);
+    box.append(chart,details,active,cross,status,wrap,more);
   }
   refresh(false);
 })();

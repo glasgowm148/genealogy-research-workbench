@@ -137,6 +137,8 @@ class Entry:
     portrait: tuple[str, str, str] | None = None  # approved image, caption, citation page
     dates: str = ""
     collection: str = ""  # stable type key for the source library
+    source: tuple[str, str] | None = None  # public source ID and title
+    record_place: tuple[str, str] | None = None  # location page and name
     clue: tuple[str, str] | None = None  # public record URL and its supporting assessment
     caution: tuple[str, str] | None = None  # challenge or documented limitation
     reviewed_on: str = ""  # retain the date precision supplied in the finding

@@ -878,6 +878,10 @@ class ReaderTests(unittest.TestCase):
             paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
             rows = script(paths["data/references-directory.js"])["rows"]
             self.assertEqual([1810, 1811, None], [r.get("year") for r in rows])
+            self.assertEqual(["r1", "r2", "bibliography"], [r["record_id"] for r in rows])
+            self.assertEqual(["book", "Public book"], rows[0]["source"])
+            self.assertEqual("Citation only", rows[0]["tags"]["held"])
+            self.assertEqual("No profile", rows[0]["tags"]["profile"])
             self.assertEqual(["No person linked", "No person linked", "Bibliography only"],
                              [r["tags"]["use"] for r in rows])
             self.assertEqual(3, len(set(r["url"] for r in rows)))

@@ -1003,7 +1003,10 @@ body[data-view=sources] main .collection-hero h1 {font:400 clamp(33px,3.4vw,48px
 .reference-table {table-layout:fixed;width:100%}
 .reference-table :is(th,td) {overflow-wrap:anywhere;vertical-align:top}
 .reference-table th:first-child {width:13%;min-width:70px}
-.reference-table th:nth-child(2) {width:40%}
+.reference-table th:nth-child(2) {width:30%}
+.reference-table th:nth-child(4) {width:15%}
+.reference-active:not([hidden]) {display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.reference-active button {padding:6px 12px;max-width:100%;font-size:13px;white-space:normal;overflow-wrap:anywhere;border:1px solid #b8c9b0;color:var(--forest);border-radius:16px;background:#edf2e5}
 .reference-table p {font-size:13px;margin:5px 0}
 .reference-table button.reference-sort {display:inline-flex;align-items:center;gap:4px;color:inherit;font:inherit;background:transparent;border:0;padding:0;text-align:left}
 .reference-table [aria-sort=ascending] button::after {content:"↑"}

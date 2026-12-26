@@ -90,7 +90,9 @@ class RecordsBrowserTests(unittest.TestCase):
         first = self.page.locator('.records-table tbody tr').first
         self.assertEqual('Ada Fable', first.locator('td[data-label="People"] a').inner_text())
         self.assertEqual('evidence.html#confidence-documented', first.locator('.evidence-badge').get_attribute('href'))
-        self.assertEqual('Invented parish register (entry 75)', first.locator('td[data-label="Details"] a').inner_text())
+        details = first.locator('td[data-label="Details"]')
+        self.assertEqual('Invented parish register (entry 75)', details.locator('a[href^="sources.html#"]').inner_text())
+        self.assertTrue(details.get_by_role('link', name='Read record').get_attribute('href').startswith('references/r-'))
         self.assertTrue(first.locator('.records-abstract').inner_text().endswith('…'))
         self.assertIn('+1 more', self.page.locator('.records-table tbody tr').nth(2).inner_text())
         self.page.locator('select[name=type]').select_option('census')
@@ -137,6 +139,31 @@ class RecordsBrowserTests(unittest.TestCase):
         self.open('small', '?person=p0001')
         self.assertEqual(0, references.count())
         self.assertGreater(page.locator('.records-table tbody tr').count(), 0)
+
+    def test_published_collection_filters_open_citations_and_can_be_removed_separately(self):
+        page = self.page
+        page.goto(self.base + 'small/sources.html?cat=parish-register&ev=r&linked=yes&period=1800-1849')
+        rows = page.locator('.reference-table tbody tr')
+        self.assertEqual(1, rows.count())
+        self.assertIn('1801', rows.first.inner_text())
+        self.assertEqual(5, rows.first.locator('td').count())
+        page.locator('details.reference-filters summary').click()
+        page.get_by_role('button', name='Remove Evidence held filter', exact=False).click()
+        self.assertEqual(2, rows.count())
+        self.assertNotIn('ev=', page.url)
+        page.reload()
+        self.assertEqual(2, rows.count())
+        page.get_by_role('button', name='Clear reference filters').click()
+        self.assertEqual(5, rows.count())
+        page.goto(self.base + 'small/sources.html?coll=s2&year=undated&linked=no')
+        self.assertEqual(1, rows.count())
+        self.assertIn('folio 9', rows.first.inner_text())
+        page.goto(self.base + 'small/sources.html?id=c2')
+        self.assertEqual(1, rows.count())
+        self.assertIn('folio 3', rows.first.inner_text())
+        page.goto(self.base + 'small/sources.html?cat=unknown-collection')
+        self.assertEqual(0, rows.count())
+        self.assertIn('No references', page.locator('.collected .reader-count').inner_text())
 
     def test_library_search_sort_more_and_export_include_all_matching_references(self):
         import json
