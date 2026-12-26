@@ -210,6 +210,7 @@ class FindAPersonPageTests(unittest.TestCase):
                           ("evidence", "study"), ("evidence", "record_type"), ("evidence", "quality"), ("evidence", "evidence"),
                           ("filters", "born_surname"), ("filters", "married_surname"), ("filters", "suffix"),
                           ("filters", "missing_father"), ("filters", "missing_mother"), ("filters", "has_children"), ("filters", "no_spouse"),
+                          ("filters", "unlinked"),
                           ("tree", "no_external"), ("tree", "needs_update"), ("tree", "change_relationship"), ("tree", "change_action"), ("tree", "change_confidence")], names)
         placeholders = {name: placeholder for _, _, name, _, placeholder in self.parsed.controls if placeholder}
         self.assertEqual({"first": "e.g. Ada", "last": "e.g. Fable", "name": "First, last, or both", "spouse": "Full name, including married name",
@@ -226,7 +227,7 @@ class FindAPersonPageTests(unittest.TestCase):
                           "Dates apply to", "From year", "To year", "Location applies to", "Location", "Country or region", "Exclude location",
                           "Possible group", "Record type", "Source quality", "Claims",
                           "Fable at birth", "Women who married a Fable", "Has suffix", "Missing father", "Missing mother", "Has descendants",
-                          "No recorded spouse or partner", "No confirmed FableTree link", "Needs updated on FableTree",
+                          "No recorded spouse or partner", "Outside the family tree", "No confirmed FableTree link", "Needs updated on FableTree",
                           "Changed relationship", "Relationship change", "New confidence"], labels)
         self.assertIn('<fieldset class="catalogue-gender"><legend>Gender</legend><label><input name="sex" type="radio" value="" checked><span>Any</span></label>'
                       '<label><input name="sex" type="radio" value="M"><span aria-hidden="true">♂</span><span class="sr-only">Male</span></label>'
