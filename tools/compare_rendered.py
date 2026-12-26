@@ -1,12 +1,14 @@
 """Compare built public pages in the single browser owned by browser_check.py.
 
 The report contains layout measurements and counts. It never contains HTML,
-screenshots, record identifiers or project-specific paths.
+record identifiers or project-specific paths. Optional viewport captures of
+these public pages are saved separately in a local directory.
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 import unittest
 from urllib.parse import quote, unquote, urlsplit
 
@@ -64,32 +66,57 @@ MEASURE = """async () => {
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   const root = document.querySelector('#g-page,#main-content,main') || document.body;
   const shown = el => el && !!el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
-  const first = (scope,selector) => [...scope.querySelectorAll(selector)].find(shown);
+  function first(scope, selector){
+    for (const el of scope.querySelectorAll(selector)) if (shown(el)) return el;
+  }
   function measure(el) {
     if(!el) return null;
     const r = el.getBoundingClientRect(), css = getComputedStyle(el);
     return {x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height),
-      size:parseFloat(css.fontSize),weight:parseInt(css.fontWeight),color:css.color,background:css.backgroundColor};
+      size:parseFloat(css.fontSize),weight:parseInt(css.fontWeight),line:parseFloat(css.lineHeight)||null,
+      font:css.fontFamily.split(',')[0].replace(/["']/g,''),color:css.color,background:css.backgroundColor};
   }
   const visible = tag => [...root.querySelectorAll(tag)].filter(shown).length;
   return {
     overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),
     rail:measure(first(document,'.g-rail,.site-sidebar')),
     header:measure(first(document,'.g-bar,.site-header')),
-    main:measure(root),heading:measure(first(root,'h1')),section:measure(first(root,'h2')),
+    main:measure(root),content:measure(first(root,'main')||root),
+    lead:measure(first(root,'p')),heading:measure(first(root,'h1')),section:measure(first(root,'h2')),
     counts:Object.fromEntries(['input','textarea','select','button','details','table','canvas','svg','iframe','dialog']
       .map(tag=>[tag,visible(tag)]))
   };
 }"""
 
 
-def comparison_suite(owner, paths, resume=False):
+def differences(reference, reader):
+    """Flag layout and type changes for review without treating content lengths as errors."""
+    result = {}
+    for area in ("rail", "header", "main", "content", "heading", "lead", "section"):
+        left, right = reference.get(area), reader.get(area)
+        if left is None or right is None:
+            if left != right:
+                result[area] = ["visibility"]
+            continue
+        changes = [key for key in ("x", "y", "width", "size", "weight", "line", "font", "color", "background")
+                   if left.get(key) != right.get(key)]
+        if changes:
+            result[area] = changes
+    return result
+
+
+def comparison_suite(owner, paths, resume=False, screenshots=None):
     """Use the same context and working tab for every comparison and width."""
     reference, site, output = (Path(p).resolve() for p in paths)
     if not all((root / "index.html").is_file() for root in (reference, site)):
         raise ValueError("Each built reader needs an index.html")
     if any(output.is_relative_to(root) for root in (reference, site)):
         raise ValueError("Save the comparison outside the public builds")
+    if screenshots is not None:
+        screenshots = Path(screenshots).resolve()
+        if screenshots == output or any(screenshots.is_relative_to(root) for root in (reference, site)):
+            raise ValueError("Save viewport pairs outside both public readers and separate from the report")
+        screenshots.mkdir(mode=0o700, parents=True, exist_ok=True)
     roots = dict(zip(ORIGINS, (reference, site)))
     report = json.loads(output.read_text()) if resume and output.is_file() else {}
     pairs = list(sample_pairs(reference, site))
@@ -104,9 +131,9 @@ def comparison_suite(owner, paths, resume=False):
             route.fulfill(path=str(path))
 
     class PagePair(unittest.TestCase):
-        def __init__(self, section, names, size):
+        def __init__(self, number, section, names, size):
             super().__init__()
-            self.section, self.names, self.size = section, names, size
+            self.number, self.section, self.names, self.size = number, section, names, size
 
         def id(self):
             return f"test_rendered_reader.{self.section}.{self.size[0]}"
@@ -132,7 +159,18 @@ def comparison_suite(owner, paths, resume=False):
                 response = page.goto(page_url(host, name), wait_until="load")
                 self.assertTrue(response and response.ok, "Local page did not load")
                 self.assertEqual(urlsplit(page.url).netloc, host, "Reader left its local origin")
-                result[host.split(".")[0]] = page.evaluate(MEASURE)
+                side = host.split(".")[0]
+                result[side] = page.evaluate(MEASURE)
+                if screenshots is not None:
+                    filename = f"{self.number:03d}-{width}-{side}.jpg"
+                    image = page.screenshot(type="jpeg", quality=87, animations="disabled", timeout=10000)
+                    # Replace the file atomically. Never follow a pre-existing capture symlink.
+                    with NamedTemporaryFile(dir=screenshots, delete=False) as temp:
+                        temp.write(image)
+                    Path(temp.name).replace(screenshots / filename)
+                    del image
+                    result[side]["viewport"] = filename
+            result["differences"] = differences(result["reference"], result["reader"])
             report.setdefault(self.section, {})[str(width)] = result
             output.parent.mkdir(parents=True, exist_ok=True)
             pending = output.with_suffix(output.suffix + ".tmp")
@@ -140,5 +178,5 @@ def comparison_suite(owner, paths, resume=False):
             pending.replace(output)
             self.assertLessEqual(result["reader"]["overflow"], 1, "Reader has horizontal page overflow")
 
-    return unittest.TestSuite(PagePair(section, (left, right), size)
-                              for section, left, right in pairs for size in SIZES)
+    return unittest.TestSuite(PagePair(number, section, (left, right), size)
+                              for number, (section, left, right) in enumerate(pairs, 1) for size in SIZES)

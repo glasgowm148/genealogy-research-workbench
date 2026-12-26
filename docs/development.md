@@ -41,6 +41,20 @@ To run one contract with the same cleanup guarantees, use `python tools/browser_
 
 They exercise desktop/mobile routes, search and surname filters, tree views, family dossiers, the evidence guide, comparisons, connections, opening the built site directly from disk, and real GEDCOM/OneTree uploads through the local server. Set `GENEALOGY_BROWSER_EXECUTABLE` to use an installed Chromium or Chrome instead of Playwright's download. Set `GENEALOGY_AXE_PATH` to an [axe-core](https://github.com/dequelabs/axe-core) `axe.min.js` (for example from `npm install axe-core`) to also check every page type against WCAG 2.1 A/AA at desktop and mobile widths; CI does this. Standard unit tests do not require a browser. CI tests Python 3.11–3.14, builds distributions, smoke-tests an installed wheel outside the source checkout, and runs the separate browser job.
 
+### Comparing two built readers
+
+Use public builds from the same point in the investigation where possible. Generate the workbench site with `--directory-urls`, or use `make demo` for fictional data. Keep comparison output outside both web roots.
+
+```sh
+python tools/compare_reader.py --reference "$REFERENCE" --site "$SITE" --output output/sections.json
+python tools/browser_check.py --compare "$REFERENCE" "$SITE" output/layout.json \
+  --screenshots output/local-views --receipt output/checked.json
+```
+
+The first command inventories every public HTML document and checks for a matching page or template. The second runs the browser suite, then opens a deterministic example of each page type at 1440 and 390 pixels. The same working tab visits both sites. It serves files from the two local roots and blocks external requests. Use `--comparison-only` to limit a run to the paired pages.
+
+The layout report flags differences in position, width, type and colour. Check the visible controls and viewport pairs too. The runner fails for page overflow, while differences in record counts and line wrapping need judgement. The optional `--screenshots` directory contains real page content, so keep it local. Omit this option to record only measurements. Use `--resume` with the same inputs and receipt after an interrupted run. Start a fresh receipt after changing either site.
+
 ## Layout
 
 | Path | Purpose |

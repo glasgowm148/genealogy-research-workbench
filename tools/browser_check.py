@@ -196,7 +196,11 @@ def main(argv=None):
     parser.add_argument('--compare', type=Path, nargs=3, metavar=('REFERENCE', 'SITE', 'REPORT'),
                         help='Measure two local public readers at desktop and phone widths after browser tests')
     parser.add_argument('--comparison-only', action='store_true', help='Only run the --compare page checks')
+    parser.add_argument('--screenshots', type=Path, metavar='DIRECTORY',
+                        help='With --compare, save public viewport pairs locally outside both builds')
     args = parser.parse_args(argv)
+    if args.screenshots and not args.compare:
+        parser.error('--screenshots needs --compare')
     if args.comparison_only and (args.tests or not args.compare):
         parser.error('--comparison-only needs --compare and no test names')
     if args.compare and args.compare[-1].resolve() == args.receipt.resolve():
@@ -220,7 +224,7 @@ def main(argv=None):
         sys.path.insert(0, str(ROOT))
         from tools.compare_rendered import comparison_suite
         progress('fixture setup public page pairs')
-        suite = unittest.TestSuite([suite, comparison_suite(owner, args.compare, args.resume)])
+        suite = unittest.TestSuite([suite, comparison_suite(owner, args.compare, args.resume, args.screenshots)])
     tests = list(flatten(suite))
     selected_test_ids = [test.id() for test in tests]
     previous = json.loads(args.receipt.read_text()) if args.resume and args.receipt.exists() else {}
@@ -289,6 +293,8 @@ def supervise(args):
             command.extend(['--compare', *(str(path.resolve()) for path in args.compare)])
             if args.comparison_only:
                 command.append('--comparison-only')
+            if getattr(args, 'screenshots', None):
+                command.extend(['--screenshots', str(args.screenshots.resolve())])
         process = subprocess.Popen(command, env=env, start_new_session=os.name != 'nt')
         try:
             while process.poll() is None:

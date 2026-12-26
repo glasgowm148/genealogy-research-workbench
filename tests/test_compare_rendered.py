@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from tools.compare_rendered import comparison_suite, local_file, page_url, sample_pairs
+from tools.compare_rendered import comparison_suite, differences, local_file, page_url, sample_pairs
 
 
 class RenderedTests(unittest.TestCase):
@@ -45,14 +45,16 @@ class RenderedTests(unittest.TestCase):
         lease = owner.start.return_value.chromium.launch.return_value
         context = lease.new_context.return_value
         page = context.new_page.return_value
-        page.evaluate.return_value = {"overflow": 0}
+        page.evaluate.side_effect = lambda _: {"overflow": 0}
+        page.screenshot.return_value = b"viewport"
 
         def visit(url, **kwargs):
             page.url = url
             return Mock(ok=True)
 
         page.goto.side_effect = visit
-        suite = comparison_suite(owner, [self.old, self.new, output])
+        captures = self.root / "local-views"
+        suite = comparison_suite(owner, [self.old, self.new, output], screenshots=captures)
         self.assertEqual(6, len({test.id() for test in suite}))
         result = unittest.TestResult()
         suite.run(result)
@@ -61,6 +63,11 @@ class RenderedTests(unittest.TestCase):
         self.assertEqual(12, page.goto.call_count)
         self.assertEqual({"390", "1440"}, set(json.loads(output.read_text())["People"]))
         self.assertNotIn("Invented", output.read_text())
+        self.assertEqual(12, len(list(captures.glob("*.jpg"))))
+        pair = json.loads(output.read_text())["People"]["390"]
+        for side in ("reference", "reader"):
+            self.assertEqual(b"viewport", (captures / pair[side]["viewport"]).read_bytes())
+        self.assertNotEqual(pair["reader"]["viewport"], pair["reference"]["viewport"])
         lease.close.assert_called_once()
 
     def test_a_directory_redirect_never_substitutes_for_a_branch(self):
@@ -72,6 +79,16 @@ class RenderedTests(unittest.TestCase):
         (self.new / "dna/r-fable1.html").write_text("<h1>Fictional branch</h1>")
         self.assertIn(("Public branches", "dna/branch/index.html", "dna/r-fable1.html"),
                       list(sample_pairs(self.old, self.new)))
+
+    def test_mark_layout_changes_separately_from_page_length(self):
+        old = {"main": {"height": 2430}, "heading": {"size": 36, "x": 44}, "rail": {"x": 1}}
+        new = {"main": {"height": 960}, "heading": {"size": 30, "x": 44}}
+        self.assertEqual({"heading": ["size"], "rail": ["visibility"]}, differences(old, new))
+
+    def test_rejects_captures_in_public_output(self):
+        for root in (self.old, self.new):
+            with self.assertRaisesRegex(ValueError, "outside"):
+                comparison_suite(Mock(), [self.old, self.new, self.root / "report.json"], screenshots=root / "views")
 
     def test_rejects_a_report_in_either_public_reader(self):
         with self.assertRaisesRegex(ValueError, "outside"):
