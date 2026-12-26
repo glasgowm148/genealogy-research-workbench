@@ -4031,9 +4031,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         downloads += [("sitemap.xml", "XML sitemap"), ("findings.xml", "Latest findings (Atom feed)")]
     if progress_history:
         downloads.append(("data/progress-history.json", "Research progress history"))
-    pages["sitemap.html"] = ('<h1>Site index and downloads</h1><div data-sitemap-search></div>'
+    pages["sitemap.html"] = ('<!--site-index-->'
                             + '<details class="index-ways"><summary>Where should I start?</summary>' + way_in()
-                            + '</details><h2>Explore</h2><!--site-index-->') + ('<h2>Studies</h2>' + (f'<p>All {len(studies):,} studies are listed on the <a href="studies.html">studies page</a>, newest first, and <a href="studies/page-1.html">by title</a>.</p>'
+                            + '</details><h2>Explore</h2>') + ('<h2>Studies</h2>' + (f'<p>All {len(studies):,} studies are listed on the <a href="studies.html">studies page</a>, newest first, and <a href="studies/page-1.html">by title</a>.</p>'
                                                   if compact_studies else empty([f'<li><a href="{study_urls[sid]}">{_text(row["title"])}</a></li>' for sid, row in studies.items()])) if studies else "") + '<h2 id="downloads">Machine-readable data</h2>' + download_table(downloads) + '<p>Downloads contain only the public records shown on this site.</p>' + '<h2 id="people">People</h2>' + browse_people
     pages["about-data.html"] = about_data(downloads)
     pages["changes.html"] = change_log()

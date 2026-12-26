@@ -146,7 +146,7 @@ def site_index(routes, shortcuts, titles, downloads):
         ("family", "Family tree and DNA"), ("records", "Records and sources"),
         ("research", "Research and findings"), ("about", "About and downloads"),
     ]
-    # The full people index further down already owns #people.
+    # The full alphabetical list further down already owns #people.
     anchors = {"people": "catalogue", "places": "families", "family": "tree", "records": "sources"}
     links = {key: {} for key, _ in sections}
     links["about"]["index.html"] = "Home"
@@ -166,13 +166,25 @@ def site_index(routes, shortcuts, titles, downloads):
         if category and len(links[category]) < 60:
             links[category].setdefault(path, title)
     links["about"].update(downloads)
+    directories = [("catalogue.html", "People"), ("places.html", "Places"), ("collections.html", "Sources")]
     return (
-        '<div class="sitemap-groups">'
+        '<header class="sitemap-intro"><p class="eyebrow">Explore the project</p><h1>Site map</h1>'
+        '<p>Find a family study, a set of records or a research tool. Use the directories to browse individual entries.</p></header>'
+        '<p class="sitemap-work"><a href="catalogue.html?needs_update=1#catalogue-filters">Tree updates</a> · '
+        '<a href="catalogue.html?no_external=1#catalogue-filters">No confirmed tree link</a> · '
+        '<a href="queue.html">Held and pending research</a></p>'
+        '<div class="sitemap-directories">'
+        + "".join(f'<a href="{url}"><strong>{title}</strong><small>Browse the complete directory →</small></a>'
+                  for url, title in directories)
+        + '</div><nav class="sitemap-jumps" aria-label="Site map sections">'
+        + "".join(link("#" + anchors.get(key, key), title) for key, title in sections)
+        + '</nav><div data-sitemap-search></div><div class="sitemap-groups">'
         + "".join(
             f'<section class="sitemap-section" id="{anchors.get(key, key)}"><h2>{text(title)} '
-            f'<span>({len(links[key]):,})</span></h2><ul class="reader-index">'
+            f'<span>({len(links[key]):,})</span></h2><details><summary>Browse {len(links[key]):,} pages</summary>'
+            '<ul class="reader-index">'
             + "".join(f"<li>{link(path, label)}</li>" for path, label in links[key].items())
-            + "</ul></section>" for key, title in sections
+            + "</ul></details></section>" for key, title in sections
         )
         + "</div>"
     )

@@ -839,16 +839,24 @@
     const hits = node('section'), other = node('ul',null,'reader-index');
     const more = node('button','More matches'); more.type = 'button';
     hits.append(node('h2','Matching people, places and records'),other,more);
-    form.append(field('Filter the site map',input),clear);
+    form.append(field('Find a page',input),clear);
     host.append(form,status,hits);
     const sections = [...document.querySelectorAll('.sitemap-section')].map(section => {
       const title = section.querySelector('h2').textContent;
       const items = [...section.querySelectorAll('li')].map(li => ({
         li, all:fold(title+' '+li.textContent+' '+li.querySelector('a').getAttribute('href'))
       }));
-      return {section, items};
+      const menu = section.querySelector('details');
+      const jump = document.querySelector('.sitemap-jumps a[href="#'+section.id+'"]');
+      return {section, items, menu, jump, expanded:menu.open};
     });
-    let count = 0, limit = 24;
+    const reveal = () => {
+      const linked = sections.find(row => '#'+row.section.id === location.hash);
+      if (linked) linked.menu.open = true;
+    };
+    window.addEventListener('hashchange',reveal);
+    for (const {menu, jump} of sections) jump.addEventListener('click',()=>{menu.open=true;});
+    let count = 0, limit = 24, searching = false;
     const summary = () => count.toLocaleString()+' navigation link'+(count === 1 ? '' : 's');
     const kinds = ['person','place','study','source','record','citation','event','finding','page'];
     const present = new Set([...document.querySelectorAll('.sitemap-section a')].map(a => a.getAttribute('href')));
@@ -871,16 +879,21 @@
     function apply(save) {
       const q = input.value.trim(), terms = fold(q).split(/\s+/).filter(Boolean);
       client.cancel(); hits.hidden = true; clear.hidden = !q; count = 0; limit = 24;
-      for (const {section,items} of sections) {
+      for (const group of sections) {
+        const {section,items,menu,jump} = group;
+        if (!searching) group.expanded = menu.open;
         let shown = 0;
         for (const {li,all} of items) {
           li.hidden = !terms.every(term => all.includes(term));
           if (!li.hidden) shown++;
         }
-        section.hidden = !shown;
+        section.hidden = jump.hidden = !shown;
+        menu.open = q ? Boolean(shown) : group.expanded;
+        menu.querySelector('summary').textContent = 'Browse '+shown.toLocaleString()+(shown===1?' page':' pages');
         section.querySelector('h2 span').textContent = '('+shown.toLocaleString()+')';
         count += shown;
       }
+      searching = Boolean(q);
       status.textContent = summary();
       if (q) find();
       if (save) saveQuery({q});
@@ -889,6 +902,7 @@
     form.onsubmit = e => {e.preventDefault();apply(true);};
     form.onreset = e => {e.preventDefault();input.value = '';apply(true);input.focus();};
     more.onclick = () => {limit += 24;find();};
+    reveal();
     apply(false);
   }
   function homeTree() {
