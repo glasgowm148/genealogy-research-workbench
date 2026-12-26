@@ -10,7 +10,7 @@ from typing import Any, Callable
 from urllib.parse import quote
 
 from . import browse as catalogue_indexes, candidates, duplicates, family_page, research_pages, source_collections, study_editions
-from .editorial import collection_status, correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
+from .editorial import collection_status, correction_link, explore, maintainer, record_groups, research_tools, resources, study_library, transcription_guide
 from .transcription import family_guide, guided_reading
 from .shell import ICONS, latest_date, readable_date, reader_sections
 from .config import ProjectConfig, home_settings
@@ -1970,26 +1970,7 @@ class Reader:
             "<p>For a correction, give the public page and the reference. Leave out details about living people.</p>"
             + contact
         )
-        resource_links = [
-            (r["url"], r["title"], r.get("description", ""))
-            for r in home_settings(self.config.raw.get("home", {}))["resources"]
-        ]
-        self.pages["resources.html"] = (
-            header("About", "Resources", "Follow the sources, check an interpretation or contribute a correction.")
-            + ("<h2>Work with the community</h2>" + cards(resource_links) if resource_links else "")
-            + "<h2>Start with the records</h2>"
-            + cards(
-                [
-                    ("collections.html", "Source collections", "Find the archive and the exact reference."),
-                    ("transcriptions.html", "Transcriptions", "Read the published text in context."),
-                    ("data.html", "Research data", "Download the public tree, citations and evidence."),
-                ]
-            )
-            + '<h2>Follow a question</h2><p><a href="research-tools.html">Research tools</a> · '
-              '<a href="queue.html">Open research</a> · <a href="source-copies.html">Copies still needed</a> · '
-              '<a href="evidence.html">Evidence guide</a></p>'
-            + contact
-        )
+        self.pages["resources.html"] = resources(home_settings(self.config.raw.get("home", {}))["resources"], contact)
         cited = {c["source_id"] for c in self.citations.values()}
         counts = [
             (len(self.people), "Public people", "catalogue.html"),

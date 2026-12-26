@@ -8,6 +8,39 @@ from .directories import Entry, link, text
 from .shell import icon
 
 
+def resources(items: list[dict[str, str]], contact: str) -> str:
+    """Use the same validated community links as the project's front page."""
+    def card(url, title, description, label, action):
+        external = url.lower().startswith(("https://", "http://"))
+        mark = ('<span aria-hidden="true"> ↗</span><span class="sr-only"> (another website)</span>'
+                if external else '<span aria-hidden="true"> →</span>')
+        return (f'<li><a href="{text(url)}"><span class="eyebrow">{text(label)}</span><h3>{text(title)}</h3>'
+                + (f'<p>{text(description)}</p>' if description else "")
+                + f'<small>{action}{mark}</small></a></li>')
+
+    body = ('<header class="resource-hero"><p class="eyebrow">Continue the research</p>'
+            '<h1>Resources</h1><p class="lead">Follow the sources, check an interpretation or contribute a correction.</p></header>')
+    if items:
+        body += ('<section class="resource-section"><p class="eyebrow">People and shared research</p>'
+                 '<h2>Work with the community</h2><ul class="resource-grid" role="list">'
+                 + "".join(card(r["url"], r["title"], r.get("description", ""), r.get("label", "Community resource"),
+                                "Open resource") for r in items)
+                 + '</ul></section>')
+    return (
+        body + '<section class="resource-section"><p class="eyebrow">Records research</p>'
+        '<h2>Start with the records</h2><ul class="resource-grid" role="list">'
+        + card("collections.html", "Source collections", "Find the archive and the exact reference.", "Archives", "Browse collections")
+        + card("transcriptions.html", "Transcriptions", "Read the published text in context.", "Readings", "Open transcriptions")
+        + card("data.html", "Research data", "Download the public tree, citations and evidence.", "Public data", "View downloads")
+        + '</ul></section><section class="resource-note"><h2>Follow a question</h2><div>'
+          '<p><a href="research-tools.html">Research tools</a> · <a href="queue.html">Open research</a> · '
+          '<a href="source-copies.html">Copies still needed</a> · <a href="evidence.html">Evidence guide</a></p>'
+        + ('<p>When using an external index or family tree, check the original record and keep its archive reference.</p>'
+           if any(r["url"].lower().startswith(("https://", "http://")) for r in items) else "")
+        + '</div>' + contact + '</section>'
+    )
+
+
 def study_library(project: str, studies: list[Entry], counts, updates: list[tuple[str, Entry]]) -> tuple[str, str]:
     """Use the project's featured order and public study types as a reading guide."""
     if not studies:

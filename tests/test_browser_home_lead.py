@@ -42,6 +42,27 @@ class BrowserHomeLeadTests(unittest.TestCase):
         cls.thread.join()
         cls.temp.cleanup()
 
+    def test_community_and_record_resources_stack_and_open_an_internal_collection(self):
+        page = self.browser.new_page(java_script_enabled=False)
+        try:
+            page.goto(self.base + 'resources.html')
+            grids = page.locator('.resource-grid')
+            self.assertEqual([2, 3], grids.evaluate_all('rows => rows.map(row => row.children.length)'))
+            records = grids.last.locator('li')
+            for width in (1440, 390):
+                page.set_viewport_size({'width': width, 'height': 900})
+                first, last = records.first.bounding_box(), records.last.bounding_box()
+                if width > 800:
+                    self.assertAlmostEqual(first['y'], last['y'], delta=1)
+                    self.assertGreater(last['x'], first['x'] + first['width'])
+                else:
+                    self.assertGreater(last['y'], first['y'] + first['height'])
+                self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width + 1)
+            grids.last.get_by_role('link', name='Source collections').click()
+            page.wait_for_url('**/collections.html')
+        finally:
+            page.close()
+
     def test_without_javascript_every_section_shows_at_both_widths(self):
         for width in (1440, 390):
             context = self.browser.new_context(java_script_enabled=False, viewport={'width': width, 'height': 900})

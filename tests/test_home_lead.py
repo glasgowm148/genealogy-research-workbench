@@ -173,9 +173,32 @@ class HomeLeadConfiguredTests(unittest.TestCase):
                           '<p>An invented discussion group.</p>', resources)
             self.assertIn('<h3><a href="about-data.html#withheld">About the data</a></h3>', resources)  # a page of the site: no mark
             self.assertNotIn("target=", resources)  # external links open in the same tab
+            guide = (root / "resources.html").read_text().split('<main id="main-content">')[1].split('</main>')[0]
+            self.assertIn('<span class="eyebrow">Name study</span><h3>The Fable one-name study</h3>', guide)
+            self.assertIn('href="about-data.html#withheld"', guide)
+            self.assertEqual(1, guide.count(' (another website)'))
+            self.assertNotIn('target=', guide)
+            self.assertIn('check the original record', guide)
+            notebook = (root / "research.html").read_text().split('class="question-board"')[1].split('</section>')[0]
+            self.assertNotIn('Did Bram Vale marry twice?', notebook)
+            self.assertIn('Who were Ada Fable&#x27;s parents?', notebook.split('class="question-trails"')[0])
             for path in root.rglob("*"):
                 if path.is_file():
                     self.assertNotIn("SECRET-", path.read_text(errors="ignore"), path)
+
+    def test_an_open_home_question_leads_the_notebook_without_duplicating_its_card(self):
+        temp, root = build({"home": {"featured_question": "q-low"}})
+        with temp:
+            guide = (root / 'resources.html').read_text()
+            self.assertNotIn('Work with the community', guide)
+            self.assertIn('Start with the records', guide)
+            board = (root / 'research.html').read_text().split('class="question-board"')[1].split('</section>')[0]
+            focus, trails = board.split('class="question-trails"')
+            self.assertIn('Was Cora baptised at Saltby?', focus)
+            self.assertNotIn('Was Cora baptised at Saltby?', trails)
+            self.assertIn('Who were Ada Fable&#x27;s parents?', trails)
+            self.assertNotIn("SECRET-", board)
+            self.assertEqual([], check_site(root)["broken"])
 
     def test_withheld_or_unknown_choices_fall_back_to_the_defaults(self):
         temp, root = build({"home": {"featured_question": "q-secret", "studies": ["st-secret", "st-nowhere"]}})

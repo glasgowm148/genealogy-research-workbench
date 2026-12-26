@@ -44,6 +44,8 @@ description = "The project's discussion group." # optional
 url = "https://example.org/fable"               # an http(s) address, or a page of this site such as "sources.html"
 ```
 
+An open `featured_question` also leads the research notebook. The remaining open questions appear in priority order. A featured question that has been answered stays in the notebook’s closed list. Configured community cards appear on both the home page and the **Resources** page, alongside the local collections and readings.
+
 Without `featured_question` the panel shows the open (`open` or `draft`) question of highest `priority`; a question ID that is not public is passed over in the same way. Without `studies` the **Featured studies** grid shows the three most recently updated public studies; IDs that are not public are skipped, the newest three stand in when none of them is, and `studies = []` leaves the grid out. A resource whose `url` is another site opens in the same tab and carries a ↗ mark and the words "(another website)" for screen readers. Every setting is checked when `genealogy.toml` is read: unknown keys, empty strings, repeated study IDs, rooted or `..` paths and addresses with credentials are rejected.
 
 When a site has more than one record type, the sources page groups sources by their recorded `source_type`, printed as written with a capital first letter ("Parish register"); types written in different styles, such as `parish_register` and "Parish register", are one type. To give a type a reader's label, or a caution printed at the top of its section, add a table per type. The key uses lower-case letters, digits, `_` or `-`, and each table takes `label`, `note` or both:

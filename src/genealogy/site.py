@@ -1410,14 +1410,33 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                    + (f'<p class="meta">{more:,} more on the people\'s own pages.</p>' if more > 0 else "") + "</details>" if extra else "")
                 + "</li>")
 
+    home = home_settings(config.raw.get("home", {}))
+
     def questions_section() -> str:
         rows = sorted(project["questions"], key=lambda r: (PRIORITY_ORDER.get(str(r.get("priority") or "normal").casefold(), 1), r["id"]))
         open_rows = [r for r in rows if str(r.get("status", "open")).casefold() in OUTSTANDING]
         closed = [f'<li id="{_anchor(r["id"])}" data-status="{_text(r.get("status", ""))}">{_text(r["question"])}{metadata(r)}'
                   + (' <span class="meta">' + " · ".join(ref(rid) for rid in dict.fromkeys(r.get("related_ids", [])) if rid in people_urls) + "</span>" if any(rid in people_urls for rid in r.get("related_ids", [])) else "")
                   + "</li>" for r in rows if r not in open_rows]
-        return ('<h2 id="open-questions">Open questions</h2><p>What is still being worked out, highest priority first: who each question concerns, what would answer it and the next record to check.</p>'
-                + (f'<ul class="question-cards">{"".join(question_card(r) for r in open_rows)}</ul>' if open_rows else '<p class="empty-state">No open research questions.</p>')
+        # Keep a featured open question in sight when following the home page.
+        # A resolved or withheld choice never displaces an outstanding question.
+        featured = next((q for q in open_rows if q["id"] == home["featured_question"]), None)
+        if featured:
+            open_rows.remove(featured)
+            open_rows.insert(0, featured)
+        lead = ('<section class="question-board" aria-labelledby="open-questions"><div class="question-focus">'
+                '<p class="eyebrow">Unresolved family history</p><h2 id="open-questions">Open questions</h2>')
+        if open_rows:
+            lead += ('<p class="question-intro">Follow the people, the evidence and the next record to check.</p>'
+                     f'<ul class="question-cards">{question_card(open_rows[0])}</ul>')
+        else:
+            lead += '<p class="empty-state">No open research questions.</p>'
+        lead += '</div>'
+        if len(open_rows) > 1:
+            lead += ('<div class="question-trails"><p class="eyebrow">Other open questions</p>'
+                     '<p class="question-intro">Listed in priority order. Open the linked evidence to explore a possible answer.</p>'
+                     f'<ul class="question-cards">{"".join(question_card(r) for r in open_rows[1:])}</ul></div>')
+        return (lead + '</section>'
                 + (f'<h3 id="closed-questions">Answered or closed questions</h3><ul class="record-list closed-questions">{"".join(closed)}</ul>' if closed else ""))
 
     def findings_section() -> str:
@@ -3132,7 +3151,6 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 + (f'; the outer {len(rings) - len(drawn)} {"ring is" if len(rings) - len(drawn) == 1 else "rings are"} too crowded to draw here' if len(drawn) < len(rings) else "")
                 + '. Recorded links, including uncertain ones, are not proof.</figcaption></figure>')
 
-    home = home_settings(config.raw.get("home", {}))
     kind_words = lambda row: str(row["kind"]).replace("-", " ").replace("_", " ").capitalize() if row.get("kind") else "Study"
 
     def home_priority() -> str:

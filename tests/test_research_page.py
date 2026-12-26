@@ -1,6 +1,7 @@
 """research.html leads with open questions as cards; claims are short rows grouped by person."""
 from __future__ import annotations
 
+from contextlib import closing
 import os
 from pathlib import Path
 import re
@@ -149,18 +150,25 @@ class ResearchPageBrowserTests(unittest.TestCase):
                 browser = p.chromium.launch(executable_path=os.environ.get("GENEALOGY_BROWSER_EXECUTABLE") or None)
                 try:
                     for javascript in (True, False):
-                        page = browser.new_context(java_script_enabled=javascript, viewport={"width": 390, "height": 800}).new_page()
-                        page.goto((out / "research.html").as_uri() + "#" + _anchor("ev-father"))
-                        self.assertTrue(page.evaluate(f'document.getElementById("{_anchor("ev-father")}").closest("details").open'), javascript)
-                        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
-                    if os.environ.get("GENEALOGY_AXE_PATH"):
-                        page = browser.new_page()
-                        page.goto((out / "research.html").as_uri())
-                        page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
-                        page.add_script_tag(content=Path(os.environ["GENEALOGY_AXE_PATH"]).read_text(encoding="utf-8"))
-                        violations = page.evaluate("async () => (await axe.run(document, {runOnly: {type: 'tag', values: "
-                                                   "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations.map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`)")
-                        self.assertEqual([], violations)
+                        with closing(browser.new_page(java_script_enabled=javascript, viewport={"width": 390, "height": 800})) as page:
+                            page.goto((out / "research.html").as_uri() + "#" + _anchor("ev-father"))
+                            claim = page.locator("#" + _anchor("ev-father"))
+                            self.assertTrue(claim.evaluate('el => el.closest("details").open'), javascript)
+                            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
+                            focus = page.locator(".question-focus")
+                            trails = page.locator(".question-trails")
+                            first = focus.bounding_box()
+                            self.assertGreaterEqual(trails.bounding_box()["y"], first["y"] + first["height"] - 1)
+                            page.set_viewport_size({"width": 1440, "height": 960})
+                            first = focus.bounding_box()
+                            self.assertGreaterEqual(trails.bounding_box()["x"], first["x"] + first["width"] - 1)
+                            if javascript and os.environ.get("GENEALOGY_AXE_PATH"):
+                                page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
+                                page.add_script_tag(content=Path(os.environ["GENEALOGY_AXE_PATH"]).read_text(encoding="utf-8"))
+                                violations = page.evaluate("""async () => (await axe.run(document, {runOnly: {type: 'tag',
+                                    values: ['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations
+                                    .map(v => [v.id, v.nodes[0].target])""")
+                                self.assertEqual([], violations)
                 finally:
                     browser.close()
 
