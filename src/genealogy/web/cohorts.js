@@ -3,7 +3,7 @@
   'use strict';
   const host = document.querySelector('[data-cohorts]'), data = window.GENEALOGY_COHORTS;
   if (!host || !data?.people?.length) return;
-  const {descendants, network} = window.GenealogyGraph;
+  const {descendants, network, dependentPairs} = window.GenealogyGraph;
   const {node, field, select, anchor, saveQuery, fold, pager} = window.GenealogyReader;
   const people = data.people.map(([id,name,url,year,given,surname,sex,birth,death,external],i) =>
     ({id,name,url,year,given,surname,sex,birth,death,external,i}));
@@ -37,6 +37,7 @@
       // even on the findings page, where the initial cohort can be 1850.
       if (host.dataset.cohorts === 'findings' && !values.cutoff) values.cutoff = 'all';
       if (host.dataset.cohorts === 'statistics') values.gender = '';
+      else Object.assign(values, {'priority-order':'','priority-kind':''});
       saveQuery(values);
     };
     controls.oninput = refresh;
@@ -381,15 +382,19 @@
     const threshold = input('confidence','Count links',[['0','All working links'],['2','Probable or stronger'],['3','Documented only']]);
     const indicators = node('dl', null, 'cohort-metrics');
     const filters = node('div', '', 'reader-filters');
+    if (!params.has('rank') && params.has('priority-order'))
+      params.set('rank', {branch:'',working:'working',confident:'pairs'}[params.get('priority-order')] || '');
+    if (!params.has('priority') && params.has('priority-kind'))
+      params.set('priority', {unknown:'absent',named:'uncertain'}[params.get('priority-kind')] || '');
     const focus = input('priority','Priorities',[['','Missing and uncertain'],['absent','No recorded parent'],['uncertain','Named below documented'],['heads','Unattached family heads']]);
-    const order = input('rank','Rank priorities by',[['','Largest descendant branch'],['pairs','Potential gain in documented pairs'],['early','Earliest dated people'],['alpha','Name']]);
+    const order = input('rank','Rank priorities by',[['','Largest descendant branch'],['pairs','Potential gain in documented pairs'],['working','Working pairs depending on link'],['early','Earliest dated people'],['alpha','Name']]);
     const search = input('personQuery','Name or profile ID');
     const early = input('early','Early connections',[['','All eligible dates'],['1','Children dated by 1650']]);
-    const priorities = node('ol', '', 'reader-list cohort-priorities');
+    const priorities = priorityTable('Missing and uncertain parent links');
     const notes = node('p','Counts use the selected birth dates. A cutoff excludes undated people and links to people outside that group. Father and mother filters use the role on a link or the recorded sex of the parent. Links of unspecified role appear under All parents. Disproved links are excluded.','note');
     const method = node('details');
     method.append(node('summary','How the priorities are calculated'),notes,
-      node('p','The threshold affects the group totals. Priorities always inspect the working links. Descendant counts include each reachable child once. For a named candidate, the potential gain counts the pairs of people who would become connected if this one link were documented. A large number is a research priority, never proof. Where several parents are recorded, each candidate is listed separately.'));
+      node('p','The threshold affects the group totals. Priorities always inspect the working links. The branch includes the child and counts each descendant once. Working pairs depend on a link when removing it would disconnect those people. An alternative path keeps them connected. For a named candidate, the potential gain counts the pairs of people who would become connected if this one link were documented. A large number is a research priority, never proof. Where several parents are recorded, each candidate is listed separately.'));
     const result = node('p', '', 'reader-count');
     result.setAttribute('role','status');
     const more = node('button','Show 20 more');
@@ -484,21 +489,56 @@
       shortcuts.append(b);
     }
 
-    function priorityRow({i,parent,label,n,gain}) {
-        const li = node('li'), title = node('h4');
-        title.append(profile(i));
-        const detail = node('p', label);
-        if (parent != null) {
-          detail.prepend(profile(parent),' · ');
-          const query = new URLSearchParams({a:people[i].id,b:people[parent].id});
-          detail.append(' · ', anchor('compare.html?'+query,'Compare evidence'));
+    function priorityTable(label, heads=false) {
+      const wrap = node('div',null,'table-wrap cohort-priorities');
+      const table = node('table'), top = table.createTHead().insertRow();
+      table.setAttribute('aria-label',label);
+      const names = heads ? ['Family head','First birth cutoff','Children','Descendants'] :
+        ['Parent → child','Current assessment','Child and descendants','Working pairs depending on link',
+         'Documented pairs gained','Next evidence check'];
+      for (const name of names) {
+        const cell = node('th',name);
+        cell.scope = 'col';
+        top.append(cell);
+      }
+      const body = table.createTBody();
+      wrap.append(table);
+      function append(rows) {
+        for (const {i,parent,label,n,gain,working,children} of rows) {
+          const row = body.insertRow();
+          const title = node('th');
+          title.scope = 'row';
+          row.append(title);
+          const cell = value => {
+            const td = row.insertCell();
+            td.dataset.label = names[td.cellIndex];
+            td.append(value);
+          };
+          if (parent!=null) title.append(profile(parent),' → ');
+          title.append(profile(i));
+          if (heads) {
+            const born = people[i].year;
+            cell(born ? String(Math.ceil(born/50)*50) : 'Undated');
+            cell(fmt(children));
+            cell(fmt(n));
+          } else {
+            cell(label);
+            cell(fmt(n+1));
+            cell(working==null ? 'Unknown' : fmt(working));
+            cell(gain==null ? 'Unknown' : fmt(gain));
+            if (parent==null) cell(anchor('records.html?person='+encodeURIComponent(people[i].id),'Check records'));
+            else {
+              const query = new URLSearchParams({a:people[i].id,b:people[parent].id});
+              cell(anchor('compare.html?'+query,'Compare evidence'));
+            }
+          }
         }
-        li.append(title,detail,node('p',fmt(n)+' descendant'+(n===1?'':'s')+
-          (gain == null ? '' : ' · '+fmt(gain)+' potential new documented pairs'),'meta'));
-        return li;
+        wrap.hidden = !body.rows.length;
+      }
+      return {wrap, append, clear:()=>body.replaceChildren()};
     }
     function append() {
-      priorities.append(...rows.slice(offset,offset+20).map(priorityRow));
+      priorities.append(rows.slice(offset,offset+20));
       offset += 20;
       more.hidden = offset>=rows.length;
     }
@@ -518,12 +558,12 @@
       label.prepend(before);
       bar.append(field(heads ? 'Find a family' : 'Find an early connection',query), label);
       const matches = node('p',null,'reader-count'); matches.setAttribute('role','status');
-      const list = node('ol',null,'reader-list cohort-priorities');
+      const list = priorityTable(title,heads);
       const next = node('button',heads ? 'More family heads' : 'More early connections');
-      section.append(node('summary',title),bar,matches,list,next);
+      section.append(node('summary',title),bar,matches,list.wrap,next);
       let found = [], shown = 0;
       function batch() {
-        list.append(...found.slice(shown,shown+20).map(priorityRow));
+        list.append(found.slice(shown,shown+20));
         shown += 20;
         next.hidden = shown >= found.length;
       }
@@ -538,7 +578,7 @@
         });
         found.sort((a,b) => (heads ? b.n-a.n : people[a.i].year-people[b.i].year)
           || people[a.i].name.localeCompare(people[b.i].name));
-        shown = 0; list.replaceChildren();
+        shown = 0; list.clear();
         matches.textContent = fmt(found.length) + (heads ? ' unattached heads with descendants' : ' dated links below documented');
         batch();
       }
@@ -560,18 +600,21 @@
         const ids = new Set(members.map(p=>p.i));
         const links = data.links.filter(([c,p,r]) => ids.has(c) && ids.has(p) && (role.value==='all'||role.value===r));
         const descendantsOf = descendants(links), firm = network(members,links,3);
-        const byChild = new Map();
-        for (const edge of links) {
-          if (!byChild.has(edge[0])) byChild.set(edge[0],[]);
-          byChild.get(edge[0]).push(edge);
-        }
+        const byChild = new Map(), children = new Map(), pairs = dependentPairs(links);
+        links.forEach(([child,parent],index)=>{
+          if (!byChild.has(child)) byChild.set(child,[]);
+          byChild.get(child).push(index);
+          if (!children.has(parent)) children.set(parent,new Set());
+          children.get(parent).add(child);
+        });
         const candidates = [];
         const missing = {all:'No recorded parent',father:'No recorded father',mother:'No recorded mother'}[role.value];
         for (const p of members) {
           const parents = byChild.get(p.i) || [];
-          if (!parents.length) candidates.push({i:p.i, label:missing, n:descendantsOf(p.i)});
-          for (const [,parent,,score,label] of parents) {
-            if (score<3) candidates.push({i:p.i, parent, label, n:descendantsOf(p.i), gain:firm.gain(p.i,parent)});
+          if (!parents.length) candidates.push({i:p.i, label:missing, n:descendantsOf(p.i), children:children.get(p.i)?.size||0});
+          for (const index of parents) {
+            const [,parent,,score,label] = links[index];
+            if (score<3) candidates.push({i:p.i, parent, label, n:descendantsOf(p.i), working:pairs[index], gain:firm.gain(p.i,parent)});
           }
         }
         groups = {key, ids, members, links, candidates, networks:new Map([[3,firm]])};
@@ -594,13 +637,14 @@
         (!term || matches(r.i) || matches(r.parent)) &&
         (!focus.value || (focus.value==='heads' ? r.parent==null && r.n : focus.value==='absent' ? r.parent==null : r.parent!=null)));
       rows.sort((a,b) => {
-        const diff = order.value==='pairs' ? (b.gain??-1)-(a.gain??-1) :
+        const diff = order.value==='working' ? (b.working??-1)-(a.working??-1) :
+          order.value==='pairs' ? (b.gain??-1)-(a.gain??-1) :
           order.value==='early' ? (people[a.i].year||Infinity)-(people[b.i].year||Infinity) :
           order.value==='alpha' ? 0 : b.n-a.n;
-        return diff || people[a.i].name.localeCompare(people[b.i].name);
+        return diff || (['pairs','working'].includes(order.value) && b.n-a.n) || people[a.i].name.localeCompare(people[b.i].name);
       });
       result.textContent = rows.length ? fmt(rows.length)+' lines to investigate' : 'No priorities match these filters.';
-      priorities.replaceChildren();
+      priorities.clear();
       offset = 0;
       append();
       compareGroups();
@@ -627,7 +671,7 @@
     if (daily) daily.before(intro,controls);
     else target.append(intro,controls);
     const question = section('uncertain-connections','Which missing or uncertain links would help most?',
-      ['priority','rank','early','personQuery'].some(k => params.has(k)),filters,result,priorities,more);
+      ['priority','rank','early','personQuery'].some(k => params.has(k)),filters,result,priorities.wrap,more);
     const explore = section('explore','Explore further',true,shortcuts,publication);
     method.id = 'method';
     target.append(heading, explore, question, earliest.section, heads.section, compare, method);

@@ -1133,6 +1133,40 @@ class BrowserSiteTests(unittest.TestCase):
         chart.locator('.daily-columns button').first.click()
         self.assertIn('Conclusion f5.', chart.locator('.daily-detail').inner_text())
 
+    def test_priorities_distinguish_working_pairs_from_documented_gains_and_count_family_heads(self):
+        from test_progress_page import GRADES, case
+        out = self.root / 'priorities'
+        build_site(case(), ProjectConfig(name="Example", grades=GRADES), out, directory_urls=True)
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        route = '../priorities/findings.html?priority-order=working&priority-kind=named#uncertain-connections'
+        page.goto(urljoin(self.base, route))
+        rows = page.locator('#uncertain-connections .cohort-priorities tbody tr')
+        self.assertEqual('working', page.locator('[name=rank]').input_value())
+        self.assertEqual('uncertain', page.locator('[name=priority]').input_value())
+        self.assertEqual(3, rows.count())
+        self.assertIn("Cara Fable", rows.first.inner_text())
+        self.assertEqual(["1", "4", "3"], rows.first.locator('td').all_text_contents()[1:4])
+        self.assertIn('compare.html?', rows.first.get_by_role('link', name='Compare evidence').get_attribute('href'))
+        page.locator('[name=priority]').select_option('absent')
+        self.assertEqual(4, rows.count())
+        self.assertIn("Ada Fable", rows.first.inner_text())
+        self.assertEqual(["5", "Unknown", "Unknown"], rows.first.locator('td').all_text_contents()[1:4])
+        self.assertIn('records.html?person=ada', rows.first.get_by_role('link', name='Check records').get_attribute('href'))
+        heads = page.locator('#family-heads')
+        heads.locator(':scope > summary').click()
+        families = heads.locator('tbody tr')
+        families.first.wait_for()
+        self.assertEqual(2, families.count())
+        self.assertEqual(["Undated", "2", "4"], families.first.locator('td').all_text_contents())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        if os.environ.get('GENEALOGY_AXE_PATH'):
+            self.assertEqual([], self.axe_violations())
+        page.set_viewport_size({'width': 1440, 'height': 960})
+        heads.locator('[name=headSearch]').fill('Finn')
+        self.assertEqual(1, families.count())
+        self.assertEqual(["Undated", "1", "1"], families.first.locator('td').all_text_contents())
+
     def test_publications_change_the_same_people_and_export_selected_thresholds(self):
         from test_progress_page import C, build, case, finding
         out = self.root / 'cohort-history'

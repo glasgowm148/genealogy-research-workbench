@@ -626,8 +626,20 @@ ul.browse-list button {font-size:11px}
 .cohort-metrics dd {font:400 34px/1.1 var(--serif);font-variant-numeric:tabular-nums;margin:0 0 5px}
 .cohort-panel>a {display:block;margin-top:1rem}
 .cohort-panel .reader-filters button[aria-pressed=true] {color:#fff;background:var(--forest)}
-.cohort-priorities {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:0 24px;margin-bottom:1rem}
-.cohort-priorities li {min-width:0;padding:16px 0}
+.cohort-priorities {margin-bottom:1rem;min-width:0}
+.cohort-priorities table {font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;width:100%}
+.cohort-priorities :is(th,td) {vertical-align:top;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:12px 10px}
+.cohort-priorities th:first-child {width:24%}
+.cohort-priorities thead th {background:#eef2e9;font:600 13px/1.4 var(--sans);letter-spacing:0;text-transform:none}
+.cohort-priorities tbody th {font-weight:500;text-transform:none;letter-spacing:0;background:transparent;font-size:inherit}
+@media(max-width:850px) {
+  .cohort-priorities :is(table,tbody,tr) {display:block;width:100%;min-width:0}
+  .cohort-priorities thead {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .cohort-priorities tbody tr {border-top:2px solid var(--line);padding:12px 0}
+  .cohort-priorities tbody th:first-child {display:block;width:100%;padding:6px 0;font-size:17px}
+  .cohort-priorities td {display:grid;grid-template-columns:minmax(8em,45%) minmax(0,1fr);gap:10px;padding:7px 0}
+  .cohort-priorities td::before {content:attr(data-label);color:var(--muted);font-size:13px;font-weight:500}
+}
 @media(max-width:480px) {
   .cohort-bars button {grid-template-columns:1fr 1fr auto;gap:6px;padding-inline:2px;font-size:14px}
   .cohort-metrics {grid-template-columns:1fr 1fr}
