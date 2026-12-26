@@ -1,11 +1,12 @@
 """Local rendered comparisons stay within the browser runner's single working tab."""
+from http.client import HTTPConnection
 from pathlib import Path
 import json
 import tempfile
 import unittest
 from unittest.mock import Mock
 
-from tools.compare_rendered import comparison_suite, differences, local_file, page_url, sample_pairs
+from tools.compare_rendered import comparison_suite, differences, local_file, local_reader, page_url, sample_pairs
 
 
 class RenderedTests(unittest.TestCase):
@@ -36,6 +37,30 @@ class RenderedTests(unittest.TestCase):
                     "https://reference.invalid/%2e%2E/new/", "https://reference.invalid/.hidden",
                     "https://reference.invalid/%00", "https://reference.invalid@another.invalid/"):
             self.assertIsNone(local_file(roots, url))
+
+    def test_isolated_origins_stream_only_requested_public_files_and_close(self):
+        (self.old / "escape").symlink_to(self.new, target_is_directory=True)
+        (self.new / "large.js").write_bytes(b"a" * 150_000)
+
+        def fetch(host, path, headers=None):
+            conn = HTTPConnection(host, timeout=2)
+            try:
+                conn.request("GET", path, headers=headers if headers is not None else {"X-Reader-Check": "1"})
+                response = conn.getresponse()
+                return response.status, response.read()
+            finally:
+                conn.close()
+
+        with local_reader(self.old) as first, local_reader(self.new) as second:
+            self.assertNotEqual(first, second)
+            self.assertEqual((200, b"<h1>Directory</h1>"), fetch(first, "/people/?page=1"))
+            self.assertEqual((200, b"a" * 150_000), fetch(second, "/large.js"))
+            self.assertEqual(403, fetch(first, "/", {})[0])
+            self.assertEqual(403, fetch(first, "/", {"Host": second, "X-Reader-Check": "1"})[0])
+            for path in ("/large.js", "/escape/large.js", "/%2e%2e/new/", "/data/"):
+                self.assertEqual(404, fetch(first, path)[0])
+        with self.assertRaises(ConnectionError):
+            fetch(first, "/")
 
     def test_deterministic_public_samples_and_no_record_paths_in_report(self):
         self.assertEqual([("/", "index.html", "index.html"), ("People", "people/Invented-A.html", "people/p-A.html"),

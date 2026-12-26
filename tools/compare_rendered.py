@@ -6,24 +6,30 @@ these public pages are saved separately in a local directory.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import mimetypes
 import json
 import re
 from pathlib import Path
+from shutil import copyfileobj
 from tempfile import NamedTemporaryFile
+from threading import Thread
 import unittest
 from urllib.parse import quote, unquote, urlsplit
 
 from tools.compare_reader import ALLOWED, PROFILE_FOCUS, classify, contains, counterparts, documents
 
 SIZES = ((1440, 960), (390, 844))
-ORIGINS = ("reference.invalid", "reader.invalid")
+SIDES = ("reference", "reader")
 
 
 # Both public builds are static. Never relay analytics, font, image or API
 # requests to the network or follow a symlink outside the selected build.
 def local_file(roots: dict[str, Path], url: str) -> Path | None:
     address = urlsplit(url)
-    if address.scheme != "https" or address.netloc not in roots:
+    scheme = "http" if address.hostname == "127.0.0.1" else "https"
+    if address.scheme != scheme or address.netloc not in roots:
         return None
     name = unquote(address.path).lstrip("/")
     if "\\" in name or "\0" in name or any(part.startswith(".") for part in name.split("/")):
@@ -38,6 +44,45 @@ def local_file(roots: dict[str, Path], url: str) -> Path | None:
     except (OSError, RuntimeError):
         pass
     return None
+
+
+@contextmanager
+def local_reader(root):
+    """Stream files directly to Chromium, outside Playwright's base64 message queue."""
+    class Handler(BaseHTTPRequestHandler):
+        timeout = 10
+
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            if (self.headers.get("Host") != host or self.headers.get("X-Reader-Check") != "1"
+                    or not self.path.startswith("/")):
+                self.send_error(403)
+                return
+            path = local_file({host: root}, "http://" + host + self.path)
+            if path is None:
+                self.send_error(404)
+                return
+            try:
+                with path.open("rb") as file:
+                    self.send_response(200)
+                    self.send_header("Content-Type", mimetypes.guess_type(str(path))[0] or "application/octet-stream")
+                    self.send_header("Content-Length", str(path.stat().st_size))
+                    self.end_headers()
+                    copyfileobj(file, self.wfile, 64 * 1024)
+            except (ConnectionError, TimeoutError):
+                pass  # A navigation can cancel an in-flight asset.
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        host = f"127.0.0.1:{server.server_port}"
+        thread = Thread(target=server.serve_forever, args=(0.05,), daemon=True)
+        thread.start()
+        try:
+            yield host
+        finally:
+            server.shutdown()
+            thread.join(timeout=2)
 
 
 def fragment_owner(reference, name):
@@ -85,7 +130,8 @@ def sample_pairs(reference: Path, site: Path):
 def page_url(host: str, name: str) -> str:
     if name == "index.html" or name.endswith("/index.html"):
         name = name.removesuffix("index.html")
-    return "https://" + host + "/" + quote(name)
+    scheme = "http://" if host.startswith("127.0.0.1:") else "https://"
+    return scheme + host + "/" + quote(name)
 
 
 MEASURE = """async selector => {
@@ -152,18 +198,10 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
         if screenshots == output or any(screenshots.is_relative_to(root) for root in (reference, site)):
             raise ValueError("Save viewport pairs outside both public readers and separate from the report")
         screenshots.mkdir(mode=0o700, parents=True, exist_ok=True)
-    roots = dict(zip(ORIGINS, (reference, site)))
     report = json.loads(output.read_text()) if resume and output.is_file() else {}
     pairs = list(sample_pairs(reference, site))
     if not pairs:
         raise ValueError("No public reader pages matched")
-
-    def serve(route):
-        path = local_file(roots, route.request.url)
-        if path is None or route.request.method != "GET":
-            route.abort()
-        else:
-            route.fulfill(path=str(path))
 
     class PagePair(unittest.TestCase):
         def __init__(self, number, section, names, size):
@@ -178,6 +216,15 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
 
         @classmethod
         def setUpClass(cls):
+            cls.hosts = [cls.enterClassContext(local_reader(root)) for root in (reference, site)]
+
+            def serve(route):
+                target = urlsplit(route.request.url)
+                if target.scheme == "http" and target.netloc in cls.hosts and route.request.method == "GET":
+                    route.continue_(headers={**route.request.headers, "X-Reader-Check": "1"})
+                else:
+                    route.abort()
+
             browser = owner.start().chromium.launch(headless=True)
             cls.addClassCleanup(browser.close)
             context = browser.new_context(reduced_motion="reduce", service_workers="block", accept_downloads=False)
@@ -190,11 +237,11 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
             page = self.page
             page.set_viewport_size({"width": width, "height": height})
             result = {}
-            for host, name in zip(ORIGINS, self.names):
+            for side, host, name in zip(SIDES, self.hosts, self.names):
                 focus = PROFILE_FOCUS.get(self.section)
-                parent = fragment_owner(reference, name) if focus and host == ORIGINS[0] else None
+                parent = fragment_owner(reference, name) if focus and side == "reference" else None
                 url = page_url(host, parent or name)
-                if focus and host == ORIGINS[1]:
+                if focus and side == "reader":
                     url += "#" + focus
                 response = page.goto(url, wait_until="load")
                 self.assertTrue(response and response.ok, "Local page did not load")
@@ -204,7 +251,6 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                 page.wait_for_function("""() => document.readyState === 'complete'
                     && !document.querySelector('meta[http-equiv="refresh" i]')""", timeout=10000)
                 self.assertEqual(urlsplit(page.url).netloc, host, "Reader left its local origin")
-                side = host.split(".")[0]
                 if focus:
                     if parent:
                         selector = f'details[data-r-fragment="/{name}"]'
@@ -212,7 +258,7 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                             for (let item=el;item;item=item.parentElement) if (item.matches('details')) item.open=true;
                         }""")
                         page.locator(selector + '[data-r-loaded="yes"]').first.wait_for(state="attached", timeout=8000)
-                    elif host == ORIGINS[0]:
+                    elif side == "reference":
                         selector = "details"
                         page.locator(selector).first.evaluate("el => {el.open = true}")
                     else:
@@ -224,7 +270,7 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                     page.locator(selector).first.evaluate("el => el.scrollIntoView({block: 'start'})")
                 result[side] = page.evaluate(MEASURE, selector) if focus else page.evaluate(MEASURE)
                 if focus:
-                    result[side]["scope"] = "profile" if parent or host == ORIGINS[1] else "detached fragment"
+                    result[side]["scope"] = "profile" if parent or side == "reader" else "detached fragment"
                 if screenshots is not None:
                     filename = f"{self.number:03d}-{width}-{side}.jpg"
                     image = page.screenshot(type="jpeg", quality=87, animations="disabled", timeout=10000)
