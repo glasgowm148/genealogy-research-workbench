@@ -164,6 +164,22 @@ class ReaderTests(unittest.TestCase):
         self.assertIn("Illustrated the text", a["detail"])
         self.assertNotIn("Not for publication", str(directory))
 
+    def test_events_include_all_public_participants_for_selection(self):
+        rows = script(self.paths["data/events-directory.js"])["rows"]
+        facets = {row[4]: row[3] for row in script(self.paths["data/record-facets.js"]).values()}
+        people = {p["id"] for p in script(self.paths["data/site-data.js"])["people"]}
+        self.assertNotIn("person:not-visible", people)
+        self.assertNotIn("person:not-approved", people)
+        modes = set()
+        for row in rows:
+            ids = row.get("ids", [])
+            self.assertTrue(set(ids) <= people)
+            if ids:
+                modes.add(row["tags"]["mode"])
+            if row["tags"]["mode"] == "Record mentions":
+                self.assertEqual(ids, facets[row["url"]])
+        self.assertEqual(modes, {"Life events", "Record mentions", "Family evidence"})
+
     def test_source_links_in_the_biography_use_record_dates_and_preserve_the_citation(self):
         profile = next(path for key, path in self.paths.items()
                        if key.startswith("people/") and 'data-person-id="person:05"' in path.read_text())

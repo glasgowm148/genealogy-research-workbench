@@ -1444,6 +1444,7 @@ class Reader:
                     participants,
                     year,
                     terms=names,
+                    ids=name_ids,
                 )
             )
         self.files["data/record-facets.js"] = "window.GENEALOGY_RECORD_FACETS=" + script_data(record_facets) + ";\n"
@@ -1465,6 +1466,7 @@ class Reader:
                 links,
                 year,
                 terms=names,
+                ids=who,
             )
             events.append(entry)
             if year:
@@ -1490,6 +1492,7 @@ class Reader:
                     {"mode": "Family evidence", "type": words(row["kind"])},
                     self.links([row["subject_id"], row["object_id"]]),
                     year,
+                    ids=[row["subject_id"], row["object_id"]],
                 )
             )
         events.sort(key=lambda e: (e.year is None, e.year, e.title.casefold()))

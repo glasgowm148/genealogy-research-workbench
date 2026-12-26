@@ -47,7 +47,7 @@ const badgeEl=(words,anchor,family)=>{const a=el('a',undefined,`badge evidence-b
 const relBadges=r=>{const c=String(r?.confidence||'unknown'),graded=GRADES[r?.grade],out=[badgeEl((graded||CONFIDENCE[c]||'Unassessed tree link')+(Number.isInteger(r?.estimate)?` (${r.estimate}%)`:''),graded?`grade-${r.grade}`:c==='unknown'?'confidence-tree-link':`confidence-${c}`,FAMILY[graded?data.site?.grade_confidence?.[r.grade]:c]||'unassessed')];if(r?.tree_status)out.push(' ',badgeEl(`Tree-marked ${r.tree_status}`,'tree-marked','tree'));return out;};
 const statusBadge=(status,words)=>{const key=String(status||'draft').toLowerCase(),b=badgeEl(words,GUIDE_STATUS.has(key)?`status-${key}`:'research-status',GUIDE_STATUS.has(key)&&FAMILY[key]||'status');b.dataset.status=status||'';return b;};
 // Recorded sibling links are drawn beside their sibling in the family view.
-const SIBLING_KINDS=['sibling','brother','sister','half_sibling','half-sibling'];
+const {SIBLING_KINDS,PARENT_KINDS,PARTNER_KINDS}=window.GenealogyReader;
 const relKind=r=>r?.pedigree&&r.pedigree!=='birth'?`${r.kind} (${r.pedigree})`:(r?.kind||'relationship');
 const pe=p=>[...(eventsByPerson.get(p.id)?.values()||[])];
 const year=v=>{const m=String(v||'').match(/\b(\d{3,4})\b/);return m?Number(m[1]):null;};
@@ -170,28 +170,11 @@ function personId(value){
 // ?a= and ?b= (a dossier's explore links) preselect people once the menus are filled; with only one chosen, the other menu takes focus.
 function preselect(a,b){const params=new URLSearchParams(location.search);for(const [menu,key] of [[a,'a'],[b,'b']]){const id=personId(params.get(key)||(key==='a'?params.get('person'):null));if(id)selectPerson(menu,id);}if(!a.value!==!b.value)(a.value?b:a).focus();}
 // Family link kinds, as site.py groups them.
-const PARENT_KINDS=['parent','father','mother','biological_parent','adoptive_parent','parent_child'],PARTNER_KINDS=['spouse','partner','husband','wife','marriage'];
 // What each catalogue record is filtered on, from the shared data in one pass: name parts, relatives' names by
 // relationship, years, places by event, regions, the studies, record types and qualities the build listed, family
 // flags, the surname tests and pending tree changes. A disproved link counts for nothing here.
 const SUFFIX=/(?:^|[\s,])(?:jr|jnr|junior|sr|snr|senior|ii|iii|iv|esq)\.?$/i,CHANGE_RANK={documented:4,probable:3,possible:2,disproved:1,unknown:0};
-// Resolve family roles once with the same rules for the catalogue and map.
-function relativeIndex(){
- const kind=r=>String(r.kind||'').toLowerCase(),add=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v);};
- const parentsOf=new Map,childrenOf=new Map,partnersOf=new Map,siblingsOf=new Map;
- for(const r of relationships){if(assess(r).level==='disproved'||r.subject_id===r.object_id||!personBy.has(r.subject_id)||!personBy.has(r.object_id))continue;const k=kind(r);
-  if(PARENT_KINDS.includes(k)){add(parentsOf,r.subject_id,r);add(childrenOf,r.object_id,r.subject_id);}
-  else if(PARTNER_KINDS.includes(k)){add(partnersOf,r.subject_id,r.object_id);add(partnersOf,r.object_id,r.subject_id);}
-  else if(SIBLING_KINDS.includes(k)){add(siblingsOf,r.subject_id,r.object_id);add(siblingsOf,r.object_id,r.subject_id);}}
- // A parent is a father by the link's kind or the parent's recorded sex, as site.py's catalogue_facets reads it.
- const role=r=>{const k=kind(r),s=personBy.get(r.object_id)?.sex;return k==='father'||k!=='mother'&&s==='M'?'father':k==='mother'||s==='F'?'mother':'parent';};
- function relatives(id,includeSiblings=true){
-  const parents=parentsOf.get(id)||[];
-  const sibling=includeSiblings?new Set([...parents.flatMap(x=>childrenOf.get(x.object_id)||[]),...(siblingsOf.get(id)||[])]):new Set();sibling.delete(id);
-  return {spouse:[...new Set(partnersOf.get(id)||[])],father:parents.filter(x=>role(x)==='father').map(x=>x.object_id),mother:parents.filter(x=>role(x)==='mother').map(x=>x.object_id),child:[...new Set(childrenOf.get(id)||[])],sibling:[...sibling]};
- }
- return {parentsOf,relatives};
-}
+const relativeIndex=()=>window.GenealogyReader.familyIndex(personBy,relationships,r=>assess(r).level);
 const givenPart=names=>fold(names.map(n=>n.given||String(n.value||'').replace(n.surname||'\0','')).join(' '));
 const surnamePart=names=>fold(names.map(n=>n.surname).filter(Boolean).join(' '));
 function surnameFacets(surname){
@@ -638,8 +621,11 @@ function tree(){
   clear.addEventListener('click',()=>{selectPerson(root,'');closedFor=null;modeButtons.get('atlas')?.click();});top.append(title,clear);
   const tabs=el('nav',undefined,'tree-context-tabs');tabs.setAttribute('aria-label',`About ${name(p)}`);const link=(href,words)=>{const a=el('a',words);a.href=href;tabs.append(a);};
   const page=links[p.id];if(page)link(page,'Overview');const here=el('span','Family tree');here.setAttribute('aria-current','page');tabs.append(here);
-  if(page){link(`${page}#events`,'Life events');link(`${page}#research`,'Research');}
-  if(hasPage('timeline.html'))link(`timeline.html?q=${encodeURIComponent(name(p))}`,'Timeline');
+  const query='?person='+encodeURIComponent(p.id);
+  for(const [path,label] of [['map','Map'],['events','Life events'],['records','Records'],['timeline','Timeline']]){
+   if(hasPage(path+'.html'))link(path+'.html'+query,label);
+  }
+  if(page)link(`${page}#research`,'Research');
   if(hasPage('connections.html'))link(`connections.html?a=${encodeURIComponent(p.id)}`,'Find a connection');
   band.append(top,tabs);}
  // ?view=hourglass, sun or lanes opens that view (with ?person=, around that person).
@@ -1060,18 +1046,25 @@ function timeline(){
  const compact=!rows.length&&Number(host.dataset.total||0)>0&&events.length>0;if(!rows.length&&!compact)return;
  const search=el('input');search.type='search';search.placeholder='Person, date, event or place';const kinds=[...new Set(events.map(e=>e.kind))].sort();const kind=select([['','All event types'],...kinds.map(k=>[k,k])]);const from=el('input');from.type='number';from.placeholder='e.g. 1750';const to=el('input');to.type='number';to.placeholder='e.g. 1850';const clear=el('button','Clear filters');clear.type='button';clear.className='timeline-clear';clear.setAttribute('aria-label','Clear timeline filters');const bar=el('div',undefined,'toolbar');bar.append(field('Search timeline',search),field('Event type',kind),field('From year',from),field('To year',to),clear);host.before(bar);const status=el('p',undefined,'result-count');status.id='timeline-filter-status';status.setAttribute('role','status');host.before(status);
  const params=new URLSearchParams(location.search);for(const [control,key] of [[search,'q'],[kind,'kind'],[from,'from'],[to,'to']]){const value=params.get(key);if(value!==null)control.value=value;}
- let target=personBy.get(params.get('person'));
- const selected=el('span',target?'For '+name(target):'','active-person');if(target)bar.prepend(selected);
+ const selection=window.GenealogyReader.selection(data);
+ const area=p=>p&&regionOfPlace(p,'Places without a broader jurisdiction');
+ const country=select([['','All countries or regions'],...[...new Set(places.map(area))].sort().map(k=>[k,k])]);
+ country.value=params.get('country')||'';
+ if(country.options.length>1)bar.insertBefore(field('Country or region',country),clear);
  const owners=new Map(events.map(e=>[e.id,new Set(e.participant_ids||[])]));for(const p of people)for(const e of pe(p))owners.get(e.id)?.add(p.id);
  const eventYear=e=>{const m=String(e?.date||'').match(/(?:^|[^\d])(-?\d{3,4})(?=[^\d]|$)/);return m?Number(m[1]):null;};
  const bounds=()=>{const a=Number(from.value),b=Number(to.value);return {from:from.value.trim()&&Number.isFinite(a)?a:null,to:to.value.trim()&&Number.isFinite(b)?b:null};};
- const matches=(e,text)=>{const words=norm(text).trim().split(/\s+/).filter(Boolean),r=bounds(),y=eventYear(e),hay=norm([e?.date,e?.kind,placeBy.get(e?.place_id)?.name,e?.description,...[...(owners.get(e?.id)||[])].map(id=>name(personBy.get(id)))].join(' '));return (!target||owners.get(e.id)?.has(target.id))&&(!kind.value||e?.kind===kind.value)&&words.every(w=>hay.includes(w))&&(r.from===null||y!==null&&y>=r.from)&&(r.to===null||y!==null&&y<=r.to);};
- const sync=()=>keepAddress([['person',target?.id||''],['q',search.value.trim()],['kind',kind.value],['from',from.value.trim()],['to',to.value.trim()]]);let refresh=()=>{};
- clear.addEventListener('click',()=>{target=null;selected.remove();search.value='';kind.value='';from.value='';to.value='';sync();refresh();});
+ const matches=(e,text)=>{const words=norm(text).trim().split(/\s+/).filter(Boolean),r=bounds(),y=eventYear(e),hay=norm([e?.date,e?.kind,placeBy.get(e?.place_id)?.name,e?.description,...[...(owners.get(e?.id)||[])].map(id=>name(personBy.get(id)))].join(' '));return selection.matches(owners.get(e.id))&&(!country.value||area(placeBy.get(e.place_id))===country.value)&&(!kind.value||e?.kind===kind.value)&&words.every(w=>hay.includes(w))&&(r.from===null||y!==null&&y>=r.from)&&(r.to===null||y!==null&&y<=r.to);};
+ const sync=()=>{
+  selection.update({from:from.value,to:to.value,country:country.value});
+  keepAddress([['country',country.value],['q',search.value.trim()],['kind',kind.value],['from',from.value.trim()],['to',to.value.trim()]]);
+ };let refresh=()=>{};
+ selection.onchange=()=>refresh();country.addEventListener('change',()=>refresh());
+ clear.addEventListener('click',()=>{selection.clear();country.value='';search.value='';kind.value='';from.value='';to.value='';sync();refresh();});
  if(compact){const index=[...host.children],results=el('ul',undefined,'record-list timeline'),LIMIT=100;results.hidden=true;host.append(results);status.setAttribute('role','status');
   const sorted=[...events].sort(byDate);
   const item=e=>{const li=el('li'),who=el('p'),place=placeBy.get(e.place_id);const when=el('strong',`${eventDate(e)} · ${e.kind}`);if(e.date)when.dataset.date=e.date;li.append(when);if(place)li.append(` — ${place.name}`);if(e.description)li.append(el('p',e.description));[...(owners.get(e.id)||[])].forEach((id,i)=>{if(i)who.append(', ');who.append(linkTo(id,name(personBy.get(id))));});li.append(who);return li;};
-  refresh=()=>{sync();const r=bounds(),has=target||search.value.trim()||kind.value||r.from!==null||r.to!==null;if(!has){results.hidden=true;index.forEach(n=>n.hidden=false);status.textContent=`${events.length.toLocaleString()} events, one page per decade. Search to find events across every decade.`;return;}
+  refresh=()=>{sync();const r=bounds(),has=selection.members||country.value||search.value.trim()||kind.value||r.from!==null||r.to!==null;if(!has){results.hidden=true;index.forEach(n=>n.hidden=false);status.textContent=`${events.length.toLocaleString()} events, one page per decade. Search to find events across every decade.`;return;}
    const found=sorted.filter(e=>matches(e,search.value));results.replaceChildren(...found.slice(0,LIMIT).map(item));results.hidden=false;index.forEach(n=>n.hidden=true);status.textContent=found.length>LIMIT?`The first ${LIMIT} of ${found.length.toLocaleString()} matching events, in date order. Refine the search to see the others.`:`${found.length.toLocaleString()} of ${plural(events.length,'event')} shown${(r.from!==null||r.to!==null)?' · events without a recorded year are excluded by the year filter':''}`;};
   search.addEventListener('input',refresh);for(const n of [kind,from,to])n.addEventListener('input',refresh);refresh();return;}
  refresh=()=>{sync();let count=0;rows.forEach(row=>{const event=eventBy.get(row.dataset.eventId);row.hidden=!matches(event,search.value);if(!row.hidden)count++;});const r=bounds();status.textContent=`${count} of ${plural(rows.length,'event')} shown${(r.from!==null||r.to!==null)?' · events without a recorded year are excluded by the year filter':''}`;};search.addEventListener('input',refresh);for(const n of [kind,from,to])n.addEventListener('input',refresh);refresh();
@@ -1557,7 +1550,8 @@ function records(){
  const ready=()=>{const index=window.GENEALOGY_RECORDS_INDEX;if(index&&Array.isArray(index.rows))start(index);};
  if(window.GENEALOGY_RECORDS_INDEX){ready();return;}
  const script=document.createElement('script');script.src=root+'data/records-index.js';script.async=true;script.addEventListener('load',ready);document.head.append(script);
- function start(index){
+ async function start(index){
+  const selection=await window.GenealogyReader.readSelection();
   const types=index.types||{},size=50,shown=3;let page=0;
   const rows=index.rows.map((r,i)=>({...r,i,who:norm(r.p?.[0]?.[0]||''),kind:types[r.k]||r.k||'',h:fold([r.y,r.q,...(r.p||[]).map(p=>p[0]),types[r.k],r.l?.[0],r.s,r.c,r.a,r.title].filter(v=>v!=null).join(' '))}));
   const f=form.elements,controls=[['q',f.q],['type',f.type],['year_from',f.year_from],['year_to',f.year_to],['evidence',f.evidence],['sort',$('[data-records-sort]',bar)]];
@@ -1574,13 +1568,9 @@ function records(){
    const menu=select([['','All'],...values.map(v=>[v,v])]);menu.name=key;
    $('.toolbar',form).append(field(label,menu));controls.push([key,menu]);extra.push([menu,i]);
   }
-  const requested=new URLSearchParams(location.search).get('person');
-  const person=el('input');person.type='hidden';controls.push(['person',person]);
   const placeID=el('input');placeID.type='hidden';controls.push(['place_id',placeID]);
   const placeNote=el('strong','Showing records linked to the selected place.','active-person');
   if(new URLSearchParams(location.search).has('place_id'))form.prepend(placeNote);
-  const personNote=el('strong','Showing records linked to the selected person.','active-person');
-  if(requested)form.prepend(personNote);
   const c=Object.fromEntries(controls),count=$('[data-records-count]',bar),clear=$('[data-records-clear]',form);
   const link=(label,url)=>{const a=el('a',label);a.href=root+url;return a;};
   const cell=(label,...nodes)=>{const td=el('td');td.dataset.label=label;td.append(...nodes);return td;};
@@ -1594,13 +1584,14 @@ function records(){
   const by={year:(a,b)=>(a.y??Infinity)-(b.y??Infinity),'year-desc':(a,b)=>(a.y==null)-(b.y==null)||(b.y??0)-(a.y??0),person:(a,b)=>(!a.who)-(!b.who)||a.who.localeCompare(b.who),type:(a,b)=>a.kind.localeCompare(b.kind)};
   const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');prev.type=next.type='button';buttons.append(prev,next);pager.append(info,buttons);host.after(pager);
   function render(){const words=fold(c.q.value).trim().split(/\s+/).filter(Boolean),lo=c.year_from.value?Number(c.year_from.value):null,hi=c.year_to.value?Number(c.year_to.value):null,e=c.evidence.value;
-   personNote.hidden=!person.value;placeNote.hidden=!placeID.value;
+   selection?.update({from:c.year_from.value,to:c.year_to.value,country:c.region?.value});
+   placeNote.hidden=!placeID.value;
    const loc=fold(placeText.value).trim().split(/\s+/).filter(Boolean);
    const found=rows.filter(r=>{
     const f=facets[r.u]||[];
     if(loc.length&&!(f[7]||[r.l?.[0]]).some(p=>loc.every(t=>fold(p).includes(t))))return false;
     if(citation.value&&!(citation.value==='unattached'?f[2]==='Unattached':f[6]?.includes(citation.value)))return false;
-    return (!placeID.value||facets[r.u]?.[5]?.includes(placeID.value))&&(!person.value||facets[r.u]?.[3]?.includes(person.value))&&extra.every(([menu,i])=>!menu.value||facets[r.u]?.[i]===menu.value)&&words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi))&&(!e||(e==='assessed')===!!r.e);});
+    return (!placeID.value||facets[r.u]?.[5]?.includes(placeID.value))&&(!selection||selection.matches(f[3]))&&extra.every(([menu,i])=>!menu.value||facets[r.u]?.[i]===menu.value)&&words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi))&&(!e||(e==='assessed')===!!r.e);});
    const order=by[c.sort.value]||by.year;found.sort((a,b)=>order(a,b)||a.i-b.i);
    const pages=Math.max(1,Math.ceil(found.length/size));page=Math.min(page,pages-1);const first=page*size,current=found.slice(first,first+size);
    tbody.replaceChildren(...current.map(rowFor));host.hidden=!found.length;
@@ -1620,7 +1611,7 @@ function records(){
    put(n,v);
   }
   if(/^\d+$/.test(params.get('page')))page=Math.max(0,Number(params.get('page'))-1);
-  const idle=()=>controls.every(([key,n])=>key==='sort'||n.value.trim()===defaults.get(n));
+  const idle=()=>!selection?.members&&controls.every(([key,n])=>key==='sort'||n.value.trim()===defaults.get(n));
   const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);
    for(const k of [...Object.keys(aliases),'page'])u.searchParams.delete(k);
    controls.forEach(([key])=>u.searchParams.delete(key));
@@ -1629,7 +1620,8 @@ function records(){
   const changed=()=>{page=0;render();keep();};
   controls.forEach(([,n])=>n.addEventListener(n.tagName==='INPUT'?'input':'change',changed));
   form.addEventListener('submit',ev=>ev.preventDefault());
-  clear.addEventListener('click',()=>{controls.forEach(([key,n])=>{if(key!=='sort')n.value=defaults.get(n);});changed();c.q.focus();});
+  if(selection)selection.onchange=changed;
+  clear.addEventListener('click',()=>{selection?.clear();controls.forEach(([key,n])=>{if(key!=='sort')n.value=defaults.get(n);});changed();c.q.focus();});
   prev.addEventListener('click',()=>{page--;render();keep();});next.addEventListener('click',()=>{page++;render();keep();});
   form.hidden=bar.hidden=false;$('[data-records-static]')?.setAttribute('hidden','');$('[data-records-pages]')?.setAttribute('hidden','');
   clear.hidden=idle();render();keep();

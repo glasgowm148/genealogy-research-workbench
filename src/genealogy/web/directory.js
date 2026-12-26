@@ -49,6 +49,7 @@
   controls.setAttribute('role', 'search');
   controls.setAttribute('aria-label',embedded?'Filter the research queue':'Filter this collection');
   const view=box.dataset.directory;
+  const selection = view==='events' ? await window.GenealogyReader.readSelection() : null;
   const fields = new Map();
   function add(key, label, input) {
     input.name = prefix+key;
@@ -116,7 +117,7 @@
   if (selected) box.before(focusBar);
   const aliases = view === 'candidate-matches'
     ? {maxYear:'to', max_year:'to', minScore:'minimum', min_score:'minimum', parentRole:'role', parent_role:'role'}
-    : view === 'queue' ? {match:'profiles'} : view==='transcriptions' ? {repository:'collection'} : {};
+    : view === 'events' ? {country:'region'} : view === 'queue' ? {match:'profiles'} : view==='transcriptions' ? {repository:'collection'} : {};
   for (const [old, current] of Object.entries(aliases)) {
     if (params.has(old) && !params.has(current)) params.set(current, params.get(old));
   }
@@ -328,7 +329,8 @@
     const locations = fold(query.location).split(/\s+/).filter(Boolean);
     const active = Object.keys(data.facets).filter(k => query[k]);
     focusBar.hidden = !selected;
-    const found = rows.filter(r => (!selected || r.key === selected) &&
+    selection?.update({from:query.from,to:query.to,country:query.region});
+    const found = rows.filter(r => (!selection || selection.matches(r.ids)) && (!selected || r.key === selected) &&
       (!query.person || r.people?.some(([id])=>id===query.person)) && terms.every(t => r.search.includes(t)) &&
       active.every(k => r.tags?.[k] === query[k]) &&
       locations.every(term => fold(r.terms).includes(term)) &&
@@ -389,7 +391,9 @@
   fields.forEach(input => input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {
     page = 0; render(true);
   }));
+  if (selection) selection.onchange = () => {page=0;render(true);};
   controls.addEventListener('reset', e => {
+    selection?.clear();
     e.preventDefault();
     selected='';
     fields.forEach(input => {input.value = '';});

@@ -131,6 +131,7 @@ class Entry:
     estimate: int | None = None  # a published assessment only, never a generated score
     record_id: str = ""  # public record the reviewer can look up in their project
     people: list[tuple[str, str]] = field(default_factory=list)  # ID and public label for a reading filter
+    ids: list[str] = field(default_factory=list)  # participant IDs include people beyond the visible links
     reviewed_on: str = ""  # retain the date precision supplied in the finding
 
     def public(self) -> dict:

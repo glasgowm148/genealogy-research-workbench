@@ -99,6 +99,7 @@ window.GenealogyGeography = api => {
   records.sort(chronological);
   const params = new URLSearchParams(location.search);
   const replaced=advanced?window.GenealogyMapParameters(params,people):{};
+  const selection = window.GenealogyReader.selection(window.GENEALOGY_SITE_DATA);
   const country = params.get('country');
   if (country && !params.has('region')) {
     const match = places.map(area).find(label=>fold(label)===fold(country));
@@ -356,6 +357,11 @@ window.GenealogyGeography = api => {
   }
   const first = advanced && personMenu('person','First person');
   const other = advanced && personMenu('compare','Second person');
+  if (advanced && selection.id && !first.picker.value) first.refresh(selection.id);
+  selection.onchange = () => {
+    if (advanced && !selection.members) first.reset();
+    filter();
+  };
   if (advanced) {
     for (const input of [roots,minimum]) input.addEventListener(input===roots?'change':'input',()=>{
       first.refresh(''); other.refresh('');
@@ -690,14 +696,17 @@ window.GenealogyGeography = api => {
   }
   function filter(save = true) {
     const terms=fold(q.value.trim()).split(/\s+/);
+    if (advanced && first.picker.value !== selection.id) selection.pick(first.picker.value);
+    selection.update({from:from.value,to:to.value,country:region.value});
     const a = advanced ? family(first.picker.value) : new Set();
+    for (const id of selection.members || []) a.add(id);
     const b = advanced ? family(other.picker.value) : new Set();
     const traces=connect?.checked?family(familyPath.picker.value,true):new Set();
     if (connect?.checked && individualPath.picker.value) traces.add(individualPath.picker.value);
     const branch = dna && dna.value && new Set(branches.find(r=>r.id===dna.value).people.map(p=>p[0]));
     const regions=checked('regions'),groups=checked('groups');
     const clusters=checked('clusters'), evidence=checked('evidence'), precisions=checked('precisions');
-    const selected = peopleMatching(a,b,branch,groups,clusters);
+    const selected = selection.members?.size===0 ? new Set() : peopleMatching(a,b,branch,groups,clusters);
     const placeTerms=fold(exactPlace?.value||'').trim().split(/\s+/).filter(Boolean);
     const activeCount = extraInputs.filter(engaged).length+[regions,groups,clusters,evidence,precisions].filter(Boolean).length;
     summaryFilters.textContent = (advanced ? 'People, relatives and locations' : 'Dates and locations') +
@@ -838,6 +847,7 @@ window.GenealogyGeography = api => {
     e.preventDefault();
     fields.forEach(f=>{if (f.type==='checkbox') f.checked=false;else f.value='';});
     for (const {entries} of collectionChoices.values()) for (const el of entries.values()) el.checked=true;
+    selection.clear();
     if (advanced) {first.reset(); other.reset(); individualPath.reset(); familyPath.reset(); chooseColumns(null); hierarchy.reset();}
     filter();
   };

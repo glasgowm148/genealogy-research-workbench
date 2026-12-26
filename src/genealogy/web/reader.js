@@ -165,7 +165,27 @@
     return {query, cancel};
   }
 
-  window.GenealogyReader = {loadScript, readIndex, searchClient, node, anchor, fold, select, field, pager, download, storage, saveQuery, base, root, current, nav};
+  const SIBLING_KINDS=['sibling','brother','sister','half_sibling','half-sibling'];
+  const PARENT_KINDS=['parent','father','mother','biological_parent','adoptive_parent','parent_child'],PARTNER_KINDS=['spouse','partner','husband','wife','marriage'];
+  // Resolve family roles once with the same rules for the catalogue, map and individual selection.
+  function familyIndex(personBy,relationships,assessedLevel){
+   const kind=r=>String(r.kind||'').toLowerCase(),add=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v);};
+   const parentsOf=new Map,childrenOf=new Map,partnersOf=new Map,siblingsOf=new Map;
+   for(const r of relationships){if(assessedLevel(r)==='disproved'||r.subject_id===r.object_id||!personBy.has(r.subject_id)||!personBy.has(r.object_id))continue;const k=kind(r);
+    if(PARENT_KINDS.includes(k)){add(parentsOf,r.subject_id,r);add(childrenOf,r.object_id,r.subject_id);}
+    else if(PARTNER_KINDS.includes(k)){add(partnersOf,r.subject_id,r.object_id);add(partnersOf,r.object_id,r.subject_id);}
+    else if(SIBLING_KINDS.includes(k)){add(siblingsOf,r.subject_id,r.object_id);add(siblingsOf,r.object_id,r.subject_id);}}
+   // A parent is a father by the link's kind or the parent's recorded sex, as site.py's catalogue_facets reads it.
+   const role=r=>{const k=kind(r),s=personBy.get(r.object_id)?.sex;return k==='father'||k!=='mother'&&s==='M'?'father':k==='mother'||s==='F'?'mother':'parent';};
+   function relatives(id,includeSiblings=true){
+    const parents=parentsOf.get(id)||[];
+    const sibling=includeSiblings?new Set([...parents.flatMap(x=>childrenOf.get(x.object_id)||[]),...(siblingsOf.get(id)||[])]):new Set();sibling.delete(id);
+    return {spouse:[...new Set(partnersOf.get(id)||[])],father:parents.filter(x=>role(x)==='father').map(x=>x.object_id),mother:parents.filter(x=>role(x)==='mother').map(x=>x.object_id),child:[...new Set(childrenOf.get(id)||[])],sibling:[...sibling]};
+   }
+   return {parentsOf,relatives};
+  }
+
+  window.GenealogyReader = {SIBLING_KINDS, PARENT_KINDS, PARTNER_KINDS, familyIndex, selection, readSelection, loadScript, readIndex, searchClient, node, anchor, fold, select, field, pager, download, storage, saveQuery, base, root, current, nav};
   const icon = (key, path = window.GENEALOGY_ICONS?.[key]) => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'nav-icon');
@@ -302,6 +322,126 @@
     brand.setAttribute('aria-label', brand.querySelector('.brand-name').textContent + ' home');
   }
 
+  // The same links appear on a biography and every view that can honour
+  // the selection. Keep global search and the sidebar collection-wide.
+  function selection(source, profile) {
+    const query = new URLSearchParams(location.search);
+    const people = source?.people || [];
+    const byID = new Map(people.map(p => [p.id,p]));
+    const params = {};
+    const band = node('div', null, 'selected-person');
+    const label = node('p', null, 'eyebrow');
+    const all = anchor(profile ? root+'catalogue.html' : root+current, 'Show everyone', 'button');
+    const tabs = node('nav');
+    const scope = select([['','Just this person'],['family','Immediate family']]);
+    scope.setAttribute('aria-label','People to include');
+    scope.value = query.get('scope') === 'family' ? 'family' : '';
+    const actions = node('div', null, 'selection-actions');
+    actions.append(scope, all);
+    band.append(label, actions, tabs);
+    let person, index, members = null;
+    function links() {
+      if (!person) return;
+      const id = encodeURIComponent(person.id);
+      const url = profile ? '' : source.site.people_urls[person.id];
+      const terms = new URLSearchParams({person:person.id});
+      if (scope.value) terms.set('scope',scope.value);
+      for (const [k,v] of Object.entries(params)) if (v) terms.set(k,v);
+      if (profile) terms.set('fromPerson',profile.origin);
+      const article = profile ? '' : url + (scope.value ? '?scope=family' : '');
+      const tree = 'tree.html' + (profile ? '?fromPerson=' + profile.origin : '');
+      const entries = [
+        [article+'#main-content','Overview'],[article+'#family-heading','Family'],
+        ['map.html?'+terms,'Map'],['events.html?'+terms,'Life events'],
+        ['records.html?'+terms,'Records'],['advanced-map.html?'+terms,'Advanced map'],
+        ['timeline.html?'+terms,'Timeline'],[tree+'#view=hourglass&person='+id,'Family tree']
+      ];
+      if (!profile || profile.dna) entries.push([tree+'#view=dna&person='+id,'DNA connections']);
+      tabs.replaceChildren();
+      for (const [path,title] of entries) {
+        const link = anchor(path.startsWith('#') ? path : root + path, title);
+        if (profile ? path==='#main-content' : path.split('?')[0]===current) link.setAttribute('aria-current','page');
+        tabs.append(link);
+      }
+    }
+    function includeFamily() {
+      members = person ? new Set([person.id]) : new Set();
+      if (!person || !scope.value || profile) return;
+      index ||= familyIndex(byID,source.relationships || [],r => source.site.grade_confidence?.[r.grade] || r.confidence);
+      for (const edge of index.parentsOf.get(person.id)||[]) members.add(edge.object_id);
+      for (const ids of Object.values(index.relatives(person.id))) for (const id of ids) members.add(id);
+    }
+    function pick(id) {
+      if (!id) {
+        person = members = null;
+        scope.value = '';
+        band.remove();
+        return;
+      }
+      person = profile || byID.get(id);
+      if (!person) {
+        const matches = people.filter(p => p.external_id===id || p.alternate_ids?.includes(id));
+        if (matches.length===1) person = matches[0];
+      }
+      includeFamily();
+      scope.hidden = !person;
+      label.replaceChildren(person ? 'Selected person ' : 'Person unavailable in this edition');
+      tabs.setAttribute('aria-label', 'Explore this person');
+      tabs.replaceChildren();
+      if (person) {
+        label.append(node('strong',profile?.title || person.names?.[0]?.value || person.id));
+        if (!profile) label.append(' · ' + (person.external_id || person.id));
+        links();
+      }
+      if (!band.isConnected) document.querySelector('.site-header').after(band);
+    }
+    const api = {
+      get id() {return person?.id || '';},
+      get members() {return members;},
+      matches(ids) {
+        if (!members) return true;
+        for (const id of ids || []) if (members.has(id)) return true;
+        return false;
+      },
+      update(values) {
+        if (Object.keys(values).every(k => params[k]===values[k])) return;
+        Object.assign(params,values);
+        links();
+      },
+      clear() {
+        if (!members) return;
+        pick('');
+        saveQuery({person:'',scope:''});
+      },
+      pick
+    };
+    scope.onchange = () => {
+      includeFamily();
+      links();
+      saveQuery({scope:scope.value,page:''});
+      api.onchange?.();
+    };
+    all.onclick = e => {
+      if (profile || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      api.clear();
+      api.onchange?.();
+    };
+    pick(profile?.id || query.get('person'));
+    return api;
+  }
+
+  // Unscoped indexes stay lightweight. Scoped views request the public
+  // relationships only when needed and never fall back to a name search.
+  async function readSelection() {
+    if (!new URLSearchParams(location.search).get('person')) return null;
+    let source;
+    try {
+      source = await loadScript('data/site-data','GENEALOGY_SITE_DATA',s => Array.isArray(s?.people));
+    } catch { /* Keep the filter closed until Show everyone is chosen. */ }
+    return selection(source);
+  }
+
   function selectedPerson() {
     const id = document.body.dataset.personId;
     const previous = storage.key('previous-profile');
@@ -321,12 +461,6 @@
     }
     if (!id) return;
     const title = document.querySelector('main h1').textContent;
-    const band = node('div', null, 'selected-person');
-    const label = node('p', 'Selected person ', 'eyebrow');
-    label.append(node('strong', title));
-    const tabs = node('nav');
-    tabs.setAttribute('aria-label', 'Explore this person');
-    const query = encodeURIComponent(id);
     const origin = current.slice('people/p-'.length, -5);
     document.querySelector('main').addEventListener('click',e=>{
       const a=e.target.closest('a[href]');
@@ -337,20 +471,7 @@
       try {sessionStorage.setItem(previous,JSON.stringify({path:url.pathname.slice(base.pathname.length),time:Date.now(),id:origin}));}
       catch { /* Optional navigation history. */ }
     });
-    const entries = [['#main-content','Overview'],['#family-heading','Family'],
-      ['advanced-map.html?person=' + query,'Map'],['timeline.html?person=' + query,'Life events'],
-      ['records.html?person=' + query,'Records'],['tree.html#view=hourglass&person=' + query,'Family tree']];
-    if (document.querySelector('.dossier-hero a[href*="/dna/"]')) entries.push(['tree.html#view=dna&person=' + query,'DNA']);
-    for (const [href, text] of entries) {
-      const url = href.startsWith('#') ? href : (()=>{
-        const [path,hash]=href.split('#');
-        return root+path+(path.includes('?')?'&':'?')+'fromPerson='+origin+(hash?'#'+hash:'');
-      })();
-      tabs.append(anchor(url, text));
-    }
-    const all = anchor(root + 'catalogue.html', 'Show everyone', 'button');
-    band.append(label, all, tabs);
-    document.querySelector('.site-header').after(band);
+    selection(null, {id,title,origin,dna:!!document.querySelector('.dossier-hero a[href*="/dna/"]')});
   }
 
   // Give the long, linear fallback biography the same reading order and

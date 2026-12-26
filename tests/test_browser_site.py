@@ -504,6 +504,40 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertIn(dossier.name, page.url)
         self.assertEqual('Elara Cairn', page.locator('main h1').inner_text())
 
+    def test_dossier_selection_filters_every_destination_by_id_and_first_degree_family(self):
+        page = self.page
+        dossier = next(p for p in (self.root / 'nested' / 'people').glob('p-*.html') if 'data-person-id="person:05"' in p.read_text())
+        page.goto(self.base + 'people/' + dossier.name)
+        scope = page.get_by_role('combobox', name='People to include')
+        scope.select_option('family')
+        bar = page.locator('.selected-person')
+        for label, selector, one, family in (
+            ('Life events', '[data-directory] > .reader-count', 8, 42),
+            ('Timeline', '#timeline-filter-status', 3, 21),
+            ('Map', '[data-geography] .reader-count', 3, 21),
+            ('Advanced map', '[data-geography] .reader-count', 3, 21),
+            ('Records', '[data-records] tbody tr', 1, 2),
+        ):
+            bar.get_by_role('link', name=label, exact=True).click()
+            self.assertIn('person=person%3A05', page.url)
+            self.assertEqual('family', scope.input_value())
+            self.assertIn('Elara Cairn', bar.inner_text())
+            rows = page.locator(selector)
+            rows.first.wait_for()
+
+            def count():
+                return rows.count() if label == 'Records' else int(rows.first.inner_text().split()[0])
+
+            self.assertEqual(family, count(), label)
+            scope.select_option('')
+            self.assertNotIn('scope=family', page.url)
+            self.assertEqual(one, count(), label)
+            scope.select_option('family')
+        bar.get_by_role('link', name='Show everyone').click()
+        self.assertNotIn('person=', page.url)
+        self.assertEqual(0, bar.count())
+        self.assertGreater(page.locator('[data-records] tbody tr').count(), 2)
+
     def test_dossier_menu_and_explore_links_prefill_the_tools(self):
         dossier = next(p for p in (self.root / 'nested' / 'people').glob('*.html') if 'data-person-id="person:01"' in p.read_text())
         self.page.goto(self.base + 'people/' + dossier.name)

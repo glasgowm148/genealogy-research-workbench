@@ -298,7 +298,9 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .selected-person strong {text-transform:none;font-size:18px;color:var(--ink);margin-left:.5rem;letter-spacing:0}
 .selected-person nav {display:flex;gap:8px 20px;grid-column:1/-1;flex-wrap:wrap}
 .selected-person nav a {color:#344d32;text-decoration:none;padding:10px 0 9px;border-bottom:3px solid transparent;font-size:14px}
-.selected-person nav a:first-child,.selected-person nav a:hover {border-bottom-color:#416942}
+.selection-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.selection-actions select {font-size:14px;height:auto;max-width:100%;padding:6px;border:1px solid var(--line);border-radius:5px;background:white}
+.selected-person nav a[aria-current],.selected-person nav a:hover {border-bottom-color:#416942}
 .selected-person .button {font-size:13px;padding:7px 13px}
 .active-person {display:block;padding:.6rem .9rem;background:var(--soft);border-radius:6px}
 @media(max-width:640px) {
@@ -306,7 +308,7 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
   .reader-filters input[type=number] {width:100%}
   .reader-pager {font-size:12px}
   .reader-pager button {font-size:12px;padding-inline:7px}
-  .selected-person {padding:12px 14px 0}
+  .selected-person {padding:12px 14px 0;grid-template-columns:minmax(0,1fr)}
   .selected-person strong {display:block;margin:0;font-size:16px}
   .selected-person nav {flex-wrap:nowrap;overflow:auto;gap:15px}
   .selected-person nav a {white-space:nowrap}
