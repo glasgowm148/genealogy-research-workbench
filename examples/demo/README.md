@@ -12,10 +12,11 @@ Open `output/alderwick-parity/index.html`. To choose a different destination, pa
 2. Open **Records & sources** and look up `engraved plates`. Read the fictional payment, the interpretation and its limitation. Compare the record's place with Iona's birthplace.
 3. Open **Compare places and journeys**. Choose Iona and Otis, group the table by region and move the date range. For a direct link use `advanced-map.html?person=person%3Aiona&compare=person%3Aotis`.
 4. In **Candidate matches**, set the minimum estimate to 78, then 79. Iona’s proposed link drops out. People with no estimate are excluded when this filter is set.
-5. Open **Review decisions**. Record a fictional conclusion, source and assessment. Export the staged decision and remove it from this browser. The public site cannot write to a research database.
-6. Explore the invented branches, then use **Research progress** to see how a stricter evidence threshold changes connectivity.
+5. Reset the filters and search for `Ren`. Inspect the reasons for the calculated parentage leads. Search priorities rank the comparisons, while the 78% on Iona’s link records a researcher’s judgment. Compare the two Ren entries under **Possible duplicates**.
+6. Open **Review decisions**. Record a fictional conclusion, source and assessment. Export the staged decision and remove it from this browser. The public site cannot write to a research database.
+7. Explore the invented branches, then use **Research progress** to see how a stricter evidence threshold changes connectivity.
 
-The extended version adds two invented people, a public source copy and a few studies to the original 42-person case. It uses reserved `example.invalid` addresses for the example contact, feed and canonical URLs. No message is sent.
+The extended version adds four invented people, a public source copy and a few studies to the original 42-person case. It uses reserved `example.invalid` addresses for the example contact, feed and canonical URLs. No message is sent.
 
 ## Original upgrade and import fixtures
 

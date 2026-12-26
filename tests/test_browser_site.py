@@ -1486,6 +1486,42 @@ class BrowserSiteTests(unittest.TestCase):
         page.locator('.geo-refine [name=dateMode]').select_option('only')
         self.assertTrue(page.locator('.geography-filters [name=from]').is_disabled())
 
+    def test_calculated_parentage_leads_filter_export_and_open_the_evidence(self):
+        from test_candidates import CONFIG, candidate_case
+
+        build_site(candidate_case(122), CONFIG, self.root / 'candidates')
+        page = self.page
+        page.goto(urljoin(self.base, '../candidates/candidate-matches.html?parentRole=father&minScore=50'))
+        primary = page.locator('.reader-directory > .table-wrap tbody tr')
+        self.assertEqual(60, primary.count())
+        self.assertIn('50/100', primary.first.inner_text())
+        self.assertNotIn('%', primary.first.inner_text())
+        more = page.locator('.match-overflow')
+        self.assertIn('62 more', more.locator('summary').inner_text())
+        more.locator('summary').click()
+        more.locator('tbody tr').first.wait_for()
+        self.assertEqual(60, more.locator('tbody tr').count())
+        more.get_by_role('button', name='Next').click()
+        self.assertEqual(2, more.locator('tbody tr').count())
+        self.assertEqual('121', more.locator('tbody td').first.inner_text())
+        priority = page.get_by_label('Minimum search priority')
+        priority.fill('51')
+        self.assertEqual(0, primary.count())
+        self.assertFalse(more.is_visible())
+        page.reload()
+        self.assertEqual('51', priority.input_value())
+        page.locator('.reader-filters [type=reset]').click()
+        self.assertEqual('40', priority.input_value())
+        with page.expect_download() as saved:
+            page.get_by_role('button', name='Export matching entries').click()
+        rows = json.loads(saved.value.path().read_text())
+        self.assertEqual(122, len(rows))
+        self.assertTrue(all(row['score'] == 50 and 'estimate' not in row for row in rows))
+        primary.first.get_by_role('link', name='Inspect lead').click()
+        panel = page.locator('#parent-candidates details[open]')
+        panel.wait_for()
+        self.assertIn('No relationship has been added', panel.inner_text())
+
     def test_candidate_table_and_queue_decisions_follow_their_filters(self):
         page = self.page
         page.goto(self.base + 'candidate-matches.html')

@@ -125,10 +125,16 @@
       input.max = '9999';
     }
   }
-  if (view === 'candidate-matches') {
+  const candidates = view === 'candidate-matches';
+  const automatic = candidates && data.rows.some(r => Number.isFinite(r.score));
+  if (candidates) {
     const local = add('location', 'Place in either profile', node('input'));
     local.type = 'search';
     local.placeholder = 'Town, parish or county';
+    if (automatic) {
+      const score = add('score', 'Minimum search priority (0–100)', node('input'));
+      score.type='number';score.min='0';score.max='100';score.defaultValue='40';
+    }
   }
   const scored = data.rows.some(r => Number.isFinite(r.estimate));
   if (scored) {
@@ -145,6 +151,7 @@
   }
   add('order', 'Order', select([['', orderLabel], ['title', 'A–Z'], ['reverse', 'Z–A'],
     ...(scored ? [['estimate', 'Highest estimate']] : []),
+    ...(automatic ? [['score', 'Highest search priority']] : []),
     ...(data.years ? [['year', 'Earliest first'], ['newest', 'Latest first']] : [])]));
   if (data.review) add('draft', 'Local decision', select([
     ['', 'All items'], ['staged', 'Staged in this browser'], ['pending', 'Still to review']
@@ -167,7 +174,7 @@
   focusBar.append(node('p','Opened from an individual item.'),release);
   if (selected) box.before(focusBar);
   const aliases = view === 'candidate-matches'
-    ? {maxYear:'to', max_year:'to', minScore:'minimum', min_score:'minimum', parentRole:'role', parent_role:'role'}
+    ? {maxYear:'to', max_year:'to', minScore:automatic?'score':'minimum', min_score:automatic?'score':'minimum', parentRole:'role', parent_role:'role'}
     : view === 'events' ? {country:'region'} : view === 'queue' ? {match:'profiles'} : view==='transcriptions' ? {repository:'collection'} : {};
   for (const [old, current] of Object.entries(aliases)) {
     if (params.has(old) && !params.has(current)) params.set(current, params.get(old));
@@ -420,9 +427,8 @@
   }
   // Plain HTML has the same rows as a paginated list. Align the comparable
   // fields in columns when the local index is available.
-  const candidates = view === 'candidate-matches';
   const columns = register ? ['Person or study','Status','Work type','Profile match','Assessment and evidence'] :
-    candidates ? ['Rank','Profile needing a parent','Potential parent','Estimate','Strongest clue','Main caution'] :
+    candidates ? ['Rank','Profile needing a parent','Potential parent',automatic?'Score or estimate':'Estimate','Strongest clue','Main caution'] :
     view === 'relationship-audit' ? ['Review date','Person','Relationship','Earlier → new grade','Evidence and scope'] : null;
   const table = node('table', null, register ? 'research-table queue-table' : 'research-table');
   if (columns) {
@@ -436,10 +442,10 @@
     table.createTBody();
     results.replaceWith(region); region.append(table);
   }
-  function comparison(rows) {
-    const body = table.tBodies[0];
+  function comparison(rows, target=table, start=page*data.size) {
+    const body = target.tBodies[0];
     body.replaceChildren();
-    table.hidden = !rows.length;
+    target.hidden = !rows.length;
     rows.forEach((row, index) => {
       const tr = body.insertRow();
       const cell = (...nodes) => {
@@ -471,19 +477,27 @@
         assessment.append(links);
         cell(assessment, ...(data.review&&!row.closed?[editor(row)]:[]));
       } else if (candidates) {
-        cell(String(page * data.size + index + 1));
+        cell(String(start + index + 1));
         cell(related(0), node('p', [row.year, tags.area].filter(Boolean).join(' · '), 'meta'));
         cell(related(1), node('p', tags.role, 'meta'),node('p',row.detail,'meta'));
-        cell(Number.isFinite(row.estimate) ? row.estimate + '%' : 'Unrated', node('p', tags.confidence, 'meta'));
+        const calculated=Number.isFinite(row.score);
+        if(calculated)cell(row.score+'/100',node('p','Search priority','meta'));
+        else cell(Number.isFinite(row.estimate) ? row.estimate + '%' : 'Unrated', node('p', tags.confidence, 'meta'));
         const actions = node('p');
-        actions.append(anchor(row.url, 'Check link'));
+        actions.append(anchor(row.url, calculated?'Inspect lead':'Check link'));
         if (refs[2]) actions.append(' · ', related(2));
         const reading = (pair, fallback) => {
           const box=node('div',pair?.[1]||fallback);
-          if(pair)box.append(anchor(pair[0],'Read evidence'));
+          if(pair?.[0])box.append(' ',anchor(pair[0],'Read evidence'));
           return box;
         };
-        cell(reading(row.clue,'No supporting assessment published.'),actions);
+        const clue=reading(row.clue,'No supporting assessment published.');
+        if(row.reasons?.length>1){
+          const details=node('details'),list=node('ul');
+          for(const reason of row.reasons.slice(1))list.append(node('li',reason));
+          details.append(node('summary','Other factors'),list);clue.append(details);
+        }
+        cell(clue,actions);
         cell(reading(row.caution,'No specific caution published.'));
       } else {
         cell(row.reviewed_on || 'Undated');
@@ -499,6 +513,26 @@
       }
     });
   }
+  // Keep the first sixty results visible. Build one additional page at a
+  // time, so expanding thousands of leads never creates a huge table.
+  let overflow, nextTable, nextPage, extra=[], offset=0;
+  const chunkSize=60;
+  if(candidates){
+    overflow=node('details',null,'match-overflow');
+    const region=node('div',null,'table-wrap');
+    nextTable=table.cloneNode(true);
+    nextTable.setAttribute('aria-label','More parentage leads');
+    region.append(nextTable);
+    nextPage=pager('More parentage leads',i=>{offset=i;showMore();overflow.querySelector('summary').focus();});
+    overflow.append(node('summary'),region,nextPage.element);
+    overflow.ontoggle=()=>{if(overflow.open)showMore();else nextTable.tBodies[0].replaceChildren();};
+    table.parentElement.after(overflow);
+  }
+  function showMore(){
+    const start=offset*chunkSize;
+    comparison(extra.slice(start,start+chunkSize),nextTable,chunkSize+start);
+    nextPage.update(offset,Math.ceil(extra.length/chunkSize));
+  }
   function render(save) {
     const query = Object.fromEntries([...fields].map(([k,v]) => [k, v.value.trim()]));
     const terms = fold(query.q).split(/\s+/).filter(Boolean);
@@ -511,10 +545,13 @@
       active.every(k => r.tags?.[k] === query[k]) &&
       locations.every(term => fold(r.terms).includes(term)) &&
       (!query.draft || (!r.closed && drafts.has(r.key) === (query.draft === 'staged'))) &&
+      (!automatic || !Number.isFinite(r.score) || r.score >= Number(query.score)) &&
       (!query.minimum || (Number.isFinite(r.estimate) && r.estimate >= +query.minimum)) &&
       (!(query.from || query.to) || (r.year != null && (!query.from || r.year >= +query.from) && (!query.to || r.year <= +query.to))));
     if (['title','reverse'].includes(query.order)) {
       found.sort((a,b) => a.title.localeCompare(b.title) * (query.order === 'reverse' ? -1 : 1));
+    } else if (query.order === 'score') {
+      found.sort((a,b) => (b.score??-1)-(a.score??-1));
     } else if (query.order === 'estimate') {
       found.sort((a,b) => (b.estimate||0)-(a.estimate||0));
     } else if (query.order) {
@@ -522,8 +559,8 @@
     }
     exportRows.disabled = found.length === 0;
     exportRows.onclick = () => {
-      const entries = found.map(({title, detail, tags, year, reviewed_on, url, links, estimate, clue, caution}) =>
-        ({title, detail, tags, year, reviewed_on, estimate, url, links, clue, caution}));
+      const entries = found.map(({title, detail, tags, year, reviewed_on, url, links, estimate, clue, caution, score, reasons}) =>
+        ({title, detail, tags, year, reviewed_on, estimate, url, links, clue, caution, score, reasons}));
       download(box.dataset.directory + '.json', JSON.stringify(entries, null, 2) + '\n');
     };
     if(view==='library'){
@@ -542,7 +579,20 @@
     viewer?.replaceChildren();
     const grouped={notables:'connection','early-records':'era',transcriptions:'collection','source-copies':'route'};
     const group=query.display==='list'||(view==='transcriptions'&&(query.q||batch.length<2))?'':grouped[view];
-    if (columns) comparison(batch);
+    if (candidates) {
+      comparison(found.slice(0,chunkSize),table,0);
+      extra=found.slice(chunkSize);
+      offset=0;
+      overflow.hidden=!extra.length;
+      overflow.querySelector('summary').textContent='Show '+extra.length.toLocaleString()+' more parentage lead'+(extra.length===1?'':'s');
+      if(page>0&&extra.length){
+        offset=Math.min(Math.floor((page*data.size-chunkSize)/chunkSize),Math.ceil(extra.length/chunkSize)-1);
+        offset=Math.max(0,offset);overflow.open=true;
+      }
+      if(!extra.length)overflow.open=false;
+      if(overflow.open)showMore();
+    }
+    else if (columns) comparison(batch);
     else if (group&&(!query.order||view==='notables')) {
       const parts=new Map();
       for (const entry of batch) {
@@ -572,7 +622,14 @@
       summary.append(' · '+people.toLocaleString()+' '+(people===1?'profile':'profiles')+
         ' · '+assessed.toLocaleString()+' with a recorded estimate');
     }
-    nav.update(page, count);
+    if(automatic){
+      const calculated=found.filter(r=>Number.isFinite(r.score)).length;
+      summary.append(' · '+calculated.toLocaleString()+' calculated '+(calculated===1?'lead':'leads'));
+      if(!calculated && Number(query.score)>0)summary.append(' · Lower the minimum search priority to include weaker leads.');
+      if(query.score==='40')query.score='';
+      else if(!query.score)query.score='0';
+    }
+    nav.update(candidates?0:page, candidates?1:count);
     if (save) saveQuery({...Object.fromEntries(Object.keys(aliases).map(k => [k,''])),
       ...(view === 'candidate-matches' ? {malesOnly:'',males_only:''} : {}),
       ...(data.review ? {item:selected} : {}), ...(view === 'queue' ? {review:''} : {}), ...query, ...(view==='library'?{topic:'',category:'',view:'',display:'list'}:{}),
@@ -589,6 +646,8 @@
     e.preventDefault();
     selected='';libraryList=false;
     fields.forEach(input => {input.value = '';});
+    if(automatic)fields.get('score').value='40';
+    if(overflow)overflow.open=false;
     page = 0; render(true); search.focus();
   });
   box.querySelector('.reader-pager')?.remove();

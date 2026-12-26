@@ -130,6 +130,8 @@ class Entry:
     key: str = ""  # opaque public record key for a locally staged decision
     terms: str = ""  # additional names to match even when the printed list is capped
     estimate: int | None = None  # a published assessment only, never a generated score
+    score: int | None = None  # search priority, separate from a researcher's estimate
+    reasons: tuple[str, ...] = ()
     record_id: str = ""  # public record the reviewer can look up in their project
     people: list[tuple[str, str]] = field(default_factory=list)  # ID and public label for a reading filter
     ids: list[str] = field(default_factory=list)  # participant IDs include people beyond the visible links
@@ -159,10 +161,15 @@ class Entry:
         labels.extend(v for v in self.tags.values() if v)
         kicker = f'<p class="eyebrow">{text(" · ".join(labels))}</p>' if labels else ""
         detail = f"<p>{text(self.detail)}</p>" if self.detail else ""
+        if self.score is not None:
+            detail += f'<p>Search priority {self.score}/100</p><ul>' + "".join(
+                f"<li>{text(reason)}</li>" for reason in self.reasons
+            ) + "</ul>"
         for heading, reading in (("Strongest clue", self.clue), ("Main caution", self.caution)):
             if reading:
                 url, words = reading
-                detail += f'<p><strong>{heading}</strong> {text(words)} {link(prefix + url, "Read evidence")}</p>'
+                action = link(prefix + url, "Read evidence") if url else ""
+                detail += f'<p><strong>{heading}</strong> {text(words)} {action}</p>'
         related = " · ".join(link(prefix + url, label) for url, label in self.links if url)
         return (
             f"<li>{portrait}{kicker}<h2>{link(prefix + self.url if self.url else '', self.title)}</h2>{detail}"

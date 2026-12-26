@@ -145,6 +145,16 @@ A sibling can be recorded directly, for example when a will or census names a br
 
 When two people could each be the father (or mother), record a parent link to each candidate, each with its own `confidence`, `estimate` and reasoning, rather than keeping only the likelier one. The tree page's family reading room (**Branch cards**) then draws every candidate that is not disproved side by side in the parents' band, the best-assessed father and mother first and the others marked "Alternative father of …" with a dashed line, and the child's card carries a chip per link naming each parent ("Father (Tobin): Probable · 84%"). A candidate's recorded spouse who is also a candidate parent stands beside them as one alternative set. Once you rule a candidate out, mark the link `disproved`: it leaves the drawing and is listed in the **Rejected** strip under the parents' band.
 
+### Investigate calculated leads
+
+**Candidate matches** lists recorded proposals first. For each father or mother role without a probable or documented parent, the reader can also suggest one comparison from the public records. The child needs a birth year and a recorded birth surname. A candidate needs a compatible birth year, a recorded sex and a matching birth surname. A mother can qualify through a partner’s birth surname. Configured surname variants apply.
+
+The search excludes direct relationships (including disproved proposals), known ancestors and descendants, siblings, parents of partners and candidates whose recorded death rules them out. Missing dates, ambiguous sex claims and unrecorded names can leave gaps. A qualified birth date can make the calculated gap approximate.
+
+The number out of 100 ranks comparisons. It adds points for compatible dates, shared localities and household links, and subtracts points for a competing proposal. Each lead lists the factors, the strongest clue and a caution. The default threshold is 40. Set **Minimum search priority** to zero to see the weaker leads. Equal scores are flagged. The number never becomes a confidence grade or a probability.
+
+**Minimum estimate** filters only assessments a researcher supplied. Following **Inspect lead** opens the child’s profile. Use **Compare evidence** to check both records. These steps leave the database, recorded relationships and tree exports unchanged.
+
 ### Use your own grades
 
 If your project already grades evidence in its own words, such as "strongly supported" or "uncertain", define those grades in `genealogy.toml`, in the order you want them listed. Each one says which standard grade it counts as:

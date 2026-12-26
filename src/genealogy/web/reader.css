@@ -1072,6 +1072,12 @@ body[data-view=research-tools] .editorial-hero {padding:7px 0 23px;margin:0}
  .route-grid>a h2 {font-size:28px}
 }
 
+#lead-method,.match-overflow {border-block:1px solid var(--line);margin:20px 0;padding:12px 0}
+#lead-method summary,.match-overflow>summary {color:var(--forest);font-weight:600;cursor:pointer}
+#lead-method p {max-width:76ch}
+[data-directory=candidate-matches] .research-table ul {padding-left:18px}
+[data-directory=candidate-matches] .research-table details {margin-top:6px}
+[data-directory=candidate-matches] .research-table details summary {font-size:13px;cursor:pointer;color:var(--forest)}
 .research-table {font-size:14px;width:100%;border-collapse:collapse}
 .research-table th {color:var(--muted);font-size:12px;background:#edf0e6;text-align:left}
 .research-table :is(th,td) {padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}

@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from typing import Any, Callable
 from urllib.parse import quote
 
-from . import browse as catalogue_indexes, family_page, research_pages, source_collections
+from . import browse as catalogue_indexes, candidates, family_page, research_pages, source_collections
 from .editorial import collection_status, correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
 from .transcription import family_guide, guided_reading
 from .shell import ICONS, latest_date, readable_date, reader_sections
@@ -317,9 +317,33 @@ class Reader:
         self.queue_paths = research_pages.queue(self)
         audit.sort(key=lambda e: e.title.casefold())
         audit.sort(key=lambda e: e.reviewed_on, reverse=True)
+        automatic = False
+        for lead in candidates.leads(self, parent_kinds, grades):
+            automatic = True
+            child, parent = lead.child, lead.parent
+            compare = "compare.html?a=" + quote(child, safe="") + "&b=" + quote(parent, safe="")
+            key = opaque("suggestion", child, parent, lead.role)
+            location = self.places.get(self.births.get(child, {}).get("place_id"))
+            places = sorted(self.event_places[child] | self.event_places[parent])
+            entry = Entry(
+                f"{self.label(child)} · {self.label(parent)}", self.urls[child] + "#candidate-" + key,
+                lead.label,
+                {"role": lead.role, "confidence": "Unassessed", "area": self.region(location) if location else "",
+                 "sex": sex.get(child, ""), "origin": "Calculated lead"},
+                [*self.links([child, parent]), (compare, "Compare evidence")],
+                year=year_of(self.births[child].get("date")), key=key, score=lead.score, reasons=lead.reasons,
+                clue=(self.urls.get(lead.event, ""), lead.reasons[0]),
+                caution=("", lead.caution), terms=" ".join(self.label(p) for p in places),
+            )
+            matches.append(entry)
+            self.parent_candidates[child].append((parent, f"Search priority {lead.score}/100", compare, entry))
+        if automatic:
+            for match in matches:
+                match.tags.setdefault("origin", "Recorded proposal")
         matches.sort(
             key=lambda e: (
-                -(e.estimate or 0),
+                e.score is not None,
+                -(e.score or e.estimate or 0),
                 {"Probable": 0, "Possible": 1}.get(e.tags["confidence"], 2),
                 e.title.casefold(),
             )
@@ -364,12 +388,13 @@ class Reader:
             "candidate-matches",
             "People",
             "Candidate matches",
-            "Recorded parent links that still need checking. Years and recorded sex refer to the child. "
+            "Check the evidence for each possible parent. Years and recorded sex refer to the child. "
             "Percentages are the researcher’s own estimates. A lead alone cannot establish parentage.",
             matches,
-            {"role": "Parent role", "confidence": "Confidence", "area": "Birth region", "sex": "Recorded sex"},
+            {"role": "Parent role", "confidence": "Confidence", "area": "Birth region", "sex": "Recorded sex",
+             "origin": "Lead type"},
             before=shortcuts + ('<a href="#duplicate-matches">Possible duplicates ↓</a>' if "duplicates.html" in self.routes else "")
-            + '<h2 id="parent-matches">Potential parentage</h2>',
+            + (candidates.METHOD if automatic else "") + '<h2 id="parent-matches">Potential parentage</h2>',
             years=True,
             empty="There are no unresolved public parent links.",
         )
@@ -991,7 +1016,19 @@ class Reader:
         parts = ['<section id="parent-candidates" aria-labelledby="candidate-title">'
                  '<h2 id="candidate-title">Possible parents</h2>'
                  '<p>These published leads need checking. An estimate describes the researcher’s assessment.</p>']
-        for parent, assessment, compare, row in candidates[:12]:
+        for parent, assessment, compare, row in candidates:
+            if row.score is not None:
+                parts.append(
+                    f'<details id="candidate-{row.key}"><summary>'
+                    + text(joined(row.tags["role"], self.label(parent), assessment))
+                    + "</summary><p>Calculated for investigation. No relationship has been added.</p><ul>"
+                    + "".join(f"<li>{text(reason)}</li>" for reason in row.reasons)
+                    + "</ul><p>" + text(row.caution[1]) + "</p><p>"
+                    + link("../" + self.urls[parent], "Read the biography") + " · "
+                    + link("../" + compare, "Compare evidence") + " · "
+                    + link("../candidate-matches.html#lead-method", "How the score works") + "</p></details>"
+                )
+                continue
             parts.append(
                 f'<details id="candidate-{row.key}"><summary>'
                 + text(joined(row.tags["role"], self.label(parent), assessment))

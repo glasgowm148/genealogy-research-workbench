@@ -41,14 +41,19 @@ def add_example(project):
             sha256=asset["sha256"],
             authority="Author of this fictional example",
         )
-        for uid, given, sex, born in (("iona", "Iona", "female", "1798"), ("otis", "Otis", "male", "1767")):
+        # The two Ren entries are deliberately unresolved. No relationship
+        # or identity assertion connects either entry to the other Harrows.
+        for uid, given, sex, born in (
+            ("iona", "Iona", "female", "1798"), ("otis", "Otis", "male", "1767"),
+            ("ren", "Ren", "female", "1799"), ("ren2", "Ren A.", "female", "1800"),
+        ):
             person = research.create_person(
                 tx,
                 id="person:" + uid,
                 living="deceased",
                 access="public",
                 sex=sex,
-                names=[NameInput(given + " Harrow", given=given, surname="Harrow", preferred=True)],
+                names=[NameInput(given + " Harrow", given=given, surname="Harrow", kind="birth", preferred=True)],
             )
             if uid == "otis":
                 research.map_external(tx, person, "example", "Harrow-" + born)
@@ -73,6 +78,8 @@ def add_example(project):
         for uid, kind, year, place in (
             ("otis", "birth", "1767", "cross"),
             ("iona", "birth", "1798", "cross"),
+            ("ren", "birth", "1799", "cross"),
+            ("ren2", "birth", "1800", "cross"),
             ("iona", "occupation", "1822", "quay"),
             ("iona", "death", "1863", "quay"),
         ):
@@ -273,7 +280,7 @@ def main():
                 public_maintainer="Alderwick Family History Circle (fictional)",
                 brand_caption="Family study",
                 dna_heading="Y-DNA",
-                description="Follow 44 fictional people through four generations, from Lanternford to the East Quay. "
+                description="Follow 46 fictional people through four generations, from Lanternford to the East Quay. "
                 "Explore the family links, read the records and see where the evidence runs out.",
                 contact_email="corrections@example.invalid",
                 tree_name="Example tree",
