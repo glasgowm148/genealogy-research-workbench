@@ -1000,6 +1000,36 @@ class BrowserSiteTests(unittest.TestCase):
         saved.click()
         self.assertEqual('false', saved.get_attribute('aria-pressed'))
 
+    def test_street_layer_needs_a_reader_action_and_uses_only_visible_tiles(self):
+        page = self.page
+        requested = []
+
+        def tile(route):
+            requested.append(route.request)
+            route.fulfill(path=self.root / "reading/images/A & B.png", content_type="image/png",
+                          headers={"Access-Control-Allow-Origin": "*"})
+
+        # Fulfil every request locally with the fictional fixture. No tile server is contacted.
+        page.route("https://tile.openstreetmap.org/**", tile)
+        page.goto(self.base + "map.html?tiles=1", wait_until="networkidle")
+        page.locator("#r-map-locations button").first.click()
+        toggle = page.locator("#r-map-tiles")
+        self.assertFalse(toggle.is_checked())
+        self.assertFalse(requested)
+        toggle.check()
+        page.locator(".street-credit").wait_for()
+        page.wait_for_function("document.querySelector('#r-tile-status').textContent.startsWith('Street detail from')")
+        self.assertGreater(len(requested), 0)
+        self.assertLessEqual(len(requested), 32)
+        for request in requested:
+            self.assertRegex(request.url, r"^https://tile\.openstreetmap\.org/\d+/\d+/\d+\.png$")
+            self.assertEqual(urljoin(self.base, "/"), request.headers["referer"])
+        toggle.uncheck()
+        self.assertTrue(page.locator(".street-credit").is_hidden())
+        self.assertFalse(page.locator("#map-output canvas").count())
+        page.reload(wait_until="networkidle")
+        self.assertFalse(toggle.is_checked())
+
     def test_record_map_lists_visible_locations_and_counts_records_without_pins(self):
         page = self.page
         page.set_viewport_size({"width": 390, "height": 844})

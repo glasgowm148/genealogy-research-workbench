@@ -32,6 +32,7 @@ window.GenealogyRecordMap = api => {
   key.append(node('span','Local point'),node('span','Broad location'),anchor('#country-totals','Country totals, including unplaced records'));
   host.before(tools,summary,key,layout,controls,results,coverage);
   layout.append(host,sidebar);
+  window.GenealogyStreets(host,sidebar);
   const intro=main.querySelector(':scope > .lead'), links=main.querySelector(':scope > .reader-links');
   if (intro) controls.append(intro);
   if (links) geography.after(links);

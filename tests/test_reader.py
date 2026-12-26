@@ -82,6 +82,10 @@ def manuscript_example(root):
 
 
 class ReaderScriptTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the map projection check")
+    def test_street_tiles_match_the_local_projection_and_visible_bounds(self):
+        subprocess.run(["node", str(Path(__file__).with_name("street-map.cjs"))], check=True, timeout=20)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for the distance summary check")
     def test_reported_distance_graph_uses_only_comparable_public_edges(self):
         subprocess.run(["node", str(Path(__file__).with_name("reported-distances.cjs"))], check=True, timeout=20)
@@ -405,11 +409,13 @@ class ReaderTests(unittest.TestCase):
 
     def test_only_the_records_map_loads_its_location_panel(self):
         self.assertIn("assets/record-map.js", self.paths)
+        self.assertIn("assets/street-map.js", self.paths)
         html = self.paths["map.html"].read_text()
         self.assertIn("The family map", html)
         self.assertLess(html.index("assets/record-map.js"), html.index("assets/geography.js"))
         for other in ("advanced-map.html", "branches.html", "places.html"):
             self.assertNotIn("assets/record-map.js", self.paths[other].read_text())
+            self.assertNotIn("assets/street-map.js", self.paths[other].read_text())
 
     def test_manifest_checksums_and_dossiers_describe_the_published_bytes(self):
         manifest = json.loads(self.paths["data/manifest.json"].read_bytes())

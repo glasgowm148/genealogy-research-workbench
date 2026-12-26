@@ -1603,6 +1603,10 @@ class Reader:
             "Some relatives, records and links may be absent. A missing entry cannot establish that a person or event never existed.</p>"
             "<h2>Saved research</h2><p>The notebook, display preferences and staged decisions use storage in your browser. "
             "Remove entries there or clear this site's browser data to forget them. Downloaded copies stay on your device.</p>"
+            '<h2>Map detail</h2><p>The <a href="map.html">records map</a> starts with a local overview. '
+            'If you turn on street detail, your browser requests tiles for the area in view from OpenStreetMap. '
+            'The service receives your IP address, the site origin and tile coordinates. '
+            'The reader keeps search terms and records out of these requests. Turn off street detail or leave the page to stop them.</p>'
             "<h2>External links</h2><p>Opening a link to another archive takes you to that provider. Its privacy and access rules apply. "
             "The reader does not send edits to external trees.</p>"
             "<h2>Superseded pages and corrections</h2><p>A previous address may lead to an updated profile "
