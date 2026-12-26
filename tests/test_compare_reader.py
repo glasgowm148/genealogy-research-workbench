@@ -55,6 +55,17 @@ class CompareReaderTests(unittest.TestCase):
         self.assertEqual("readings/r-*.html", classify("research/transcriptions/invented/index.html", {})[1])
         self.assertEqual("paternal-timeline.html", classify("ydna/story/reference/supplied-timeline.html", {})[1])
 
+    def test_embedded_readings_resolve_to_the_matching_profile_sections(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fragment.html"
+            for marker, fragment in (
+                    ("timeline-group", "events"), ("source-register", "sources"),
+                    ("dossier-archive", "archive-tools"), ("research-finding", "research"),
+                    ("source-notebook", "source-notebook"), ("profile-update-panel", "updates")):
+                path.write_text(f'<details class="{marker}"><summary>Reading</summary></details>')
+                _, target = classify("assets/research/fragments/example.html", {}, path)
+                self.assertEqual(f"people/p-*.html#{fragment}", target)
+
     def test_unknown_groups_do_not_get_credit_for_an_unrelated_page(self):
         self.assertEqual(("Unclassified documents", None), classify("uncatalogued/example.html", {}))
         self.assertEqual("Source collections", classify("sources/example/sub/index.html", {})[0])

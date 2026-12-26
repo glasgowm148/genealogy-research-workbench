@@ -7,12 +7,13 @@ these public pages are saved separately in a local directory.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 import unittest
 from urllib.parse import quote, unquote, urlsplit
 
-from tools.compare_reader import ALLOWED, classify, counterparts, documents
+from tools.compare_reader import ALLOWED, PROFILE_FOCUS, classify, contains, counterparts, documents
 
 SIZES = ((1440, 960), (390, 844))
 ORIGINS = ("reference.invalid", "reader.invalid")
@@ -39,16 +40,36 @@ def local_file(roots: dict[str, Path], url: str) -> Path | None:
     return None
 
 
+def fragment_owner(reference, name):
+    """Prefer a live disclosure over a retained fragment from a previous build."""
+    match = re.fullmatch(r"assets/research/fragments/([a-z0-9-]+)-[0-9a-f]{16}\.html", name)
+    if match:
+        parent = "people/" + match[1] + ".html"
+        page = reference / parent
+        if (page.is_file() and not page.is_symlink() and page.resolve().is_relative_to(reference.resolve())
+                and contains(page, f'data-r-fragment="/{name}"'.encode())):
+            return parent
+    return None
+
+
 def sample_pairs(reference: Path, site: Path):
     """One deterministic example per known route or data-dependent template."""
     entries = json.loads((site / "data/entry-points.json").read_text(encoding="utf-8"))
-    samples = {}
+    samples, attached = {}, set()
     for path in documents(reference):
         name = path.relative_to(reference).as_posix()
         section, target = classify(name, entries, path)
-        if target not in ALLOWED or name >= samples.get(section, ("\U0010ffff",))[0]:
+        if target not in ALLOWED:
             continue
-        samples[section] = (name, target)
+        earlier = name < samples.get(section, ("\U0010ffff",))[0]
+        if section in PROFILE_FOCUS and (earlier or section not in attached):
+            if fragment_owner(reference, name):
+                attached.add(section)
+                earlier = True
+            elif section in attached:
+                continue
+        if earlier:
+            samples[section] = (name, target)
     representatives = {}
     for section, (name, target) in sorted(samples.items()):
         if target not in representatives:
@@ -67,7 +88,7 @@ def page_url(host: str, name: str) -> str:
     return "https://" + host + "/" + quote(name)
 
 
-MEASURE = """async () => {
+MEASURE = """async selector => {
   await Promise.race([document.fonts.ready, new Promise(resolve=>setTimeout(resolve,2000))]);
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   const shell = document.querySelector('#g-page,.site-content,#main-content,main') || document.body;
@@ -94,6 +115,7 @@ MEASURE = """async () => {
     rail:measure(first(document,'.g-rail,.site-sidebar')),
     header:measure(first(document,'.g-bar,.site-header')),
     main:measure(shell),content:measure(root,true),
+    panel:selector ? measure(first(document,selector)) : null,
     lead:measure(first(root,'p.lead,p.r-lead,p.r-intro,p.g-lead')||first(root,'p:not(.eyebrow,.meta,.reader-links)')),
     heading:measure(first(root,'h1')),section:measure(first(root,'h2')),
     counts:Object.fromEntries(['input','textarea','select','button','details','table','canvas','svg','iframe','dialog']
@@ -105,7 +127,7 @@ MEASURE = """async () => {
 def differences(reference, reader):
     """Flag layout and type changes for review without treating content lengths as errors."""
     result = {}
-    for area in ("rail", "header", "main", "content", "heading", "lead", "section"):
+    for area in ("rail", "header", "main", "content", "heading", "lead", "section", "panel"):
         left, right = reference.get(area), reader.get(area)
         if left is None or right is None:
             if left != right:
@@ -169,11 +191,35 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
             page.set_viewport_size({"width": width, "height": height})
             result = {}
             for host, name in zip(ORIGINS, self.names):
-                response = page.goto(page_url(host, name), wait_until="load")
+                focus = PROFILE_FOCUS.get(self.section)
+                parent = fragment_owner(reference, name) if focus and host == ORIGINS[0] else None
+                url = page_url(host, parent or name)
+                if focus and host == ORIGINS[1]:
+                    url += "#" + focus
+                response = page.goto(url, wait_until="load")
                 self.assertTrue(response and response.ok, "Local page did not load")
                 self.assertEqual(urlsplit(page.url).netloc, host, "Reader left its local origin")
                 side = host.split(".")[0]
-                result[side] = page.evaluate(MEASURE)
+                if focus:
+                    if parent:
+                        selector = f'details[data-r-fragment="/{name}"]'
+                        page.locator(selector).first.evaluate("""el => {
+                            for (let item=el;item;item=item.parentElement) if (item.matches('details')) item.open=true;
+                        }""")
+                        page.locator(selector + '[data-r-loaded="yes"]').first.wait_for(state="attached", timeout=8000)
+                    elif host == ORIGINS[0]:
+                        selector = "details"
+                        page.locator(selector).first.evaluate("el => {el.open = true}")
+                    else:
+                        selector = "#" + focus
+                        ready = {"updates": ".profile-update-disclosure .edition-columns",
+                                 "source-notebook": "[data-notebook-body] input",
+                                 "events": "#timeline details[open]"}.get(focus, selector)
+                        page.locator(ready).first.wait_for(state="attached", timeout=8000)
+                    page.locator(selector).first.evaluate("el => el.scrollIntoView({block: 'start'})")
+                result[side] = page.evaluate(MEASURE, selector) if focus else page.evaluate(MEASURE)
+                if focus:
+                    result[side]["scope"] = "profile" if parent or host == ORIGINS[1] else "detached fragment"
                 if screenshots is not None:
                     filename = f"{self.number:03d}-{width}-{side}.jpg"
                     image = page.screenshot(type="jpeg", quality=87, animations="disabled", timeout=10000)

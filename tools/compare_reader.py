@@ -68,7 +68,7 @@ TEMPLATES = [
     (r"onetree/[^/]+/template\.html", "Atlas page template", "assets/unified/atlas-standalone.html"),
     (r"onetree/[^/]+/index\.html", "Older atlas addresses", "tree.html"),
     (r"assets/(?:research|unified)/atlas-standalone\.html", "Embedded atlas", "assets/unified/atlas-standalone.html"),
-    (r"assets/research/fragments/[^/]+\.html", "Embedded readings", "references/r-*.html"),
+    (r"assets/research/fragments/[^/]+\.html", "Embedded readings", "people/p-*.html"),
 ]
 # Different templates share the same address shape. Identify them by
 # presentation classes without reporting project-specific slugs.
@@ -77,8 +77,21 @@ BRANCH_LAYOUTS = (
     (b'cs-county', "County studies", "studies/s-*.html"),
     (b'sp-hero', "Place studies", "studies/s-*.html"),
 )
+# Collapsed parts of a dossier live in separate files on large builds. A
+# plain profile cannot stand in for an actual comparison or source notebook.
+PROFILE_SECTIONS = (
+    (b'dossier-archive', "Embedded research archives", "archive-tools", b'dossier-material'),
+    (b'source-notebook', "Embedded source notebooks", "source-notebook", b'data-notebook="'),
+    (b'research-finding', "Embedded findings", "research", b'href="#research"'),
+    (b'profile-update-panel', "Embedded profile comparisons", "updates", b'profile-update-disclosure'),
+    (b'source-register', "Embedded source registers", "sources", b'id="sources"'),
+    (b'timeline-group', "Embedded dated records", "events", b'href="#events"'),
+)
+PROFILE_FOCUS = {title: fragment for _, title, fragment, _ in PROFILE_SECTIONS}
+PROFILE_MARKERS = {"people/p-*.html#" + key: marker for _, _, key, marker in PROFILE_SECTIONS}
+
 ALLOWED = frozenset({
-    *ENTRY_POINTS.values(), *LEGACY.values(), *(target for _, _, target in TEMPLATES),
+    *ENTRY_POINTS.values(), *LEGACY.values(), *PROFILE_MARKERS, *(target for _, _, target in TEMPLATES),
     *(target for _, _, target in BRANCH_LAYOUTS), "index.html", "timeline.html",
 })
 FEATURES = re.compile(rb"<(h1|h2|form|input|select|textarea|button|table|details|nav|canvas|svg|iframe|dialog|audio|video|script)\b", re.I)
@@ -141,10 +154,28 @@ def classify(key, entries, path=None):
         for marker, title, target in BRANCH_LAYOUTS:
             if marker in header:
                 return title, target
+    if path and re.fullmatch(r"assets/research/fragments/[^/]+\.html", key):
+        with path.open("rb") as stream:
+            header = stream.read(2048)
+        for marker, title, fragment, _ in PROFILE_SECTIONS:
+            if marker in header:
+                return title, "people/p-*.html#" + fragment
     for pattern, heading, target in TEMPLATES:
         if re.fullmatch(pattern, key):
             return heading, target
     return "Unclassified documents", None
+
+
+def contains(path: Path, marker: bytes) -> bool:
+    """Scan even very long public documents without retaining their contents."""
+    with path.open("rb") as stream:
+        tail = b""
+        while block := stream.read(65536):
+            chunk = tail + block
+            if marker in chunk:
+                return True
+            tail = chunk[-len(marker):]
+    return False
 
 
 def counterparts(site: Path, target: str):
@@ -154,7 +185,8 @@ def counterparts(site: Path, target: str):
         if path.name == "index.html" and target.endswith("*.html"):
             continue
         if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root):
-            yield path
+            if target not in PROFILE_MARKERS or contains(path, PROFILE_MARKERS[target]):
+                yield path
 
 
 def compare(reference: Path, site: Path):

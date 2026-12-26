@@ -78,6 +78,21 @@ class RenderedTests(unittest.TestCase):
         self.assertNotIn("Places", [p[0] for p in sample_pairs(self.old, self.new)])
         self.assertEqual(["people/Invented-A.html"], [p[1] for p in sample_pairs(self.old, self.new) if p[0] == "People"])
 
+    def test_profile_comparison_requires_a_draft_and_prefers_a_live_disclosure(self):
+        folder = self.old / "assets/research/fragments"
+        folder.mkdir(parents=True)
+        for name in ("earlier", "live"):
+            (folder / f"{name}-0123456789abcdef.html").write_text(
+                '<details><section class="profile-update-panel">Draft</section></details>')
+        relative = "assets/research/fragments/live-0123456789abcdef.html"
+        (self.old / "people/live.html").write_text(
+            f'<h1>Public profile</h1><details data-r-fragment="/{relative}"></details>')
+        group = "Embedded profile comparisons"
+        self.assertNotIn(group, [row[0] for row in sample_pairs(self.old, self.new)])
+        (self.new / "people/p-B.html").write_text('<h1>Profile</h1><details class="profile-update-disclosure"></details>')
+        (self.new / "people/p-A.html").write_text('<h1>Long profile without a comparison</h1>' * 80)
+        self.assertIn((group, relative, "people/p-B.html"), list(sample_pairs(self.old, self.new)))
+
     def test_a_directory_redirect_never_substitutes_for_a_branch(self):
         (self.old / "dna/branch").mkdir(parents=True)
         (self.old / "dna/branch/index.html").write_text("<h1>Branch</h1>")
