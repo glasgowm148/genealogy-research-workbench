@@ -181,6 +181,25 @@ def build(reader: Reader, parent_links, sex, rejected):
         '<noscript><h2>Read the published studies</h2>' + (cards(reading_list) if reading_list else "")
         + '<p><a href="dna.html">Open the full model, placements and study index</a></p></noscript>'
     )
+    chapters = "".join(sections)
     bar = ('<div class="line-bar"><strong>' + text(reader.config.dna_heading)
-           + ' · Paternal lines</strong><a href="#sources">Sources and methods</a></div>')
-    reader.pages["ydna.html"] = '<div class="line-reader">' + bar + nav + intro + fallback + "".join(sections) + '</div>'
+           + ' · Paternal lines</strong><a href="#sources">Sources and methods</a>'
+           '<a data-line-switch href="paternal-evidence.html">Full evidence</a></div>')
+    reader.pages["ydna.html"] = '<div class="line-reader">' + bar + nav + intro + fallback + chapters + '</div>'
+
+    # The continuous edition shares every chapter, filter and source with the guided one.
+    # Keep the two views addressable without requiring JavaScript to follow the links.
+    reader.pages["paternal-evidence.html"] = (
+        '<div class="line-reader line-continuous"><div class="line-bar"><strong>'
+        + text(reader.config.dna_heading) + ' · Full evidence</strong>'
+        '<a data-line-switch href="ydna.html">Chapter view</a></div>' + nav
+        + '<header class="line-chapter line-mast" id="dna-overview">'
+        '<p class="eyebrow">Paternal evidence</p><h1>Where do the family lines meet?</h1>'
+        '<p class="lead">Follow the branches, family records and reported comparisons together. '
+        'Use the chapter links to jump between the evidence and the questions it leaves open.</p>'
+        + f'<p class="reader-links"><a href="#roots">{placed:,} placements</a>'
+        f'<a href="#mutation-tree">{len(branches):,} branches</a><a href="#sources">{len(studies):,} studies</a>'
+        '<a href="paternal-timeline.html">Timeline</a></p>'
+        '<section class="line-clades" id="branch-evidence" data-line-clades hidden>'
+        '<h2>Branch evidence</h2></section></header>' + fallback + chapters + '</div>'
+    )

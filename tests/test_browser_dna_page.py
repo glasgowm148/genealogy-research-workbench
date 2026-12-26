@@ -11,7 +11,7 @@ import unittest
 from urllib.parse import urlsplit
 
 from genealogy.config import ProjectConfig
-from genealogy.models import AccessLevel, Study
+from genealogy.models import AccessLevel, ExternalIdentifier, Person, Study
 from genealogy.site import _key, build_site
 from test_browser_site import QuietHandler  # tests/ is on the path under unittest discovery
 from test_dna_page import dna_case
@@ -27,6 +27,9 @@ class BrowserDnaPageTests(unittest.TestCase):
         cls.root = Path(cls.temp.name)
         build_site(dna_case(), ProjectConfig(name='Fictional DNA', raw={'site': {'dna_heading': 'Y-DNA'}}), cls.root)
         comparison = dna_case()
+        next(p for p in comparison.records(Person) if p.id == "ada").external_ids.append(
+            ExternalIdentifier("Fictional", "Fable-10")
+        )
         comparison.add(Study(
             'study:reported', 'Published distance example', kind='dna-str', sensitivity=AccessLevel.PUBLIC,
             groups=[{'id': item, 'title': item.title(), 'member_ids': []} for item in ('one', 'two', 'three')],
@@ -161,6 +164,24 @@ class BrowserDnaPageTests(unittest.TestCase):
         page.locator(".line-nav").get_by_text("People and placements").click()
         page.get_by_label("Find a documentary line").fill("Cora")
         self.assertEqual(["Cora Fable · R-FABLE2"], page.locator(".public-lines h3").all_inner_texts())
+
+    def test_continuous_evidence_filters_public_identifiers_and_preserves_the_selected_chapter(self):
+        page = self.page
+        page.goto(self.base + "summary/ydna.html#roots")
+        page.get_by_label("Public identifiers", exact=True).select_option("linked")
+        self.assertEqual(1, page.locator(".public-lines>li").count())
+        page.locator("[data-line-switch]").click()
+        page.wait_for_url("**/paternal-evidence.html?identifier=linked#roots")
+        self.assertEqual(11, page.locator(".line-chapter:visible").count())
+        self.assertIn("Fable-10", page.locator(".public-lines").inner_text())
+        self.assertEqual(4, page.locator("[data-line-matrix] tbody tr").count())
+        page.get_by_label("Public identifiers", exact=True).select_option("unlinked")
+        self.assertEqual(2, page.locator(".public-lines>li").count())
+        page.locator(".line-nav a[href='#sources']").click()
+        page.locator("[data-line-switch]").click()
+        page.wait_for_url("**/ydna.html?identifier=unlinked#sources")
+        self.assertEqual(1, page.locator(".line-chapter:visible").count())
+        self.assertTrue(page.locator("#sources").is_visible())
 
     def test_reported_network_keeps_zero_distances_and_links_to_the_pair(self):
         page = self.page

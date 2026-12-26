@@ -51,6 +51,7 @@ FINDING_ROUTES = {
 }
 DNA_ROUTES = {
     "ydna.html": ("ydna", "Paternal lines"),
+    "paternal-evidence.html": ("paternal-evidence", "Paternal evidence"),
     "branch-comparison.html": ("branch-comparison", "Compare DNA branches"),
     "paternal-timeline.html": ("paternal-timeline", "Paternal-line timeline"),
     "branch-priorities.html": ("branch-priorities", "DNA research priorities"),

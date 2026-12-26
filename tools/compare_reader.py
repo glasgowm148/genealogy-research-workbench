@@ -63,7 +63,7 @@ TEMPLATES = [
     (r"latest-findings/places/[^/]+/index\.html", "Findings by place", "findings/pl-*.html"),
     (r"dna/[^/]+/index\.html", "Public branches", "dna/*.html"),
     (r"ydna/[^/]+/[^/]+/supplied-timeline\.html", "Supplied paternal timeline", "paternal-timeline.html"),
-    (r"ydna/[^/]+/[^/]+/[^/]+\.html", "Paternal-line readings", "ydna.html"),
+    (r"ydna/[^/]+/[^/]+/[^/]+\.html", "Paternal-line readings", "paternal-evidence.html"),
     (r"ydna/[^/]+/index\.html", "Embedded paternal-line explorer", "ydna.html"),
     (r"onetree/[^/]+/template\.html", "Atlas page template", "assets/unified/atlas-standalone.html"),
     (r"onetree/[^/]+/index\.html", "Older atlas addresses", "tree.html"),

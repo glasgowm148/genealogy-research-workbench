@@ -227,6 +227,14 @@ class DnaPageTests(unittest.TestCase):
             self.assertIn(f'href="#{key}"', page)
         self.assertIn('id="branch-evidence" data-line-clades', page)
         self.assertIn('../ydna.html?clade=h-mid#branch-evidence', self.text("dna/r-fable2.html"))
+        self.assertIn('data-line-switch href="paternal-evidence.html"', page)
+        full = self.text("paternal-evidence.html")
+        self.assertIn('class="line-reader line-continuous"', full)
+        self.assertIn('data-line-switch href="ydna.html"', full)
+        self.assertIn('src="assets/paternal.js"', full)
+        self.assertEqual(re.findall(r'class="line-chapter" id="(.*?)"', page),
+                         re.findall(r'class="line-chapter" id="(.*?)"', full))
+        self.assertNotIn("SECRET", full)
         payload = self.text("ydna/lines.json")
         self.assertNotIn("SECRET", payload)
         model = json.loads(payload)
@@ -273,6 +281,8 @@ class DnaPageTests(unittest.TestCase):
             shortcuts = json.loads(paths["data/entry-points.json"].read_text())
             self.assertEqual(shortcuts["dna/"], "ydna.html")
             self.assertEqual(shortcuts["ydna/"], "ydna.html")
+            self.assertEqual(shortcuts["ydna/reference/original-upload.html"], "paternal-evidence.html")
+            self.assertEqual(shortcuts["ydna/reference/supplied-timeline.html"], "paternal-timeline.html")
 
     def test_no_branches_no_page_and_a_rebuild_removes_the_old_pages(self):
         case = dna_case()
@@ -286,7 +296,7 @@ class DnaPageTests(unittest.TestCase):
             self.assertTrue((out / "dna/r-fable3.html").is_file())
             build_site(case, ProjectConfig(name="Fictional DNA"), out)
             self.assertFalse((out / "dna.html").exists())
-            for path in ("data/dna-branches.csv", "ydna/lines.json", "ydna.html", "data/paternal.js"):
+            for path in ("data/dna-branches.csv", "ydna/lines.json", "ydna.html", "paternal-evidence.html", "data/paternal.js"):
                 self.assertFalse((out / path).exists(), path)
             self.assertEqual([], list((out / "dna").glob("*.html")) if (out / "dna").exists() else [])
             self.assertNotIn("dna.html", (out / "index.html").read_text())

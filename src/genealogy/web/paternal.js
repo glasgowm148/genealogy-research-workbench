@@ -10,6 +10,15 @@
   const {storage}=window.GenealogyReader;
   const {panels,forest}=window.GenealogyDistances;
   const measurements=panels(studies);
+  const continuous=root.classList.contains('line-continuous');
+  const themeKey=continuous?'paternal-evidence-theme':'paternal-theme';
+  const toggle=root.querySelector('[data-line-switch]');
+  const destination=toggle.getAttribute('href');
+  function preserve(){
+    toggle.href=destination+location.search+location.hash;
+  }
+  for(const event of ['focus','pointerdown','click','contextmenu']) toggle.addEventListener(event,preserve);
+  preserve();
   const theme=node('button');theme.type='button';
   root.querySelector('.line-bar').append(theme);
   function applyTheme(dark) {
@@ -17,10 +26,10 @@
     theme.textContent=dark?'Light theme':'Dark theme';
     theme.setAttribute('aria-label','Switch to '+theme.textContent.toLowerCase());
   }
-  applyTheme(storage.get('paternal-theme','light')==='dark');
+  applyTheme(storage.get(themeKey,continuous?'dark':'light')==='dark');
   theme.onclick=()=>{
     const dark=!root.classList.contains('line-dark');applyTheme(dark);
-    storage.set('paternal-theme',dark?'dark':'light');
+    storage.set(themeKey,dark?'dark':'light');
   };
   function copyAction(container,title,content) {
     const button=node('button',title), status=node('div');
@@ -769,12 +778,14 @@
       ['str-evidence','str-network'],['yfull-check','origins'],['method','sources']]);
     const hash=location.hash.slice(1);
     const active=chapters.find(c=>c.id===(linked?'roots':aliases.get(hash)||hash))||chapters[0];
-    if (!visited.has(active.id)) {
-      init[active.id]?.();
-      if (active.id!=='dna-overview') readings(active.id);
-      visited.add(active.id);
+    for (const chapter of chapters) {
+      chapter.hidden=!continuous && chapter!==active;
+      if (chapter.hidden || visited.has(chapter.id)) continue;
+      init[chapter.id]?.();
+      if (chapter.id!=='dna-overview') readings(chapter.id);
+      visited.add(chapter.id);
     }
-    for (const c of chapters) c.hidden=c!==active;
+    preserve();
     const diagram=active.querySelector('.line-chart-scroll');
     if (diagram) diagram.scrollLeft=Math.max(0,diagram.querySelector('[aria-current]').offsetLeft-12);
     for (const a of nav) {
@@ -782,14 +793,16 @@
       else a.removeAttribute('aria-current');
     }
     const mast=root.querySelector('.line-mast');
-    if (active!==mast) {
+    if (!continuous && active!==mast) {
       const title=active.querySelector(':scope > h2');
       title.setAttribute('role','heading');title.setAttribute('aria-level','1');
     }
     if (move) {
       active.tabIndex=-1;
       active.focus({preventScroll:true});
-      root.querySelector('.line-nav').scrollIntoView({block:'start'});
+      (continuous?active:root.querySelector('.line-nav')).scrollIntoView({block:'start'});
+    } else if (continuous && (linked || hash) && active!==mast) {
+      active.scrollIntoView({block:'start'});
     }
   }
   function follow(move){

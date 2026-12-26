@@ -4159,14 +4159,15 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if "data-references=" in content:
             data_script += (f'<script defer src="{prefix}data/references-directory.js"></script>'
                             f'<script defer src="{prefix}assets/references.js"></script>')
-        branch_views = {"tree.html", "branch-comparison.html", "paternal-timeline.html", "dna.html", "ydna.html"}
+        narratives = {"ydna.html", "paternal-evidence.html"}
+        branch_views = {"tree.html", "branch-comparison.html", "paternal-timeline.html", "dna.html", *narratives}
         if (path in branch_views or path == "advanced-map.html") and dna_branches:
             data_script += '<script defer src="data/branch-model.js"></script>'
         if path == "paternal-timeline.html":
             data_script += '<script defer src="data/paternal.js"></script><script defer src="assets/branch-timeline.js"></script>'
         elif path in branch_views:
             data_script += '<script defer src="assets/branches.js"></script>'
-        if path == "ydna.html":
+        if path in narratives:
             data_script += '<script defer src="data/paternal.js"></script><script defer src="assets/reported-distances.js"></script><script defer src="assets/paternal.js"></script>'
         payload = {"site": {"root": prefix}}
         corrections_link = f' · <a href="{prefix}corrections.html">Corrections</a>' if "corrections.html" in routes else ""

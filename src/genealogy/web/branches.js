@@ -73,7 +73,9 @@
     query.type = 'search'; query.placeholder = 'Name, branch, place or ID';
     const group = select([['','All branches'], ...branches.map(r => [r.id,r.name])]);
     const attachment = select([['','All placements'],['noted','With a placement note'],['missing','Without a placement note']]);
+    const identifiers = select([['','All people'],['linked','With a public identifier'],['unlinked','Without a public identifier']]);
     const params = new URLSearchParams(location.search);
+    if (['linked','unlinked'].includes(params.get('identifier'))) identifiers.value=params.get('identifier');
     if (branchById.has(params.get('branch'))) group.value = params.get('branch');
     query.value = params.get('line') || '';
     if (['noted','missing'].includes(params.get('notes'))) attachment.value = params.get('notes');
@@ -83,10 +85,10 @@
     const reset = node('button','Reset');
     const exportLines = node('button','Download lines CSV');
     exportLines.onclick = () => downloadCSV('documentary-lines',
-      [['id','name','branch','placement','places','profile'],
-       ...matches.map(r=>[r.id,r.name,r.branch.name,r.note,r.places,r.url])]);
+      [['id','name','branch','placement','places','profile','public_identifiers'],
+       ...matches.map(r=>[r.id,r.name,r.branch.name,r.note,r.places,r.url,r.external])]);
     controls.append(field('Find a documentary line',query), field('Branch and subbranches',group),
-                    field('Evidence notes',attachment), reset, exportLines);
+                    field('Evidence notes',attachment), field('Public identifiers',identifiers), reset, exportLines);
     let matches = [];
     const pages = pager('Documentary lines',render);
     function render(n) {
@@ -94,6 +96,7 @@
         const li = node('li'), heading = node('h3');
         heading.append(anchor(row.url,row.name),window.GenealogyReader.peek('person',row.id,row.name),' · ', anchor(row.branch.url,row.branch.name));
         li.append(heading, node('p',row.note || 'No placement note published.'));
+        if (row.external) li.append(node('p',row.external,'meta'));
         if (row.places) li.append(node('p',row.places,'meta'));
         const actions = node('p',null,'reader-links');
         for (const [href,title] of [['branch-comparison.html?a=','Compare this line'],['tree.html#view=dna&person=','Family tree'],
@@ -108,6 +111,7 @@
       const terms = fold(query.value).split(/\s+/).filter(Boolean);
       matches = lines.filter(row => {
         if (selection && !selection.matches([row.id])) return false;
+        if (identifiers.value && Boolean(row.external)!==(identifiers.value==='linked')) return false;
         if (group.value) {
           if (!parents.has(row.branch.id)) parents.set(row.branch.id,new Set(chain(row.branch.id).map(b => b.id)));
           if (!parents.get(row.branch.id).has(group.value)) return false;
@@ -120,13 +124,13 @@
         status.textContent = 'No direct placement has been published for this selection. Sharing a family or place alone does not establish a DNA connection.';
       }
       render(0);
-      if (save) saveQuery({line:query.value,branch:group.value,notes:attachment.value});
+      if (save) saveQuery({line:query.value,branch:group.value,notes:attachment.value,identifier:identifiers.value});
     }
     const written = linesBox.nextElementSibling?.nextElementSibling;
     if (written?.querySelector('table')) written.hidden = true;
     linesBox.append(controls,status,list,pages.element);
     controls.oninput = () => filter(true);
-    reset.onclick = () => {selection?.clear();query.value = group.value = attachment.value = '';filter(true);query.focus();};
+    reset.onclick = () => {selection?.clear();query.value = group.value = attachment.value = identifiers.value = '';filter(true);query.focus();};
     if (scoped) {
       status.textContent='Finding linked lines…';
       controls.inert=true;
