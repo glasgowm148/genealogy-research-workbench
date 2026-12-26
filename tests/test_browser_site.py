@@ -1311,6 +1311,12 @@ class BrowserSiteTests(unittest.TestCase):
         with page.expect_download() as event:
             page.get_by_role('button', name='Export journeys').click()
         self.assertEqual({'p0001', 'p0003'}, {p['id'] for p in json.loads(event.value.path().read_text())})
+        page.get_by_role('tab', name='Places & families').click()
+        chart = page.locator('#people-by-region')
+        self.assertEqual('catalogue.html?region=Fableland', chart.get_by_role('link', name='Fableland').get_attribute('href'))
+        chart.get_by_role('link', name='Browse by country or region').click()
+        page.locator('details[open] #catalogue-regions').wait_for()
+        self.assertIn('Fableland', page.locator('#catalogue-regions').inner_text())
 
     def test_statistics_page_reads_without_javascript_and_passes_axe(self):
         from test_statistics import config as statistics_config, statistics_case

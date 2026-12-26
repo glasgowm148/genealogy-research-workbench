@@ -411,6 +411,7 @@ class ReaderTests(unittest.TestCase):
                     self.assertIn("../catalogue.html?study=", html)
                     self.assertIn("../studies/s-", html)
                 if kind == "locations":
+                    self.assertIn(f'href="{url}"', self.paths["statistics.html"].read_text())
                     self.assertIn("Browse by location", html)
                     self.assertIn("Explore this place", html)
 

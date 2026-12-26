@@ -48,7 +48,7 @@ def region_name(place: dict) -> str:
     return str(place.get("region") or (parts[-1] if parts else "")).strip()
 
 
-def build(reader: Reader, cohorts, facets) -> Counter[str]:
+def build(reader: Reader, cohorts, facets) -> tuple[Counter[str], int]:
     """A person's place associations can come from events or a cited record."""
     by_name, by_study = defaultdict(list), defaultdict(list)
     by_region = defaultdict(lambda: defaultdict(set))
@@ -60,7 +60,7 @@ def build(reader: Reader, cohorts, facets) -> Counter[str]:
     for event in sorted(reader.events.values(), key=lambda e: (year_of(e.get("date")) or 10000, e["id"])):
         kind = event["kind"].casefold()
         if kind in ("birth", "death"):
-            for pid in reader.participants[event["id"]]:
+            for pid in reader.participants[event["id"]].difference(event.get("non_principal_ids", [])):
                 dates[pid].setdefault(kind, event)
     people = {row[0]: row[1] for row in cohorts}
     for pid, name in people.items():
@@ -119,8 +119,11 @@ def build(reader: Reader, cohorts, facets) -> Counter[str]:
         table_pages(reader, path("group", sid), lead, title, rows(ids))
 
     counts = Counter()
+    unplaced = set(people)
     for area, records in sorted(by_region.items()):
-        count = len({pid for members in records.values() for pid in members})
+        members = {pid for group in records.values() for pid in group}
+        unplaced.difference_update(members)
+        count = len(members)
         counts[area] = count
         title = area
         lead = header("Browse by location", title, f"{count:,} {'person' if count == 1 else 'people'} across "
@@ -140,7 +143,7 @@ def build(reader: Reader, cohorts, facets) -> Counter[str]:
                 blocks.append("<p>" + link("../" + reader.urls[key], "Explore this place →") + "</p>")
             sections.append((reader.places[key]["name"], blocks))
         reader.indexes.article(path("region", area), "person-index", title, lead, sections)
-    return counts
+    return counts, len(unplaced)
 
 
 def early_bearers(reader):

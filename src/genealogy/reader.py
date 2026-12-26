@@ -126,6 +126,8 @@ class Reader:
             for pid in self.participants[eid]:
                 if event.get("place_id") in self.places:
                     self.event_places[pid].add(event["place_id"])
+                if pid in event.get("non_principal_ids", []):
+                    continue
                 if event["kind"].casefold() in ("birth", "baptism", "christening"):
                     if event["kind"].casefold() == "birth" or pid not in self.births:
                         self.births[pid] = event
@@ -926,6 +928,7 @@ class Reader:
         people = []
         letters = Counter()
         areas = Counter()
+        self.without_region = 0
         groups = Counter()
         crossed = 0
         for pid, name, path, year, _, surname, _, born, died, external in cohorts:
@@ -938,10 +941,11 @@ class Reader:
             people.append(Entry(name, path, caption, {"initial": initial, "surname": surname, "area": born}, year=year))
             if born and died and born != died:
                 crossed += 1
-            areas.update({
-                catalogue_indexes.region_name(p)
-                for i in self.event_places.get(pid, ()) if (p := self.places.get(i))
-            } - {""})
+            associated = {catalogue_indexes.region_name(p)
+                          for i in self.event_places.get(pid, ()) if (p := self.places.get(i))} - {""}
+            areas.update(associated)
+            if not associated:
+                self.without_region += 1
         people.sort(key=lambda r: (r.title.casefold(), r.url))
         self.indexes.add(
             "person-index", "People", "Browse people",
@@ -954,7 +958,7 @@ class Reader:
             groups.update(row.get("study_ids", []))
         self.initials, self.areas, self.catalogue_studies = letters, areas, groups
         if published:
-            self.areas = catalogue_indexes.build(self, cohorts, facets)
+            self.areas, self.without_region = catalogue_indexes.build(self, cohorts, facets)
         located = sum(p.get("latitude") is not None and p.get("longitude") is not None for p in self.places.values())
         families = [g for g in self.family_index if len(g["people"]) > 1]
         linked = sum(len(g["people"]) for g in families)
@@ -1001,7 +1005,8 @@ class Reader:
             if len(keys) > 96:
                 destination = "studies.html" if base.endswith("study=") else "person-index.html" if base.endswith("initial=") else "places.html"
                 extra = f'<p>{link(destination, "Browse the full index")}</p>'
-            return f'<details><summary>{title} ({len(keys):,})</summary><ul>{items}</ul>{extra}</details>'
+            target = ' id="catalogue-regions"' if kind == "region" else ""
+            return f'<details><summary>{title} ({len(keys):,})</summary><ul{target}>{items}</ul>{extra}</details>'
 
         legend = (
             ("Documented", "A record directly supports this relationship."),

@@ -164,6 +164,40 @@ class StatisticsPageTests(unittest.TestCase):
         self.assertIn(f'href="places.html#{anchor}">Fableland</a>', self.html)
         self.assertIn(f'id="{anchor}"', (self.root / "places.html").read_text())
 
+    def test_region_counts_link_to_the_people_once_per_region_even_after_repeated_appearances(self):
+        chart = self.html.split('id="people-by-region">')[1].split("</section>")[0]
+        self.assertIn('href="catalogue.html?region=Fableland">Fableland</a>', chart)
+        self.assertIn('href="catalogue.html#catalogue-regions"', chart)
+        self.assertIn('id="catalogue-regions"', (self.root / "catalogue.html").read_text())
+        labels = [(re.sub("<[^>]*>", "", label), int(n)) for label, n in
+                  re.findall(r'<li><span>(.*?)</span><meter[^>]*></meter><strong>(\d+)</strong>', chart)]
+        self.assertEqual([("Inventia", 4), ("Fableland", 3), ("Hamlet", 1), ("Unspecified", 1)], labels)
+        self.assertNotIn("SECRET", chart)
+
+    def test_new_region_rebuilds_the_index_and_both_public_links(self):
+        from genealogy.browse import path
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            case = statistics_case()
+            build_site(case, config(), root, directory_urls=True)
+            target = path("region", "New & North")
+            self.assertFalse((root / target).exists())
+            case.add_many([Place("north", "Nook", region="New & North"),
+                           Event("n-death", "death", date="1859", place_id="north",
+                                 participant_ids=["p0006", "p0001"], non_principal_ids=["p0001"])])
+            build_site(case, config(), root, directory_urls=True)
+            for page in ("statistics.html", "catalogue.html"):
+                self.assertIn(f'href="{target}">New &amp; North</a>', (root / page).read_text())
+            for name in ("New & North", "Fableland"):
+                sheet = (root / path("region", name)).read_text()
+                self.assertIn('class="site-sidebar"', sheet)
+                self.assertIn('href="../catalogue.html"', sheet)
+            self.assertIn('2 people across 1 place', (root / target).read_text())
+            index = (root / path("names", "A")).read_text()
+            self.assertNotIn('1859', index)
+            self.assertIn('1870', index)
+            self.assertEqual([], check_site(root)["broken"])
+
     def test_given_names_and_canonical_surnames(self):
         # "Ada /Fable/" counts as Ada; a recorded given name is used as given.
         # A name only one person bears is counted, not listed.

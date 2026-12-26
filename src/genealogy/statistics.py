@@ -7,6 +7,7 @@ import json
 from math import ceil, sqrt
 from urllib.parse import quote
 
+from .browse import path as browse_path
 from .directories import link, text
 
 VIEWS = (
@@ -20,6 +21,24 @@ def bars(counts, total):
         f'<li><span>{label}</span><meter aria-hidden="true" min="0" max="{max(total, 1)}" value="{n}"></meter>'
         f'<strong>{n:,}</strong></li>' for label, n in counts
     ) + '</ol>'
+
+
+def people_by_region(counts, unplaced, *, published):
+    """Rank the same distinct people as the catalogue's regional pages."""
+    if not counts:
+        return ""
+    rows = []
+    for region, n in sorted(counts.items(), key=lambda item: (-item[1], item[0].casefold()))[:12]:
+        url = browse_path("region", region) if published else "catalogue.html?region=" + quote(region, safe="")
+        rows.append((link(url, region), n))
+    if unplaced:
+        rows.append(("Unspecified", unplaced))
+    evidence = "events or cited records" if published else "events"
+    return ('<section id="people-by-region"><h3>People by region</h3>'
+            f'<p>Each person counts once in each region named in their {evidence}. '
+            'A mention alone cannot establish residence. Unspecified means no region is recorded.</p>'
+            + bars(rows, max(n for _, n in rows))
+            + '<p><a href="catalogue.html#catalogue-regions">Browse by country or region →</a></p></section>')
 
 
 def geography(places, region_of, events):
@@ -241,7 +260,7 @@ def sections(panel, tables, people, partners, branches, parent_links, *, project
         + section("places", '<section class="stat-atlas"><div><p class="eyebrow">Geography</p>'
                   '<h2>Places and families</h2><p>Compare the regions in the records with the families '
                   'connected through the tree.</p><a href="places.html">Visit the place index →</a></div>'
-                  + footprint + '</section><div class="stat-columns">'
+                  + footprint + '</section><div class="stat-columns"><!--statistics:regions-->'
                   + ('<section class="stat-connected"><h3>Largest connected branches</h3>'
                      + family_sizes(branches) + bars(family, total)
                      + '<p><a href="family-groups.html">Browse all connected families →</a></p></section>' if family else '')

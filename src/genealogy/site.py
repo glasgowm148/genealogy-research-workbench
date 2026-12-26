@@ -4292,6 +4292,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                           config.grades, study_urls if compact_studies else None, name_variants)
     catalogue_facets(shared)
     reader.catalogue(cohort_rows, shared["people"], published=directory_urls)
+    pages["statistics.html"] = pages["statistics.html"].replace(
+        "<!--statistics:regions-->", stats.people_by_region(reader.areas, reader.without_region, published=directory_urls), 1
+    )
     atlas_data(shared, *atlas_layout)
     # The map lists the places in a cluster with links to where each one is shown.
     shared["site"]["place_urls"] = {p["id"]: record_routes[p["id"]] for p in project["places"] if p.get("latitude") is not None and p.get("longitude") is not None}
