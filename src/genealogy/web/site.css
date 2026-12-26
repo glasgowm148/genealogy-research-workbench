@@ -138,7 +138,7 @@ li>a+.pills{display:inline-flex;margin:0 0 0 .5rem;vertical-align:baseline}
 .place-events td .meta{display:block}.place-events th .sort-button{padding:0;border:0;background:none;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline;text-underline-offset:3px}
 .map-grid{vector-effect:non-scaling-stroke}.place-surnames .meta{font-size:.78rem}
 /* Shell: grouped sidebar sections, and a top bar with the breadcrumb, build stamp and search. */
-.site-sidebar nav{gap:.15rem}.site-sidebar nav a.nav-home,.site-sidebar nav a.nav-group{display:flex;align-items:center;gap:.7rem;font-size:.92rem;padding:.6rem .85rem}
+.site-sidebar nav{gap:.15rem}.site-sidebar nav a.nav-home,.site-sidebar nav a[data-group]{display:flex;align-items:center;gap:.7rem;font-size:.92rem;padding:.6rem .85rem}
 .nav-icon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .site-sidebar .nav-section>.nav-group{background:#315345;color:#fff8dc;box-shadow:inset 3px 0 var(--gold)}
 .nav-section ul{list-style:none;margin:.35rem 0 .6rem 1.45rem;padding:0 0 0 .45rem;border-left:1px solid #4c6b5d}

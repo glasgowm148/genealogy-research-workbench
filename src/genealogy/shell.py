@@ -130,7 +130,9 @@ def sidebar_nav(path: str, prefix: str, view: str, routes: dict[str, tuple[str, 
     parts = [f'<a class="nav-home" data-view="overview" href="{prefix}index.html"{home}>{nav_icon("home")}Home</a>']
     for key, label, members in groups(routes):
         if current not in members:
-            parts.append(f'<a class="nav-group" data-group="{key}" href="{prefix}{members[0]}">{nav_icon(key)}{escape(label)}</a>')
+            # data-group identifies and styles the link even without JavaScript.
+            # Avoid a redundant class on every repeated sidebar link.
+            parts.append(f'<a data-group="{key}" href="{prefix}{members[0]}">{nav_icon(key)}{escape(label)}</a>')
             continue
         # Nested records only need the active page's view to identify their
         # section. The shared navigation index fills in the other views.

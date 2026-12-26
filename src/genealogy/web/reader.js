@@ -231,7 +231,7 @@
     const shortcuts = links.querySelector('.nav-shortcuts');
     const phone = matchMedia('(max-width:760px)');
     // Enhance the public links in place in the same order as the first paint.
-    const primary=[...links.querySelectorAll('.nav-home,.nav-group')].map(a=>[
+    const primary=[...links.querySelectorAll('.nav-home,a[data-group]')].map(a=>[
       a.dataset.group||'home',a.textContent.trim(),a.getAttribute('href').split('/').pop()
     ]);
     const disclosures = [];
@@ -619,6 +619,21 @@
     const title = document.querySelector('main h1').textContent.trim();
     const hero=document.querySelector('.dossier-hero');
     const external=profile.querySelector('#external + ul a[href^="http"]');
+    const trees=hero?.querySelector('#profile-tree-links');
+    if(trees){
+      // Keep the destinations and counts readable without scripts. Share
+      // the icons and longer explanations across all profile pages.
+      const titles={sun:'One ring per generation',hourglass:'Ancestors above and descendants below',
+        atlas:'Find this person in the whole tree',lanes:'See this person on the family timeline'};
+      trees.setAttribute('aria-label','Family tree views for '+title);
+      trees.prepend(node('span','In the family tree'));
+      for(const link of trees.querySelectorAll('a')){
+        const mode=new URLSearchParams(link.hash.slice(1)).get('view');
+        link.classList.add('tree-'+mode);
+        link.title=titles[mode];
+        link.prepend(icon(mode==='atlas'?'family':mode));
+      }
+    }
     const actions=hero?.querySelector('.explore');
     if (external&&actions) {
       const profileLink=external.cloneNode(true);

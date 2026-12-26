@@ -2379,22 +2379,19 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         """Offer only populated views and count distinct, non-rejected descendants."""
         person = quote(pid, safe="")
 
-        def tree_link(view, icon, label, title, detail=""):
+        def tree_link(view, label, detail=""):
             count = f' <small>{detail}</small>' if detail else ""
-            return (f'<a href="../tree.html#view={view}&amp;person={person}" class="tree-{view}" title="{title}">'
-                    + shell.icon(icon) + label + count + '</a>')
+            return f'<a href="../tree.html#view={view}&amp;person={person}">{label}{count}</a>'
 
         views = []
         count = descendants(pid)
         if count:
-            views.append(tree_link("sun", "sun", "Family sun", "One ring per generation",
-                                   f"{count:,} descendant" + ("s" if count != 1 else "")))
+            views.append(tree_link("sun", "Family sun", f"{count:,} descendant" + ("s" if count != 1 else "")))
         if count or pid in has_parent:
-            views.append(tree_link("hourglass", "hourglass", "Family tree", "Ancestors above and descendants below"))
-        views.append(tree_link("atlas", "family", "Whole tree", "Find this person in the whole tree"))
-        views.append(tree_link("lanes", "lanes", "Timeline", "See this person on the family timeline"))
-        return (f'<nav id="profile-tree-links" class="profile-tree-links" aria-label="Family tree views for {_text(person_name(pid))}">'
-                '<span>In the family tree</span>' + "".join(views) + '</nav>')
+            views.append(tree_link("hourglass", "Family tree"))
+        views.append(tree_link("atlas", "Whole tree"))
+        views.append(tree_link("lanes", "Timeline"))
+        return '<nav id="profile-tree-links" aria-label="Tree views">' + "".join(views) + '</nav>'
 
     def dossier_hero(pid: str, span: str, recorded_sex: str | None, explore: list[tuple[str, str]], opening: str) -> str:
         """The dossier's opening card: who, when, where, what to do next, and the latest finding beside it."""
