@@ -102,6 +102,10 @@ class RecordsBrowserTests(unittest.TestCase):
         self.assertEqual(["Before </textarea>.", "Ada Shell."], rows.locator(".profile-diff-text").all_text_contents())
         only.uncheck()
         self.assertEqual(2, rows.count())
+        page.locator('.profile-update-disclosure > summary').first.click()
+        self.assertFalse(texts.first.is_visible())
+        page.evaluate("location.hash='research-update'")
+        texts.first.wait_for()
         with page.expect_download() as action:
             page.get_by_role("button", name="Download suggested biography").click()
         self.assertEqual(texts.last.input_value(), action.value.path().read_text())

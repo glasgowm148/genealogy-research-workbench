@@ -128,6 +128,8 @@ For a guided walkthrough of the fictional build, see [Alderwick](../examples/dem
 
 Use the portable `.html` files when opening a build directly from disk. The CLI and upload workflow also build directory entry pages, such as `catalogue/index.html`, for hosts that serve `index.html` by default. These point to the portable files. With scripts enabled they keep the query and fragment. Without scripts a normal link and a refresh lead to the corresponding document. `data/entry-points.json` lists the shortcuts present in this build.
 
+Older biography links still work with the enhanced reader. The fragment `#imported-identity` opens Family and `#full-research` opens the findings. If the profile has no public entries for that section, both lead to About. A link to `#research-update` opens the proposed changes if available and otherwise opens the archive.
+
 Upload the whole output directory together, including `assets/`, `data/` and all nested pages. A host must serve JavaScript with an appropriate MIME type. If it restricts workers, allow the same origin for `worker-src` to enable background search. A project served below a path prefix should include that prefix in `site.base_url`. The public site needs no server-side database.
 
 Use `data/chunks.json` to find public data by collection, with up to 250 rows per file. Individual dossiers have a matching `data/dossiers/p-<hash>.json` in normal builds. Browser bookmarks and review drafts are local to a browser and site root. They are excluded from builds and server-side exports. A browser may restrict storage on local files.

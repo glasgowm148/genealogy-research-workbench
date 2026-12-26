@@ -660,8 +660,10 @@
     const outline = [];
     function section(id,keys,label,navTitle,anchorId=id) {
       const entries=keys.filter(k=>groups.has(k));
-      if (id!=='family'&&id!=='overview'&&!entries.some(k=>active.has(k)||k==='sources'||k==='parent-candidates'||k==='similar-people')&&
-          id!==location.hash.slice(1)&&!entries.includes(location.hash.slice(1))) {
+      const listed=entries.some(k=>active.has(k)||k==='sources'||k==='parent-candidates'||k==='similar-people');
+      const hash=location.hash.slice(1);
+      const requested=id!=='research-findings'&&(id===hash||entries.includes(hash));
+      if (id!=='family'&&id!=='overview'&&!listed&&!requested) {
         for (const k of entries) {
           for (const child of groups.get(k)) child.remove();
           groups.delete(k);
@@ -681,7 +683,7 @@
         groups.delete(key);
       }
       profile.append(wrapper);
-      if (keys.some(k=>active.has(k)||k==='sources'||k==='parent-candidates'||k==='similar-people')) outline.push([anchorId,navTitle]);
+      if (listed) outline.push([anchorId,navTitle]);
       return wrapper;
     }
     const overview=section('overview',['names','biography'],'About '+title,'About');
@@ -804,16 +806,25 @@
         const li=node('li');li.append(anchor('#'+id,label));return li;
       }));
     }
-    const aliases={'wikitree-update':'updates',sources:'source-reading','source-register':'source-notebook',family:'family-heading',about:'overview',
-      'review-provenance':'archive-tools','research-tools':'archive-tools','original-notes':'archive-tools'};
+    // Older family and research pages linked to sections that have since moved
+    // into disclosures. A person may have no public findings or proposed edits.
+    const aliases={
+      'wikitree-update':['updates','archive-tools'], 'research-update':['updates','archive-tools'],
+      research:['research-findings','overview'], 'research-findings':['overview'],
+      'full-research':['research-findings','overview'], 'imported-identity':[outline.some(([id])=>id==='family')?'family':'overview'],
+      sources:['source-reading'], 'source-register':['source-notebook'], about:['overview'],
+      'review-provenance':['archive-tools'], 'research-tools':['archive-tools'], 'original-notes':['archive-tools']
+    };
     const move=()=>{
-      const key=location.hash.slice(1),resolved=document.getElementById(key)||document.getElementById(aliases[key]);
-      if (resolved&&profile.contains(resolved)) {
+      const key=location.hash.slice(1);
+      const targets=Object.hasOwn(aliases,key)?[key,...aliases[key]]:[key];
+      const resolved=targets.map(id=>document.getElementById(id)).find(el=>el&&profile.contains(el));
+      if (resolved) {
         let revealed=false;
         for (let el=resolved;el&&el!==profile;el=el.parentElement) {
           if (el.matches('details:not([open])')) {el.open=true;revealed=true;}
         }
-        if (['updates','suggested-update','wikitree-update'].includes(key)) {
+        if (resolved.id==='updates'||resolved.id==='suggested-update') {
           const first=profile.querySelector('.profile-update-disclosure');
           if (first&&!first.open) {first.open=true;revealed=true;}
         }

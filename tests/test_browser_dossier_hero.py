@@ -27,6 +27,7 @@ class BrowserDossierHeroTests(unittest.TestCase):
         config.validate()
         paths = build_site(hero_case(), config, cls.root, directory_urls=True)
         cls.ada = next(key for key, path in paths.items() if key.startswith('people/') and 'data-person-id="ada"' in path.read_text())
+        cls.quill = next(key for key, path in paths.items() if key.startswith('people/p-') and 'data-person-id="quill"' in path.read_text())
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(cls.root)))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -111,6 +112,20 @@ class BrowserDossierHeroTests(unittest.TestCase):
         group.locator('summary').first.click()
         self.assertTrue(table.is_visible())
         self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+
+    def test_legacy_family_and_research_bookmarks_select_the_current_sections(self):
+        page = self.open(390)
+        for previous, current in (('imported-identity', 'family'), ('full-research', 'research-findings'),
+                                  ('review-provenance', 'archive-tools')):
+            page.evaluate('hash => location.hash = hash', previous)
+            page.locator(f'a[href="#{current}"][aria-current="location"]').first.wait_for()
+        self.assertTrue(page.locator('details#archive-tools').evaluate('el => el.open'))
+
+        page.goto(self.base + self.quill + '#research')
+        self.assertFalse(page.locator('#research-findings').count())
+        page.locator('.page-sections a[href="#overview"][aria-current="location"]').wait_for()
+        page.evaluate("location.hash='research-update'")
+        page.locator('#archive-tools[open]').wait_for()
 
     def test_archive_retains_profile_and_family_downloads_in_the_enhanced_dossier(self):
         page = self.open(390)
