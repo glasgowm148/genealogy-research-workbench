@@ -60,6 +60,7 @@ def page_for(out, pid):
 class ValidationTests(unittest.TestCase):
     def test_a_search_round_trips_and_a_log_is_valid(self):
         record = LOG[1]
+        self.assertNotIn("outcome", record.to_dict())
         self.assertEqual(record, record_from_dict("Search", json.loads(json.dumps(record.to_dict()))))
         self.assertEqual([], validate_case(log_case(*LOG)))
 

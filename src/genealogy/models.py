@@ -387,6 +387,13 @@ class Search(Record):
     sensitivity: Sensitivity = Sensitivity.PRIVATE
     outcome: str | None = None  # Older cases recorded only a written result.
 
+    def to_dict(self) -> dict[str, Any]:
+        # Keep the import fingerprint of cases written before outcome was optional.
+        data = Record.to_dict(self)
+        if self.outcome is None:
+            del data["outcome"]
+        return data
+
 
 @dataclass(slots=True)
 class Haplogroup(Record):
