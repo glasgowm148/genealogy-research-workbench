@@ -22,10 +22,12 @@ from genealogy.models import (
     Citation,
     Claim,
     ClaimStatus,
+    Event,
     Evidence,
     LivingStatus as L,
     Name,
     Person,
+    Place,
     Relationship,
     Source,
     Study,
@@ -406,6 +408,36 @@ class ReaderTests(unittest.TestCase):
             rows = script(paths["data/record-places.js"])
             self.assertEqual(set(r["url"] for r in script(paths["data/references-directory.js"])["rows"]),
                              {r["u"] for r in rows})
+
+    def test_map_extract_separates_record_place_and_date_from_the_linked_event(self):
+        case = ResearchCase("map-sources", "Invented record locations")
+        archive = "https://example.invalid/catalogue"
+        case.add_many([
+            Place("quay", "Fiction Quay, Fableland", sensitivity=A.PUBLIC),
+            Place("mill", "Mill, Fableland", sensitivity=A.PUBLIC),
+            Person("i1", names=[Name("Abel Invented")], living=L.DECEASED, sensitivity=A.PUBLIC),
+            Event("b1", "birth", date="1790", date_precision="year", participant_ids=["i1"], place_id="mill"),
+            Source("s1", "Invented ledger", "register", url=archive, sensitivity=A.PUBLIC),
+            Citation("c1", "s1", locator="p. 6", sensitivity=A.PUBLIC),
+            Citation("c2", "s1", record_date="1820", place_id="quay", sensitivity=A.PUBLIC),
+            Claim("assertion", "b1", "birth", "1790", citation_ids=["c1", "c2"], sensitivity=A.PUBLIC),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
+            with paths["map/data/records.csv"].open(newline="") as handle:
+                rows = {r["record_id"]: r for r in csv.DictReader(handle)}
+        self.assertEqual({"c1", "c2", "b1"}, set(rows))
+        first, second, birth = rows["c1"], rows["c2"], rows["b1"]
+        self.assertEqual(("mill", "linked event", "", "1790"),
+                         tuple(first[k] for k in ("location_id", "location_basis", "year", "filter_year")))
+        self.assertEqual(("quay", "record", "1820", "1820"),
+                         tuple(second[k] for k in ("location_id", "location_basis", "year", "filter_year")))
+        self.assertEqual((archive, "register", "catalogue link"),
+                         tuple(first[k] for k in ("source_url", "source_type", "source_status")))
+        self.assertTrue(first["url"].startswith("references/"))
+        self.assertEqual("year", birth["birth_status"])
+        self.assertEqual("", birth["source_url"])
+        self.assertEqual("profile event", birth["source_status"])
 
     def test_only_the_records_map_loads_its_location_panel(self):
         self.assertIn("assets/record-map.js", self.paths)

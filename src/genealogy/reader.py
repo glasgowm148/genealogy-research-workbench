@@ -1242,6 +1242,7 @@ class Reader:
         self.dated_mentions = []
         record_facets = {}
         locations_index = []
+        self.record_years = {}
         for cid, row in self.citations.items():
             source = self.sources[row["source_id"]]
             by_source[row["source_id"]].append(cid)
@@ -1250,6 +1251,7 @@ class Reader:
             place = locations.get(record.get("l", ["", ""])[1])
             area = self.region(place) if place else ""
             year = record.get("y")
+            self.record_years[cid] = year
             kind = words(source.get("source_type")) or "Other"
             quality = quality_label(row)
             title = short(joined(row.get("record_title"), self.label(cid)), 180)
@@ -1332,7 +1334,8 @@ class Reader:
             for place_id in location_ids or [None]:
                 locations_index.append({
                     "p": place_id, "y": year, "date": row.get("record_date"), "t": title,
-                    "u": url, "k": kind, "ids": name_ids,
+                    "u": url, "k": kind, "ids": name_ids, "quality": row.get("quality"),
+                    "basis": "record" if row.get("place_id") else "linked event" if place_id else "place missing",
                 })
             if row.get("transcription"):
                 transcripts.append(

@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, field
 from html import escape
 import json
 from typing import Any
+from urllib.parse import urlsplit
 
 PAGE_SIZE = 36
 
@@ -56,6 +57,18 @@ DNA_ROUTES = {
 }
 
 DIRECTORY_ROUTES = (*ROUTES, *DNA_ROUTES, *FINDING_ROUTES, "documents.html")
+
+
+def external_url(value: Any) -> str | None:
+    if not isinstance(value, str) or any(ord(c) < 32 for c in value):
+        return None
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme in {"http", "https"} and parsed.netloc and not parsed.username and not parsed.password:
+            return value
+    except ValueError:
+        pass
+    return None
 
 
 def text(value: Any) -> str:

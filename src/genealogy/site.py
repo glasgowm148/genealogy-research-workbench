@@ -18,6 +18,7 @@ from .reader import Reader, document_target, family_path
 from .public_profiles import PublicProfiles
 from . import statistics as stats
 from . import shell
+from .directories import external_url as _url
 from . import haplogroups
 from .case import ResearchCase
 from .config import ProjectConfig, site_contact
@@ -158,18 +159,6 @@ def _key(value: str) -> str:
 
 def _anchor(value: str) -> str:
     return "r-" + _key(value)
-
-
-def _url(value: Any) -> str | None:
-    if not isinstance(value, str) or any(ord(c) < 32 for c in value):
-        return None
-    try:
-        parsed = urlsplit(value)
-        if parsed.scheme in {"http", "https"} and parsed.netloc and not parsed.username and not parsed.password:
-            return value
-    except ValueError:
-        pass
-    return None
 
 
 def _json(value: Any) -> str:

@@ -7,7 +7,7 @@ import re
 
 from . import progress
 from .dates import year_of
-from .directories import script_data
+from .directories import external_url, script_data
 
 FILES = {
     "data/catalogue-search-index.json": "Searchable people, families, dates, areas and evidence",
@@ -73,10 +73,11 @@ def catalogue(reader, people, records, families, edges, descendants):
 
         def vital(kind):
             event = next((e for e in life if e.get("kind") == kind), {})
-            return event.get("date"), reader.places.get(event.get("place_id"), {}).get("name")
+            return (event.get("date"), reader.places.get(event.get("place_id"), {}).get("name"),
+                    event.get("date_precision"))
 
-        birth, birthplace = vital("birth")
-        death, deathplace = vital("death")
+        birth, birthplace, birth_status = vital("birth")
+        death, deathplace, death_status = vital("death")
         places = [reader.places[i] for i in summary["locations"] if i in reader.places]
         place_names = [p["name"] for p in places]
         regions = sorted({reader.region(p) for p in places if reader.region(p)})
@@ -91,6 +92,7 @@ def catalogue(reader, people, records, families, edges, descendants):
         core = {
             "id": pid, "name": summary["name"], "profile_ids": profile_ids,
             "birth": birth, "birth_year": year_of(birth), "death": death, "death_year": year_of(death),
+            "birth_status": birth_status, "death_status": death_status,
             "gender": summary["sex"], "father": parents["father"], "mother": parents["mother"],
             "other_parents": parents["parent"], "url": summary["url"],
         }
@@ -133,19 +135,29 @@ def map_records(reader, rows, records):
 
     def association(ids, place_id, date, title, kind, key, url, note, source=None):
         place = reader.places.get(place_id, {})
+        citation = source or {}
+        original = reader.sources.get(citation.get("source_id"), {})
+        archive_url = external_url(original.get("url"))
+        year = year_of(date)
+        basis = ("place missing" if not place else "event" if not source else
+                 "record" if citation.get("record_place") else "linked event")
         for pid in sorted(ids) or [None]:
             p = by_id.get(pid, {})
             yield {
                 "person": p.get("name"), "profile_id": p.get("profile_ids"), "person_id": pid,
                 "region": reader.region(place) if place else None, "family_group": p.get("cluster"),
-                "subcluster": p.get("clusters"), "evidence": (source or {}).get("quality"),
-                "year": year_of(date), "date": date, "association": kind, "note": note,
+                "subcluster": p.get("clusters"), "evidence": citation.get("quality"),
+                "year": year, "date": date, "filter_year": reader.record_years.get(key) if source else year,
+                "association": kind, "note": note, "location_basis": basis,
                 "location_id": place_id, "record_location": place.get("name"),
                 "record_precision": place.get("precision"), "latitude": place.get("latitude"),
                 "longitude": place.get("longitude"), "birth_date": p.get("birth"), "death_date": p.get("death"),
                 "birth_location": p.get("birth_location"), "death_location": p.get("death_location"),
+                "birth_status": p.get("birth_status"), "death_status": p.get("death_status"),
                 "gender": p.get("gender"), "record_id": key, "title": title, "url": url,
-                "source_title": (source or {}).get("source"), "source_url": (source or {}).get("url"),
+                "source_title": citation.get("source"), "source_url": archive_url,
+                "source_type": citation.get("type"),
+                "source_status": "profile event" if not source else "catalogue link" if archive_url else "citation only",
             }
 
     for key, event in reader.events.items():
@@ -171,10 +183,11 @@ def build(reader, outputs, groups, cohorts, edges, descendants, generated, encod
         "regions": Counter(k for r in index for k in r["regions"]), "html": reader.pages["statistics.html"],
     })
     outputs["map/data/records.csv"] = csv_table(map_records(reader, index, records), (
-        "person", "profile_id", "person_id", "region", "family_group", "subcluster", "evidence", "year", "date",
-        "association", "note", "location_id", "record_location", "record_precision", "latitude", "longitude",
-        "birth_date", "death_date", "birth_location", "death_location", "gender", "record_id", "title",
-        "url", "source_title", "source_url",
+        "person", "profile_id", "region", "family_group", "subcluster", "evidence", "year", "filter_year",
+        "association", "note", "location_id", "record_location", "record_precision", "location_basis", "latitude",
+        "longitude", "supplement_id", "birth_date", "birth_status", "death_date", "death_status", "birth_location",
+        "death_location", "gender", "source_title", "source_url", "source_type", "source_status",
+        "person_id", "date", "record_id", "title", "url",
     ))
     outputs["data/research-queue-rows.json"] = encode({
         "schema_version": 1, "record_ids": [entry.record_id for entry in reader.pending],
