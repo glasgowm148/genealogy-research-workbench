@@ -203,14 +203,17 @@ class Directories:
         empty: str = "No public entries in this collection.",
         years: bool = False,
         review: bool = False,
+        closed: list[Entry] | None = None,
         after: str = "",
     ) -> None:
         route = view + ".html"
         intro = (opening or header(section, heading, lead)) + before
         if not entries:
             self.pages[route] = intro + f'<p class="empty-state">{text(empty)}</p>' + after
-            return
-        facets = {k: label for k, label in facets.items() if any(e.tags.get(k) for e in entries)}
+            if not closed:
+                return
+        available = entries or closed or []
+        facets = {k: label for k, label in facets.items() if any(e.tags.get(k) for e in available)}
         self.files[f"data/{view}-directory.js"] = (
             "window.GENEALOGY_DIRECTORY="
             + script_data(
@@ -218,12 +221,15 @@ class Directories:
                     "facets": facets,
                     "years": years,
                     "review": review,
+                    **({"closed": [e.public() for e in closed]} if closed else {}),
                     "size": PAGE_SIZE,
                     "rows": [e.public() for e in entries],
                 }
             )
             + ";\n"
         )
+        if not entries:
+            return
         total = len(entries)
         last = (total + PAGE_SIZE - 1) // PAGE_SIZE
 

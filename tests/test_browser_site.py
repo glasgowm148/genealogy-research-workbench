@@ -319,6 +319,24 @@ class BrowserSiteTests(unittest.TestCase):
         page.locator('.catalogue-chip-remove').click()
         self.assertEqual(43, page.locator('tr[data-person-id]:visible').count())
 
+    def test_inline_queue_loads_on_request_and_preserves_the_people_search(self):
+        page = self.page
+        page.goto(self.base + 'catalogue.html?first=Ada')
+        self.assertFalse(page.evaluate('Boolean(window.GENEALOGY_DIRECTORY)'))
+        count = page.locator('.result-count').inner_text()
+        page.locator('[data-catalogue-queue] summary').click()
+        query = page.locator('#rq-q')
+        query.fill('zz-unmatched-queue')
+        self.assertEqual(count, page.locator('.result-count').inner_text())
+        self.assertIn('first=Ada', page.url)
+        self.assertIn('rq-q=zz-unmatched-queue', page.url)
+        page.reload()
+        self.assertEqual('zz-unmatched-queue', query.input_value())
+        page.locator('[data-catalogue-queue] button[type=reset]').click()
+        self.assertNotIn('rq-q=', page.url)
+        self.assertIn('first=Ada', page.url)
+        self.assertGreater(page.locator('[data-catalogue-queue] .review-editor').count(), 0)
+
     def test_catalogue_one_tree_restores_filters_and_exports_expanded_matches(self):
         page = self.page
         page.goto(self.base + 'catalogue.html?groupTree=1&first=Elara&treeAncestors=1')

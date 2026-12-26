@@ -145,6 +145,7 @@ class Reader:
             if c["predicate"] == "sex" and c.get("status") != "rejected"
         }
         pending, audit, matches, staged = [], [], [], []
+        closed = []
         documented, promoted = Counter(), set()
         person_links = defaultdict(list)
         self.parent_candidates = defaultdict(list)
@@ -166,40 +167,31 @@ class Reader:
                 record_id=rid,
             )
 
+        # The standalone queue deals with active work. Its catalogue view can
+        # also look up a decision that already closed a public research question.
+        def collect(row, entry, default="open"):
+            status = str(row.get("status") or default).casefold()
+            if status in OUTSTANDING:
+                pending.append(entry)
+            elif status in {"resolved", "closed", "reviewed", "rejected", "final", "confirmed", "disproved", "applied"}:
+                closed.append(entry)
+
         for row in self.project["questions"]:
-            if str(row.get("status") or "open").casefold() in OUTSTANDING:
-                pending.append(
-                    item(
-                        row,
-                        "Question",
-                        row["question"],
-                        joined(row.get("resolves"), row.get("next_record")),
-                        row.get("related_ids", []),
-                        {"priority": words(row.get("priority"))},
-                    )
-                )
+            collect(row, item(
+                row, "Question", row["question"], joined(row.get("resolves"), row.get("next_record")),
+                row.get("related_ids", []), {"priority": words(row.get("priority"))},
+            ))
         for row in self.project["hypotheses"]:
-            if str(row.get("status") or "open").casefold() in OUTSTANDING:
-                pending.append(
-                    item(
-                        row,
-                        "Hypothesis",
-                        row["statement"],
-                        joined(*row.get("supports", [])[:1], *row.get("objections", [])[:1]),
-                        row.get("related_ids", []),
-                    )
-                )
+            collect(row, item(
+                row, "Hypothesis", row["statement"],
+                joined(*row.get("supports", [])[:1], *row.get("objections", [])[:1]), row.get("related_ids", []),
+            ))
         for row in self.project["findings"]:
-            if str(row.get("status") or "draft").casefold() in OUTSTANDING:
-                pending.append(
-                    item(
-                        row,
-                        "Amendment" if row.get("changes") else "Finding",
-                        row["conclusion"],
-                        row.get("limitations"),
-                        row.get("related_ids", []),
-                    )
-                )
+            if row.get("changes") or str(row.get("status") or "draft").casefold() in OUTSTANDING:
+                collect(row, item(
+                    row, "Amendment" if row.get("changes") else "Finding",
+                    row["conclusion"], row.get("limitations"), row.get("related_ids", []),
+                ), "draft")
             for change in row.get("changes", []):
                 rid = change["record_id"]
                 if rid not in self.rels:
@@ -281,7 +273,7 @@ class Reader:
         related = {row["id"]: row.get("related_ids", []) for key in ("questions", "hypotheses", "findings")
                    for row in self.project[key]}
         questions = {row["id"]: row for row in self.project["questions"]}
-        for entry in pending:
+        for entry in [*pending, *closed]:
             members = [self.people[pid] for pid in related[entry.record_id] if pid in self.people]
             entry.terms = " ".join(
                 str(value) for p in members
@@ -308,7 +300,7 @@ class Reader:
                 else "No plan recorded"
             )
         # A proposal is only a local draft. Nothing here writes an assessment or calls a provider.
-        self.pending = pending
+        self.pending, self.closed = pending, closed
         pending.sort(key=lambda e: (e.tags.get("priority") != "High", -(e.year or 0), e.title.casefold()))
         self.queue_paths = research_pages.queue(self)
         audit.sort(key=lambda e: e.title.casefold())
@@ -351,7 +343,7 @@ class Reader:
             },
             before=shortcuts + '<p>Stage a decision here or in <a href="review.html">Review decisions</a>. '
             'Staged items are saved only in this browser. Export them to share your decisions.</p>',
-            review=True,
+            review=True, closed=closed,
         )
         add(
             "candidate-matches",
@@ -866,6 +858,20 @@ class Reader:
             '<a href="about-data.html">what is covered</a>, <a href="privacy.html">privacy and publication</a> and '
             '<a href="data.html">data downloads</a>.</p></details>'
         )
+        if self.pending or self.closed:
+            pending = len(self.pending)
+            detail = " · ".join(f"{text(kind)} {count:,}" for kind, count in sorted(Counter(
+                e.tags["kind"] for e in self.pending
+            ).items()))
+            page_end += (
+                '<section class="catalogue-research" id="research-queue"><h2>Research queue</h2>'
+                f'<p>{pending:,} open · {len(self.closed):,} closed</p>'
+                '<details data-catalogue-queue><summary>Review questions and proposed changes</summary>'
+                + (f'<p>{detail}</p><p>Stage decisions locally or <a href="queue.html">open the full queue</a>.</p>'
+                   if pending else '<p>All listed questions have a recorded decision.</p>')
+                + '<section class="reader-directory" data-directory="queue" aria-label="Catalogue research queue">'
+                '<ol class="reader-list" role="list"></ol></section></details></section>'
+            )
         self.pages["catalogue.html"] = content + page_end
 
     def add_profile_actions(self, url: str, actions: str) -> None:

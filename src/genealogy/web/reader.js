@@ -165,7 +165,7 @@
     return {query, cancel};
   }
 
-  window.GenealogyReader = {readIndex, searchClient, node, anchor, fold, select, field, pager, download, storage, saveQuery, base, root, current, nav};
+  window.GenealogyReader = {loadScript, readIndex, searchClient, node, anchor, fold, select, field, pager, download, storage, saveQuery, base, root, current, nav};
   const icon = (key, path = window.GENEALOGY_ICONS?.[key]) => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'nav-icon');

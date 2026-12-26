@@ -4039,6 +4039,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if path == "catalogue.html":
             data_script += '<script defer src="assets/catalogue-tree.js"></script><script defer src="assets/catalogue-filters.js"></script>'
             data_script += '<script defer src="assets/catalogue-map.js"></script>'
+            if reader.pending or reader.closed:
+                data_script += '<script defer src="assets/directory.js"></script>'
         if path == "documents.html" or (path.startswith("references/") and
                                         ('data-reading="transcription"' in content or '<a data-copy' in content)):
             data_script += f'<script defer src="{prefix}assets/manuscript.js"></script>'

@@ -29,6 +29,7 @@ from genealogy.models import (
     Person,
     Place,
     Relationship,
+    ResearchQuestion,
     Source,
     Study,
 )
@@ -264,6 +265,23 @@ class ReaderTests(unittest.TestCase):
             target = shortcuts[section + "/"]
             self.assertIn(target.split("#")[0], self.paths)
             self.assertIn(f"{section}/index.html", self.paths)
+
+    def test_catalogue_retains_closed_questions_without_reopening_them(self):
+        case = ResearchCase("closed-queue", "Fictional closed research")
+        case.add(Person("cx", names=[Name("Cora Harbour")], living=L.DECEASED, sensitivity=A.PUBLIC))
+        case.add(ResearchQuestion("answered", "Did the two harbour entries agree?", ["cx"],
+                                  status="resolved", sensitivity=A.PUBLIC))
+        case.add(ResearchQuestion("internal", "PRIVATE DRAFT", ["cx"], status="closed", sensitivity=A.PRIVATE))
+        with tempfile.TemporaryDirectory() as temp:
+            paths = build_site(case, ProjectConfig(name="Fictional survey"), Path(temp))
+            page = paths["catalogue.html"].read_text()
+            self.assertIn("data-catalogue-queue", page)
+            self.assertNotIn('src="data/queue-directory.js"', page)
+            data = script(paths["data/queue-directory.js"])
+            self.assertEqual([], data["rows"])
+            self.assertEqual(["Did the two harbour entries agree?"], [r["title"] for r in data["closed"]])
+            self.assertNotIn("PRIVATE DRAFT", str(data))
+            self.assertNotIn("Did the two harbour entries agree?", paths["queue.html"].read_text())
 
     def test_research_subjects_and_queue_have_individual_readings(self):
         work = json.loads(self.paths["data/research-queue.json"].read_text())

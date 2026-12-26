@@ -1,27 +1,65 @@
 /* Search the complete public collection even when the HTML is split across pages. */
-(() => {
+(async () => {
   'use strict';
   const box = document.querySelector('[data-directory]');
-  const data = window.GENEALOGY_DIRECTORY;
-  if (!box || !data?.rows?.length) return;
-  const {node, anchor, fold, download, storage, saveQuery, pager, field, select} = window.GenealogyReader;
+  if(!box)return;
+  const {node, anchor, fold, download, storage, saveQuery:writeQuery, pager, field, select, loadScript} = window.GenealogyReader;
+  const embedded=box.closest('[data-catalogue-queue]');
+  const prefix=embedded?'rq-':'';
+  const params=new URLSearchParams();
+  for(const [key,value] of new URLSearchParams(location.search)){
+    if(key.startsWith(prefix))params.append(key.slice(prefix.length),value);
+  }
+  const saveQuery=values=>writeQuery(Object.fromEntries(Object.entries(values).map(([key,v])=>[prefix+key,v])));
+  let data=window.GENEALOGY_DIRECTORY;
+  if(embedded){
+    const openQueue=()=>{
+      if(!['#research-queue','#wikitree-new-profiles'].includes(location.hash)) return;
+      embedded.open=true;
+      if(location.hash!=='#research-queue')embedded.scrollIntoView({block:'start'});
+    };
+    window.addEventListener('hashchange',openQueue);
+    openQueue();
+    if(params.size)embedded.open=true;
+    if(!embedded.open)await new Promise(resolve=>{
+      function reveal(){
+        if(!embedded.open)return;
+        embedded.removeEventListener('toggle',reveal);
+        resolve();
+      }
+      embedded.addEventListener('toggle',reveal);
+    });
+    box.setAttribute('aria-busy','true');
+    try{
+      const queue=await loadScript('data/queue-directory','GENEALOGY_DIRECTORY',v=>Array.isArray(v?.rows));
+      const tagged=(rows,closure,closed)=>rows.map(r=>({...r,closed,tags:{...r.tags,closure}}));
+      data={...queue,facets:{...queue.facets,closure:'Open or closed'},rows:[
+        ...tagged(queue.rows,'Open actions',false),...tagged(queue.closed||[],'Closed decisions',true)
+      ]};
+    }catch{
+      box.append(node('p','The interactive queue could not be loaded. '),anchor('queue.html','Open the full queue'));
+      return;
+    }finally{box.removeAttribute('aria-busy');}
+  }
+  if (!data?.rows?.length) return;
   const results = box.querySelector('.reader-list');
   const summary = node('p', '', 'reader-count');
   summary.setAttribute('role', 'status');
   const controls = node('form', '', 'reader-filters');
   controls.setAttribute('role', 'search');
-  controls.setAttribute('aria-label', 'Filter this collection');
+  controls.setAttribute('aria-label',embedded?'Filter the research queue':'Filter this collection');
   const view=box.dataset.directory;
   const fields = new Map();
   function add(key, label, input) {
-    input.name = key;
+    input.name = prefix+key;
+    if(embedded)input.id=input.name;
     fields.set(key, input);
     controls.append(field(label, input));
     return input;
   }
   const search = add('q', 'Search', node('input'));
   search.type = 'search';
-  search.placeholder = 'Name, place or words';
+  search.placeholder = embedded?'Person, place, profile or question':'Name, place or words';
   for (const [key, label] of Object.entries(data.facets)) {
     const unique = [...new Set(data.rows.map(r => r.tags?.[key]).filter(Boolean))];
     unique.sort((a,b) => a.localeCompare(b, undefined, {numeric: true}));
@@ -68,7 +106,6 @@
   if (!data.review || view === 'queue') controls.append(exportRows);
   const nav = pager('Result pages', next => {page = next; render(true); summary.focus();});
   summary.tabIndex = -1;
-  const params = new URLSearchParams(location.search);
   let selected = data.review ? params.get('item') || '' : '';
   const focusBar = node('div',null,'reader-links');
   const release = node('button','Show all items');
@@ -133,6 +170,7 @@
   if (data.review) {
     const saved = storage.get(draftKey, {});
     for (const row of rows) {
+      if (row.closed) continue;
       const value = saved?.[row.key];
       if (value && typeof value.summary === 'string' && typeof value.source === 'string') drafts.set(row.key, value);
     }
@@ -222,7 +260,7 @@
       });
       li.append(related);
     }
-    if (data.review) li.append(editor(row));
+    if (data.review&&!row.closed) li.append(editor(row));
     if (viewer && row.tags.kind === 'Image') {
       const button = node('button', 'Preview image');
       button.setAttribute('aria-label', 'Preview image · ' + row.title);
@@ -294,7 +332,7 @@
       (!query.person || r.people?.some(([id])=>id===query.person)) && terms.every(t => r.search.includes(t)) &&
       active.every(k => r.tags?.[k] === query[k]) &&
       locations.every(term => fold(r.terms).includes(term)) &&
-      (!query.draft || drafts.has(r.key) === (query.draft === 'staged')) &&
+      (!query.draft || (!r.closed && drafts.has(r.key) === (query.draft === 'staged'))) &&
       (!query.minimum || (Number.isFinite(r.estimate) && r.estimate >= +query.minimum)) &&
       (!(query.from || query.to) || (r.year != null && (!query.from || r.year >= +query.from) && (!query.to || r.year <= +query.to))));
     if (['title','reverse'].includes(query.order)) {
@@ -334,7 +372,7 @@
         chunk.append(heading,list);
         return [chunk];
       }));
-    } else results.replaceChildren(...batch.map(entry=>item(entry)));
+    } else results.replaceChildren(...batch.map(entry=>item(entry,embedded?3:2)));
     if (selected && found.length===1) {
       const form = results.querySelector('.review-editor');
       if (form) form.open=true;
