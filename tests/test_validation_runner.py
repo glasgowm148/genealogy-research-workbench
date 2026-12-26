@@ -10,7 +10,7 @@ import os
 import subprocess
 from unittest.mock import Mock, patch
 
-from tools.browser_check import BrowserOwner, PressureStop, browser_suite, flatten, supervise
+from tools.browser_check import BrowserOwner, PageAudits, PressureStop, browser_suite, flatten, supervise
 
 
 class Page:
@@ -115,6 +115,26 @@ class BrowserRunnerTests(unittest.TestCase):
         self.owner.close()
         self.runtime.chromium.launch.assert_called_once()
         self.runtime.stop.assert_called_once()
+
+    def test_resume_only_reuses_successful_audits_of_unchanged_pages_and_assets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'assets').mkdir()
+            (root / 'assets/style.css').write_text('main {display:grid}')
+            (root / 'index.html').write_text('<h1>Reader</h1>')
+            (root / 'other.html').write_text('<h1>Other</h1>')
+            first = PageAudits({}, 'axe')
+            first.record(first.token(root, 'index.html', 390))
+            previous = {'audited_pages': first.pages}
+            again = PageAudits(previous, 'axe')
+            self.assertTrue(again.passed(again.token(root, 'index.html', 390)))
+            self.assertFalse(again.passed(again.token(root, 'index.html', 1440)))
+            self.assertFalse(again.passed(again.token(root, 'other.html', 390)))
+            self.assertFalse(again.passed(PageAudits(previous, 'other axe').token(root, 'index.html', 390)))
+            (root / 'assets/style.css').write_text('main {display:flex}')
+            self.assertFalse(again.passed(PageAudits(previous, 'axe').token(root, 'index.html', 390)))
+            (root / 'index.html').write_text('<h1>Updated</h1>')
+            self.assertFalse(again.passed(again.token(root, 'index.html', 390)))
 
     def test_default_suite_selects_every_opt_in_browser_test_only_once(self):
         # Discover only, with no test execution and no Playwright runtime.

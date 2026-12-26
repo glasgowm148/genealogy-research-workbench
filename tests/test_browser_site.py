@@ -29,6 +29,8 @@ class QuietHandler(SimpleHTTPRequestHandler):
 @unittest.skipUnless(os.environ.get('GENEALOGY_BROWSER_TESTS') == '1',
                      'Run make browser-check with the browser extra installed')
 class BrowserSiteTests(unittest.TestCase):
+    page_audits = None  # The serial runner can resume independent page/width checks.
+
     @classmethod
     def setUpClass(cls):
         from playwright.sync_api import sync_playwright
@@ -327,6 +329,10 @@ class BrowserSiteTests(unittest.TestCase):
         for width in (1440, 390):
             self.page.set_viewport_size({'width': width, 'height': 900})
             for route in pages:
+                if self.page_audits:
+                    token = self.page_audits.token(self.root / 'nested', route, width)
+                    if self.page_audits.passed(token):
+                        continue
                 with self.subTest(width=width, route=route):
                     self.page.goto(self.base + route, wait_until='networkidle')
                     if route.startswith('people/'):  # the section menu and explore links are part of what axe checks
@@ -338,6 +344,8 @@ class BrowserSiteTests(unittest.TestCase):
                         "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations"
                         ".map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`)")
                     self.assertEqual([], violations)
+                    if self.page_audits:
+                        self.page_audits.record(token)
 
     def test_large_site_menus_fill_from_the_data_and_pass_axe(self):
         large = self.base.replace('/nested/', '/large/')

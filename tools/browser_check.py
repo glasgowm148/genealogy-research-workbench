@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -211,6 +212,34 @@ class BrowserLease:
         self.contexts.clear()
 
 
+class PageAudits:
+    """Checkpoint only successful, independent page audits from the same public build."""
+    def __init__(self, previous, axe_source):
+        self.pages = dict(previous.get('audited_pages', {}))
+        self.axe_source = axe_source
+        self.revision = None
+
+    def token(self, root, route, width):
+        if self.revision is None:
+            digest = sha256(self.axe_source.encode())
+            for folder in ('assets', 'data'):
+                for path in sorted((root / folder).rglob('*')):
+                    if path.is_file():
+                        digest.update(path.relative_to(root).as_posix().encode())
+                        digest.update(sha256(path.read_bytes()).digest())
+            self.revision = digest.digest()
+        stamp = sha256(self.revision + (root / route).read_bytes()).hexdigest()
+        return f'{width}/{route}', stamp
+
+    def passed(self, token):
+        name, stamp = token
+        return self.pages.get(name) == stamp
+
+    def record(self, token):
+        name, stamp = token
+        self.pages[name] = stamp
+
+
 class BoundedResult(unittest.TextTestResult):
     latest = None
 
@@ -297,6 +326,10 @@ def main(argv=None):
     previous = json.loads(args.receipt.read_text()) if args.resume and args.receipt.exists() else {}
     completed = set(previous.get('passed_test_ids', [])) & set(selected_test_ids)
     tests = [test for test in tests if test.id() not in completed]
+    audits = PageAudits(previous, axe_source or '')
+    for test in tests:
+        if hasattr(test, 'page_audits'):
+            test.page_audits = audits
     # Validate the formerly stalled DNA case first, in the same browser used
     # for every subsequent contract; there is no separate retry browser.
     # Paired public pages need no test databases. Capture their measurements
@@ -325,6 +358,7 @@ def main(argv=None):
                   'browser_launches': owner.launches, 'peak_open_pages': owner.peak_pages,
                   'navigations': owner.navigations, 'seconds': round(time.monotonic() - started, 2),
                   'pressure_stop': owner.pressure_stop, 'accessibility_enabled': bool(axe_source),
+                  'audited_pages': audits.pages,
                   'resource_snapshots': owner.snapshots}
         args.receipt.parent.mkdir(parents=True, exist_ok=True)
         partial = args.receipt.with_suffix(args.receipt.suffix + '.tmp')
@@ -357,6 +391,8 @@ def main(argv=None):
             super().addSubTest(test, subtest, err)
             if err:
                 self.check_resources()
+            elif audits.pages and getattr(test, 'page_audits', None) and len(audits.pages) % 10 == 0:
+                save(self)
 
     try:
         with patch('playwright.sync_api.sync_playwright', lambda: owner):
