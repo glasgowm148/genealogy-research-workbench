@@ -49,8 +49,14 @@ def sample_pairs(reference: Path, site: Path):
         if target not in ALLOWED or name >= samples.get(section, ("\U0010ffff",))[0]:
             continue
         samples[section] = (name, target)
+    representatives = {}
     for section, (name, target) in sorted(samples.items()):
-        path = min(counterparts(site, target), default=None)
+        if target not in representatives:
+            # Prefer a populated study or dossier with its optional panels
+            # over whichever record happened to hash to the first path.
+            representatives[target] = min(counterparts(site, target),
+                                          key=lambda p: (-p.stat().st_size, p.name), default=None)
+        path = representatives[target]
         if path:
             yield section, name, path.relative_to(site).as_posix()
 

@@ -70,6 +70,14 @@ class RenderedTests(unittest.TestCase):
         self.assertNotEqual(pair["reader"]["viewport"], pair["reference"]["viewport"])
         lease.close.assert_called_once()
 
+    def test_populated_reader_examples_take_priority_over_empty_records(self):
+        (self.new / "people/p-B.html").write_text("<h1>Person</h1><h2>Family</h2><h2>Timeline</h2>")
+        self.assertIn(("People", "people/Invented-A.html", "people/p-B.html"), list(sample_pairs(self.old, self.new)))
+        (self.old / "people/A-link.html").symlink_to(self.new / "people/p-B.html")
+        (self.old / "places").symlink_to(self.new / "people", target_is_directory=True)
+        self.assertNotIn("Places", [p[0] for p in sample_pairs(self.old, self.new)])
+        self.assertEqual(["people/Invented-A.html"], [p[1] for p in sample_pairs(self.old, self.new) if p[0] == "People"])
+
     def test_a_directory_redirect_never_substitutes_for_a_branch(self):
         (self.old / "dna/branch").mkdir(parents=True)
         (self.old / "dna/branch/index.html").write_text("<h1>Branch</h1>")

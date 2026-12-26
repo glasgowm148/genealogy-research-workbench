@@ -115,14 +115,18 @@ class Counts:
 
 
 def documents(root):
-    for parent, dirs, files in os.walk(root):
-        base = Path(parent)
-        dirs[:] = [name for name in dirs if not name.startswith(".") and not (base / name).is_symlink()]
-        for name in files:
-            if not name.startswith(".") and name.endswith(".html"):
-                path = base / name
-                if not path.is_symlink() and path.is_file():
-                    yield path
+    # DirEntry knows the file type on common filesystems. Avoid a pair of
+    # separate stat calls per public document on a large export.
+    pending = [root]
+    while pending:
+        with os.scandir(pending.pop()) as entries:
+            for entry in entries:
+                if entry.name.startswith("."):
+                    continue
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append(entry.path)
+                elif entry.name.endswith(".html") and entry.is_file(follow_symlinks=False):
+                    yield Path(entry.path)
 
 
 def classify(key, entries, path=None):
