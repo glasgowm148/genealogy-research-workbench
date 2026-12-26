@@ -32,6 +32,23 @@ def _browse(rows, tag, heading):
     return f'<section><h2>{heading}</h2><ul class="collection-locations">' + "".join(links) + '</ul></section>'
 
 
+def _entries(rows):
+    """Keep the full public index available even without the interactive search."""
+    for start in range(0, len(rows), 24):
+        items = []
+        for row in rows[start:start + 24]:
+            place = row.record_place[1] if row.record_place else ""
+            held = row.tags.get("held") or row.tags.get("use")
+            description = " · ".join(v for v in (place, held) if v)
+            items.append(
+                f'<li><span class="collection-year">{row.year or "Undated"}</span><div>'
+                + link("../" + row.url, short(row.title, 180))
+                + (f'<span class="meta">{text(short(description, 125))}</span>' if description else "")
+                + "</div></li>"
+            )
+        yield f'<ol class="collection-entries" start="{start + 1}">' + "".join(items) + "</ol>"
+
+
 def publish(reader, references, collections):
     groups = defaultdict(list)
     for row in references:
@@ -71,7 +88,11 @@ def publish(reader, references, collections):
             ) + '</ul>'
             for start in range(0, len(collection.sources), 24)
         ]
-        reader.indexes.article(path, "sources", collection.title, lead, [("Sources in this collection", source_list)])
+        reader.indexes.article(
+            path, "sources", collection.title, lead,
+            [("Sources in this collection", source_list), ("References by date", list(_entries(rows)))],
+            disclosure=f"Complete collection index · {len(rows):,} references", expanded=False
+        )
         reader.search_rows.append({"t": collection.title, "k": "page", "u": path, "s": span})
 
 
