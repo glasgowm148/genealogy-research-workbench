@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from html import unescape
+import json
 from pathlib import Path
 import re
 import tempfile
@@ -13,6 +14,7 @@ from genealogy.models import (AccessLevel as A, Claim, ClaimStatus as S, Confide
                               Person, Place, Relationship)
 from genealogy.site import ROUTES, STATISTICS_ROWS, _anchor, build_site
 from genealogy.sitecheck import check_site
+from genealogy.statistics import geography, histogram
 
 GRADES = {"checked": {"label": "Checked by records", "meaning": "Two records agree.", "confidence": "documented"},
           "ruled_out": {"label": "Ruled out", "meaning": "The records exclude this link.", "confidence": "disproved"}}
@@ -30,7 +32,8 @@ def person(pid, name, events=(), given=None):
 def statistics_case():
     case = ResearchCase("fictional-statistics", "Fictional statistics")
     case.add_many([
-        Place("pl-a", "Lowtown, Invented Shire, Fableland"), Place("pl-b", "Port Mere, Inventia"), Place("pl-c", "Hamlet"),
+        Place("pl-a", "Lowtown, Invented Shire, Fableland", latitude=45, longitude=0),
+        Place("pl-b", "Port Mere, Inventia", latitude=-15, longitude=33), Place("pl-c", "Hamlet"),
         *person("p0001", "Ada /Fable/", [("birth", "1801", "pl-a"), ("death", "1870", "pl-b"), ("Marriage", "1822", "pl-a")]),
         *person("p0002", "Tobin Fable", [("birth", "ABT 1770", "pl-a"), ("death", "1840", "pl-a"), ("marriage", "1795", None)], given="Tobin"),
         *person("p0003", "Iris Fabel", [("birth", "1803", "pl-a"), ("death", "1880", "pl-b")]),
@@ -112,6 +115,28 @@ class StatisticsPageTests(unittest.TestCase):
         self.assertIn('Both regions are recorded for 3 of 6 people.', self.html)
         self.assertIn('Births peak in the 1800s', self.html)
         self.assertIn('Two or more named parents', self.html)
+
+    def test_mapped_events_and_connected_families_in_the_overview(self):
+        self.assertEqual(2, self.html.count('class="stat-footprint"'))
+        points = json.loads(unescape(re.search(r'data-region-points="([^"]+)"', self.html)[1]))
+        self.assertEqual({"Fableland": [450, 112.5], "Inventia": [532.5, 262.5]}, points)
+        self.assertIn('class="stat-coverage"', self.html)
+        self.assertIn('class="stat-family-sizes"', self.html)
+        self.assertIn('<title>1800–1899 · 3</title>', self.html)
+        self.assertIn('class="stat-histogram"', self.html)
+        self.assertNotIn('SECRET-', self.html)
+
+    def test_chart_density_is_bounded_and_missing_coordinates_are_never_invented(self):
+        empty, anchors = geography({"unknown": {}}, {"unknown": "Unknown"}, {"unknown": 6})
+        self.assertIn('No events have mapped coordinates', empty)
+        self.assertNotIn('<circle', empty)
+        self.assertEqual({}, anchors)
+        places = {i: {"longitude": i % 36 * 10 - 180, "latitude": i // 36 * 10 - 90} for i in range(648)}
+        overview, anchors = geography(places, dict.fromkeys(places, "A"), {i: 2 if i == 6 else 1 for i in places})
+        self.assertLessEqual(overview.count("<circle"), 48)
+        self.assertIn("649 of 649", overview)
+        self.assertEqual({"A": [150, 450]}, anchors)
+        self.assertLessEqual(histogram({-2000: 1, 0: 1, 2100: 2}).count("<rect"), 12)
 
     def test_people_by_birth_century_with_baptisms_when_no_birth_is_dated(self):
         self.assertEqual([(("1700–1799",), 1), (("1800–1899",), 3), (("1900–1999",), 1)], rows(self.html, "birth-centuries"))

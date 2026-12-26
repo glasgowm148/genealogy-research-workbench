@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+import json
+from math import ceil, sqrt
 from urllib.parse import quote
 
 from .directories import link, text
@@ -20,7 +22,121 @@ def bars(counts, total):
     ) + '</ol>'
 
 
-def sections(panel, tables, people, partners, branches, parent_links):
+def geography(places, region_of, events):
+    """Locate records and select a representative public point for each region."""
+    points = Counter()
+    anchors = {}
+    for place_id, count in sorted(events.items()):
+        place = places[place_id]
+        lon, lat = place.get("longitude"), place.get("latitude")
+        if lon is None or lat is None or not count:
+            continue
+        x, y = round((float(lon) + 180) * 2.5, 2), round((90 - float(lat)) * 2.5, 2)
+        points[x, y] += count
+        region = region_of.get(place_id)
+        if region and count > anchors.get(region, (0,))[0]:
+            anchors[region] = (count, x, y)
+    # Combine nearby marks on the small map without dropping records in sparse areas.
+    clusters = points
+    for size in (25, 50, 90, 150):
+        if len(clusters) <= 48:
+            break
+        cells = defaultdict(list)
+        for x, y in points:
+            cells[int(x // size), int(y // size)].append((x, y))
+        clusters = {max(cell, key=points.get): sum(points[p] for p in cell) for cell in cells.values()}
+    total = sum(clusters.values())
+    top = max(clusters.values(), default=1)
+    dots = "".join(
+        f'<circle cx="{x:g}" cy="{y:g}" r="{4 + 12 * sqrt(n / top):.1f}"><title>{n:,} '
+        f'{"event" if n == 1 else "events"}</title></circle>'
+        for (x, y), n in sorted(clusters.items(), key=lambda item: -item[1])
+    )
+    label = f"Mapped record footprint · {total:,} of {sum(events.values()):,} events with a place"
+    figure = (
+        '<figure class="stat-footprint"><figcaption>' + label + '</figcaption>'
+        f'<svg viewBox="0 0 900 450" role="img" aria-label="{label}">'
+        '<image href="assets/world.svg" width="900" height="450"/>' + dots + '</svg>'
+        + ('<p>Nearby points are grouped.</p>' if len(points) > len(clusters) else '')
+        + ('<p>No events have mapped coordinates.</p>' if not total else '') + '</figure>'
+    )
+    return figure, {key: [x, y] for key, (_, x, y) in anchors.items()}
+
+
+def histogram(generations):
+    if not generations:
+        return '<p>No recorded birth years.</p>'
+    # Use at most twelve equal-width date intervals, including any gaps.
+    start, end = min(generations), max(generations)
+    width = 100 * ceil(((end - start) // 100 + 1) / 12)
+    bins = Counter()
+    for year, n in generations.items():
+        bins[start + (year - start) // width * width] += n
+    dates = range(start, end + 1, width)
+    step, high = 448 / len(dates), max(bins.values())
+    bars = []
+    for index, year in enumerate(dates):
+        n = bins[year]
+        h = 115 * n / high
+        x, w = 16 + (index + .5) * step, min(78, step * .72)
+        bars.append(
+            f'<g><title>{year}–{year + width - 1} · {n:,}</title>'
+            f'<rect x="{x - w / 2:.1f}" y="{141 - h:.1f}" width="{w:.1f}" height="{h:.1f}" rx="3"/>'
+            f'<text x="{x:.1f}" y="165">{year}</text>'
+            + (f'<text x="{x:.1f}" y="{132 - h:.1f}">{n:,}</text>' if n and (step >= 55 or n < 1000) else "")
+            + '</g>'
+        )
+    return (
+        f'<svg class="stat-histogram" viewBox="0 0 480 182" role="img" aria-label="Births in {width}-year intervals">'
+        '<path d="M10 141H470 M10 84H470 M10 26H470"/>' + "".join(bars) + '</svg>'
+        f'<p>Each bar covers {width} years. <a href="#statistics-view-time">Explore generations →</a></p>'
+    )
+
+
+def overview(project, total, connected, generations, footprint):
+    share = 100 * connected / total
+    coverage = f'{connected:,} of {total:,} people in a connected family'
+    return (
+        '<section class="stat-atlas"><div><p class="eyebrow">The public collection</p>'
+        f'<h2>{text(project)}, by the numbers</h2>'
+        f'<p>Explore {total:,} {"profile" if total == 1 else "profiles"} through the dates, places and '
+        'family links in the records.</p><a href="map.html">Explore the map →</a></div>' + footprint + '</section>'
+        '<div class="stat-highlights"><section><p class="eyebrow">Generations</p>'
+        '<h3>Birth years across the centuries</h3>' + histogram(generations) + '</section>'
+        '<section><p class="eyebrow">Connections</p><h3>Family-tree coverage</h3>'
+        f'<div class="stat-coverage"><svg viewBox="0 0 190 170" role="img" aria-label="{coverage}">'
+        '<circle cx="95" cy="85" r="71"/>'
+        f'<circle cx="95" cy="85" r="71" pathLength="100" stroke-dasharray="{share:.4f} 100" transform="rotate(-90 95 85)"/>'
+        f'<text x="95" y="94">{share:.1f}%</text></svg><div><strong>{connected:,} / {total:,}</strong>'
+        '<p>profiles linked to at least one relative in the published tree.</p>'
+        '<a href="family-groups.html">Find a family →</a></div></div></section></div>'
+    )
+
+
+def family_sizes(branches):
+    """The circle area represents family size. Keep all eight labels in the accompanying list."""
+    if not branches:
+        return ""
+    largest = max(count for _, _, count in branches)
+    marks = []
+    # Two rows of equal cells keep equally-sized families from obscuring one another.
+    for index, (name, _, count) in enumerate(branches[:8]):
+        x, y = 82 + index % 4 * 166, 82 + index // 4 * 166
+        radius = 78 * sqrt(count / largest)
+        marks.append(
+            f'<g><title>{text(name)} · {count:,}</title><circle cx="{x}" cy="{y}" r="{radius:.2f}"/>'
+            f'<text x="{x}" y="{y + 8}">{index + 1}</text></g>'
+        )
+    height = 330 if len(marks) > 4 else 164
+    return (
+        '<figure class="stat-family-sizes"><figcaption>Circle areas show each family’s share of the '
+        'largest groups, in the order listed below.</figcaption>'
+        f'<svg viewBox="0 0 {min(4, len(marks)) * 166} {height}" role="img" aria-label="Largest connected families by size">'
+        + "".join(marks) + '</svg></figure>'
+    )
+
+
+def sections(panel, tables, people, partners, branches, parent_links, *, project, linked, footprint, anchors):
     if not people:
         return panel + '<p class="empty-state">No public people are available.</p>'
     nav = '<nav class="statistics-tabs" aria-label="Statistics views" id="statistics-detail-title">' + "".join(
@@ -65,7 +181,8 @@ def sections(panel, tables, people, partners, branches, parent_links):
     family = [(link(url, name), count) for name, url, count in branches]
     return (
         nav
-        + section("names", panel + '<h2 id="patterns">Names, families, places and events</h2>'
+        + section("names", overview(project, total, linked, generations, footprint) + panel
+                  + '<h2 id="patterns">Names, families, places and events</h2>'
                   + cards("birth-centuries", "given-names") + '<div data-cohorts="statistics"></div>'
                   + '<details class="stat-comparison"><summary>Compare first names across centuries</summary>'
                     '<div data-name-comparison></div></details>')
@@ -78,8 +195,12 @@ def sections(panel, tables, people, partners, branches, parent_links):
                   '<details><summary>Exact counts by century</summary>'
                   + bars([(f"{y}–{y + 99}", n) for y, n in sorted(generations.items())]
                          + [("Undated", total - known(3))], total) + "</details>")
-        + section("places", '<h2>Places and families</h2><div class="stat-columns">'
-                  + ('<section><h3>Largest connected branches</h3>' + bars(family, total)
+        + section("places", '<section class="stat-atlas"><div><p class="eyebrow">Geography</p>'
+                  '<h2>Places and families</h2><p>Compare the regions in the records with the families '
+                  'connected through the tree.</p><a href="places.html">Visit the place index →</a></div>'
+                  + footprint + '</section><div class="stat-columns">'
+                  + ('<section class="stat-connected"><h3>Largest connected branches</h3>'
+                     + family_sizes(branches) + bars(family, total)
                      + '<p><a href="family-groups.html">Browse all connected families →</a></p></section>' if family else '')
                   + ('<section><h3>Surnames joined by marriage or partnership</h3>'
                      + bars(married, max(joined.values())) + '</section>' if married else '')
@@ -87,7 +208,8 @@ def sections(panel, tables, people, partners, branches, parent_links):
         + section("journeys", '<h2>From birth to death</h2>'
                   f'<p>Both regions are recorded for {both:,} of {total:,} people. The same region appears for {stayed:,}. '
                   f'The two regions differ for {both - stayed:,}.</p>'
-                  '<div data-journey-chart></div>' + cards("migrations"))
+                  f'<div data-journey-chart data-region-points="{text(json.dumps(anchors, ensure_ascii=False))}"></div>'
+                  + cards("migrations"))
         + '<details class="statistics-method"><summary>How the figures are counted</summary>'
           '<p>Births include baptisms when no birth is recorded. Deaths include burials. Regions use the broadest '
           'part of a place name. A difference between the two regions does not establish a route or a date of travel.</p>'

@@ -2693,10 +2693,12 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                     for group in connected[:12]]
         parent_pairs = ((pid, r["object_id"]) for pid, rows in parents_of.items() for r in rows
                         if r["object_id"] != pid and not rejected(r))
+        footprint, anchors = stats.geography(places, region_of, place_events)
         return ('<header class="statistics-head"><div><p class="eyebrow">The collection at a glance</p><h1>Statistics</h1></div>'
                 f'<p>{len(people):,} {"person" if len(people) == 1 else "people"}, {len(project["events"]):,} events and {len(project["places"]):,} places. '
                 'These figures cover public records only.</p></header>'
-                + stats.sections(panel, people_tables, cohort_rows, partners, branches, parent_pairs)
+                + stats.sections(panel, people_tables, cohort_rows, partners, branches, parent_pairs,
+                                 project=config.brand[0], linked=sum(map(len, connected)), footprint=footprint, anchors=anchors)
                 + '<p class="see-also">How far the research has got, from assessed family links to connected groups and open questions, is on '
                   '<a href="progress.html">Research progress</a>.</p>')
     pages["statistics.html"] = statistics()

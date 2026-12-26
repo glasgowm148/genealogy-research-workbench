@@ -24,6 +24,13 @@
     return map;
   };
 
+  function graphic(tag, attributes, label) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for (const [key,value] of Object.entries(attributes)) el.setAttribute(key,String(value));
+    if (label) el.textContent=label;
+    return el;
+  }
+
   function show(i, focus = false) {
     tabs.forEach((tab, j) => {
       tab.setAttribute('aria-selected',String(i === j));
@@ -151,6 +158,39 @@
   time.append(node('h3','Birth years by period'),legend,timeline);
   const pickPeriod = peopleList(time,'People born in this period');
   const max = [...periods.values()].reduce((n,g)=>Math.max(n,g.length),1);
+  const generations = [...groupBy(people.filter(p=>p.year),p=>Math.floor(p.year/100)*100).entries()]
+    .sort(([a],[b])=>a-b);
+  if(generations.length){
+    const figure = node('figure',null,'stat-sex-chart');
+    const caption = node('figcaption','Recorded sex by birth century. Each bar uses the same scale.');
+    const colours=['Female','Male','Other or unknown'];
+    const peak=generations.reduce((n,[,rows])=>Math.max(n,rows.length),1);
+    const chart=graphic('svg',{viewBox:'0 0 670 '+(54+generations.length*39),class:'stat-composition-svg',role:'img',
+      'aria-label':'Recorded sex by century. The table below gives counts in 50-year periods.'});
+    colours.forEach((name,i)=>{
+      const x=[0,171,326][i];
+      chart.append(graphic('rect',{x,y:6,width:16,height:16,'data-group':i}),graphic('text',{x:x+25,y:20},name));
+    });
+    generations.forEach(([year,rows],index)=>{
+      const y=42+index*39, group=graphic('g',{});
+      const f=rows.filter(p=>p.sex==='Female').length, m=rows.filter(p=>p.sex==='Male').length;
+      let x=108;
+      group.append(graphic('text',{x:0,y:y+18},year+'s'));
+      [f,m,rows.length-f-m].forEach((n,i)=>{
+        const width=n*465/peak;
+        if(n){
+          const rect=graphic('rect',{x,y,width,height:24,'data-group':i});
+          rect.append(graphic('title',{},year+'s · '+colours[i]+' · '+fmt(n)));
+          group.append(rect);
+        }
+        x+=width;
+      });
+      group.append(graphic('text',{x:659,y:y+18,'text-anchor':'end'},fmt(rows.length)));
+      chart.append(group);
+    });
+    figure.append(caption,chart);
+    time.append(figure);
+  }
   const composition = makeTable(time,'Who makes up the generations?',
     ['Birth years','Female','Male','Other or unknown','Birth region known','Death region known']);
   const dated = [...periods].sort(([a],[b]) => byName(String(a),String(b)));
@@ -192,14 +232,42 @@
   const exportRows = node('button','Export journeys');
   const pages = pager('Birth and death region pairs',draw);
   filters.append(reset,exportRows);
-  journeys.append(node('h3','How the regions connect'),filters,count,diagram,pages.element);
+  const positions=new Map(Object.entries(JSON.parse(journeys.dataset.regionPoints||'{}')));
+  const figure=node('figure',null,'stat-region-map'), caption=node('figcaption');
+  const atlas=graphic('svg',{viewBox:'0 0 900 450',role:'img','aria-label':'Schematic connections between birth and death regions'});
+  figure.append(caption,atlas);
+  journeys.append(node('h3','How the regions connect'),filters,count,figure,diagram,pages.element);
+  function plot(rows) {
+    atlas.replaceChildren(graphic('image',{href:'assets/world.svg',width:900,height:450}));
+    const marks=new Map();
+    for(const [label,group] of rows){
+      const {birth,death}=group[0], from=positions.get(birth), to=positions.get(death);
+      if (!from || !to || birth===death || marks.size>=6) continue;
+      const [x,y]=from,[u,v]=to;
+      const arc=graphic('g',{}), width=2+7*Math.sqrt(group.length/rows[0][1].length);
+      const bend=Math.min(115,Math.hypot(u-x,v-y)*.28);
+      const mid=(y+v)/2;
+      const controlY=mid+(mid<bend+12?bend:-bend);
+      arc.append(graphic('title',{},label+' · '+fmt(group.length)),
+        graphic('path',{d:`M${x},${y} Q${(x+u)/2},${controlY} ${u},${v}`,'stroke-width':width}),
+        graphic('circle',{cx:x,cy:y,r:8}),graphic('circle',{cx:u,cy:v,r:8}));
+      atlas.append(arc);
+      marks.set(label,arc);
+    }
+    figure.hidden=!marks.size;
+    caption.textContent=fmt(marks.size)+' mapped pairs on this page. Birth regions are shown in ochre and death regions in green. '+
+      'Each point represents the place with the most mapped events in its region. Arcs show endpoint pairs only.';
+    return marks;
+  }
   const pick = peopleList(journeys,'People in this pair of regions');
   let pairs, selected;
   function draw(page) {
     const max = pairs[0]?.[1].length || 1;
     diagram.replaceChildren();
     pick('',[]);
-    for (const [label,group] of pairs.slice(page*12,page*12+12)) {
+    const rows=pairs.slice(page*12,page*12+12);
+    const marks=plot(rows);
+    for (const [label,group] of rows) {
       const b = node('button');
       b.setAttribute('aria-pressed','false');
       const line = node('span',null,'flow-line');
@@ -211,6 +279,7 @@
         const expand = b.getAttribute('aria-pressed') !== 'true';
         diagram.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed','false'));
         b.setAttribute('aria-pressed',String(expand));
+        for (const [key,mark] of marks) mark.classList.toggle('is-active',expand && key===label);
         pick(label,expand ? group : []);
       };
       diagram.append(b);
