@@ -324,6 +324,7 @@ def discover(
         "name_lookups": {**lookups, "index_url": "data/resolve/index.json"},
     }
     outputs["data/manifest.json"] = encode(manifest)
+    outputs["data.html"] = outputs["data.html"].replace("<!--reader-build-->", build_id[:12], 1)
     checks = {
         "living_people_withheld": all(person.get("living") == "deceased" for person in reader.people.values()),
         "person_dossiers_generated": len(reader.dossier_paths) == len(groups["people"]) == len(reader.people),
