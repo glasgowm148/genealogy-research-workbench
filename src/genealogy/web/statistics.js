@@ -38,6 +38,11 @@
       panels[j].hidden = i !== j;
     });
     if (focus) tabs[i].focus({preventScroll:true});
+    if (nav.scrollWidth > nav.clientWidth) {
+      const box = nav.getBoundingClientRect(), tab = tabs[i].getBoundingClientRect();
+      if (tab.left < box.left) nav.scrollLeft += tab.left - box.left;
+      else if (tab.right > box.right) nav.scrollLeft += tab.right - box.right;
+    }
   }
   function activate(i) {
     if (location.hash !== tabs[i].hash) {

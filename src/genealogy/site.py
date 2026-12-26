@@ -2830,7 +2830,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         share = f"{100 * assessed / len(project['relationships']):.0f}%" if project["relationships"] else "—"
         kpi = lambda value, words, url: f'<div><dt><a href="{url}">{_text(words)}</a></dt><dd>{value}</dd></div>'
         panel = ('<section class="stat-panel" aria-labelledby="at-a-glance"><h2 id="at-a-glance" class="sr-only">At a glance</h2>'
-                 '<details><summary>All catalogue totals</summary><dl>'
+                 '<details><summary>All catalogue totals</summary>'
+                 f'<p>{len(people):,} {"person" if len(people) == 1 else "people"}, {len(project["events"]):,} events and {len(project["places"]):,} places. '
+                 'These figures cover public records only.</p><dl>'
                  + kpi(f"{len(people):,}", "people" if len(people) != 1 else "person", "catalogue.html")
                  + kpi(f"{len(project['events']):,}", "events" if len(project["events"]) != 1 else "event", "timeline.html")
                  + kpi(f"{len(project['places']):,}", "places" if len(project["places"]) != 1 else "place", "places.html")
@@ -2844,11 +2846,19 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         parent_pairs = ((pid, r["object_id"]) for pid, rows in parents_of.items() for r in rows
                         if r["object_id"] != pid and not rejected(r))
         footprint, anchors = stats.geography(places, region_of, place_events)
+        mapped = sum(1 for pid, count in place_events.items() if count and places[pid].get("latitude") is not None
+                     and places[pid].get("longitude") is not None)
+        highlights = [
+            ("People", len(people), "catalogue.html"),
+            ("Recorded events", len(project["events"]), "events.html"),
+            ("Mapped places with events", mapped, "map.html"),
+            ("Birth and death in different regions", sum(moves.values()), "#statistics-view-journeys"),
+        ]
         return ('<header class="statistics-head"><div><p class="eyebrow">The collection at a glance</p><h1>Statistics</h1></div>'
-                f'<p>{len(people):,} {"person" if len(people) == 1 else "people"}, {len(project["events"]):,} events and {len(project["places"]):,} places. '
-                'These figures cover public records only.</p></header>'
+                '<a href="about-data.html">About the data ↗</a></header>'
                 + stats.sections(panel, people_tables, cohort_rows, partners, branches, parent_pairs,
-                                 project=config.brand[0], linked=sum(map(len, connected)), footprint=footprint, anchors=anchors)
+                                 project=config.brand[0], linked=sum(map(len, connected)), footprint=footprint, anchors=anchors,
+                                 highlights=highlights)
                 + '<p class="see-also">How far the research has got, from assessed family links to connected groups and open questions, is on '
                   '<a href="progress.html">Research progress</a>.</p>')
     pages["statistics.html"] = statistics()

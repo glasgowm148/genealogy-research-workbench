@@ -1696,6 +1696,12 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .stat-atlas {display:grid;align-items:center;grid-template-columns:minmax(235px,.78fr) minmax(0,1.22fr);gap:18px;background:#193e33;color:#f5f0df;padding:30px 28px 26px 32px;border-radius:14px;margin-bottom:18px;overflow-wrap:anywhere}
 .stat-atlas h2 {color:inherit;font:400 clamp(36px,4.5vw,57px)/1.05 var(--serif);margin:11px 0 15px}
 .stat-atlas p:not(.eyebrow) {max-width:42ch;line-height:1.7}
+.stat-headlines {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;margin:20px 0 0}
+.stat-headlines div {display:flex;flex-direction:column;border-top:1px solid #ffffff40;padding-top:10px}
+.stat-headlines dd {order:-1;margin:0;font:400 clamp(29px,2.5vw,36px)/1.15 var(--serif);color:#f5d094}
+.stat-headlines dt {font-size:12px;line-height:1.45;margin-top:4px}
+.stat-atlas .stat-headlines a {color:inherit;text-decoration:none}
+.stat-atlas .stat-headlines a:hover {text-decoration:underline}
 .stat-atlas .eyebrow,.stat-atlas figcaption {color:#becab3;font-size:10px;letter-spacing:.12em;text-transform:uppercase}
 .stat-atlas a,.stat-atlas a:visited {color:#f5d094}
 .stat-atlas a:hover {color:white}
@@ -1756,7 +1762,12 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 }
 .statistics-head {display:flex;align-items:center;justify-content:space-between;gap:22px;padding:0 0 18px}
 .statistics-head h1 {margin:0;font-size:30px;font-weight:500;line-height:1.2}
-.statistics-head>p {max-width:46ch;color:var(--muted);font-size:14px}
+.statistics-head>a {font-size:14px}
+@media(max-width:720px) {
+ .statistics-head {display:flex;gap:10px;align-items:center}
+ .statistics-head>a {font-size:12px;text-align:right}
+ .statistics-head .eyebrow {font-size:10px}
+}
 .statistics-tabs {margin:2px 0 24px;display:flex;align-items:stretch;flex-wrap:wrap;gap:0 28px;background:var(--paper);border-bottom:1px solid var(--line)}
 .statistics-tabs a {padding:0 3px;display:flex;align-items:center;min-height:47px;border-bottom:3px solid transparent;text-decoration:none;color:var(--muted);font-size:14px;line-height:1.25}
 .statistics-tabs a:is(:hover,[aria-selected=true]) {color:var(--forest);border-color:var(--forest)}
@@ -1797,8 +1808,9 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .flow-line::after {content:"";border:7px solid transparent;border-left:8px solid #46694e;position:absolute;right:-9px}
 .flow-line strong {z-index:1;background:var(--surface);border:1px solid var(--line);padding:3px 9px;border-radius:15px;font-size:13px}
 @media(max-width:740px){
- .statistics-head {display:block;padding-bottom:5px}
- .statistics-tabs {gap:2px 13px}
+ .statistics-head {padding-bottom:5px}
+ .statistics-tabs {gap:18px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}
+ .statistics-tabs a:focus-visible {outline-offset:-3px}
  .statistics-tabs a {font-size:13px}
  .journey-flows button {grid-template-columns:minmax(0,1fr) minmax(56px,.7fr) minmax(0,1fr);gap:11px;padding:8px 0;font-size:13px}
 }

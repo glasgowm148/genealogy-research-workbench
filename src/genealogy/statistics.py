@@ -93,14 +93,16 @@ def histogram(generations):
     )
 
 
-def overview(project, total, connected, generations, footprint):
+def overview(project, total, connected, generations, footprint, highlights):
     share = 100 * connected / total
     coverage = f'{connected:,} of {total:,} people in a connected family'
     return (
         '<section class="stat-atlas"><div><p class="eyebrow">The public collection</p>'
         f'<h2>{text(project)}, by the numbers</h2>'
         f'<p>Explore {total:,} {"profile" if total == 1 else "profiles"} through the dates, places and '
-        'family links in the records.</p><a href="map.html">Explore the map →</a></div>' + footprint + '</section>'
+        'family links in the records.</p><dl class="stat-headlines">'
+        + "".join(f'<div><dt>{link(url, label)}</dt><dd>{value:,}</dd></div>' for label, value, url in highlights)
+        + '</dl></div>' + footprint + '</section>'
         '<div class="stat-highlights"><section><p class="eyebrow">Generations</p>'
         '<h3>Birth years across the centuries</h3>' + histogram(generations) + '</section>'
         '<section><p class="eyebrow">Connections</p><h3>Family-tree coverage</h3>'
@@ -161,7 +163,7 @@ def generation_counts(people):
             'without a female or male designation.</p></details>')
 
 
-def sections(panel, tables, people, partners, branches, parent_links, *, project, linked, footprint, anchors):
+def sections(panel, tables, people, partners, branches, parent_links, *, project, linked, footprint, anchors, highlights):
     if not people:
         return panel + '<p class="empty-state">No public people are available.</p>'
     nav = '<nav class="statistics-tabs" aria-label="Statistics views" id="statistics-detail-title">' + "".join(
@@ -224,7 +226,7 @@ def sections(panel, tables, people, partners, branches, parent_links, *, project
     family = [(link(url, name), count) for name, url, count in branches]
     return (
         nav
-        + section("names", overview(project, total, linked, generations, footprint) + panel
+        + section("names", overview(project, total, linked, generations, footprint, highlights) + panel
                   + '<h2 id="patterns">Names, families, places and events</h2>'
                   + cards("birth-centuries", "given-names") + '<div data-cohorts="statistics"></div>'
                   + '<details class="stat-comparison"><summary>Compare first names across centuries</summary>'

@@ -1223,6 +1223,13 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertEqual(5, page.locator('.statistics-tabs a').count())
         self.assertEqual(2, page.locator('#statistics-view-names .stat-footprint circle').count())
         self.assertTrue(page.locator('.stat-coverage svg').is_visible())
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.locator('.stat-headlines a[href="#statistics-view-journeys"]').click()
+        page.locator('#statistics-view-journeys').wait_for()
+        current = page.get_by_role('tab', name='Birth & death regions')
+        self.assertLessEqual(current.bounding_box()['x'] + current.bounding_box()['width'], 391)
+        current.press('Home')
+        page.set_viewport_size({"width": 1440, "height": 960})
         for cutoff, count in [('1800', 1), ('1800s', 3), ('1900', 4)]:
             page.locator('#names-century').select_option(cutoff)
             self.assertEqual(str(count), page.locator('#names-pie strong').inner_text())

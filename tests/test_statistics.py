@@ -130,6 +130,9 @@ class StatisticsPageTests(unittest.TestCase):
 
     def test_mapped_events_and_connected_families_in_the_overview(self):
         self.assertEqual(2, self.html.count('class="stat-footprint"'))
+        overview = self.html.split('<dl class="stat-headlines">')[1].split('</dl>')[0]
+        self.assertEqual(["6", "11", "2", "2"], re.findall(r"<dd>([0-9]+)</dd>", overview))
+        self.assertIn('href="#statistics-view-journeys"', overview)
         points = json.loads(unescape(re.search(r'data-region-points="([^"]+)"', self.html)[1]))
         self.assertEqual({"Fableland": [450, 112.5], "Inventia": [532.5, 262.5]}, points)
         self.assertIn('class="stat-coverage"', self.html)
