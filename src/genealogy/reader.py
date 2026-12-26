@@ -709,7 +709,7 @@ class Reader:
                     "Recorded links connect these people. The earliest dated person gives the group its name. "
                     "Open each profile to check the evidence and any competing relationships.",
                 )
-                + '<p class="reader-links">'
+                + '<p class="reader-links family-overview">'
                 + link("../" + tree, "Explore this family tree")
                 + ' · <a href="../family-groups.html">All connected families</a></p>'
             )

@@ -210,23 +210,30 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
     [data-view=research-tools],[data-view=transcriptions],[data-view^=findings],[data-view=evidence],
     [data-view=about],[data-view=privacy],[data-view=resources],[data-view=changes],[data-view=corrections],
     [data-view=sitemap],[data-view=status]) {--page-measure:1390px}
+  body[data-view=family-groups]:has(.family-overview) {--page-measure:1360px}
   body[data-view=data] {--page-measure:1120px}
   body[data-view=record-map] #main-content {padding:22px 26px 35px;max-width:none}
-  body[data-view=record-map] main h1 {font:400 34px/1.16 var(--serif)}
+  body[data-view=record-map] main h1 {font:400 34px var(--serif);margin:0 25px 0 0}
+  body[data-view=record-map] main h2 {font:400 23px var(--serif);margin:0 0 10px}
   body[data-view=statistics] #main-content {max-width:1480px;padding:24px clamp(20px,3vw,46px) 56px}
   body[data-view=ydna] #main-content {max-width:1340px;padding:30px 38px 40px}
   body[data-view=paternal-timeline] #main-content {max-width:1304px;padding:35px 27px 0}
   body[data-view=paternal-timeline] main h1 {font:400 clamp(2.5rem,7vw,5.5rem)/1.04 var(--serif);letter-spacing:-.035em}
   body:is([data-view=person-index],[data-view=family-groups],[data-view=candidate-matches],[data-view=research-tools],
     [data-view=about],[data-view=privacy],[data-view=changes],[data-view=corrections],[data-view=sitemap],
-    [data-view=status],[data-view=data]) main h1 {font:400 clamp(34px,4vw,54px)/1.08 var(--serif)}
-  body[data-view=evidence] main h1 {font:400 clamp(32px,4.3vw,52px)/1.08 var(--serif)}
-  body[data-view=resources] main h1 {font:500 clamp(44px,6vw,76px)/1.04 var(--serif);letter-spacing:-.05em}
-  body[data-view=map] main h1 {font:500 clamp(2.3rem,6vw,4.8rem)/.98 var(--serif)}
-  body[data-view^=findings] main h1 {font:500 clamp(36px,4vw,58px)/1.08 var(--serif);letter-spacing:-.035em}
+    [data-view=status],[data-view=data]) main h1 {font:400 clamp(34px,4vw,54px)/1.08 var(--serif);margin:12px 0 18px}
+  body[data-view=family-groups] main:has(.family-overview) h1 {font:400 clamp(33px,3.4vw,48px)/1.18 var(--serif);margin:10px 0 18px}
+  body:is([data-view=connections],[data-view=early-records],[data-view=notables],[data-view=references],[data-view=review]) main h1 {margin:10px 0 14px}
+  body:is([data-view=map],[data-view=candidate-matches],[data-view=corrections],[data-view=status]) main h2 {font:600 1.5rem var(--serif)}
+  body[data-view=branches] main>h2,body[data-view=family-groups] main:has(.family-overview) h2 {font:400 30px/1.28 var(--serif);margin:6px 0 8px}
+  body[data-view=evidence] main h1 {font:400 clamp(32px,4.3vw,52px)/1.08 var(--serif);margin:12px 0 16px}
+  body[data-view=resources] main h1 {font:500 clamp(44px,6vw,76px)/1.04 var(--serif);letter-spacing:-.05em;margin:9px 0 18px}
+  body[data-view=map] main h1 {font:500 clamp(2.3rem,6vw,4.8rem)/.98 var(--serif);margin:.15em 0}
+  body[data-view^=findings] main h1 {font:500 clamp(36px,4vw,58px)/1.08 var(--serif);letter-spacing:-.035em;margin:12px 0 20px}
   body[data-view=records] main h1 {font:400 clamp(32px,3.5vw,48px)/1.1 var(--serif);letter-spacing:-.025em}
-  body[data-view=records] main:has(.reference-facts) h1 {font:400 30px/1.2 var(--serif);letter-spacing:0}
-  body[data-view=records] main:has([data-reading=transcription]) h1 {font-size:clamp(34px,4.2vw,53px);line-height:1.04}
+  body[data-view=records] main:has(.reference-facts) h1 {font:400 clamp(33px,3.4vw,48px)/1.18 var(--serif);letter-spacing:0}
+  body[data-view=records] main:has([data-reading=transcription]) {--page-measure:1390px}
+  body[data-view=records] main:has([data-reading=transcription]) h1 {font-size:clamp(34px,4.2vw,53px);line-height:1.04;margin:10px 0 21px}
   body[data-view=transcriptions] main h1 {font:500 clamp(44px,5.2vw,76px)/1.02 var(--serif);letter-spacing:-.045em}
   .tree-intro h1 {font:400 25px/1.15 var(--serif);letter-spacing:0}
 }
@@ -234,7 +241,9 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
   #main-content {--page-measure:100%}
   main>h1,.research-head h1 {font-size:35px;line-height:1.2}
   body[data-view=record-map] #main-content {padding:20px 15px}
-  body[data-view=record-map] main h1 {font-size:23px}
+  body[data-view=record-map] main h1 {font-size:23px;margin:0}
+  body[data-view=family-groups] main:has(.family-overview) h1 {font-size:35px;line-height:1.2}
+  body[data-view=family-groups] main:has(.family-overview) h2 {font-size:28px}
   body[data-view=statistics] #main-content {padding:20px 16px 38px}
   body[data-view=statistics] main h1,.tree-intro h1 {font-size:22px}
   body[data-view=ydna] #main-content {padding:21px 18px 28px}
@@ -242,8 +251,9 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
   body[data-view=paternal-timeline] #main-content {padding:35px 15px 0}
   body[data-view=paternal-timeline] main h1 {font-size:42px}
   body[data-view=resources] main h1 {font-size:46px}
-  body[data-view=records] main:has(.reference-facts) h1 {font-size:26px}
-  body[data-view=transcriptions] main h1 {font-size:clamp(40px,13.4vw,52px)}
+  body[data-view=records] main:has(.reference-facts):not(:has([data-reading=transcription])) h1 {font-size:35px;line-height:1.2}
+  body[data-view=transcriptions] main h1 {font-size:52px}
+  body[data-view=records] .records-head h1 {font-size:32px}
   body[data-view=data] #main-content {padding-inline:16px}
 }
 
@@ -600,7 +610,7 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .catalogue-browse .catalogue-total {display:inline-block;margin:0 0 .75rem}
 .catalogue-statistics {border:1px solid var(--line);background:var(--surface);border-radius:8px;margin:20px 0 24px;overflow:hidden}
 .catalogue-statistics-heading {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px 16px;gap:6px 16px}
-.catalogue-statistics-heading h2 {margin:0;line-height:1.3;font-family:inherit;font-weight:650;font-size:16px}
+.catalogue-statistics-heading h2 {margin:0;font:400 20px/1.28 var(--serif)}
 .catalogue-statistics-heading a {font-size:14px}
 .catalogue-statistics .statistics-summary {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
 .catalogue-statistics .statistics-summary div {padding:10px 12px;background:#f7f8f0;overflow-wrap:anywhere;font-size:12px;line-height:1.4}
@@ -633,6 +643,7 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 }
 @media(max-width:760px){
  .catalogue-statistics .catalogue-statistics-heading {padding:12px}
+ .catalogue-statistics-heading h2 {font-size:18px}
  .catalogue-statistics .statistics-summary div {padding:8px 10px}
  .catalogue-statistics strong {font-size:19px}
  .catalogue-legend dl {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -702,14 +713,14 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 }
 .library-hero {
   display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:46px;
-  padding:32px 40px;border-radius:10px;background:#234738;color:#fffbed;overflow-wrap:anywhere
+  padding:32px 40px;border-radius:4px;background:#234738;color:#fffbed;overflow-wrap:anywhere
 }
 .library-hero>div :is(h1,p,a) {color:inherit}
-.library-hero>div h1 {font:500 clamp(40px,4.7vw,60px)/1.02 var(--serif);letter-spacing:-.025em;margin:16px 0 19px}
+.library-hero>div h1 {font:400 clamp(33px,3.4vw,48px)/1.18 var(--serif);letter-spacing:0;margin:10px 0 18px}
 .library-hero>div .eyebrow {color:#e7ce96}
 .library-hero>div span {display:inline-block;font-size:14px;margin-left:16px}
 .library-hero aside {align-self:center;background:#faf7e9;color:var(--ink);padding:25px 28px;box-shadow:8px 8px 0 #0d2b2140}
-.library-hero aside h2 {font-size:26px;margin:6px 0}
+.library-hero aside h2 {font:400 34px/1.28 var(--serif);margin:12px 0 14px}
 .library-hero aside p:not(.eyebrow) {font-size:.95rem}
 .library-topics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);margin-bottom:35px}
 .library-topics a {display:grid;gap:5px;padding:15px;text-decoration:none;overflow-wrap:anywhere}
@@ -749,7 +760,9 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 }
 @media(max-width:900px) {
   .library-hero {display:block;padding:24px 22px}
+  .library-hero>div h1 {font-size:35px;line-height:1.2}
   .library-hero aside {margin-top:25px;padding:20px}
+  .library-hero aside h2 {font-size:25px}
   .library-topics {grid-template-columns:repeat(2,minmax(0,1fr))}
   .study-cards {grid-template-columns:1fr}
 }
@@ -846,12 +859,13 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .research-grid>a>span,.route-grid>a>span {margin-top:auto;font-size:14px;font-weight:600}
 .research-grid>a:hover>span,.route-grid>a:hover>span {text-decoration:underline}
 .research-more {display:flex;flex-wrap:wrap;gap:10px 18px;padding-block:18px;border-block:1px solid var(--line);font-size:14px}
-.editorial-hero {padding:10px 0 26px}
-.editorial-hero h1 {font:normal clamp(37px,4.2vw,60px)/1.08 var(--serif);margin:12px 0 18px}
+.editorial-hero {margin:6px 0 30px}
+body[data-view=research-tools] .editorial-hero {padding:7px 0 23px;margin:0}
+.editorial-hero h1 {margin:10px 0 14px}
 .route-grid {grid-template-columns:repeat(3,minmax(0,1fr));margin:23px 0 39px;gap:17px}
 .route-grid>a {padding:25px;background:var(--surface);border:1px solid var(--line);border-radius:7px}
 .route-grid>a:hover {border-color:#829576}
-.route-grid>a h2 {margin-bottom:13px}
+.route-grid>a h2 {font-size:29px;line-height:1.28;margin:11px 0 13px}
 .route-grid>a p {margin-bottom:24px}
 .route-grid .nav-icon {width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-bottom:24px}
 .editorial-two {margin:32px 0;gap:30px;align-items:start}
@@ -868,6 +882,7 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
  .research-grid {grid-template-columns:minmax(0,1fr);gap:0}
  [data-view=research] .question-cards {padding:18px 15px}
  .editorial-hero h1 {font-size:35px}
+ .route-grid>a h2 {font-size:28px}
 }
 
 .research-table {font-size:14px;width:100%;border-collapse:collapse}
@@ -879,7 +894,8 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .rq-disclosure>summary,.profile-suggestions summary {color:var(--forest);font-size:16px;font-weight:600;cursor:pointer}
 .rq-disclosure>summary {padding:14px 16px;background:#edf0e6;border:1px solid var(--line);border-radius:8px}
 .rq-disclosure[open]>summary {margin-bottom:16px}
-.profile-suggestions h2 {margin-bottom:8px}
+.profile-suggestions h2 {font:400 29px/1.28 var(--serif);margin:0 0 17px}
+@media(max-width:760px) {.profile-suggestions h2 {font-size:27px}}
 .profile-suggestions p {max-width:75ch;margin:8px 0 14px}
 .profile-suggestions li {margin-block:6px}
 .queue-table td:first-child {white-space:normal}
@@ -1053,7 +1069,7 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .line-hero h1 {font:400 clamp(45px,4.2vw,66px)/1.045 var(--serif);letter-spacing:-.048em;margin:0 0 26px}
 .line-hero .lead {font:400 clamp(20px,1.65vw,25px)/1.45 var(--serif);letter-spacing:-.012em;max-width:660px}
 .line-journey {min-width:0;padding:22px 26px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
-.line-journey h2 {margin:0 0 16px;font:400 24px/1.2 var(--serif)}
+.line-journey h2 {margin:8px 0 13px;font:400 25px/1.3 var(--serif)}
 .line-journey a {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:15px 0;font-size:14px;text-decoration:none;border-top:1px solid var(--line)}
 .line-journey a:hover strong {text-decoration:underline}
 .line-journey a span:first-child {color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
@@ -1255,7 +1271,7 @@ body[data-view=data] main :is(td,code) {overflow-wrap:anywhere}
 /* Reading room and archive catalogue. */
 .reading-hero {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(24px,3.5vw,52px);
   align-items:center;padding:28px 0 42px}
-.reading-hero h1 {font:500 clamp(44px,5.2vw,76px)/1.02 var(--serif);letter-spacing:-.045em;margin:.2em 0 .3em}
+.reading-hero h1 {margin:14px 0 24px}
 .reading-hero .lead {font:400 clamp(17px,1.5vw,22px)/1.5 var(--serif)}
 .reading-cover {margin:0;min-width:0;overflow:hidden;background:#e6debf;border:1px solid #a6ad91;
   box-shadow:0 10px 24px #18291c12;transform:rotate(1.5deg)}
@@ -1290,7 +1306,6 @@ body[data-view=data] main :is(td,code) {overflow-wrap:anywhere}
 }
 @media (max-width:790px) {
   .reading-hero,.reading-groups nav,[data-directory=transcriptions] .directory-section>.reader-list {grid-template-columns:minmax(0,1fr)}
-  .reading-hero {padding:14px 0 26px}
   .reading-cover {margin:0 4px}
   .reading-people ul {columns:auto}
   .reading-counts dt {font-size:12px;overflow-wrap:anywhere}
