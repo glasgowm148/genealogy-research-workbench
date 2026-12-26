@@ -169,6 +169,7 @@ class FormBrowserTests(unittest.TestCase):
         self.assertEqual('Dell Fable is a great-grandchild of Ada Fable.', page.locator('.connection-summary').inner_text())
         steps = page.locator('.connection-steps > li')
         self.assertEqual(3, steps.count())
+        self.assertEqual(0, page.locator('.connection-review').count())
         self.assertEqual(['Dell Fable is the child of Cora Fable.', 'Cora Fable is the child of Bram Fable.', 'Bram Fable is the child of Ada Fable.'],
                          [steps.nth(i).locator('p').first.inner_text() for i in range(3)])
         self.assertIn('Documented', steps.first.inner_text())
@@ -201,6 +202,10 @@ class FormBrowserTests(unittest.TestCase):
         page.get_by_label('Include uncertain relationships').check()
         self.assertIn('Finn Vale is the child of Edda Vale.', self.result().inner_text())
         self.assertIn('Edda Vale is the spouse of Ada Fable.', self.result().inner_text())
+        review = page.locator('.connection-review')
+        self.assertIn('Finn Vale ↔ Edda Vale', review.inner_text())
+        review.get_by_role('button', name='Read the evidence for this step').click()
+        self.assertTrue(page.locator('.connection-steps > li').first.evaluate('node => node.contains(document.activeElement)'))
         self.assertIn('Possible', self.result().inner_text())
         self.assertIn('evidence=any&partners=1&uncertain=1', page.url)
         page.get_by_label('Allow connections through partnership').uncheck()

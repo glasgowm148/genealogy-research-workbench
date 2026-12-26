@@ -1005,6 +1005,35 @@ function comparison(){
   keepAddress([['a',pa.id],['b',pb.id],['person','']]);pairTools(out,pa,pb);}
  a.addEventListener('change',draw);b.addEventListener('change',draw);draw();
 }
+function connectionReview(out,steps,list){
+ // Keep the first equally weak step. A percentage is the author's estimate,
+ // so only the recorded confidence level is used to compare links.
+ const rank=relation=>({documented:3,probable:2,possible:1})[effectiveConfidence(relation)]||0;
+ let first=-1,lowest=3,unchecked=0;
+ steps.forEach(({relation},i)=>{
+  const score=rank(relation);
+  if(score<3)unchecked++;
+  if(score<lowest){first=i;lowest=score;}
+ });
+ if(first<0)return;
+ const {from,to,relation}=steps[first];
+ const row=list.children[first];
+ const review=el('aside',undefined,'connection-review');
+ const jump=el('button','Read the evidence for this step');
+ jump.type='button';
+ jump.onclick=()=>{
+  const detail=$('.connection-reading',row);
+  if(detail)detail.open=true;
+  const target=detail?.querySelector('summary')||row.querySelector('a[aria-label]')||row;
+  if(target===row)row.tabIndex=-1;
+  target.focus({preventScroll:true});
+  row.scrollIntoView({block:'center'});
+ };
+ review.append(sentence([el('strong','First link to check'), ' · ',personLink(personBy.get(from)),' ↔ ',
+   personLink(personBy.get(to)), ' ('+relLabel(relation)+')']),jump,
+   el('p',plural(unchecked,'step')+' without a documented assessment. Check the linked profiles for the full record.','meta'));
+ out.append(review);
+}
 function connections(){
  const a=$('[data-connection-a]'),b=$('[data-connection-b]'),out=$('#connection-result');if(!a||!b||!out)return;fillPeople(a);fillPeople(b);preselect(a,b);
  const level=$('[data-connection-evidence]'),partners=$('[data-connection-partners]'),uncertain=$('[data-connection-uncertain]'),params=new URLSearchParams(location.search);
@@ -1036,6 +1065,7 @@ function connections(){
   const list=el('ol',undefined,'connection-path connection-steps');
   for(const st of steps){const li=el('li'),from=personBy.get(st.from),to=personBy.get(st.to),said=`${name(from)}${st.words}${name(to)}`;li.append(sentence([personLink(from),st.words,personLink(to),'.']));
    const meta=el('p',undefined,'meta');meta.append(...relBadges(st.relation));const href=linkEvidence(st.relation);if(href){const ev=el('a','Evidence for this link');ev.href=href;ev.setAttribute('aria-label',`Evidence that ${said}`);meta.append(' · ',ev);}li.append(meta);const reading=connectionReading(st.relation);if(reading)li.append(reading);list.append(li);}
+  connectionReview(out,steps,list);
   pairTools(out,pa,pb,steps);
   out.append(list,el('p','This path follows recorded relationships at the chosen evidence threshold. It is not a proof of kinship.','note'));}
  a.addEventListener('change',draw);b.addEventListener('change',draw);for(const n of [level,partners,uncertain])n?.addEventListener('change',draw);draw();

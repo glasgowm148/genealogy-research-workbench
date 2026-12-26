@@ -3535,11 +3535,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 + '<p class="tool-browse"><a href="catalogue.html">Browse the name index →</a></p>')
 
     pages["compare.html"] = tool_page(
-        "compare.html", "Compare people", "compare", "Test a possible connection",
+        "compare.html", "Compare two people", "compare", "Test a possible connection",
         "Compare two people&#39;s recorded dates, names, places, relatives and claims side by side. Details they share are leads, not proof that they are one person or related.",
         "Compare", compare_presets())
     pages["connections.html"] = tool_page(
-        "connections.html", "Find a connection", "connection", "Follow the links",
+        "connections.html", "How are they connected?", "connection", "Follow the links",
         "Choose two people to see the shortest route between them through recorded family links, the kind of relationship at each step and the evidence behind it.",
         "Find the connection →", connection_presets(),
         '<div class="person-form-options"><label>Evidence threshold <select name="evidence" data-connection-evidence>'
