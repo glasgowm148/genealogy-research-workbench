@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import TYPE_CHECKING
 
-from .dates import display_date
+from .dates import display_date, year_of
 from .directories import header, link, script_data, short, text
 from .editorial import correction_link
-from .labels import OUTSTANDING
+from .labels import OUTSTANDING, SOURCE_QUALITY
 
 if TYPE_CHECKING:
     from .reader import Reader
@@ -276,6 +276,19 @@ def pair_index(reader: Reader, *, profiles: bool) -> None:
             records[cid] = [short(reader.label(cid), 150), reader.references[cid]]
             for pid in pids:
                 individuals[pid]["citations"].append(cid)
+    for person in individuals.values():
+        # Count a citation once, even when it supports multiple claims. Only
+        # explicitly dated records contribute to the span, never access dates
+        # or years inferred from a linked event, abstract or locator.
+        rows = [reader.citations[cid] for cid in person["citations"]]
+        person["source_quality"] = dict(Counter(
+            SOURCE_QUALITY.get(row.get("quality"), ("Unclassified",))[0] for row in rows
+        ))
+        years = [value for row in rows if (value := year_of(row.get("record_date"))) is not None]
+        if years:
+            person["record_years"] = [min(years), max(years)]
+        if len(rows) != len(years):
+            person["undated_records"] = len(rows) - len(years)
     for question in reader.project["questions"]:
         url = reader.queue_paths.get(question["id"])
         if url:

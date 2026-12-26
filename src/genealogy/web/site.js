@@ -997,6 +997,14 @@ function comparison(){
    add('Names',pills(f.names,shared.names,'No name recorded'));add('Surname',pills(f.surnames,shared.surnames,'No surname recorded'));
    add('Places',pills(f.places,shared.places,'No place recorded'));add('Relatives',pills(f.relatives,shared.relatives,'No public relationships recorded'));
    add('Studies',pills(f.studies,shared.studies,'No linked studies'));
+   const record=compareIndex?.individuals[p.id];
+   if(record?.source_quality){
+    const range=record.record_years;
+    const years=range?[...new Set(range)].join('–'):'No dated records';
+    const missing=range&&record.undated_records?' · '+record.undated_records+' undated':'';
+    add('Recorded date range',years+missing);
+    add('Source quality',Object.entries(record.source_quality).map(([label,count])=>label+' × '+count.toLocaleString()).join(' · '));
+   }
    add('Source readings',pills(f.readings,shared.readings,'No linked readings'));
    const questions=compareIndex?.individuals[p.id]?.questions||[];
    if(questions.length){

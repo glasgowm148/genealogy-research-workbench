@@ -174,6 +174,8 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertEqual(2, page.locator(".comparison .card").count())
         self.assertIn("Open questions", page.locator(".comparison").inner_text())
         self.assertIn("Source readings", page.locator(".comparison").inner_text())
+        self.assertIn("Source quality", page.locator(".comparison").inner_text())
+        self.assertIn("Recorded date range", page.locator(".comparison").inner_text())
         with page.expect_download() as result:
             page.locator(".pair-tools").get_by_text("Download comparison").click()
         exported = json.loads(result.value.path().read_text())

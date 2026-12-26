@@ -547,6 +547,23 @@ class ReaderTests(unittest.TestCase):
                 if url.fragment and not url.fragment.startswith("view="):
                     self.assertIn(unquote(url.fragment), Targets(self.paths[url.path]).targets)
 
+    def test_compare_counts_distinct_records_and_only_their_explicit_dates(self):
+        case = quay_records()
+        case.add_many([
+            Person("a", names=[Name("Arda")], living=L.DECEASED, sensitivity=A.PUBLIC),
+            Citation("c4", "s1", locator="Volume 1765", abstract="Copy made in 1945", accessed_on="2026-01-01",
+                     quality="derivative", sensitivity=A.PUBLIC),
+            Claim("first", "a", "name", "Arda", citation_ids=["c1", "c2", "c4"], sensitivity=A.PUBLIC),
+            Claim("next", "a", "occupation", "Sailor", citation_ids=["c1"], sensitivity=A.PUBLIC),
+        ])
+        with tempfile.TemporaryDirectory() as temp:
+            paths = build_site(case, ProjectConfig(), Path(temp))
+            person = script(paths["data/compare-index.js"])["individuals"]["a"]
+            self.assertEqual([1800, 1820], person["record_years"])
+            self.assertEqual(1, person["undated_records"])
+            self.assertEqual({"Unclassified": 2, "Derivative record": 1}, person["source_quality"])
+            self.assertCountEqual(["c1", "c2", "c4"], person["citations"])
+
     def test_connections_resolve_both_ends_sources_and_link_assessments(self):
         pairs = json.loads(self.paths["data/person-links.json"].read_text())
         script_data = script(self.paths["data/compare-index.js"])
