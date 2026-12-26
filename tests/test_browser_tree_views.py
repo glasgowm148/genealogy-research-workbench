@@ -66,11 +66,13 @@ class TreeViewBrowserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from playwright.sync_api import sync_playwright
+        from test_atlas import competing_case
         cls.temp = tempfile.TemporaryDirectory()
         cls.root = Path(cls.temp.name)
         config = ProjectConfig.load(ROOT / 'examples/demo/genealogy.toml')
         build_site(CaseStore(ROOT / 'examples/demo/cases').load(config.default_case), config, cls.root / 'demo')
         build_site(views_case(), ProjectConfig(name='Fictional tree views'), cls.root / 'views')
+        build_site(competing_case(), ProjectConfig(), cls.root / 'competing', directory_urls=True)
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(cls.root)))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -103,6 +105,22 @@ class TreeViewBrowserTests(unittest.TestCase):
         self.page.goto(f'{self.base}{site}/tree.html?person={person}', wait_until='networkidle')
         self.page.locator(f'[data-tree-view="{view}"]').click()
         self.assertEqual('true', self.page.locator(f'[data-tree-view="{view}"]').get_attribute('aria-pressed'))
+
+    def test_alternative_line_starts_folded_in_both_directions(self):
+        for focus, other, label, beyond in (("child", "possible", "candidate parent", "older"),
+                                            ("possible", "child", "candidate child", "daughter")):
+            self.open("competing", focus, "hourglass")
+            chart = self.page.locator("[data-hourglass]")
+            node = chart.locator(f'.candidate[data-person="{other}"]')
+            self.assertIn(label, node.get_attribute('aria-label'))
+            self.assertEqual("false", node.get_attribute("aria-expanded"))
+            self.assertEqual(0, chart.locator('[data-person="ruled-out"],.candidate[data-person="adopted"]').count())
+            relative = chart.locator(f'[data-person="{beyond}"]')
+            self.assertEqual(0, relative.count())
+            node.press("Enter")
+            self.assertEqual(1, relative.count())
+            node.press("Enter")
+            self.assertEqual(0, relative.count())
 
     def test_hourglass_rows_expand_fold_and_dashed_parents(self):
         nodes = self.page.locator('[data-hourglass] .tree-node')

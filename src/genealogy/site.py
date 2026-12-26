@@ -871,9 +871,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         set_apart = [person_item(r["object_id"], parent_role(r, sex.get(r["object_id"])), r, prefix) for r in all_parents if rejected(r)]
         sections = []
         items = [person_item(r["object_id"], parent_role(r, sex.get(r["object_id"])), r, prefix) for r in parents]
-        by_birth = [r for r in parents if str(r.get("pedigree") or "birth") == "birth"]
-        fathers = {r["object_id"] for r in by_birth if sex.get(r["object_id"], "").casefold() in ("m", "male")}
-        mothers = {r["object_id"] for r in by_birth if sex.get(r["object_id"], "").casefold() in ("f", "female")}
+        by_birth = [r for r in parents if str(r.get("pedigree") or "birth").casefold() == "birth"
+                    and str(r["kind"]).casefold() != "adoptive_parent"]
+        fathers = {r["object_id"] for r in by_birth if parent_role(r, sex.get(r["object_id"])) == "Father"}
+        mothers = {r["object_id"] for r in by_birth if parent_role(r, sex.get(r["object_id"])) == "Mother"}
         competing = ""
         if len(fathers) > 1 or len(mothers) > 1 or len({r["object_id"] for r in by_birth}) > 2:
             competing = ('<p class="note" data-competing-parents>Competing parent records: more parents are recorded than one person can have by birth. '

@@ -97,8 +97,11 @@ def relationship_label(row: Mapping[str, Any], grades: Mapping[str, Mapping[str,
 
 def parent_role(row: Mapping[str, Any], sex: str | None) -> str:
     """Reader label for a parent link, e.g. "Father", "Step-mother", "Adoptive parent"."""
-    base = {"m": "father", "male": "father", "f": "mother", "female": "mother"}.get(str(sex or "").casefold(), "parent")
-    pedigree = str(row.get("pedigree") or "").casefold()
+    role = str(row.get("kind", "")).casefold()
+    base = role if role in {"father", "mother"} else {
+        "m": "father", "male": "father", "f": "mother", "female": "mother",
+    }.get(str(sex or "").casefold(), "parent")
+    pedigree = str(row.get("pedigree") or ("adopted" if role == "adoptive_parent" else "")).casefold()
     if not pedigree or pedigree == "birth":
         return base.capitalize()
     qualifier = PEDIGREE.get(pedigree, pedigree)

@@ -294,7 +294,9 @@ const APPROXIMATE=/^\s*(?:ABOUT|ABT|CALCULATED|CAL|ESTIMATED|EST|CIRCA|CA|C|BEFO
 const codeOrder=(a,b)=>a<b?-1:a>b?1:0;
 const upper=s=>s.charAt(0).toUpperCase()+s.slice(1);
 // labels.parent_role: "Father", "Step-mother", "Adoptive parent".
-const parentRole=(r,sex)=>{const base=sex==='M'?'father':sex==='F'?'mother':'parent',p=String(r.pedigree||'').toLowerCase();if(!p||p==='birth')return upper(base);const q=p==='adopted'?'adoptive':p;return q==='step'?`Step-${base}`:`${upper(q)} ${base}`;};
+const parentRole=(r,sex)=>{const kind=String(r.kind).toLowerCase();
+ const base=['father','mother'].includes(kind)?kind:sex==='M'?'father':sex==='F'?'mother':'parent';
+ const p=String(r.pedigree||(kind==='adoptive_parent'?'adopted':'')).toLowerCase();if(!p||p==='birth')return upper(base);const q=p==='adopted'?'adoptive':p;return q==='step'?`Step-${base}`:`${upper(q)} ${base}`;};
 const dateShade=d=>!year(d)?'':APPROXIMATE.test(d)?'date-approx':'date-exact';
 const locatedPlace=p=>typeof p?.latitude==='number'&&typeof p.longitude==='number'&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180;
 const FACTS=new Map,NO_FACTS={birth:{date:'',place:''},death:{date:'',place:''},spouses:[],fathers:[],mothers:[]};
@@ -725,10 +727,23 @@ function kin(){
  const add=(m,a,b,r)=>{if(!m.has(a))m.set(a,[]);const row=m.get(a),old=row.find(x=>x.id===b);if(!old)row.push({id:b,r});else if(!firm(old.r)&&firm(r))old.r=r;};
  for(const r of relationships){const k=String(r.kind||'').toLowerCase();if(r.confidence==='disproved'||r.subject_id===r.object_id||!personBy.has(r.subject_id)||!personBy.has(r.object_id))continue;if(PARENT_KINDS.includes(k)){add(parents,r.subject_id,r.object_id,r);add(children,r.object_id,r.subject_id,r);}else if(PARTNER_KINDS.includes(k)){add(partners,r.subject_id,r.object_id,r);add(partners,r.object_id,r.subject_id,r);}}
  for(const m of [parents,children,partners])m.forEach(row=>row.sort((a,b)=>byBirth(a.id,b.id)));
- return KIN={parents,children,partners};
+ // A second proposed mother competes with the first, even if no
+ // father is known. Other kinds of parentage do not compete for that role.
+ const candidates=new Set();
+ for(const family of parents.values()){
+  const birth=family.filter(({r})=>String(r.pedigree||'birth').toLowerCase()==='birth'&&String(r.kind).toLowerCase()!=='adoptive_parent');
+  if(birth.length<2)continue;
+  const role=entry=>parentRole(entry.r,personBy.get(entry.id).sex);
+  const roles=birth.map(role);
+  const disputed=['Mother','Father'].filter(key=>roles.filter(value=>value===key).length>1);
+  for(const entry of birth){
+   const key=role(entry);
+   if(!firm(entry.r)&&(disputed.includes(key)||(birth.length>2&&(key==='Parent'||!disputed.length))))candidates.add(entry.r);
+  }
+ }
+ return KIN={parents,children,partners,candidates};
 }
-// More than two parent links means the parents compete; an unconfirmed one among them is a candidate.
-const candidate=(child,r)=>!firm(r)&&(kin().parents.get(child)||[]).length>2;
+const candidate=r=>kin().candidates.has(r);
 const NO_VIEW={zoom(){},fit(){},dispose(){}};
 const ordinal=n=>n+(n%10===1&&n%100!==11?'st':n%10===2&&n%100!==12?'nd':n%10===3&&n%100!==13?'rd':'th');
 const generationName=(g,up)=>g<4?(up?['Focus person','Parents','Grandparents','Great-grandparents']:['Focus person','Children','Grandchildren','Great-grandchildren'])[g]:`${ordinal(g-2)} great-${up?'grandparents':'grandchildren'}`;
@@ -758,7 +773,7 @@ function hourglassTree(output,root,refocus){
  const {parents,children,partners}=kin(),CAP=60,MAX=5,SHOWN=2,W=184,H=60,GAP=16,ROW=104,open=new Set,shut=new Set,host=el('div'),status=el('p','','sr-only');status.setAttribute('role','status');output.append(host,status);let pz=NO_VIEW;
  function build(keep){
   const focus={id,gen:0,side:'focus',up:[],down:[],partners:[],capped:0},seen=new Map([[id,focus]]),edges=[];let over=0;
-  const want=n=>n.gen<MAX&&(open.has(n.id)||n.gen<SHOWN&&!shut.has(n.id));
+  const want=n=>n.gen<MAX&&(open.has(n.id)||!candidate(n.r)&&n.gen<SHOWN&&!shut.has(n.id));
   const take=(owner,rows,side,list)=>{for(const {id:pid,r} of rows){if(seen.has(pid)){edges.push({side,a:owner,b:seen.get(pid),r});continue;}if(seen.size>=CAP){owner.capped++;over++;continue;}const m={id:pid,gen:owner.gen+(side==='partner'?0:1),side,up:[],down:[],partners:[],capped:0,r,from:owner};seen.set(pid,m);list.push(m);edges.push({side,a:owner,b:m,r});}};
   take(focus,partners.get(id)||[],'partner',focus.partners);
   // Nearer generations on both sides fill the 60-person limit before farther ones.
@@ -779,30 +794,32 @@ function hourglassTree(output,root,refocus){
   const width=Math.max(...all.map(n=>n.x))+W+20,height=Math.max(270,(maxUp+maxDown)*ROW+H+40),count=side=>all.filter(n=>n.side===side).length;
   const plural=(n,one,many)=>`${n} ${n===1?one:many}`,label=`Hourglass tree for ${name(personBy.get(id))}: ${plural(count('up'),'ancestor','ancestors')} in ${plural(maxUp,'generation','generations')} above, ${plural(count('down'),'descendant','descendants')} in ${plural(maxDown,'generation','generations')} below, ${plural(count('partner'),'spouse or partner','spouses or partners')} beside.`;
   const viewport=el('div',undefined,'tree-viewport hourglass-viewport'),svg=svgEl('svg',{viewBox:`0 0 ${width} ${height}`,role:'group','aria-label':label}),group=svgEl('g');svg.dataset.hourglass='';svg.append(group);
-  for(const {side,a,b,r} of edges){const dashed=!firm(r),cls=`tree-edge ${dashed?'uncertain':''} ${side==='partner'?'partner':''}`;if(side==='partner'){const [l,rr]=a.x<b.x?[a,b]:[b,a];group.append(svgEl('path',{d:`M${l.x+W},${l.y+H/2} H${rr.x}`,class:cls}));continue;}const [parent,child]=side==='up'?[b,a]:[a,b],px=parent.x+W/2,py=parent.y+H,cx=child.x+W/2,cy=child.y;group.append(svgEl('path',{d:`M${px},${py} V${(py+cy)/2} H${cx} V${cy}`,class:cls+(candidate(child.id,r)?' candidate':'')}));}
+  for(const {side,a,b,r} of edges){const dashed=!firm(r),cls=`tree-edge ${dashed?'uncertain':''} ${side==='partner'?'partner':''}`;if(side==='partner'){const [l,rr]=a.x<b.x?[a,b]:[b,a];group.append(svgEl('path',{d:`M${l.x+W},${l.y+H/2} H${rr.x}`,class:cls}));continue;}const [parent,child]=side==='up'?[b,a]:[a,b],px=parent.x+W/2,py=parent.y+H,cx=child.x+W/2,cy=child.y;group.append(svgEl('path',{d:`M${px},${py} V${(py+cy)/2} H${cx} V${cy}`,class:cls+(candidate(r)?' candidate':'')}));}
+  let retained;
   for(const n of all){
    const p=personBy.get(n.id),side=n.side==='focus'?null:n.side==='partner'?'partner':n.side,relation=side==='partner'?`spouse or partner of ${name(personBy.get(n.from.id))}`:side?singular(generationName(n.gen,side==='up')):'focus person';
-   const cand=side==='up'&&candidate(n.from.id,n.r),open_=side==='up'?n.openUp:n.openDown,hidden=side==='up'?n.above:side==='down'?n.below:0,canToggle=(side==='up'||side==='down')&&hidden>0&&(open_||n.gen<MAX);
-   const extra=n.capped?`${n.capped} more not drawn`:cand?'Candidate parent':side&&side!=='partner'&&hidden&&!open_?`${hidden} ${side==='up'?(hidden===1?'parent':'parents'):(hidden===1?'child':'children')} ${canToggle?'folded':'beyond this view'}`:side&&n.r&&!firm(n.r)?relLabel(n.r):'';
+   const cand=candidate(n.r),open_=side==='up'?n.openUp:n.openDown,hidden=side==='up'?n.above:side==='down'?n.below:0,canToggle=(side==='up'||side==='down')&&hidden>0&&(open_||n.gen<MAX);
+   const extra=n.capped?`${n.capped} more not drawn`:cand?(side==='up'?'Candidate parent':'Candidate child'):side&&side!=='partner'&&hidden&&!open_?`${hidden} ${side==='up'?(hidden===1?'parent':'parents'):(hidden===1?'child':'children')} ${canToggle?'folded':'beyond this view'}`:side&&n.r&&!firm(n.r)?relLabel(n.r):'';
    const g=svgEl(!side&&links[id]?'a':'g',{class:`tree-node hourglass-node ${side?'':'focus'} ${cand?'candidate':''} ${n.r&&!firm(n.r)?'uncertain':''}`,transform:`translate(${n.x} ${n.y})`});g.dataset.person=n.id;
    g.append(svgEl('rect',{width:W,height:H,rx:6}));const t=svgEl('text',{x:12,y:20});t.textContent=shorten(name(p),26);const m=svgEl('text',{x:12,y:36,class:'node-meta'});m.textContent=lifespan(p)||'Dates not recorded';g.append(t,m);if(extra){const x=svgEl('text',{x:12,y:51,class:'node-meta node-extra'});x.textContent=extra;g.append(x);}
-   const assessed=n.r?` (${relLabel(n.r)}${cand?', candidate parent':''})`:'',who=`${name(p)}, ${relation}${assessed}, ${lifespan(p)||'dates not recorded'}`;
+   const assessed=n.r?` (${relLabel(n.r)}${cand?(side==='up'?', candidate parent':', candidate child'):''})`:'',who=`${name(p)}, ${relation}${assessed}, ${lifespan(p)||'dates not recorded'}`;
    if(!side){if(links[id]){g.setAttribute('href',links[id]);g.setAttribute('aria-label',`${who}. Open the dossier`);}else{g.setAttribute('role','img');g.setAttribute('aria-label',who);}}
    else{g.setAttribute('tabindex',0);g.setAttribute('role','button');
     if(canToggle){const noun=side==='up'?(hidden===1?'parent':'parents'):(hidden===1?'child':'children');g.setAttribute('aria-expanded',String(!!open_));g.setAttribute('aria-label',`${who}. ${open_?'Fold':'Show'} ${hidden} ${noun}`);const badge=svgEl('g',{class:'hourglass-toggle','aria-hidden':'true',transform:`translate(${W/2} ${side==='up'?0:H})`});badge.append(svgEl('circle',{r:8}));const s=svgEl('text',{y:4,'text-anchor':'middle'});s.textContent=open_?'−':'+';badge.append(s);g.append(badge);
      activate(g,()=>{if(open_){shut.add(n.id);open.delete(n.id);}else{open.add(n.id);shut.delete(n.id);}build(n.id);status.textContent=`${open_?'Folded':'Showing'} the ${noun} of ${name(p)}.`;});}
     else{g.setAttribute('aria-label',`${who}. Centre the tree here`);activate(g,()=>refocus(n.id));}}
+   if(n.id===keep)retained=g;
    group.append(g);}
   viewport.append(svg);
   const note=el('p',`Showing ${all.length} people. Select a card to show or fold that line, up to ${MAX} generations each way; a card with nothing to open centres the tree on that person. Dashed lines and outlines mark uncertain or candidate parents. Recorded connections are not proof.`+(over?` ${over} more not drawn (${CAP}-person limit); centre on a relative to see them.`:''),'hint');
   const groups=[[generationName(0,true),[{id,note:lifespan(personBy.get(id))}]]];
-  const row=n=>({id:n.id,note:[n.side==='partner'?`spouse or partner of ${name(personBy.get(n.from.id))}`:`${n.side==='up'?'parent':'child'} of ${name(personBy.get(n.from.id))}`,n.r?relLabel(n.r):'',n.side==='up'&&candidate(n.from.id,n.r)?'candidate parent':'',lifespan(personBy.get(n.id))].filter(Boolean).join(' · ')});
+  const row=n=>({id:n.id,note:[n.side==='partner'?`spouse or partner of ${name(personBy.get(n.from.id))}`:`${n.side==='up'?'parent':'child'} of ${name(personBy.get(n.from.id))}`,n.r?relLabel(n.r):'',candidate(n.r)?(n.side==='up'?'candidate parent':'candidate child'):'',lifespan(personBy.get(n.id))].filter(Boolean).join(' · ')});
   for(let g=1;g<=maxUp;g++)groups.push([generationName(g,true),all.filter(n=>n.side==='up'&&n.gen===g).map(row)]);
   groups.push(['Spouses and partners',all.filter(n=>n.side==='partner').map(row)]);
   for(let g=1;g<=maxDown;g++)groups.push([generationName(g,false),all.filter(n=>n.side==='down'&&n.gen===g).map(row)]);
   const text=viewText('Text version of this hourglass tree',groups,refocus),wasOpen=host.querySelector('details')?.open;text.open=!!wasOpen;
   host.replaceChildren(viewport,note,text);pz=svgPanZoom(svg,group,width,height);
-  if(keep)svg.querySelector(`[data-person="${CSS.escape(keep)}"]`)?.focus();
+  retained?.focus();
  }
  build();return {zoom:f=>pz.zoom(f),fit:()=>pz.fit(),dispose(){}};
 }

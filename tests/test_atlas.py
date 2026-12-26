@@ -54,6 +54,27 @@ def atlas_case():
     return case
 
 
+def competing_case():
+    """Two competing mothers, an adoptive link, a rejected alternative and an explicit sibling."""
+    case = ResearchCase("competing", "Fictional competing relationships")
+    rows = []
+    for key, label in (("child", "Ada"), ("recorded", "Fern"), ("possible", "Bea"), ("older", "Tess"),
+                       ("adopted", "Jen"), ("ruled-out", "May"), ("daughter", "Dora"),
+                       ("sister", "Lea"), ("brother", "Ben")):
+        rows.extend(person(key, label + " Vale"))
+    for pid, assessment in (("recorded", C.DOCUMENTED), ("possible", C.POSSIBLE), ("ruled-out", C.DISPROVED)):
+        rows.append(Relationship("mother-" + pid, "child", pid, "mother", confidence=assessment, sensitivity=A.PUBLIC))
+    rows.extend([
+        Relationship("adoptive", "child", "adopted", "adoptive_parent", confidence=C.POSSIBLE, sensitivity=A.PUBLIC),
+        link("grandmother", "possible", "older"),
+        link("descendant", "daughter", "child"),
+        link("shared-parent", "brother", "recorded"),
+        Relationship("sibling-link", "child", "sister", "sibling", confidence=C.DOCUMENTED, sensitivity=A.PUBLIC),
+    ])
+    case.add_many(rows)
+    return case
+
+
 def shared_data(out: Path) -> dict:
     text = (out / "data/site-data.js").read_text(encoding="utf-8")
     return json.loads(text[text.index("=") + 1:].rstrip().rstrip(";"))
@@ -145,6 +166,18 @@ class AtlasPageTests(unittest.TestCase):
         explore = re.search(r'<p class="explore">.*?</p>', dossier)[0]
         self.assertIn('<a href="../tree.html#view=atlas&amp;person=p0003">Atlas</a>', explore)
         self.assertLess(explore.index(">Family tree<"), explore.index(">Atlas<"))
+
+    def test_explicit_parent_roles_distinguish_competing_and_adoptive_records_without_sex_claims(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = competing_case()
+            paths = build_site(case, ProjectConfig(), Path(tmp))
+            profile = next(p.read_text() for k, p in paths.items() if k.startswith("people/p-")
+                           and 'data-person-id="child"' in p.read_text())
+            family = profile.split("<h3>Parents</h3>", 1)[1].split("<h3>", 1)[0]
+            self.assertIn("data-competing-parents", family)
+            self.assertIn("Mother", family)
+            self.assertIn("Adoptive parent", family)
+            self.assertNotIn("May Vale", family)
 
     def test_person_tree_shortcuts_count_distinct_descendants_and_ignore_rejected_links(self):
         def views(person):
