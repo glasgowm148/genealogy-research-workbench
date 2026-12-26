@@ -91,6 +91,26 @@ class ProgressPageTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_calendar_uses_public_recorded_assessments_and_project_confidence(self):
+        build(self.out)
+        raw = (self.out / "data/cohorts.js").read_text()
+        data = json.loads(raw.split("=", 1)[1].rstrip(";\n"))
+        log = data["findings"]
+        self.assertEqual([f[0] for f in log], ["2026-06-01", "2026-05-09", "2026-03-01"])
+        self.assertEqual(log[0][4], [])
+        self.assertEqual(log[1][4][0][-2:], [1, 2])
+        self.assertEqual(log[2][4][0][-2:], [None, 3])
+        self.assertNotIn("bram-ada", raw)
+        self.assertNotIn("SECRET", raw)
+
+    def test_progress_directory_opens_the_calendar_when_published(self):
+        config = ProjectConfig(name="Example", grades=GRADES)
+        build_site(case(), config, self.out, directory_urls=True)
+        route = self.out / "onetree/progress/index.html"
+        self.assertIn('href="../../findings.html#research-progress"', route.read_text())
+        build_site(ResearchCase("empty", "Empty"), config, self.out, directory_urls=True)
+        self.assertIn('href="../../progress.html"', route.read_text())
+
     def test_measures_from_the_public_records(self):
         html = build(self.out)
         self.assertIn('href="progress.html" aria-current="page">Research progress</a>', html)

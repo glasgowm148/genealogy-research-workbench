@@ -94,7 +94,7 @@ PROFILE_MARKERS = {"people/p-*.html#" + key: marker for _, _, key, marker in PRO
 
 ALLOWED = frozenset({
     *ENTRY_POINTS.values(), *LEGACY.values(), *PROFILE_MARKERS, *(target for _, _, target in TEMPLATES),
-    *(target for _, _, target in BRANCH_LAYOUTS), "index.html", "timeline.html",
+    *(target for _, _, target in BRANCH_LAYOUTS), "index.html", "timeline.html", "progress.html",
 })
 FEATURES = re.compile(rb"<(h1|h2|form|input|select|textarea|button|table|details|nav|canvas|svg|iframe|dialog|audio|video|script)\b", re.I)
 REDIRECT = re.compile(rb"<meta\b[^>]*http-equiv\s*=\s*['\"]?refresh", re.I)
@@ -188,6 +188,8 @@ def counterparts(site: Path, target: str):
             continue
         if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root):
             marker = PROFILE_MARKERS.get(target) or STUDY_MARKERS.get(target)
+            if target == "findings.html#research-progress" and not contains(path, b'id="research-progress"'):
+                continue
             if marker and not contains(path, marker):
                 continue
             if target == "studies/s-*.html" and any(contains(path, m) for m in STUDY_MARKERS.values()):

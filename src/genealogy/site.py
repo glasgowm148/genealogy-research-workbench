@@ -2054,8 +2054,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                  '<path d="M1 7a8 8 0 0 1 8 8h-2.5A5.5 5.5 0 0 0 1 9.5zM1 1.5A13.5 13.5 0 0 1 14.5 15H12A11 11 0 0 0 1 4z"/></svg>')
     quick = ([f'{feed_icon}<a href="findings.xml" type="application/atom+xml">Follow new findings (Atom feed)</a>'] if base_url else []) + (
         ['<a href="#by-study">Findings by study</a>'] if by_study else []) + (['<a href="#by-place">Findings by place</a>'] if by_place else [])
-    log = ['<p class="eyebrow">What the research has found</p><h1>Latest findings</h1><p class="lead">A dated log of research conclusions, newest first. Each entry links to the full finding with its evidence; studies and dossiers hold the current account.</p>'
-           + (f'<p class="findings-links">{" · ".join(quick)}</p>' if quick else "")]
+    log = ['<p class="eyebrow">What the research has found</p><h1>Latest findings</h1><p class="lead">New evidence, how it changes each family’s story and where to find the current account.</p>',
+           (f'<p class="findings-links">{" · ".join(quick)}</p>' if quick else "")]
     shown = dated[:LATEST_FINDINGS] if archive else dated
     count = (f'The newest {LATEST_FINDINGS} of {len(dated):,} dated findings' if archive else f'{len(dated):,} dated finding{"" if len(dated) == 1 else "s"}') + (f', and {len(undated):,} undated' if undated else "")
     if project["findings"]:
@@ -4240,7 +4240,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     pages["changes.html"] = change_log()
     reader_files: dict[str, str] = dict(study_histories)
     if cohort_rows:
-        reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, cohort_edges, dated, record_routes, history, networks)
+        reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, cohort_edges, dated, record_routes, history,
+                                                      networks, parent_links, config.grades)
         pages["findings.html"] = "".join([log[0], '<div id="research-progress" data-cohorts="findings"></div>', *log[1:]])
     reader = Reader(project, config, routes, record_routes, readable, place_region_of,
                     directories.Directories(pages, extra_titles, reader_files), similar=similar, area_members=area_members)

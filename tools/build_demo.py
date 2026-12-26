@@ -183,6 +183,7 @@ def add_example(project):
             confidence="probable",
             estimate_kind="subjective",
             estimate_percent=78,
+            assessed_on="2026-10-31",
             reasoning="The wording is explicit. A household record would help confirm both identities.",
         )
         check = research.log_search(
@@ -223,6 +224,17 @@ def add_example(project):
             recorded_on="2026-10-30",
             access="public",
             links=["person:iona", "place:quay", (citation, "citation")],
+        )
+        research.add_finding(
+            tx,
+            id="finding:collector",
+            statement="The clerk calls Otis the engraver’s father. The link is probable pending a household record.",
+            kind="parentage",
+            status="reviewed",
+            recorded_on="2026-10-31",
+            access="public",
+            links=["person:iona", "person:otis", relation, (citation, "citation")],
+            extra={"changes": [{"record_id": relation, "before": None, "after": "probable", "note": None}]},
         )
         research.add_question(
             tx,

@@ -24,7 +24,7 @@ ENTRY_POINTS = {
     "branches/": "branches.html",
     "onetree/": "tree.html",
     "assets/research/atlas-standalone.html": "assets/unified/atlas-standalone.html",
-    "onetree/progress/": "progress.html",
+    "onetree/progress/": "findings.html#research-progress",
     "map/": "map.html",
     "map/advanced.html": "advanced-map.html",
     "places/": "places.html",
@@ -179,6 +179,8 @@ def directory_routes(
             aliases.setdefault(f"sources/{slug}/", target)
     if "paternal-timeline.html" not in routes:
         aliases["timeline/"] = "timeline.html"
+    if 'id="research-progress"' not in outputs.get("findings.html", ""):
+        aliases["onetree/progress/"] = "progress.html"
     for target in list(outputs):
         if re.fullmatch(r"dna/[a-z0-9-]+\.html", target):
             aliases[target[:-5] + "/"] = target

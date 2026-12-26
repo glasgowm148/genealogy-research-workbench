@@ -1098,6 +1098,41 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertEqual('Ada Fable', self.page.locator('h1').inner_text())
 
 
+    def test_daily_findings_follow_link_thresholds_and_calendar_windows(self):
+        from test_progress_page import GRADES, ProjectConfig, build_site, case, finding
+        out = self.root / 'daily-log'
+        sample = case([
+            finding('f1', '2026-10-02', [('bram-ada', None, 'documented')]),
+            finding('f2', '2026-10-03', [('cara-ada', 'possible', 'strongly_supported')]),
+            finding('f3', '2026-10-20', [('ivo-hal', 'probable', 'disproved')]),
+            finding('f4', '2026-10-20'),
+            finding('f5', '2026-03'),
+        ])
+        build_site(sample, ProjectConfig(name="Example", grades=GRADES), out, directory_urls=True)
+        page = self.page
+        page.goto(urljoin(self.base, '../daily-log/onetree/progress/?days=30'))
+        chart = page.locator('#progress-history')
+        chart.locator('.daily-columns').wait_for()
+        self.assertIn('findings.html?days=30#research-progress', page.url)
+        self.assertEqual(30, chart.locator('.daily-columns button').count())
+        totals = chart.locator('.daily-key strong')
+        self.assertEqual(['1', '1', '1'], totals.all_text_contents())
+        last = chart.locator('.daily-columns button').last
+        last.press('Enter')
+        self.assertEqual(['Conclusion f4.', 'Conclusion f3.'], chart.locator('.daily-detail a').all_text_contents())
+        last.press('Enter')
+        self.assertFalse(chart.locator('.daily-detail a').count())
+        page.locator('[name=confidence]').first.select_option('3')
+        self.assertEqual(['1', '0', '0'], totals.all_text_contents())
+        chart.get_by_role('button', name='14 days').click()
+        self.assertIn('Findings 2', chart.locator('.daily-key').inner_text())
+        self.assertEqual(14, chart.locator('.daily-columns button').count())
+        chart.get_by_role('button', name='All dates').click()
+        page.reload()
+        self.assertEqual(4, chart.locator('.daily-columns button').count())
+        chart.locator('.daily-columns button').first.click()
+        self.assertIn('Conclusion f5.', chart.locator('.daily-detail').inner_text())
+
     def test_publications_change_the_same_people_and_export_selected_thresholds(self):
         from test_progress_page import C, build, case, finding
         out = self.root / 'cohort-history'

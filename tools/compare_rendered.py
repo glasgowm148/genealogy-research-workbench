@@ -124,6 +124,8 @@ def sample_pairs(reference: Path, site: Path):
                                           key=lambda p: (-p.stat().st_size, p.name), default=None)
         path = representatives[target]
         if path:
+            if target == "findings.html#research-progress" and (site / name).is_file():
+                path = site / name
             yield section, name, path.relative_to(site).as_posix()
 
 
