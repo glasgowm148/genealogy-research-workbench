@@ -70,6 +70,18 @@ class Targets(HTMLParser):
             self.targets.add(key)
 
 
+def quay_records():
+    case = ResearchCase("quay", "Quay records")
+    case.add_many([
+        Place("quay", "Fiction Quay, Fableland", sensitivity=A.PUBLIC),
+        Source("s1", "Harbour papers", "register", sensitivity=A.PUBLIC),
+        Citation("c1", "s1", record_title="Ferry roll", record_date="1820", place_id="quay", sensitivity=A.PUBLIC),
+        Citation("c2", "s1", record_title="Early tolls", record_date="1800", place_id="quay", sensitivity=A.PUBLIC),
+        Citation("c3", "s1", record_title="Withheld imports", place_id="quay", sensitivity=A.PRIVATE),
+    ])
+    return case
+
+
 def manuscript_example(root):
     """A fictional transcript and a one-pixel PNG stand in for an approved scan."""
     from base64 import b64decode
@@ -628,6 +640,19 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(set(r["url"] for r in script(paths["data/references-directory.js"])["rows"]),
                              {r["u"] for r in rows})
 
+    def test_citation_only_locality_opens_the_unlinked_records_without_private_material(self):
+        case = quay_records()
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
+            html = next(path.read_text() for key, path in paths.items() if key.startswith("places/pl-") and key.endswith(".html"))
+            self.assertIn("Identity not yet settled", html)
+            self.assertIn("2 records have no public person linked", html)
+            self.assertIn("records.html?place_id=quay&amp;citation=unresolved", html)
+            self.assertIn("1820 · Recorded here · Harbour papers", html)
+            self.assertLess(html.index("Early tolls"), html.index("Ferry roll"))
+            self.assertNotIn("Withheld imports", html)
+            self.assertEqual([], check_site(Path(tmp))["broken"])
+
     def test_map_extract_separates_record_place_and_date_from_the_linked_event(self):
         case = ResearchCase("map-sources", "Invented record locations")
         archive = "https://example.invalid/catalogue"
@@ -645,6 +670,9 @@ class ReaderTests(unittest.TestCase):
             paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
             with paths["map/data/records.csv"].open(newline="") as handle:
                 rows = {r["record_id"]: r for r in csv.DictReader(handle)}
+            places = [p.read_text() for path, p in paths.items() if path.startswith("places/pl-") and path.endswith(".html")]
+            self.assertIn("No record date · Linked through an event", next(h for h in places if "<h1>Mill," in h))
+            self.assertIn("1820 · Recorded here", next(h for h in places if "<h1>Fiction Quay," in h))
             entries = script(paths["data/events-directory.js"])["rows"]
             facets = script(paths["data/record-facets.js"]).values()
             birth_event = next(r for r in entries if r["tags"]["mode"] == "Life events")

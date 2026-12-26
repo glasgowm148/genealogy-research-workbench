@@ -949,12 +949,23 @@ body[data-view=family-groups] main .family-context h2 {font:700 11px/1.5 var(--s
 .family-map-key button {text-align:left;font:500 18px/1.28 var(--serif);background:transparent;color:#264438;border:0;text-decoration:underline;text-underline-offset:3px;padding:2px 0;overflow-wrap:anywhere}
 .family-map-key button:hover {color:#101f17}
 .family-regions h3 {margin:0 0 12px}
+.place-hero {display:grid;gap:clamp(20px,4vw,52px);grid-template-columns:minmax(0,1.65fr) minmax(265px,1fr);align-items:start;margin:0 0 28px}
+.place-hero .place-totals {grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.place-hero h1 {overflow-wrap:anywhere;margin-top:10px}
+.place-hero .place-locator {margin:15px 0 0}
+.place-hero .reader-links {align-items:baseline}
+.place-origin {margin-top:16px}
+.place-origin summary {cursor:pointer;color:var(--forest);font-weight:600}
+.place-sources ol {padding-left:22px}
+.place-sources li {padding:10px 0;border-bottom:1px solid var(--line)}
+.place-sources .meta {display:block;margin-top:5px}
+@media(max-width:780px){.place-hero{grid-template-columns:minmax(0,1fr)}}
 .place-directory ul {columns:230px;column-gap:24px;padding-left:18px}
 .place-directory li {break-inside:avoid;margin-bottom:7px}
 .place-letters {display:flex;gap:5px;flex-wrap:wrap;margin-block:14px}
 .place-letters a {display:grid;place-items:center;min-width:36px;min-height:36px;text-decoration:none;background:#fdfcf7;border:1px solid var(--line);border-radius:6px;font-weight:600}
 .place-letters a:hover,.place-letters a[aria-current] {color:#fff;background:var(--forest)}
-@media(min-width:800px){.place-totals {grid-template-columns:repeat(4,minmax(0,1fr))}}
+
 
 .geo-checks {margin:9px 0 0;padding:9px 12px;background:var(--surface);border-radius:6px}
 .geo-checks>div:last-child {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:5px 14px;max-height:280px;overflow:auto;overscroll-behavior:contain}

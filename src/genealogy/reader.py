@@ -2023,6 +2023,34 @@ class Reader:
         for route in ("sources.html", "records.html", "data.html", "transcriptions.html", "source-copies.html"):
             self.pages[route] = self.pages[route].replace("</h1>", "</h1>" + browse, 1)
 
+    def place_sources(self, pid: str, refs: list[str]) -> str:
+        """Separate the record's own place and date from inferred links to life events."""
+        if not refs:
+            return ""
+        target = "../records.html?place_id=" + quote(pid, safe="")
+        rows = []
+        for cid in sorted(refs, key=lambda i: (self.record_years.get(i) is None, self.record_years.get(i), i))[:8]:
+            row = self.citations[cid]
+            title = row.get("record_title") or self.label(cid)
+            place = "Recorded here" if row.get("place_id") == pid else "Linked through an event"
+            date = display_date(row["record_date"]) if row.get("record_date") else "No record date"
+            source = self.sources[row["source_id"]]
+            note = joined(date, place, short(source["title"], 100), short(row.get("locator"), 95))
+            rows.append('<li>' + link("../" + self.references[cid], short(title, 150))
+                        + f'<span class="meta">{text(note)}</span></li>')
+        missing = [cid for cid in refs if not self.record_people.get(cid)]
+        unknown = ""
+        if missing:
+            count = f"{len(missing):,} " + ("record has" if len(missing) == 1 else "records have")
+            items = "".join("<li>" + link("../" + self.references[cid], short(self.citations[cid].get("record_title")
+                                             or self.label(cid), 130)) + "</li>" for cid in missing[:5])
+            unknown = ('<section class="place-directory"><h2>Identity not yet settled</h2>'
+                       f'<p>{count} no public person linked. Check the original wording before assigning a name.</p>'
+                       f'<ul>{items}</ul>' + link(target + "&citation=unresolved", "Review records without a linked person")
+                       + '</section>')
+        return ('<section class="place-sources"><h2>Sources</h2><ol>' + "".join(rows) + '</ol>'
+                + link(target, f"Browse all {len(refs):,} entries") + '</section>' + unknown)
+
     def place_views(self) -> None:
         """Join public families, events, studies and citations at their recorded places."""
         people = defaultdict(set)
@@ -2075,16 +2103,20 @@ class Reader:
             if not url.startswith("places/pl-") or url not in self.pages:
                 continue
             query = quote(name, safe="")
-            parts = [
+            actions = (
                 '<nav aria-label="Explore this place" class="reader-links">'
                 + link("../catalogue.html?place=" + query, "Find people here")
                 + " · " + link("../map.html?q=" + query, "Show on map")
-                + " · " + link("../place-index.html?area=" + quote(area, safe=""), "More places in this region") + "</nav>",
+                + " · " + link("../place-index.html?area=" + quote(area, safe=""), "More places in this region") + "</nav>"
+            )
+            totals = (
                 '<dl class="profile-facts place-totals">'
                 + "".join(f'<div><dt>{title}</dt><dd>{n:,}</dd></div>' for title, n in (
                     ("People", len(members)), ("Families", len(families)), ("Events", len(events[pid])), ("Records", len(refs))))
-                + "</dl>",
-            ]
+                + "</dl>"
+            )
+            page = self.pages[url].replace('<details class="place-origin">', actions + '<details class="place-origin">', 1)
+            page = page.replace('<div class="place-stats">', '<div class="place-stats">' + totals, 1)
 
             def links(title, items, total, more):
                 if not total:
@@ -2093,18 +2125,17 @@ class Reader:
                 extra = f'<p>{link("../" + more, f"Browse all {total:,} entries")}</p>' if total > len(items) else ""
                 return f'<section class="place-directory"><h2>{title}</h2><ul>{body}</ul>{extra}</section>'
 
-            parts.extend((
+            parts = [
                 links("People recorded here", self.links(members, 18), len(members), "catalogue.html?place=" + query),
                 links("Families studied here", [(g["url"], g["title"]) for g in families[:8]],
                       len(families), "family-groups.html?q=" + query),
                 links("Related studies", self.links(related, 8), len(related), "library.html?q=" + query),
-                links("Sources", [(self.references[cid], self.citations[cid].get("record_title") or self.label(cid))
-                                  for cid in refs[:8]], len(refs), "records.html?place_id=" + quote(pid, safe="")),
+                self.place_sources(pid, refs),
                 '<p class="reader-links">' + link("../records.html?place_id=" + quote(pid, safe=""), "Find more in the source library")
                 + " · " + link("../places.html?placeOrder=az", "All places A–Z") + "</p>",
-            ))
+            ]
             part = "".join(parts)
-            self.pages[url] = self.pages[url].replace('<h2>Places within it</h2>', part + '<h2>Places within it</h2>', 1)
+            self.pages[url] = page.replace('<h2>Places within it</h2>', part + '<h2>Places within it</h2>', 1)
         jump = '<nav class="place-letters" aria-label="Browse places by letter">' + "".join(
             link("place-index.html?initial=" + quote(k, safe=""), k) for k in sorted(letters)
         ) + "</nav>"

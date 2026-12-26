@@ -434,7 +434,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                                     for n in range(0, max(1, -(-len(members) // PLACES_PER_PAGE)))]
             for index, row in enumerate(members):
                 place_pages[row["id"]] = region_pages[region][index // PLACES_PER_PAGE]
-    # A place with a public event or a sub-place (``parent_id``) has a page of
+    # A place with a cited record, public event or sub-place has a page of
     # its own, named from its id like a person's so its address never moves.
     # Other places keep only their entry on the places or region page.
     sub_places: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -443,7 +443,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             sub_places[p["parent_id"]].append(p)
     for members in sub_places.values():
         members.sort(key=lambda row: (str(row["name"]).casefold(), row["id"]))
-    place_urls = {pid: "places/pl-" + _key(pid) + ".html" for pid in places if events_by_place.get(pid) or sub_places.get(pid)}
+    cited_places = {c.get("place_id") for c in citations.values()}
+    place_urls = {pid: "places/pl-" + _key(pid) + ".html" for pid in places
+                  if events_by_place.get(pid) or sub_places.get(pid) or pid in cited_places}
     # On a large site a relationship or claim lives on its subject's page,
     # where it is already shown with the same anchor.
     home_of = {}
@@ -2607,16 +2609,16 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
 
     for pid, url in place_urls.items():
         prefix, p = "../", places[pid]
-        content = f'<p class="eyebrow">Place</p><h1>{_text(p["name"])}</h1>'
+        content = f'<section class="place-hero"><div><p class="eyebrow">Place</p><h1>{_text(p["name"])}</h1>'
         chain = place_chain(pid)
         if chain:
             content += '<p class="place-chain"><span class="meta">Within</span> ' + " › ".join(ref(c, prefix, places[c]["name"]) for c in chain) + "</p>"
-        content += f'<p class="record-id meta">Record ID: {_text(pid)}</p>'
+        provenance = f'<p class="record-id meta">Record ID: {_text(pid)}</p>'
         coords = p.get("latitude") is not None and p.get("longitude") is not None
         details = f'{p["latitude"]}, {p["longitude"]}' if coords else "Coordinates not supplied"
         if coords and p.get("precision"):
             details += f' · located to {p["precision"]} level' if p["precision"] != "exact" else " · exact location"
-        content += f'<p>{_text(details)}</p>' + place_locator(p, prefix)
+        provenance += f'<p>{_text(details)}</p>'
         here = events_by_place.get(pid, [])
         who: dict[str, list[dict[str, Any]]] = {}
         for e in here:  # already in date order
@@ -2628,6 +2630,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         content += (f'<p class="lead">{count(len(here), "public event is", "public events are").capitalize()} recorded here'
                     + (f', involving {count(len(who), "person", "people")}' if who else "") + (f'; recorded years {span}' if span else "; none has a recorded year" if here else "")
                     + f'. <a href="{prefix}{_text(listing)}">Listed with its region</a>.</p>')
+        content += ('<details class="place-origin"><summary>Record and source detail</summary>'
+                    + provenance + '</details></div><div class="place-stats">' + place_locator(p, prefix) + '</div></section>')
         content += '<h2>Places within it</h2>' + (place_list([
             f'<li>{ref(c["id"], prefix, c["name"])}' + (f' <span class="meta">{facts}</span>' if (facts := ", ".join(
                 ([count(len(events_by_place[c["id"]]), "event", "events")] if events_by_place.get(c["id"]) else [])

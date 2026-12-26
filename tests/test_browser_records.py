@@ -80,6 +80,23 @@ class RecordsBrowserTests(unittest.TestCase):
             "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations.map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`)")
         self.assertEqual([], violations)
 
+    def test_citation_only_place_opens_its_unlinked_records(self):
+        from test_reader import quay_records
+
+        paths = build_site(quay_records(), ProjectConfig(), self.root / 'quay', directory_urls=True)
+        target = next(p for p in paths if p.startswith('places/pl-') and p.endswith('.html'))
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.goto(self.base + 'quay/' + target)
+        page.locator('.place-origin summary').click()
+        self.assertTrue(page.locator('.place-origin .record-id').is_visible())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        page.get_by_role('link', name='Review records without a linked person').click()
+        page.locator('[name=citation]').wait_for()
+        self.assertEqual('unresolved', page.locator('[name=citation]').input_value())
+        self.assertEqual(['1800', '1820'], self.years())
+        self.assertNotIn('Withheld imports', page.locator('main').inner_text())
+
     def test_filters_sort_and_the_address(self):
         self.open('small')
         self.assertEqual('1–5 of 5 cited records', self.count())
