@@ -230,7 +230,7 @@ def _owned(name: str) -> bool:
             or bool(re.fullmatch(r"(?:collections/copies|readings/families|browse/early-bearers)(?:-[1-9][0-9]*)?\.html", name))
             or bool(re.fullmatch(r"data/readings/r-[0-9a-f]{64}\.js", name))
             or bool(re.fullmatch(r"people/p-[0-9a-f]{64}(?:\.network)?\.json|data/resolve/[a-z0-9]+(?:-[a-z0-9]+)+\.json", name))
-            or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:(?:references|readings)/r|branches/(?:g|region)|collections/t|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
+            or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:(?:references|readings)/r|branches/(?:g|region)|findings/(?:s|pl)|collections/t|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
             or bool(re.fullmatch(r"data/chunks/(?:(?:people|records|families)-index|people|names|events|places|relationships|sources|citations|claims|evidence|hypotheses|questions|findings|studies|searches|haplogroups)-[1-9][0-9]*\.json", name))
             or any(re.fullmatch(rf"browse/{route[:-5]}-[1-9][0-9]*\.html", name) for route in directories.DIRECTORY_ROUTES)
             or bool(re.fullmatch(r"(?:people/p|studies/s|places/pl)-[0-9a-f]{64}\.html|(?:findings|catalogue|sources|studies)/page-[1-9][0-9]*\.html"
@@ -1926,11 +1926,17 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     # Findings by study and by place: counts, each linking to the log filtered to it.
     finding_groups: dict[str, Counter[str]] = {"study": Counter(), "place": Counter()}
     newest_finding: dict[str, dict[str, Any]] = {}
+    subject_rows = defaultdict(list)
+    subject_paths = {}
     for row in (*dated, *undated):
         for key, subjects in finding_subjects[row["id"]].items():
             finding_groups[key].update(subjects)
             for subject in subjects:
                 newest_finding.setdefault(subject, row)
+                if directory_urls:
+                    subject_rows[key, subject].append(row)
+                    code = "s" if key == "study" else "pl"
+                    subject_paths[subject] = f"findings/{code}-{_key(subject)}.html"
 
     def findings_groups(key: str, heading: str, label: Any) -> str:
         counts = finding_groups[key]
@@ -1941,8 +1947,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         top = sorted(counts.items(), key=lambda item: (-item[1], label(item[0]).casefold(), item[0]))[:FINDING_GROUPS]
         caption = f"Showing the {len(top)} most frequent of {len(counts):,}. " if len(counts) > len(top) else ""
         more = f'<p class="meta">{caption}<a href="{target}">Browse all by {key}</a></p>'
+        def destination(rid):
+            return subject_paths.get(rid, f'findings.html?{key}={quote(rid, safe="")}')
         return (f'<section class="findings-groups" aria-labelledby="by-{key}"><h2 id="by-{key}">{heading}</h2><ul class="findings-group-list">'
-                + "".join(f'<li><a href="findings.html?{key}={quote(rid, safe="")}">{_text(label(rid))}</a> <span class="meta">{n:,} finding{"" if n == 1 else "s"}</span></li>' for rid, n in top)
+                + "".join(f'<li><a href="{destination(rid)}">{_text(label(rid))}</a> <span class="meta">{n:,} finding{"" if n == 1 else "s"}</span></li>' for rid, n in top)
                 + f'</ul>{more}</section>')
 
     # A long log opens with the newest findings; archive pages are numbered from
@@ -1979,6 +1987,40 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                                       + f'<div class="findings-summary" data-findings-summary><p class="result-count">{len(rows):,} findings, {_text(rows[-1]["recorded_on"])} to {_text(rows[0]["recorded_on"])}.</p>{findings_legend("../")}</div>' + months_nav(rows)
                                       + findings_table(by_month(rows, "../"), len(project["findings"])) + f'<nav class="pagination" aria-label="Finding pages"><div>{newer}{older}</div></nav>' + archive_nav("../"))
         extra_titles[archive_url(number)] = ("findings", f"Findings, page {number}")
+
+    # Printed subject logs retain the same public associations and ordering as
+    # the full table, including findings mentioning a study's people or an event's place.
+    for (key, rid), records in subject_rows.items():
+        path = subject_paths[rid]
+        name = studies[rid]["title"] if key == "study" else places[rid]["name"]
+        query = f"findings.html?{key}={quote(rid, safe='')}"
+        chunks = [records[i:i+FINDINGS_PER_PAGE] for i in range(0, len(records), FINDINGS_PER_PAGE)]
+        addresses = [path, *(path[:-5] + f"-{n}.html" for n in range(2, len(chunks) + 1))]
+        for index, (address, rows) in enumerate(zip(addresses, chunks)):
+            heading = f'Findings by {key}'
+            prev = directories.link("../" + addresses[index-1], "← Newer") if index else ""
+            more = directories.link("../" + addresses[index+1], "Older →") if index+1 < len(addresses) else ""
+            pager = (f'<nav class="reader-pager" aria-label="Subject findings">{prev}'
+                     f'<span>Page {index+1} of {len(chunks)}</span>{more}</nav>') if len(chunks) > 1 else ""
+            recent = [r for r in rows if r.get("recorded_on")]
+            rest = [r for r in rows if not r.get("recorded_on")]
+            body = by_month(recent, "../")
+            if rest:
+                body += ('<tbody id="month-undated"><tr class="findings-month"><th colspan="5" scope="rowgroup">'
+                         'Undated findings</th></tr>' + "".join(finding_item(r, "../") for r in rest) + "</tbody>")
+            total = plural(len(records), "finding")
+            scope = f" · {len(rows):,} on this page" if pager else ""
+            pages[address] = (
+                f'<header class="subject-findings"><p class="eyebrow">{heading}</p><h1>{_text(name)}</h1>'
+                f'<nav class="reader-links" aria-label="Related findings">'
+                + directories.link(f"../findings-by-{key}.html", heading)
+                + ref(rid, "../", f"Open {key}")
+                + directories.link("../" + query, "Filter the complete log")
+                + '<a href="../findings.html">Latest findings</a></nav></header>'
+                + pager + f'<div class="findings-summary" data-findings-summary><p class="result-count">{total}{scope}</p></div>'
+                + months_nav(recent, len(rest)) + findings_table(body, len(rows)) + pager
+            )
+            extra_titles[address] = ("findings", f"{heading} · {name}" + (f", page {index+1}" if index else ""))
 
     # A branch's story is a public study of kind "family" (or "family study", the kind the docs' example uses)
     # naming people of the branch in its related_ids.
@@ -3989,7 +4031,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         pages["findings.html"] = "".join([log[0], '<div id="research-progress" data-cohorts="findings"></div>', *log[1:]])
     reader = Reader(project, config, routes, record_routes, readable, place_region_of,
                     directories.Directories(pages, extra_titles, reader_files))
-    reader.finding_indexes(finding_groups, newest_finding)
+    reader.finding_indexes(finding_groups, newest_finding, subject_paths)
     reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS, rejected)
     profiles = PublicProfiles(reader, PARENT_KINDS, PARTNER_KINDS, SIBLING_KINDS, base_url) if directory_urls else None
     reader.build(records_index=records_index, parent_kinds=PARENT_KINDS, download_table=download_table(downloads),

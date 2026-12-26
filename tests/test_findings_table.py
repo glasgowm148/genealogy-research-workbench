@@ -121,6 +121,30 @@ class FindingsTableTests(unittest.TestCase):
             # A short log needs no index: every finding is on the page.
             self.assertFalse((out / "data/findings-index.js").exists())
 
+    def test_printable_subject_archives_keep_pagination_and_associated_findings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = build_site(case(many=120), ProjectConfig(), root, directory_urls=True)
+            data = json.loads(paths["data/findings-by-subject.json"].read_text())["subjects"]
+            entries = json.loads(paths["data/entry-points.json"].read_text())
+            for group, subject in (("studies", "household"), ("places", "willow")):
+                page, = [dest for key, dest in entries.items()
+                         if key.startswith("latest-findings/" + group + "/") and key.count('/') == 3
+                         and f'{"study" if group == "studies" else "place"}={subject}' in paths[dest].read_text()]
+                self.assertTrue(page.startswith("findings/"))
+                html = paths[page].read_text()
+                self.assertIn('class="subject-findings"', html)
+                self.assertNotIn('SECRET', html)
+                if subject == "household":
+                    older = page.removesuffix(".html") + "-2.html"
+                    self.assertIn("../" + older, html)
+                    html += paths[older].read_text()
+                    self.assertIn('id="month-undated"', html)
+                self.assertEqual(data[subject], re.findall(r'data-finding-id="([^"]+)"', html))
+            self.assertEqual([], check_site(root)["broken"])
+            build(ResearchCase("empty", "Empty"), directory)
+            self.assertFalse(any((root / "findings").glob("s-*.html")))
+
     def test_full_subject_directories_keep_direct_and_indirect_links_and_the_latest_date(self):
         more = [Study(f"extra-{i}", f"Household {i:02}", related_ids=["ada"], sensitivity=A.PUBLIC) for i in range(40)]
         more += [Finding("direct", "A new household entry.", related_ids=["household", "willow", "bram-b"],

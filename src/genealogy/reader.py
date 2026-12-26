@@ -460,9 +460,10 @@ class Reader:
         self.pages["research.html"] += "<h2>Research tools</h2>" + shortcuts
         self.pages["findings.html"] += "<h2>Follow the research</h2>" + shortcuts
 
-    def finding_indexes(self, groups: dict[str, Counter[str]], newest: dict[str, Row]) -> None:
+    def finding_indexes(self, groups: dict[str, Counter[str]], newest: dict[str, Row], paths: dict[str, str]) -> None:
         """Make the full groups browsable beyond the most frequent subjects on the log."""
         self.finding_groups = groups
+        self.finding_paths = paths
         for key, counts in groups.items():
             if not counts:
                 continue
@@ -474,13 +475,15 @@ class Reader:
                 name = item["title"] if study else item["name"]
                 category = words(item.get("kind")) if study else self.region(item)
                 when = row.get("recorded_on") or "Undated"
+                query = f"findings.html?{key}={quote(rid, safe='')}"
                 entries.append(
                     Entry(
                         short(name),
-                        f"findings.html?{key}={quote(rid, safe='')}",
+                        paths.get(rid, query),
                         joined(f"{count:,} finding{'s' if count != 1 else ''}", when, short(row["conclusion"])),
                         {"group": short(category, 80)},
-                        [(self.urls[rid], f"Open {key}"), (self.urls[row["id"]], "Read finding")],
+                        [(self.urls[rid], f"Open {key}"), (self.urls[row["id"]], "Read finding")]
+                        + ([(query, "Filter the complete log")] if rid in paths else []),
                         terms=name if len(name) > 220 else "",
                     )
                 )

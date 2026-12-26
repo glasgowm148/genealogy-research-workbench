@@ -8,7 +8,7 @@ import json
 import posixpath
 import re
 import unicodedata
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 from . import browse
 
@@ -130,7 +130,7 @@ def item_routes(reader, outputs):
         for rid in ids:
             key = ("s-" if subject == "study" else "pl-") + sha256(rid.encode()).hexdigest()
             group = "studies" if subject == "study" else "places"
-            targets[f"latest-findings/{group}/{key}/"] = f"findings.html?{subject}=" + quote(rid, safe="")
+            targets[f"latest-findings/{group}/{key}/"] = reader.finding_paths[rid]
     for sid in reader.sources:
         key = sha256(sid.encode()).hexdigest()
         targets[f"sources/collections/c-{key}/"] = reader.urls[sid]
