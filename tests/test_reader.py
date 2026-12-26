@@ -1080,6 +1080,34 @@ class ReaderTests(unittest.TestCase):
             result = check_site(Path(temp))
             self.assertEqual([], result["broken"] + result["missing_anchors"])
 
+    def test_kinship_register_deduplicates_shared_sources_and_links_to_their_page(self):
+        case = quay_records()
+        keys = [f"reading-{i}" for i in range(40)]
+        for key in keys:
+            case.add(Citation(key, "s1", locator=key, transcription="Aster and Birch at the quay. " * 18, sensitivity=A.PUBLIC))
+        for name in ("Aster", "Birch"):
+            case.add(Person(name, names=[Name(name)], living=L.DECEASED, sensitivity=A.PUBLIC))
+            case.add(Claim("note-" + name, name, "name", name, citation_ids=keys, sensitivity=A.PUBLIC))
+            partner = name + "-partner"
+            case.add(Person(partner, names=[Name(name + " partner")], living=L.DECEASED, sensitivity=A.PUBLIC))
+            case.add(Relationship("marriage-" + name, name, partner, "spouse", sensitivity=A.PUBLIC))
+        case.add(ResearchQuestion("who", "Who paid the toll?", ["Aster"], next_record="Try the quay register.", sensitivity=A.PUBLIC))
+        case.add(ResearchQuestion("secret", "Private follow-up", ["Birch"], sensitivity=A.PRIVATE))
+        with tempfile.TemporaryDirectory() as temp:
+            paths = build_site(case, ProjectConfig(), Path(temp), directory_urls=True)
+            pages = {key: path.read_text() for key, path in paths.items() if key.startswith("readings/families")}
+            self.assertGreater(len(pages), 1)
+            whole = "".join(pages.values())
+            self.assertEqual(80, whole.count('class="kinship-reading"'))
+            self.assertEqual(40, whole.count('class="kinship-source"'))
+            self.assertIn("Try the quay register.", whole)
+            self.assertNotIn("Private follow-up", whole)
+            for key, page in pages.items():
+                self.assertLess(len(page.encode()), 100_000, key)
+                target = re.search(r'href="\.\./([^"]+)#original-sources"', page)[1]
+                self.assertNotEqual("readings/families.html", target)
+                self.assertIn('id="original-sources"', pages[target])
+
     def test_reading_directory_has_collection_and_person_filters_and_copy_routes(self):
         from urllib.parse import quote
 
@@ -1092,6 +1120,12 @@ class ReaderTests(unittest.TestCase):
         self.assertTrue(_owned(guide))
         families = self.paths[guide].read_text()
         self.assertIn('class="kinship-reading"', families)
+        for target in ("research-followup", "original-families", "original-sources"):
+            self.assertEqual(1, families.count(f'id="{target}"'))
+            self.assertIn(f'../{guide}#{target}', families)
+        self.assertIn('class="kinship-source" id="source-r-', families)
+        self.assertIn('Related person', families)
+        self.assertEqual(len(set(re.findall(r'id="(source-r-[^"]+)"', families))), families.count('class="kinship-source"'))
         self.assertIn('../branches/g-', families)
         self.assertIn('../readings/r-', families)
         self.assertIn('../references/r-', families)

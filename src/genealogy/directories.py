@@ -185,8 +185,8 @@ class Directories:
     files: dict[str, str]
 
     def article(self, path: str, view: str, title: str, lead: str, sections: list[tuple[str, list[str]]],
-                *, disclosure: str = "", expanded: bool = True, list_tag: str = "") -> None:
-        """Split a long reading at a block boundary. Repeat the section title on continuation pages."""
+                *, disclosure: str = "", expanded: bool = True, list_tag: str = "") -> list[str]:
+        """Split a reading between blocks, repeat section titles and return the page paths in order."""
         batches = [[]]
         size = 0
         for heading, blocks in sections:
@@ -228,6 +228,7 @@ class Directories:
                 body = (f'<details{opened} class="reading-disclosure"><summary>{text(disclosure)}</summary>'
                         + body + '</details>')
             self.pages[page] = lead + nav + body + nav
+        return [address(n) for n in range(1, len(batches) + 1)]
 
     def add(
         self,

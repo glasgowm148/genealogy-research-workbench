@@ -73,6 +73,44 @@ def guided_reading(reader, cid, title, options, copies, blocks, uses):
     reader.indexes.article(path, "records", title, lead, sections)
 
 
+def followups(reader, records, people):
+    """Prefer direct citations. Research on a named person is context, not support."""
+    from .directories import short
+    from .labels import status_label
+
+    findings = {fid for cid in records for fid in reader.findings[cid]}
+    rows = []
+    for group, kind, field, date, note in (
+        ("questions", "Question", "question", "", "next_record"),
+        ("searches", "Search", "search", "searched_on", "result"),
+        ("findings", "Finding", "conclusion", "recorded_on", "limitations"),
+        ("studies", "Study", "title", "updated_on", "summary"),
+    ):
+        for row in reader.project[group]:
+            rid = row["id"]
+            if rid not in reader.urls:
+                continue
+            related = set(row.get("related_ids", []))
+            direct = rid in findings or not records.isdisjoint(related) or not records.isdisjoint(row.get("citation_ids", []))
+            if not direct and people.isdisjoint(related):
+                continue
+            when = row.get(date) or ""
+            caption = " · ".join(filter(None, (kind, when, status_label(row["status"]) if row.get("status") else "",
+                                              "Linked record" if direct else "Related person")))
+            detail = short(row.get(note), 240)
+            if detail and group == "questions":
+                detail = "Next record to check — " + detail
+            rows.append((direct, when, rid, '<article><p class="eyebrow">' + text(caption) + '</p><h3>'
+                         + link("../" + reader.urls[rid], short(row[field], 160)) + '</h3>'
+                         + ("<p>" + text(detail) + "</p>" if detail else "") + "</article>"))
+    if not rows:
+        return ""
+    featured = "".join(entry[-1] for entry in sorted(rows, reverse=True)[:10])
+    return ('<section class="kinship-followup" id="research-followup"><h2>Following the missing links</h2>'
+            '<p>Research linked to a reading appears first. Work on a person named in a reading gives context.</p>'
+            '<div>' + featured + '</div>' + link("../research.html", "Explore all research") + '</section>')
+
+
 def family_guide(reader):
     """Group published readings by existing family links. Sharing a record adds no links."""
     from collections import defaultdict
@@ -102,11 +140,16 @@ def family_guide(reader):
         + '</header><p class="note">Families follow the relationships already recorded in this project. '
           'Being named together does not establish kinship. A single entry may appear under several families.</p>'
     )
-    sections = []
+    records = {cid for readings in by_group.values() for cid, _ in readings}
+    people = {pid for readings in by_group.values() for _, ids in readings for pid in ids}
+    updates = followups(reader, records, people)
+    sections = [("", [updates])] if updates else []
+    sections.append(("", ['<div id="original-families"><p class="eyebrow">Family groups</p></div>']))
     for group in groups:
         rows = sorted(by_group[group["id"]], key=lambda item: (reader.record_years[item[0]] or 10000, item[0]))
-        blocks = ['<p class="reader-links">' + link("../" + group["url"], "View this family and its places")
-                  + f'<span>{len(rows):,} linked readings</span></p>']
+        count = "1 linked reading" if len(rows) == 1 else f"{len(rows):,} linked readings"
+        blocks = [f'<p class="reader-links" id="family-{text(group["id"])}">' + link("../" + group["url"], "View this family and its places")
+                  + f'<span>{count}</span></p>']
         for cid, ids in rows:
             row = reader.citations[cid]
             source = reader.sources[row["source_id"]]
@@ -134,6 +177,32 @@ def family_guide(reader):
                 + link("../" + reader.references[cid], "Check the record and its assessments") + '</details></article>'
             )
         sections.append((group["title"], blocks))
-    reader.indexes.article(path, "records", title, lead, sections)
+    # A record shared by several families has one entry in the source register.
+    sources = []
+    for cid in sorted(records, key=lambda c: (reader.record_years[c] or 10000, c)):
+        row = reader.citations[cid]
+        source = reader.sources[row["source_id"]]
+        detail = " · ".join(str(v) for v in (row.get("record_date"), source.get("repository"), row.get("locator")) if v)
+        key = reader.references[cid].rsplit("/", 1)[-1].removesuffix(".html")
+        sources.append(
+            f'<article class="kinship-source" id="source-{text(key)}"><h3>'
+            + link("../" + reader.references[cid], short(row.get("record_title") or reader.label(cid), 180)) + '</h3>'
+            + '<p>' + text(short(source["title"], 220)) + '</p>'
+            + ('<p class="meta">' + text(short(detail, 280)) + '</p>' if detail else '')
+            + link("../" + reader.transcription_paths[cid], "Read the transcription") + '</article>'
+        )
+    sources[0] = '<div id="original-sources">' + sources[0] + '</div>'
+    sections.append(("Original sources", sources))
+    pages = reader.indexes.article(path, "records", title, lead, sections)
+    # Build cross-page jumps only after pagination has established each target.
+    jumps = []
+    for key, label in (("research-followup", "Latest research"), ("original-families", "Family groups"),
+                       ("original-sources", "Original sources")):
+        target = next((p for p in pages if f'id="{key}"' in reader.pages[p]), None)
+        if target:
+            jumps.append(link("../" + target + "#" + key, label))
+    navigation = '<nav class="reader-links" aria-label="Kinship review">' + "".join(jumps) + '</nav>'
+    for page in pages:
+        reader.pages[page] = reader.pages[page].replace(lead, lead + navigation, 1)
     reader.search_rows.append({"t": title, "k": "page", "u": path, "s": "Check family links against transcriptions"})
     return link(path, "Compare families in the transcriptions")
