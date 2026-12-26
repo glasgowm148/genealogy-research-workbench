@@ -88,6 +88,14 @@ class BrowserRunnerTests(unittest.TestCase):
         self.browser.close.assert_called_once()
         self.runtime.stop.assert_called_once()
 
+    @patch.dict(os.environ, {'GENEALOGY_BROWSER_EXECUTABLE': '/local/headless-shell'})
+    def test_comparison_only_runs_use_the_configured_local_browser_too(self):
+        self.owner.start().chromium.launch(headless=True)
+        self.runtime.chromium.launch.assert_called_once_with(
+            headless=True, executable_path='/local/headless-shell', timeout=20000
+        )
+        self.owner.close()
+
     def test_context_manager_and_start_share_one_session_and_release_implicit_contexts(self):
         with self.owner as runtime:
             first = runtime.chromium.launch()

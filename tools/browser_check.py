@@ -72,6 +72,9 @@ class BrowserOwner:
         if self.browser is None:
             if memory_pressure() not in (None, 1):
                 raise RuntimeError('Memory pressure is elevated; no browser was launched')
+            executable = os.environ.get('GENEALOGY_BROWSER_EXECUTABLE')
+            if executable and not kwargs.get('executable_path'):
+                kwargs['executable_path'] = executable
             self.browser = self.runtime.chromium.launch(**{**kwargs, 'timeout': 20000})
             self.launches += 1
             self.snapshot('after launch')
