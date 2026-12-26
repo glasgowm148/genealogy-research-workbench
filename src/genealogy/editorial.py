@@ -150,7 +150,7 @@ def site_index(routes, shortcuts, titles, downloads):
     links["about"]["index.html"] = "Home"
     for group, _, paths in groups(routes):
         for path in paths:
-            category = "family" if path in ("dna.html", "ydna.html") else group
+            category = {"dna": "family", "findings": "research"}.get(group, group)
             links[category][path] = routes[path][1]
     for group, items in shortcuts.items():
         for path, title in items:

@@ -96,7 +96,7 @@ class BrowserShellTests(unittest.TestCase):
         sidebar.locator('a[data-group="family"]').click()
         self.assertTrue(self.page.url.endswith('/tree.html'))
         self.assertEqual('page', sidebar.locator('a[data-view="tree"]').get_attribute('aria-current'))
-        self.assertEqual(['Home', 'Family', 'Family tree'], self.page.locator('.site-breadcrumb li').all_text_contents())
+        self.assertEqual(['Home', 'Family tree'], self.page.locator('.site-breadcrumb li').all_text_contents())
         self.page.set_viewport_size({'width': 390, 'height': 800})
         self.page.goto(self.dossier)
         nav = self.page.get_by_role('navigation', name='Main navigation')

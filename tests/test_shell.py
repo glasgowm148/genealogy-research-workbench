@@ -92,11 +92,12 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(set(ROUTES) - {"index.html"}, set(grouped) & set(ROUTES))
         nav = parts(self.pages["index.html"]).nav
         groups = [(a["data-group"], a["href"], text) for a, text in nav if "data-group" in a]
-        self.assertEqual([("people", "catalogue.html", "People"), ("family", "tree.html", "Family"), ("places", "places.html", "Places"),
-                          ("records", "records.html", "Records"), ("research", "research.html", "Research"),
-                          ("about", "sitemap.html", "About")], groups)
+        self.assertEqual([("people", "catalogue.html", "People"), ("places", "branches.html", "Families & places"),
+                          ("family", "tree.html", "Family tree"), ("records", "sources.html", "Records & sources"),
+                          ("research", "research.html", "Research"), ("findings", "findings.html", "Latest findings"),
+                          ("about", "about.html", "About")], groups)
         sidebar = self.pages["index.html"].split('<nav aria-label="Main navigation">', 1)[1].split("</nav>", 1)[0]
-        self.assertEqual(7, len(re.findall(r'<svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="[^"]+"/></svg>', sidebar)))
+        self.assertEqual(8, len(re.findall(r'<svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="[^"]+"/></svg>', sidebar)))
         # Home is current on the home page; the shortcuts follow the sections.
         self.assertEqual([({"class": "nav-home", "data-view": "overview", "href": "index.html", "aria-current": "page"}, "Home")], nav[:1])
         self.assertEqual([("connections.html", "Find a connection →"), ("sitemap.html", "Site map")], [(a["href"], t) for a, t in nav[-2:]])
@@ -134,7 +135,7 @@ class ShellTests(unittest.TestCase):
         self.assertEqual([("a", "../index.html", None, "Home"), ("a", "../studies.html", None, "Studies"), ("span", None, "page", "The Fable weavers")],
                          crumbs(self.page_for("studies/s-")))
         # A section page sits under its section's name, which is not a link; a page named like its section stands alone.
-        self.assertEqual([("a", "index.html", None, "Home"), ("span", None, None, "Family"), ("span", None, "page", "Family tree")],
+        self.assertEqual([("a", "index.html", None, "Home"), ("span", None, "page", "Family tree")],
                          crumbs(self.pages["tree.html"]))
         self.assertEqual([("a", "index.html", None, "Home"), ("span", None, "page", "Research")], crumbs(self.pages["research.html"]))
 
@@ -165,7 +166,11 @@ class ShellTests(unittest.TestCase):
             self.assertTrue(header.startswith('<button id="menu-toggle" aria-controls="site-sidebar" aria-expanded="false">Menu</button>'), route)
             self.assertIn('<form class="site-search" role="search"', header, route)
             self.assertNotIn("site-search", html.split("</aside>", 1)[0], route)
-            self.assertIn("<noscript><style>.site-sidebar nav{display:grid!important}#menu-toggle{display:none!important}</style></noscript>", html, route)
+            prefix = "../" * route.count("/")
+            self.assertIn(f'href="{prefix}assets/reader.css"', html, route)
+        sheet = (self.out / "assets/reader.css").read_text()
+        self.assertIn('body:not(.reader-ready) .site-sidebar nav {display:grid', sheet)
+        self.assertIn('body:not(.reader-ready) :is(#menu-toggle,.nav-close) {display:none}', sheet)
 
     def test_the_sidebar_wordmark_is_the_crest_and_the_project_name_by_default(self):
         brand = self.pages["index.html"].split('<aside class="site-sidebar"', 1)[1].split("<nav", 1)[0]

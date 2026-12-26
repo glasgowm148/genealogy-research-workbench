@@ -139,6 +139,7 @@ if(menu&&sidebar){
  });
  sidebar.addEventListener('click',event=>{if(event.target.closest('a')&&phone.matches)setMenu(false);});
  const sync=()=>setMenu(menu.getAttribute('aria-expanded')==='true');
+ if(sidebar.querySelector('.nav-close'))document.body.classList.add('reader-ready');
  sync();
  phone.addEventListener?.('change',sync);
  window.addEventListener('resize',sync,{passive:true});

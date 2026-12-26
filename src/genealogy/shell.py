@@ -9,12 +9,19 @@ from typing import Any, Iterable
 # built (an optional route switched off) is left out. A route listed in no
 # section is shown under the last one, so a new page is never unreachable.
 NAV_GROUPS = (
-    ("people", "People", ("catalogue.html", "duplicates.html", "early-records.html", "notables.html", "candidate-matches.html", "profile-matches.html", "person-index.html")),
-    ("family", "Family", ("tree.html", "family-list.html", "timeline.html", "connections.html", "compare.html", "branch-comparison.html", "paternal-timeline.html", "branch-priorities.html")),
-    ("places", "Places", ("places.html", "branches.html", "family-groups.html", "map.html", "advanced-map.html", "statistics.html", "place-index.html")),
-    ("records", "Records", ("records.html", "sources.html", "references.html", "collections.html", "source-copies.html", "documents.html", "transcriptions.html", "events.html", "evidence.html")),
-    ("research", "Research", ("research.html", "research-tools.html", "studies.html", "library.html", "findings.html", "findings-by-study.html", "findings-by-place.html", "progress.html", "queue.html", "subjects.html", "review.html", "relationship-audit.html", "ydna.html", "dna.html")),
-    ("about", "About", ("sitemap.html", "about.html", "explore.html", "about-data.html", "data.html", "status.html", "changes.html", "resources.html", "privacy.html", "corrections.html")),
+    ("people", "People", ("catalogue.html", "statistics.html", "person-index.html", "notables.html", "early-records.html",
+                          "candidate-matches.html", "duplicates.html", "profile-matches.html")),
+    ("places", "Families & places", ("branches.html", "family-groups.html", "places.html", "place-index.html")),
+    ("family", "Family tree", ("tree.html", "map.html", "advanced-map.html", "family-list.html", "timeline.html")),
+    ("dna", "Y-DNA", ("ydna.html", "dna.html", "branch-comparison.html", "branch-priorities.html", "paternal-timeline.html")),
+    ("records", "Records & sources", ("sources.html", "references.html", "collections.html", "records.html",
+                                      "source-copies.html", "transcriptions.html", "documents.html")),
+    ("research", "Research", ("research.html", "research-tools.html", "connections.html", "compare.html", "library.html",
+                              "studies.html", "events.html", "subjects.html", "queue.html", "review.html",
+                              "relationship-audit.html", "progress.html")),
+    ("findings", "Latest findings", ("findings.html", "findings-by-study.html", "findings-by-place.html")),
+    ("about", "About", ("about.html", "evidence.html", "about-data.html", "data.html", "resources.html", "changes.html",
+                        "privacy.html", "corrections.html", "status.html", "explore.html", "sitemap.html")),
 )
 # Sidebar wording where a page's own title would only repeat its section's name.
 NAV_LABELS = {"catalogue.html": "People catalogue", "records.html": "All records", "places.html": "Map and places", "research.html": "Research notebook",
@@ -25,6 +32,8 @@ ICONS = {
     "people": "M7.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM2.5 16c0-2.8 2.2-4.5 5-4.5s5 1.7 5 4.5M13 4.3a2.5 2.5 0 0 1 0 4.4m1.5 3.1c1.8.4 3 1.9 3 4.2",
     "family": "M10 17.5V11m0 0L5 7m5 4 5-4M5 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
     "places": "M10 18s5.5-5 5.5-9.5a5.5 5.5 0 0 0-11 0C4.5 13 10 18 10 18zm0-7.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+    "dna": "M5 2c0 9 10 7 10 16M15 2c0 9-10 7-10 16M6 4h8M7 7h6M7 13h6M6 16h8",
+    "findings": "M4 4h12v13H4zM7 2v4M13 2v4M4 8h12M7 11h3M7 14h6",
     "records": "M5 2.5h7l3 3v12H5zm7 0v3h3m-7.5 4h5m-5 3h5m-5 3h3",
     "research": "M10 5.5C8.5 4 6 3.5 3 3.5v12c3 0 5.5.5 7 2 1.5-1.5 4-2 7-2v-12c-3 0-5.5.5-7 2zm0 0v12",
     "about": "M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm0-9.5V14m0-7.5v.1",
@@ -87,7 +96,11 @@ def section_route(path: str, view: str, routes: dict[str, tuple[str, str]]) -> s
 
 def groups(routes: dict[str, tuple[str, str]]) -> list[tuple[str, str, list[str]]]:
     listed = {route for _, _, members in NAV_GROUPS for route in members}
-    built = [(key, label, [r for r in members if r in routes]) for key, label, members in NAV_GROUPS]
+    built = [
+        (key, routes["dna.html"][1] if key == "dna" and "dna.html" in routes else label,
+         [r for r in members if r in routes])
+        for key, label, members in NAV_GROUPS
+    ]
     built[-1][2].extend(r for r in routes if r not in listed and r != "index.html")
     return [group for group in built if group[2]]
 
@@ -110,13 +123,16 @@ def sidebar_nav(path: str, prefix: str, view: str, routes: dict[str, tuple[str, 
     parts = [f'<a class="nav-home" data-view="overview" href="{prefix}index.html"{home}>{nav_icon("home")}Home</a>']
     for key, label, members in groups(routes):
         if current not in members:
-            parts.append(f'<a class="nav-group" data-group="{key}" href="{prefix}{members[0]}">{nav_icon(key)}{label}</a>')
+            parts.append(f'<a class="nav-group" data-group="{key}" href="{prefix}{members[0]}">{nav_icon(key)}{escape(label)}</a>')
             continue
-        items = "".join(f'<li><a data-view="{routes[r][0]}" href="{prefix}{r}"'
+        # Nested records only need the active page's view to identify their
+        # section. The shared navigation index fills in the other views.
+        items = "".join('<li><a ' + (f'data-view="{routes[r][0]}" ' if not prefix or r == current else "")
+                        + f'href="{prefix}{r}"'
                         + (' aria-current="page"' if r == path else ' aria-current="true"' if r == current else "")
                         + f'>{escape(NAV_LABELS.get(r, routes[r][1]))}</a></li>'
                         + (catalogue_views(prefix, views) if r == "catalogue.html" else "") for r in members)
-        parts.append(f'<div class="nav-section"><a class="nav-group" data-group="{key}" href="{prefix}{members[0]}">{nav_icon(key)}{label}</a>'
+        parts.append(f'<div class="nav-section"><a class="nav-group" data-group="{key}" href="{prefix}{members[0]}">{nav_icon(key)}{escape(label)}</a>'
                      f'<ul>{items}</ul></div>')
     shortcuts = ([f'<a href="{prefix}connections.html">Find a connection <span aria-hidden="true">→</span></a>'] if "connections.html" in routes else []) + [
         f'<a href="{prefix}sitemap.html">Site map</a>']

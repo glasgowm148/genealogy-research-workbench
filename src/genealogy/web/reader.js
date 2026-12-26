@@ -226,35 +226,20 @@
     const sections = window.GENEALOGY_SECTIONS || {};
     const pageInfo = new Map(nav.map(row=>[row.u,row]));
     const here = links.querySelector('.nav-section a[aria-current]')?.dataset.view || view;
-    const sectionFor = new Map();
-    for (const [key, entries] of Object.entries(sections)) {
-      for (const [url] of entries) {
-        const route = pageInfo.get(url.split(/[?#]/)[0]);
-        if (route) sectionFor.set(route.v,key);
-      }
-    }
-    // Each page belongs to one section even when it has several shortcuts.
-    const currentSection = here.startsWith('findings') ? 'findings' : sectionFor.get(here);
+    const currentSection=links.querySelector('.nav-section > .nav-group')?.dataset.group;
     const shortcuts = links.querySelector('.nav-shortcuts');
     const phone = matchMedia('(max-width:760px)');
-    const primary = [
-      ['home', 'Home','index.html'],
-      ['people', 'People','catalogue.html'],
-      ['places', 'Families & places','branches.html'],
-      ['family', 'Family tree','tree.html'],
-      ['dna', pageInfo.get('dna.html')?.t,'ydna.html','M5 2c0 9 10 7 10 16M15 2C15 11 5 9 5 18M6 4h8M7 7h6M7 13h6M6 16h8'],
-      ['records', 'Records & sources','sources.html'],
-      ['research','Research','research.html'],
-      ['findings','Latest findings','findings.html','M4 4h12v13H4zM7 2v4M13 2v4M4 8h12M7 11h3M7 14h6'],
-      ['about', 'About','about.html']
-    ];
+    // Enhance the public links in place in the same order as the first paint.
+    const primary=[...links.querySelectorAll('.nav-home,.nav-group')].map(a=>[
+      a.dataset.group||'home',a.textContent.trim(),a.getAttribute('href').split('/').pop()
+    ]);
     const disclosures = [];
     const menu = document.createDocumentFragment();
-    for (const [key,label,path,drawing] of primary) {
+    for (const [key,label,path] of primary) {
       if (!pageInfo.has(path)) continue;
       const active = currentSection===key;
       const link = anchor(root+path,null,key==='home'?'nav-home':'nav-group');
-      link.append(icon(key,drawing),node('span',label));
+      link.append(icon(key),node('span',label));
       link.setAttribute('aria-label',label);
       if (key==='home') link.dataset.view='overview';
       else link.dataset.group=key;
@@ -334,7 +319,6 @@
     sidebar.after(scrim);
     const button = header.querySelector('#menu-toggle');
     button.prepend(icon('', 'M2 5h16M2 10h16M2 15h16'));
-    document.body.classList.add('reader-ready');
     const stamp = header.querySelector('.build-stamp');
     if (stamp) {
       const a = anchor(root + 'status.html', null);

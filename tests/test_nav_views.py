@@ -120,7 +120,8 @@ class CatalogueViewsSidebarTests(unittest.TestCase):
         self.assertEqual([("", "catalogue.html", "People catalogue", "page"),
                           ("nav-view", "catalogue.html?no_external=1", "No WikiTree link", None),
                           ("nav-view", "catalogue.html?surname=Fable&amp;year_to=1800", "Fable &amp; kin &lt;early&gt;", None)], items[:3])
-        self.assertEqual("early-records.html", items[3][1])
+        self.assertEqual("statistics.html", items[3][1])
+        self.assertIn("early-records.html", [i[1] for i in items])
         self.assertIn('data-catalogue-view="surname=Fable&amp;year_to=1800"', self.views["catalogue.html"])
         self.assertNotIn("<early>", self.views["catalogue.html"])
 
@@ -129,7 +130,7 @@ class CatalogueViewsSidebarTests(unittest.TestCase):
         self.assertIn(("nav-view", "../catalogue.html?no_external=1", "No WikiTree link", None), people_section(dossier))
         self.assertIn(("nav-view", "catalogue.html?no_external=1", "No WikiTree link", None), people_section(self.views["early-records.html"]))
         self.assertEqual([], people_section(self.views["branches.html"]))
-        self.assertIn('data-group="places" href="places.html"', self.views["branches.html"])
+        self.assertIn('data-group="places" href="branches.html"', self.views["branches.html"])
         # Another section's page keeps People folded to its one link.
         self.assertEqual([], people_section(self.views["index.html"]))
         self.assertNotIn("data-catalogue-view", self.views["index.html"])

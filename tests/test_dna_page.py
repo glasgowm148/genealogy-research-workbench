@@ -122,16 +122,17 @@ class DnaPageTests(unittest.TestCase):
     def text(self, path):
         return (self.out / path).read_text()
 
-    def test_one_page_per_public_branch_and_the_dna_page_in_the_research_section(self):
+    def test_one_page_per_public_branch_and_a_dedicated_dna_section(self):
         self.assertEqual(["dna.html", "dna/r-fable1.html", "dna/r-fable2.html", "dna/r-fable3.html", "dna/r-fable4.html"],
                          sorted(r for r in self.routes if r.startswith("dna")))
         self.assertEqual(5, len(re.findall(r"/dna(?:\.html|/r-fable\d\.html)</loc>", self.text("sitemap.xml"))))
-        research = next(members for key, _, members in NAV_GROUPS if key == "research")
-        self.assertEqual("dna.html", research[-1])
+        section = next(members for key, _, members in NAV_GROUPS if key == "dna")
+        self.assertEqual(("ydna.html", "dna.html"), section[:2])
         page = self.text("dna.html")
         self.assertIn("<title>Y-DNA — Fictional DNA</title>", page)
-        self.assertIn('<a data-view="dna" href="dna.html" aria-current="page">Y-DNA</a></li></ul>', page)
-        self.assertIn('<li><span>Research</span></li><li><span aria-current="page">Y-DNA</span></li>', page)
+        self.assertIn('<a data-view="dna" href="dna.html" aria-current="page">Y-DNA</a></li>', page)
+        self.assertIn('data-group="dna" href="ydna.html"', page)
+        self.assertIn('<li><span aria-current="page">Y-DNA</span></li>', page)
         # A branch page sits under the DNA page in the breadcrumb and the sidebar.
         branch = self.text("dna/r-fable2.html")
         self.assertIn('<li><a href="../dna.html">Y-DNA</a></li>', branch)
