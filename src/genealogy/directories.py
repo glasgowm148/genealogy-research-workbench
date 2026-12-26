@@ -206,7 +206,7 @@ class Directories:
     files: dict[str, str]
 
     def article(self, path: str, view: str, title: str, lead: str, sections: list[tuple[str, list[str]]],
-                *, disclosure: str = "", expanded: bool = True, list_tag: str = "") -> list[str]:
+                *, disclosure: str = "", expanded: bool = True, list_tag: str = "", fold_sections: bool = False) -> list[str]:
         """Split a reading between blocks, repeat section titles and return the page paths in order."""
         batches = [[]]
         size = 0
@@ -218,11 +218,20 @@ class Directories:
                     batches.append([])
                     size = 0
                     first = True
-                if first and heading:
-                    batches[-1].append(f"<h2>{text(heading)}</h2>")
-                batches[-1].append(block)
+                if first:
+                    batches[-1].append((heading, []))
+                batches[-1][-1][1].append(block)
                 size += weight
                 first = False
+
+        def section(heading, blocks):
+            body = "".join(blocks)
+            if not heading:
+                return body
+            title = f"<h2>{text(heading)}</h2>"
+            if fold_sections:
+                return f'<details class="archive-section" open><summary>{title}</summary>{body}</details>'
+            return title + body
 
         def address(n):
             return path if n == 1 else path[:-5] + f"-{n}.html"
@@ -239,11 +248,11 @@ class Directories:
                     f"<span>Page {n} of {len(batches)}</span>{more}</nav>"
                 )
             self.titles[page] = (view, short(title, 110) + (f", page {n}" if n > 1 else ""))
-            body = "".join(parts)
+            body = "".join(section(heading, blocks) for heading, blocks in parts)
             if list_tag:
                 number = f' start="{start}"' if list_tag == "ol" else ""
                 body = f'<{list_tag} class="record-list"{number}>{body}</{list_tag}>'
-                start += len(parts)
+                start += sum(len(blocks) for _, blocks in parts)
             if disclosure:
                 opened = " open" if expanded or n > 1 else ""
                 body = (f'<details{opened} class="reading-disclosure"><summary>{text(disclosure)}</summary>'

@@ -228,7 +228,8 @@ def archive(reader: Reader, pid, groups, originals, downloads: str) -> str:
             + header("Research material", title, "These public notes preserve the wording of earlier research. "
                      "Check the current profile and its sources before relying on a conclusion."))
     sections.append(("Research data and downloads", [downloads]))
-    reader.indexes.article(path, "subjects", title, lead, sections, disclosure="Original notes and downloads")
+    reader.indexes.article(path, "subjects", title, lead, sections, disclosure="Original notes and downloads",
+                           fold_sections=True)
     return path
 
 

@@ -527,6 +527,9 @@ class ReaderTests(unittest.TestCase):
             self.assertIn("Entry under a variant.", page)
             self.assertNotIn("Private search", page)
             self.assertIn("Original notes and downloads", page)
+            self.assertEqual(3, page.count('<details class="archive-section" open>'))
+            for heading in ("Research notes as originally written", "Search history", "Research data and downloads"):
+                self.assertIn(f'<summary><h2>{heading}</h2></summary>', page)
             self.assertEqual(2, page.count("<a download "))
             self.assertIn(".network.json", page)
             self.assertFalse(check_site(Path(temp))["broken"])
