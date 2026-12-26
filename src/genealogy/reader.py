@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 from . import research_pages
 from .editorial import correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
-from .shell import ICONS, reader_sections
+from .shell import ICONS, latest_date, readable_date, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
 from .directories import Directories, Entry, cards, external_url, header, link, script_data, short, text
@@ -868,10 +868,13 @@ class Reader:
             (sum(bool(p.get("open_question")) for p in facets), "With open questions"),
             (sum("original" in p.get("qualities", ()) for p in facets), "With original evidence"),
         )
+        newest = latest_date(self.project["findings"], self.studies.values())
+        refresh = (f'<p class="catalogue-refresh">Updated <time datetime="{newest}">{readable_date(newest)}</time></p>'
+                   if newest else "")
         stats = (
             '<section class="catalogue-statistics" aria-labelledby="catalogue-statistics-title">'
-            '<div class="catalogue-statistics-heading"><h2 id="catalogue-statistics-title">Catalogue statistics</h2>'
-            '<a href="statistics.html">Explore statistics →</a></div><div class="statistics-summary">'
+            f'<div class="catalogue-statistics-heading"><div><h2 id="catalogue-statistics-title">Catalogue statistics</h2>{refresh}</div>'
+            '<a href="statistics.html">View all statistics →</a></div><div class="statistics-summary">'
             + "".join(f"<div><strong>{count:,}</strong><span>{label}</span></div>" for count, label in values)
             + "</div></section>"
         )
@@ -909,7 +912,11 @@ class Reader:
             '<dl>' + "".join(f"<div><dt>{title}</dt><dd>{note}</dd></div>" for title, note in legend)
             + '</dl><p><a href="evidence.html">Read the evidence guide</a> before using a proposed link.</p></section>'
             '<section class="catalogue-browse"><h2>Browse the complete catalogue</h2>'
-            '<p><a href="person-index.html">Browse people in name order</a></p>'
+            f'<p class="catalogue-total"><strong>{len(people):,}</strong> {"person" if len(people) == 1 else "people"} in catalogue</p>'
+            '<p class="catalogue-links"><a href="person-index.html">Browse the name index</a> · '
+            '<a href="data.html">Download research data</a></p>'
+            + (f'<p class="catalogue-held"><a href="queue.html">Held and pending research · {len(self.pending):,} '
+               f'{"item" if len(self.pending) == 1 else "items"} →</a></p>' if self.pending else "")
             + browse("Browse by name", "person-index.html?initial=", letters)
             + browse("Browse by country or region", "catalogue.html?region=", areas)
             + browse("Browse by possible group", "catalogue.html?study=", groups)

@@ -3589,9 +3589,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             if when:
                 examples.append(str(when))
         placeholder = f"Name, {tree_name or 'record'} ID or any detail" + (f" (e.g. {', '.join(examples)})" if examples else "")
-        held = sum(str(r.get("status", "open")).casefold() in OUTSTANDING for key in ("questions", "hypotheses", "findings") for r in project[key])
         lede = (f"Search {len(people):,} historical {'person' if len(people) == 1 else 'people'} connected with the {catalogue_surname} surname."
                 if catalogue_surname else f"Search {len(people):,} {'person' if len(people) == 1 else 'people'} in this collection.")
+        if people:
+            lede += " Open a name for family details, sources and research notes."
         # Exact spelling: the first spelling grouped under a published [names.variants] surname.
         pair = next(((spelling, canonical) for canonical, spellings in (config.names.get("variants") or {}).items()
                      if canonical in set(name_variants.values()) for spelling in spellings[:1]), None)
@@ -3646,10 +3647,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                       + menu("New confidence", "catalogue-change-confidence", "change_confidence", [("", "Any confidence"), *confidences, ("unrated", "Unrated")]))
         panels = [("name", "Name", name_panel), ("relatives", "Relatives", relatives_panel), ("dates", "Dates", dates_panel), ("places", "Places", places_panel),
                   ("evidence", "Evidence", evidence_panel), ("filters", "Filters", filters_panel), ("tree", tree_name or "Tree", tree_panel)]
-        return ('<p class="catalogue-links"><a href="sitemap.html#people">Browse the name index</a> · <a href="sitemap.html#downloads">Download research data</a></p>'
-                '<h1>Find a person</h1>'
-                + (f'<p class="catalogue-held"><a href="research.html">Held and pending research · {held:,} {"item" if held == 1 else "items"} →</a></p>' if held else "")
-                + f'<div class="catalogue-intro"><p class="lede">{_text(lede)}</p><p class="catalogue-total"><strong>{len(people):,}</strong> {"person" if len(people) == 1 else "people"} in catalogue</p></div>'
+        return ('<header class="catalogue-intro"><h1>Find a person</h1>'
+                f'<p class="lede">{_text(lede)}</p></header>'
                 + f'<form class="catalogue-finder" id="catalogue-filters" action="catalogue.html" method="get" role="search" aria-label="Find a person" data-catalogue-form{attr("data-surname", catalogue_surname)}>'
                 + f'<div class="catalogue-query"><label class="sr-only" for="catalogue-query">Search people</label><input id="catalogue-query" name="q" type="search" data-search placeholder="{_text(placeholder)}"><button type="submit">Search</button></div>'
                 + '<div class="filter-pills" role="group" aria-label="Filter people">' + "".join(panel(*p) for p in panels) + "</div>"

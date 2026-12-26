@@ -74,14 +74,18 @@ def readable_date(value: str) -> str:
     return " ".join(([str(int(match[3]))] if match[3] else []) + ([MONTHS[int(match[2]) - 1]] if match[2] else []) + [match[1]])
 
 
-def build_stamp(findings: Iterable[dict[str, Any]], studies: Iterable[dict[str, Any]]) -> str:
+def latest_date(findings: Iterable[dict[str, Any]], studies: Iterable[dict[str, Any]]) -> str:
     # Dated from the research itself, never the clock, so a rebuild of the same
     # research is identical. ISO strings of any precision compare in date order.
     dates = [str(f["recorded_on"]) for f in findings if f.get("recorded_on")] + [str(s["updated_on"]) for s in studies if s.get("updated_on")]
     dates = [d for d in dates if re.fullmatch(r"\d{4}(?:-\d\d){0,2}", d)]
-    if not dates:
+    return max(dates, default="")
+
+
+def build_stamp(findings: Iterable[dict[str, Any]], studies: Iterable[dict[str, Any]]) -> str:
+    newest = latest_date(findings, studies)
+    if not newest:
         return ""
-    newest = max(dates)
     return (f'<p class="build-stamp" title="The newest recorded finding or study update">Catalogue · '
             f'<time datetime="{escape(newest)}">{escape(readable_date(newest))}</time></p>')
 

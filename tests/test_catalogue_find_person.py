@@ -181,14 +181,17 @@ class FindAPersonPageTests(unittest.TestCase):
 
     def test_the_header_above_the_search_box(self):
         main = self.html.split('<main id="main-content">', 1)[1]
-        self.assertTrue(main.startswith('<p class="catalogue-links"><a href="sitemap.html#people">Browse the name index</a> · '
-                                        '<a href="sitemap.html#downloads">Download research data</a></p><h1>Find a person</h1>'))
+        self.assertTrue(main.startswith('<header class="catalogue-intro"><h1>Find a person</h1>'))
+        self.assertLess(main.index('class="catalogue-statistics"'), main.index('id="catalogue-filters"'))
+        self.assertLess(main.index('class="catalogue-browse"'), main.index('class="catalogue-links"'))
+        self.assertIn('<p class="catalogue-links"><a href="person-index.html">Browse the name index</a> · '
+                      '<a href="data.html">Download research data</a></p>', main)
         self.assertIn("<title>People — Fictional finder</title>", self.html)
         # One open question, one open hypothesis and four draft or open findings; the resolved question, the reviewed
         # finding and the withheld one are not counted.
-        self.assertIn('<p class="catalogue-held"><a href="research.html">Held and pending research · 6 items →</a></p>', main)
-        self.assertIn('<p class="lede">Search 10 historical people connected with the Fable surname.</p>'
-                      '<p class="catalogue-total"><strong>10</strong> people in catalogue</p>', main)
+        self.assertIn('<p class="catalogue-held"><a href="queue.html">Held and pending research · 6 items →</a></p>', main)
+        self.assertIn('<p class="lede">Search 10 historical people connected with the Fable surname. ', main)
+        self.assertIn('<p class="catalogue-total"><strong>10</strong> people in catalogue</p>', main)
         self.assertIn('placeholder="Name, FableTree ID or any detail (e.g. Ada Fable, Fable-1, Lanternby, 1801)"', self.form)
         self.assertIn('<form class="catalogue-finder" id="catalogue-filters" action="catalogue.html" method="get" role="search" aria-label="Find a person" data-catalogue-form data-surname="Fable">', self.form)
         self.assertIn('<button type="submit">Search</button>', self.form)
@@ -333,7 +336,7 @@ class FindAPersonDefaultsTests(unittest.TestCase):
     def test_without_a_surname_or_tree_name(self):
         html = self.build(ProjectConfig(name="Plain", grades=GRADES))
         form, parsed = parse(html)
-        self.assertIn('<p class="lede">Search 10 people in this collection.</p>', html)
+        self.assertIn('<p class="lede">Search 10 people in this collection. Open a name for family details, sources and research notes.</p>', html)
         self.assertIn('placeholder="Name, record ID or any detail (e.g. Ada Fable, Fable-1, Lanternby, 1801)"', form)
         # No surname: the Surname and marriage checks are left out, and the exact-spelling note is generic.
         self.assertNotIn("Surname and marriage", form)
@@ -358,7 +361,8 @@ class FindAPersonDefaultsTests(unittest.TestCase):
         self.assertNotIn("Held and pending research", html)
         self.assertIn('placeholder="Name, record ID or any detail (e.g. Ada Fable, p1)"', html)
         self.assertIn('<input id="catalogue-last-name" name="last" type="search">', html)
-        self.assertIn('Search 1 person in this collection.</p><p class="catalogue-total"><strong>1</strong> person in catalogue</p>', html)
+        self.assertIn('Search 1 person in this collection. ', html)
+        self.assertIn('<p class="catalogue-total"><strong>1</strong> person in catalogue</p>', html)
         html = self.build(ProjectConfig(name="Empty"), [])
         self.assertIn('placeholder="Name, record ID or any detail"', html)
 
