@@ -9,6 +9,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+import posixpath
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -258,6 +259,7 @@ class ReaderTests(unittest.TestCase):
             "people/",
             "records/",
             "onetree/",
+            "assets/research/atlas-standalone.html",
             "research/queue/",
             "map/advanced.html",
             "sources/fictional-parish-register/",
@@ -283,7 +285,8 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(redirects["records/source-copies/"], "source-copies.html")
         for path, target in redirects.items():
             html = self.paths[entry_path(path)].read_text()
-            self.assertIn("assets/route.js", html, path)
+            script_path = posixpath.relpath("assets/route.js", posixpath.dirname(entry_path(path)))
+            self.assertIn(f'src="{script_path}"', html, path)
             self.assertIn('content="noindex"', html, path)
             self.assertIn('href="https://example.invalid/family/' + target.split("#")[0], html, path)
         self.assertEqual(self.paths["findings.xml"].read_bytes(), self.paths["latest-findings/feed.xml"].read_bytes())
