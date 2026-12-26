@@ -61,11 +61,14 @@ class DossierNavTests(unittest.TestCase):
         self.assertEqual(ALL, self.menu(page))
         for key in ALL:
             self.assertRegex(page, rf'<h2 id="{key}">')
-        # The menu follows the hero card directly and opens the two-column body, so the dossier opening stays one insertion point.
-        self.assertRegex(page, r'</header><div class="dossier-layout"><nav class="page-sections" aria-label="On this page"><ol>')
+        # The open question stays beside the hero, above the two-column body.
+        self.assertRegex(page, r'</header><aside class="profile-question" aria-label="Open research question">'
+                               r'<h2>Where was Ada baptised\?</h2>.*?</aside><div class="dossier-layout">'
+                               r'<nav class="page-sections" aria-label="On this page"><ol>')
 
     def test_menu_skips_sections_showing_only_their_empty_state(self):
         page = self.dossier("p0003")
+        self.assertIn('</header><div class="dossier-layout"><nav class="page-sections" aria-label="On this page"><ol>', page)
         self.assertEqual(["names", "relationships"], self.menu(page))  # the disproved sibling is listed only under all relationships
         self.assertIn('<h2 id="events">Events</h2><p class="empty-state">', page)
         self.assertIn('<h2 id="family-heading">Family</h2>', page)  # the section is still shown, only not linked
