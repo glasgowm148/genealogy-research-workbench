@@ -189,7 +189,7 @@
       first:a.value, second:b.value, firstPath:chain(branchFor(a.value).id),
       secondPath:chain(branchFor(b.value).id), url:pairURL()
     },null,2));
-    function compare() {
+    function compare(save = true) {
       const left = branchFor(a.value), right = branchFor(b.value);
       const first = chain(left.id), second = new Set(chain(right.id));
       const common = first.find(row => second.has(row));
@@ -205,11 +205,12 @@
           anchor('advanced-map.html?'+new URLSearchParams({person:a.value,compare:b.value}),'Compare their places'));
       }
       grid.replaceChildren(branchCard(left, common), branchCard(right, common));
-      saveQuery({a:a.value, b:b.value});
+      if (save) saveQuery({a:a.value, b:b.value});
     }
     swap.onclick = () => {const previous = a.value; a.value = b.value; b.value = previous; compare();};
-    a.onchange = b.onchange = compare;
-    compare();
+    a.onchange = b.onchange = () => compare();
+    // Showing the initial pair must not rewrite an unrelated chapter bookmark.
+    compare(false);
   }
 
   if (document.querySelector('.line-reader')) {

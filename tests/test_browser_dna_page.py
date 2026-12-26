@@ -193,7 +193,9 @@ class BrowserDnaPageTests(unittest.TestCase):
     def test_continuous_evidence_filters_public_identifiers_and_preserves_the_selected_chapter(self):
         page = self.page
         page.goto(self.base + "summary/ydna.html#roots")
+        self.assertTrue(page.url.endswith("ydna.html#roots"))
         page.get_by_role("combobox", name="Public identifiers", exact=True).select_option("linked")
+        self.assertTrue(page.url.endswith("ydna.html?identifier=linked#roots"))
         self.assertEqual(1, page.locator(".public-lines>li").count())
         page.locator("[data-line-switch]").click()
         page.wait_for_url("**/paternal-evidence.html?identifier=linked#roots")
