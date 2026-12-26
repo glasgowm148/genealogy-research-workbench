@@ -3381,9 +3381,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                    '<div class="records-bar" data-records-bar hidden><p class="result-count" role="status" data-records-count></p>'
                    '<label>Sort by <select name="sort" data-records-sort><option value="year">Oldest first</option><option value="year-desc">Newest first</option>'
                    '<option value="person">Person · A–Z</option><option value="type">Record type · A–Z</option></select></label></div>')
-        intro = ('<div class="records-head"><div><p class="eyebrow">Citations and evidence</p><h1>Records</h1>'
-                 '<p>Every public citation: the record behind a person, a place or a family story, with the people whose claims cite it and the strongest assessment of it. '
-                 '<a href="evidence.html">Reading the evidence</a> explains each label.</p></div>'
+        intro = ('<div class="records-head"><div><p class="eyebrow">Historical records</p><h1>Search records and references</h1>'
+                 '<p>Find people, places and events in the sources. Open a record to read its citation and evidence.</p></div>'
                  f'<p class="records-total"><strong>{total:,}</strong> cited record{"" if total == 1 else "s"}</p></div>' + strip)
         if not rows:
             pages["records.html"] = intro + '<p class="empty-state">No public citations recorded.</p>'

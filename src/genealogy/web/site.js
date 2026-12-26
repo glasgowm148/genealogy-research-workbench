@@ -1600,6 +1600,7 @@ function records(){
    selection?.update({from:c.year_from.value,to:c.year_to.value,country:c.region?.value});
    placeNote.hidden=!placeID.value;
    const loc=fold(placeText.value).trim().split(/\s+/).filter(Boolean);
+   window.GenealogyReader.filterReferences?.(words,loc,lo,hi,selection,placeID.value);
    const found=rows.filter(r=>{
     const f=facets[r.u]||[];
     if(loc.length&&!(f[7]||[r.l?.[0]]).some(p=>loc.every(t=>fold(p).includes(t))))return false;

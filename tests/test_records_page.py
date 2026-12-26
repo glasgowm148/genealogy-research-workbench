@@ -140,6 +140,9 @@ class RecordsPageTests(unittest.TestCase):
     def test_the_filters_wait_for_the_script_and_the_table_needs_none(self):
         self.assertRegex(self.html, r'<form class="records-filters" data-records-filters [^>]*hidden>')
         self.assertIn('<div class="records-bar" data-records-bar hidden>', self.html)
+        self.assertLess(self.html.index("data-records-filters"), self.html.index('id="other-refs"'))
+        self.assertLess(self.html.index('id="other-refs"'), self.html.index("data-records-bar"))
+        self.assertIn('class="records-method"', self.html)
         for name in ("q", "type", "year_from", "year_to", "evidence", "sort"):
             self.assertIn(f'name="{name}"', self.html)
         self.assertIn('<option value="parish-register">Parish registers (2)</option>', self.html)

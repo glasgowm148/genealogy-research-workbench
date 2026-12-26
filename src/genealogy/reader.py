@@ -1661,7 +1661,7 @@ class Reader:
             '<a href="transcriptions.html">Transcriptions</a> · <a href="events.html">All mentions</a> · '
             '<a href="map.html">Records on the map</a></p>'
         )
-        for path in ("records.html", "sources.html", "timeline.html"):
+        for path in ("sources.html", "timeline.html"):
             self.pages[path] = tools + self.pages[path]
         if references:
             other = sum(row.tags["use"] != "Linked to people" for row in references)
@@ -1670,16 +1670,29 @@ class Reader:
                 f'<h2 id="all-refs">All collected references <span>{len(references):,}</span></h2>'
                 '<p><a href="references.html">Browse every citation and uncited source in date order →</a></p></section>', 1)
             if other:
-                self.pages["records.html"] += (
+                group = (
                     '<section class="collected" data-references="other" aria-labelledby="other-refs">'
                     f'<h2 id="other-refs">Other collected references <span>{other:,}</span></h2>'
-                    '<p>These references have no direct link to a person. '
-                    '<a href="references.html">Browse the full reference index</a>.</p></section>'
+                    '<p>These references have no named person. The main search, recorded place and years filter both lists. '
+                    'Type, region, quality and citation filters apply to the records below. '
+                    '<a href="references.html">Browse all references</a>.</p></section>'
                 )
-                self.pages["records.html"] = self.pages["records.html"].replace(
-                    '</h1>', '</h1><p class="reader-links"><a href="#other-refs">Other collected references</a></p>', 1)
+                marker = '<div class="records-bar"'
+                if marker in self.pages["records.html"]:
+                    self.pages["records.html"] = self.pages["records.html"].replace(
+                        marker, group + '<h2 id="person-record-results">All cited records</h2>' + marker, 1
+                    )
+                else:
+                    self.pages["records.html"] += group
             if not other:
                 self.pages["records.html"] += '<p><a href="references.html">Browse all collected references</a></p>'
+        self.pages["records.html"] += (
+            '<details class="records-method"><summary>Understanding the sources</summary>'
+            '<p>A citation identifies the source of a reading. One citation can name several people, '
+            'and the evidence badge reports the strongest assessment attached to it. '
+            '<a href="evidence.html">Read the evidence guide</a> for the definitions.</p>'
+            + tools + '</details>'
+        )
 
     def about(self) -> None:
         overview = [

@@ -117,6 +117,27 @@ class RecordsBrowserTests(unittest.TestCase):
         self.assertEqual({'sort': 'person', 'evidence': 'assessed'}, self.query())
         self.axe()
 
+    def test_shared_search_filters_other_references_by_words_dates_and_people(self):
+        self.open('small')
+        page = self.page
+        references = page.locator('.reference-summary li')
+        self.assertIn('folio 9', page.locator('.reference-summary').inner_text())
+        count = references.count()
+        page.locator('select[name=type]').select_option('parish-register')
+        self.assertEqual(count, references.count())
+        query = page.locator('.records-filters input[name=q]')
+        query.fill('folio 9')
+        self.assertEqual(1, references.count())
+        page.locator('[name=year_from]').fill('1800')
+        self.assertEqual(0, references.count())
+        page.reload(wait_until='networkidle')
+        self.assertEqual(0, references.count())
+        page.locator('[data-records-clear]').click()
+        self.assertEqual(count, references.count())
+        self.open('small', '?person=p0001')
+        self.assertEqual(0, references.count())
+        self.assertGreater(page.locator('.records-table tbody tr').count(), 0)
+
     def test_library_search_sort_more_and_export_include_all_matching_references(self):
         import json
         page = self.page

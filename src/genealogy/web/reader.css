@@ -785,7 +785,27 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .geo-checks .reader-links {margin:10px 0;gap:8px}
 .geo-checks .reader-links button {padding:5px 10px;font-size:13px}
 
-/* The collected-reference table is independent of the person's record search. */
+/* The records search also narrows the collected references. */
+.records-head {gap:32px;padding-bottom:26px}
+.records-head h1 {margin:0 0 12px}
+.records-status {margin:0;padding:16px 0 24px;gap:12px 28px;font-size:12px}
+.records-filters {padding:22px 24px 0;background:#fffef9;border-radius:6px}
+.records-query input[type=search] {padding:10px 12px;border-radius:4px;border:1px solid #ccd3c2;font-size:16px}
+@media(max-width:760px) {
+  .records-head {display:flex;align-items:flex-start;gap:14px}
+  .records-status {padding:14px 0 20px;gap:9px 16px}
+  .records-total {margin:0;text-align:right}
+  .records-total strong {display:block;font-size:25px;margin:0}
+  .records-filters {padding:17px 16px 0}
+}
+@media(max-width:380px) {.records-head {flex-wrap:wrap}}
+.records-head>div {min-width:0}
+.records-method {border-top:1px solid var(--line);padding:18px 0;margin-top:32px;color:var(--muted)}
+.records-method summary,.collected summary {font-weight:650;cursor:pointer}
+.collected[data-references=other] {padding:16px 0;margin:18px 0}
+.collected .reference-summary {margin:0;padding-left:1.3rem;font-size:15px}
+.reference-summary li {margin:5px 0}
+.collected details {margin:12px 0}
 .collected {margin-block:26px;border-block:1px solid var(--line);padding:22px 0}
 .collected h2 {margin:0}
 .collected h2 span {font-family:inherit;font-size:16px;font-weight:600;color:#506347}

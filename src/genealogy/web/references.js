@@ -56,8 +56,28 @@
   }
   wrap.append(table);
   const more=node('button','Show more references');more.type='button';
-  const size=40;
-  let found=[],limit=size;
+  const size=other?6:40;
+  let found=[],limit=size,shared=()=>true;
+  const compact=node('ul',null,'reference-summary');
+  const count=box.querySelector('#other-refs span');
+  if(other){
+    const facts=new Map(Object.values(window.GENEALOGY_RECORD_FACETS||{}).map(f=>[f[4],f]));
+    const places=new Map(rows.map(r=>[r,(facts.get(r.url)?.[7]||[]).map(fold)]));
+    let last='',lastMembers;
+    window.GenealogyReader.filterReferences=(words,locations,from,to,selection,place)=>{
+      const key=JSON.stringify([words,locations,from,to,selection?.place,place]);
+      if(key===last&&lastMembers===selection?.members)return;
+      last=key;lastMembers=selection?.members;
+      shared=r=>{
+        const f=facts.get(r.url);
+        return (!selection||selection.matches(f?.[3],f?.[5]||[]))&&(!place||f?.[5]?.includes(place))&&
+          (from==null||r.year>=from)&&(to==null||r.year<=to)&&
+          (!locations.length||places.get(r).some(name=>locations.every(term=>name.includes(term))))&&
+          words.every(term=>search.get(r).includes(term)||places.get(r).some(p=>p.includes(term)));
+      };
+      refresh(false);
+    };
+  }
   function item(r) {
     const tr=body.insertRow();
     const cell=(label)=>{const td=tr.insertCell();td.setAttribute('data-label',label);return td;};
@@ -78,8 +98,17 @@
     }
   }
   function draw(start=0) {
-    if (!start) body.replaceChildren();
-    found.slice(start,limit).forEach(item);
+    if (!start) {body.replaceChildren();compact.replaceChildren();}
+    const batch=found.slice(start,limit);
+    batch.forEach(item);
+    if(other){
+      count.textContent=found.length.toLocaleString();
+      for(const r of batch){
+        const li=node('li');
+        li.append(anchor(r.url,r.title),' · '+[r.year,r.tags.status||r.tags.use].filter(Boolean).join(' · '));
+        compact.append(li);
+      }
+    }
     status.textContent=found.length?`${Math.min(limit,found.length).toLocaleString()} shown · ${found.length.toLocaleString()} of ${rows.length.toLocaleString()} references`:
        low.value&&high.value&&+low.value>+high.value?'The first year must come before the last year.':'No references match these filters.';
     save.disabled=!found.length;wrap.hidden=!found.length;more.hidden=limit>=found.length;
@@ -89,7 +118,7 @@
     const chosen=choices.filter(([,input])=>input.value);
     const key=(order.value||'date').replace(/^-/,'');
     const dir=order.value.startsWith('-')?-1:1;
-    found=rows.filter(r=>tokens.every(t=>search.get(r).includes(t))&&
+    found=rows.filter(r=>shared(r)&&tokens.every(t=>search.get(r).includes(t))&&
       chosen.every(([k,input])=>r.tags[k]===input.value)&&
       (!low.value||r.year>=+low.value)&&(!high.value||r.year<=+high.value));
     const word=r=>key==='name'?r.title:key==='people'?r.links?.[0]?.[1]||'':r.tags.type||'';
@@ -111,9 +140,18 @@
   }
   controls.onsubmit=e=>e.preventDefault();
   controls.onreset=e=>{e.preventDefault();for (const input of filters.values()) input.value='';refresh();q.focus();};
-  more.onclick=()=>{const start=limit;limit+=size;draw(start);body.rows[start]?.querySelector('a')?.focus();};
+  more.onclick=()=>{
+    const start=limit;limit+=other?20:size;draw(start);
+    const target=other?compact.children[start]:body.rows[start];
+    target?.querySelector('a')?.focus();
+  };
   save.onclick=()=>download('references.json',JSON.stringify(found.map(({title,detail,url,tags,year,links})=>
     ({title,detail,url,tags,year,links})),null,2)+'\n');
-  box.append(controls,status,wrap,more);
+  if(other){
+    const details=node('details'),summary=node('summary','Refine or export these references');
+    details.open=!document.querySelector('[data-records-filters]')||[...filters.values()].some(input=>input.value);
+    details.append(summary,controls,wrap);
+    box.append(compact,status,more,details);
+  }else box.append(controls,status,wrap,more);
   refresh(false);
 })();
