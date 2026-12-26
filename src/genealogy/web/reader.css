@@ -1260,3 +1260,29 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
 .map-group-row button span {display:inline;margin-left:14px;font-size:12px}
 .map-group-row button[aria-expanded=true]:before {content:"▾  "}
 .map-group-row button[aria-expanded=false]:before {content:"▸  "}
+
+.geo-paths {grid-column:1/-1;min-width:0;margin:8px 0}
+.geo-paths summary {cursor:pointer;font-weight:600;color:var(--forest)}
+.geo-paths .geo-picker {margin:8px 0}
+.geo-paths>label {display:flex;align-items:center;gap:6px}
+[data-geography] .map-panel {position:relative}
+.map-inset {position:absolute;inset:10px 10px auto auto;background:#e3eef0;border:1px solid var(--line);overflow:hidden;width:clamp(90px,20%,170px);pointer-events:none}
+.map-inset img {width:100%;display:block}
+.map-inset span {position:absolute;border:2px solid #a43527;min-width:5px;min-height:5px;background:#d9976240}
+.map-spread line {stroke:#253c31;stroke-width:1;pointer-events:none}
+.map-spread g {cursor:pointer}
+.map-spread circle {fill:var(--surface);stroke:var(--forest);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.map-spread text {fill:var(--ink);font-weight:bold;pointer-events:none;user-select:none}
+.map-spread g:is(:focus,:hover) circle {fill:var(--forest)}
+.map-spread g:is(:focus,:hover) text {fill:#fff}
+:is(.record-map-layout,.geo-workspace):fullscreen {width:100%;height:100%;padding:12px;overflow:auto;background:var(--paper)}
+:is(.geo-workspace,.record-map-layout):fullscreen #map-output .map-panel>svg {height:calc(100dvh - 240px);min-height:310px;aspect-ratio:auto}
+
+
+.geo-location-list {margin:14px 0;border-block:1px solid var(--line);padding:9px 0}
+.geo-location-list summary,.geo-profile-audit summary {cursor:pointer;color:var(--forest);font-weight:600}
+#location-list {list-style:none;max-height:255px;overflow:auto;padding:0;margin:6px 0}
+#location-list li {padding:0;border-top:1px solid var(--line);margin:0}
+#location-list button {text-align:left;overflow-wrap:anywhere;color:var(--forest);background:none;border:none;padding:9px 4px;width:100%;font-size:13px}
+#location-list button:hover {text-decoration:underline}
+.geo-profile-audit {margin:10px 0 18px;padding-top:9px;border-top:1px solid var(--line)}

@@ -138,7 +138,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "references.js")
-ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "record-map.js", "street-map.js", "map-table.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "record-map.js", "street-map.js", "map-table.js", "map-navigation.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -4038,7 +4038,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if view == "record-map":
             data_script += '<script defer src="assets/street-map.js"></script><script defer src="assets/record-map.js"></script>'
         if view in {"record-map", "advanced-map"}:
-            data_script += '<script defer src="data/record-places.js"></script><script defer src="assets/geography.js"></script>'
+            data_script += ('<script defer src="data/record-places.js"></script><script defer src="assets/map-navigation.js"></script>'
+                            '<script defer src="assets/geography.js"></script>')
         if has_cohorts:
             data_script += '<script defer src="data/cohorts.js"></script>'
             if path == "statistics.html":

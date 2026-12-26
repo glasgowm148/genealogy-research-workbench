@@ -1099,6 +1099,34 @@ class BrowserSiteTests(unittest.TestCase):
         page.locator('.geo-primary [aria-controls=map-sidebar]').click()
         self.assertTrue(page.locator('.geo-side').is_visible())
 
+    def test_journey_overlays_cluster_choices_and_profile_audits_share_the_map(self):
+        page = self.page
+        page.goto(self.base + "advanced-map.html?movement=person%3A01&group=person", wait_until="networkidle")
+        individuals = page.locator(".individual-table-row")
+        total = individuals.count()
+        self.assertGreater(total, 1)
+        self.assertEqual(1, page.locator("polyline.movement-line").count())
+        page.locator("#show-movement-paths").uncheck()
+        self.assertEqual(0, page.locator("polyline.movement-line").count())
+        page.locator("select[name=movement]").select_option("")
+        page.locator("select[name=movementRoot]").select_option("person:01")
+        page.locator("#show-movement-paths").check()
+        self.assertGreater(page.locator("polyline.movement-line").count(), 0)
+        self.assertEqual(total, individuals.count())
+        page.locator(".geo-location-list summary").click()
+        page.locator("#location-list button").first.click()
+        page.locator(".geo-profile-audit summary").click()
+        self.assertTrue(page.locator('.geo-profile-audit a[href*="records.html?person="]').first.is_visible())
+        page.get_by_role("button", name="Close place").click()
+        page.locator(".map-controls").get_by_role("button", name="Overview").click()
+        self.assertTrue(page.locator(".map-inset").is_visible())
+        page.locator("[data-map-world]").click()
+        page.locator(".map-cluster-point").first.press("Enter")
+        choices = page.locator(".map-spread [role=button]")
+        self.assertGreater(choices.count(), 1)
+        choices.first.press("Escape")
+        self.assertEqual(choices.count(), 0)
+
     def test_older_map_links_apply_the_table_criteria_then_clear_cleanly(self):
         page = self.page
         page.goto(self.base + "advanced-map.html?display=table&view=individuals&basis=profiles"

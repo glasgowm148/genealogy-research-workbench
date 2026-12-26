@@ -1085,6 +1085,7 @@ function map(){
  const geography=host.closest('[data-geography]');
  const familyMap=geography?.dataset.geography==='advanced-map';
  const recordMap=geography?.dataset.geography==='map';
+ let spread;
  const startGeography=draw=>window.GenealogyGeography?.({geography,host,draw,broad:BROAD,people,personBy,places,placeBy,
   events,relationships,links,name,year,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,surnameFacets,svgEl});
  if(!located.length){if(geography)startGeography(null);return;}
@@ -1139,7 +1140,10 @@ function map(){
     li.append(' ',button);
    }
    return li;}));list.hidden=false;listed=JSON.stringify(g.map(m=>m.p.id).sort());};
-  group.addEventListener('click',inspect);node.addEventListener('focus',inspect);node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect();}});group.append(hit,node,badge);return group;}
+  const expand=()=>{inspect();spread?.(sorted,node,cx,cy,factor);};
+  group.addEventListener('click',expand);node.addEventListener('focus',inspect);
+  node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();expand();}});
+  group.append(hit,node,badge);return group;}
  // Filters: a place stays on the map while one of its events falls in the year range, is of the chosen type and names someone of the chosen surname.
  const search=el('input'),from=el('input'),to=el('input');search.type='search';search.placeholder='Place name';for(const [n,hint] of [[from,'e.g. 1750'],[to,'e.g. 1900']]){n.type='number';n.min='1';n.max='9999';n.placeholder=hint;}
  const kinds=[...new Set([...atPlace.values()].flat().map(r=>r.e.kind).filter(Boolean))].sort(),kind=select([['','All event types'],...kinds.map(k=>[k,k])]);
@@ -1151,9 +1155,9 @@ function map(){
   status.textContent=`${shown.toLocaleString()} of ${markers.length.toLocaleString()} places shown · ${count.toLocaleString()} event${count===1?'':'s'}`;version++;render();}
  [search,from,to].forEach(n=>n.addEventListener('input',apply));[kind,surname].forEach(n=>n.addEventListener('change',apply));
  let box={x:0,y:0,w:900,h:470};
- const aspect=()=>recordMap&&svg.clientWidth&&svg.clientHeight?svg.clientHeight/svg.clientWidth:470/900;
+ const aspect=()=>(recordMap||familyMap)&&svg.clientWidth&&svg.clientHeight?svg.clientHeight/svg.clientWidth:470/900;
  function render(){
-  if(recordMap){
+  if(recordMap||familyMap){
    const height=box.w*aspect();box.y+=(box.h-height)/2;box.h=height;
    host.dispatchEvent(new CustomEvent('mapviewport',{detail:{...box}}));
   }
@@ -1161,7 +1165,7 @@ function map(){
  const point=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=svg.getScreenCTM();return matrix?p.matrixTransform(matrix.inverse()):{x:box.x+box.w/2,y:box.y+box.h/2};};
  function zoom(factor,center={x:box.x+box.w/2,y:box.y+box.h/2}){const w=Math.min(1800,Math.max(familyMap||recordMap ? .0025 : 12.5,box.w*factor)),ratio=w/box.w;box={x:center.x-(center.x-box.x)*ratio,y:center.y-(center.y-box.y)*ratio,w,h:box.h*ratio};render();}
  const controls=el('div',undefined,'tree-controls map-controls'),minus=el('button','−'),plus=el('button','+'),fit=el('button','Fit places'),world=el('button','World');minus.setAttribute('aria-label','Zoom map out');plus.setAttribute('aria-label','Zoom map in');fit.setAttribute('aria-label','Fit map to places shown');world.setAttribute('aria-label','Reset map to world view');world.title='Reset map to world view';fit.dataset.mapFit='';world.dataset.mapWorld='';controls.append(minus,plus,fit,world);minus.addEventListener('click',()=>zoom(1.3));plus.addEventListener('click',()=>zoom(1/1.3));world.addEventListener('click',()=>{box={x:0,y:0,w:900,h:470};render();});fit.addEventListener('click',()=>{const on=markers.filter(m=>m.on),positions=(on.length?on:markers).map(m=>[m.x,m.y]),xs=positions.map(p=>p[0]),ys=positions.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),w=Math.min(900,Math.max(familyMap||recordMap ? .5 : 35,(maxX-minX)*1.3,(maxY-minY)*1.3/aspect()));box={x:(minX+maxX-w)/2,y:(minY+maxY-w*470/900)/2,w,h:w*470/900};render();});
- let drag;svg.addEventListener('pointerdown',e=>{if(e.target.closest('.map-marker'))return;const p=point(e);drag={p};svg.setPointerCapture(e.pointerId);});svg.addEventListener('pointermove',e=>{if(!drag)return;const p=point(e);box.x+=drag.p.x-p.x;box.y+=drag.p.y-p.y;render();});svg.addEventListener('pointerup',()=>drag=null);svg.addEventListener('pointercancel',()=>drag=null);svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,point(e));},{passive:false});svg.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','Home'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')box.x-=box.w*.08;if(e.key==='ArrowRight')box.x+=box.w*.08;if(e.key==='ArrowUp')box.y-=box.h*.08;if(e.key==='ArrowDown')box.y+=box.h*.08;if(e.key==='+'||e.key==='=')zoom(1/1.3);if(e.key==='-')zoom(1.3);if(e.key==='Home')box={x:0,y:0,w:900,h:470};render();});
+ let drag;svg.addEventListener('pointerdown',e=>{if(e.target.closest('.map-marker,.map-spread'))return;const p=point(e);drag={p};svg.setPointerCapture(e.pointerId);});svg.addEventListener('pointermove',e=>{if(!drag)return;const p=point(e);box.x+=drag.p.x-p.x;box.y+=drag.p.y-p.y;render();});svg.addEventListener('pointerup',()=>drag=null);svg.addEventListener('pointercancel',()=>drag=null);svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,point(e));},{passive:false});svg.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','Home'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')box.x-=box.w*.08;if(e.key==='ArrowRight')box.x+=box.w*.08;if(e.key==='ArrowUp')box.y-=box.h*.08;if(e.key==='ArrowDown')box.y+=box.h*.08;if(e.key==='+'||e.key==='=')zoom(1/1.3);if(e.key==='-')zoom(1.3);if(e.key==='Home')box={x:0,y:0,w:900,h:470};render();});
  const instructions=el('p','Drag to pan; use the wheel or +/− to zoom. Keyboard: arrows pan, +/− zoom, Home returns to the world. Markers keep their screen size; places closer together than a marker merge into one counted marker until you zoom in. The filters keep a place while one of its events matches; Fit places frames the places shown, keeping a minimum regional span. Coordinates are the supplied values.','hint');instructions.id='map-instructions';panel.append(svg,info,list);
  if(geography){
   if(familyMap)instructions.textContent='Drag or use the arrow keys to pan. Zoom with + and −. Home returns to the world. Choose a counted pin to inspect nearby places. Fit places frames all visible pins.';
@@ -1189,15 +1193,14 @@ function map(){
    for(const [colour,points,assessment,words] of paths){
     const coords=points.map(p=>xy(p.longitude,p.latitude).join(',')).join(' ');
     const line=svgEl('polyline',{points:coords,fill:'none',stroke:colour,'stroke-width':2,'vector-effect':'non-scaling-stroke',opacity:.82});
-    if(assessment){
-     line.dataset.assessment=assessment;
-     const title=svgEl('title');title.textContent=words;line.append(title);
-    }
+    line.setAttribute('class',assessment?'relationship-line':'movement-line');
+    if(assessment)line.dataset.assessment=assessment;
+    if(words){const title=svgEl('title');title.textContent=words;line.append(title);}
     routes.append(line);
    }
    version++;if(refit&&at.size)fit.click();else render();
   };
-  if(recordMap){
+  if(recordMap||familyMap){
    minus.id='r-map-zoom-out';plus.id='r-map-zoom-in';fit.id='r-map-fit';
    instructions.textContent='Drag or use the arrow keys to pan. Zoom with + and −. Home returns to the world. Choose a point or a location to read its records.';
    host.addEventListener('maplocate',({detail:p})=>{
@@ -1207,6 +1210,10 @@ function map(){
    });
   }
   startGeography(draw);
+  if(recordMap||familyMap){
+   spread=window.GenealogyMapNavigation({host,panel,svg,controls,svgEl,world:new URL('world.svg',scriptSource).href,info});
+   host.dispatchEvent(new CustomEvent('mapviewport',{detail:{...box}}));
+  }
   if(typeof ResizeObserver==='function')new ResizeObserver(render).observe(svg);
   return;
  }
