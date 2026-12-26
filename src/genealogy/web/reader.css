@@ -1492,7 +1492,12 @@ body[data-view=about-data] #totals {border-top:1px solid var(--line);margin-top:
 }
 
 /* Reading guides and the open-question notebook. */
-.research-head {margin:6px 0 30px}
+.research-head {margin:6px 0 8px}
+.research-head .lead {margin-bottom:0}
+.research-counts ul {gap:5px 18px;margin:6px 0 14px}
+.research-counts a {padding:0;border:0;background:none;text-decoration:underline;font-size:13px}
+.research-counts strong {font:600 13px/1.5 var(--sans);margin-right:1px}
+.research-counts+.question-board {margin-top:14px}
 .research-head h1 {margin:10px 0 14px}
 .research-head .lead,.editorial-hero .lead {font-size:17px;max-width:780px;color:var(--muted)}
 .question-board {
@@ -2245,6 +2250,7 @@ body[data-portable] .atlas-workspace .atlas-switch {margin-left:auto}
 body:is([data-view=connections],[data-view=compare]) .tool-intro {max-width:72ch;margin:0 0 30px;font-size:16px;line-height:1.75;color:#566553}
 body[data-view=compare] main>h1 {font:400 clamp(34px,4vw,54px)/1.08 var(--serif);margin:2px 0 18px}
 body[data-view=compare] main>.eyebrow {margin:8px 0 12px;font-size:10px;line-height:1.45}
+body[data-view=compare] main:has(>.comparison-note)>h1 {font-size:clamp(35px,3.4vw,48px);line-height:1.18}
 body[data-view=compare] .empty-pair .person-swap {display:none}
 body[data-view=compare] #main-content {display:flex;flex-direction:column;min-height:calc(100dvh - var(--bar-height));width:100%}
 body[data-view=compare] #main-content>.comparison-note {margin-block:auto 0}
@@ -2956,11 +2962,11 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
  .line-bar button:hover {color:var(--ink);background:var(--soft)}
  .site-header .line-bar button:hover {color:#17362a;background:#e4eee4}
  .line-reader:not(.line-continuous) .line-bar strong {font:600 11px/1.4 var(--sans);text-transform:uppercase;letter-spacing:.14em;color:var(--muted)}
- .line-reader:not(.line-continuous) .line-mast {padding-top:0}
+ .line-reader:not(.line-continuous) .line-mast {padding-top:12px}
  .line-reader:not(.line-continuous) .line-mast h1 {font:400 clamp(36px,4vw,48px)/1.18 var(--serif);margin:0 0 13px;letter-spacing:-.035em}
  .line-reader:not(.line-continuous) .line-mast>.lead {max-width:780px;font:400 18px/1.55 var(--sans);margin:0 0 24px}
  .line-hero {align-items:start;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:40px;padding:0 0 18px}
- .line-hero>div>h2 {font:400 clamp(28px,2.8vw,40px)/1.1 var(--serif);max-width:20ch;margin:0 0 14px}
+ .line-hero>div>h2 {font:400 clamp(27px,2.2vw,31px)/1.15 var(--serif);max-width:20ch;margin:0 0 14px}
  .line-hero p {line-height:1.6;margin-block:10px}
  .line-journey {background:var(--soft);padding:18px 24px}
  .line-journey h2 {margin:0 0 8px}
@@ -3038,7 +3044,7 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
  .line-continuous .line-totals a {padding:14px}
  .site-header .line-bar strong {display:none}
  .line-clades {padding:16px}
- .line-reader:not(.line-continuous) .line-bar {gap:8px;justify-content:space-between;padding:18px 0 8px}
+ .line-reader:not(.line-continuous) .line-bar {gap:12px;justify-content:space-between;padding:25px 0 12px}
  .line-reader:not(.line-continuous) .line-bar strong {font-size:10px;letter-spacing:.05em}
  .line-clades .clade-track button {font-size:17px;padding:9px 12px}
  .line-reader:not(.line-continuous) .line-bar button {padding:5px 7px}

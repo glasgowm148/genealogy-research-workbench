@@ -462,11 +462,13 @@
       scope.hidden = true;
       label.textContent = group.title ? 'Selected group ' : 'Group unavailable in this edition';
       if (group.title) label.append(node('strong',group.title));
-      if (group.overview && group.area) {
+      const region = group.area && group.id.startsWith('region-');
+      if (group.overview && group.area && !region) {
         band.classList.add('study-selection');
         label.className = 'sr-only';
-      } else if (group.key==='familyGroup' && group.title) {
-        label.append(node('span','These views follow the selected family. Use the main menu to browse the whole collection.','selection-help'));
+      } else if ((group.key==='familyGroup' || region) && group.title) {
+        const scopeName = region ? 'region' : 'family';
+        label.append(node('span','These views follow the selected '+scopeName+'. Use the main menu to browse the whole collection.','selection-help'));
       }
       tabs.setAttribute('aria-label','Explore this group');
       links();
