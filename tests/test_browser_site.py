@@ -1488,7 +1488,11 @@ class BrowserSiteTests(unittest.TestCase):
         page.goto(self.base + 'advanced-map.html?missingParents=one&group=county')
         rows = page.locator('[data-geography] table tbody tr')
         self.assertGreater(rows.count(), 0)
-        page.locator('.geo-checks > summary', has_text='Include regions').click()
+        regions = page.locator('.geo-checks > summary', has_text='Include regions')
+        self.assertTrue(page.locator('.geo-region').first.is_visible())
+        regions.click()
+        self.assertFalse(page.locator('.geo-region').first.is_visible())
+        regions.click()
         fit_region = page.locator('.geo-region button:enabled').first
         original_count, original_url = rows.count(), page.url
         page.locator('[data-map-world]').click()
@@ -1534,6 +1538,28 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertFalse(page.locator('#map-output').is_visible())
         page.locator('.geo-primary [aria-controls=map-sidebar]').click()
         self.assertTrue(page.locator('.geo-side').is_visible())
+
+    def test_mobile_family_map_opens_filters_and_keeps_the_active_display_accessible(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(self.base + "advanced-map.html")
+        panel = page.locator('#map-sidebar')
+        self.assertTrue(panel.is_visible())
+        self.assertLess(panel.bounding_box()['width'], 390)
+        self.assertTrue(panel.get_by_role('button', name='Fit visible').is_enabled())
+        panel.get_by_role('button', name='Table', exact=True).click()
+        self.assertTrue(panel.is_hidden())
+        self.assertTrue(page.locator('.journey-table').is_visible())
+        show = page.get_by_role('button', name='Show filters')
+        show.click()
+        self.assertTrue(page.locator('.geo-primary').evaluate('el=>el.inert'))
+        page.keyboard.press("Escape")
+        self.assertTrue(show.evaluate('el=>el===document.activeElement'))
+        self.assertFalse(page.locator('.geo-primary').evaluate('el=>el.inert'))
+        page.set_viewport_size({"width": 1440, "height": 960})
+        show.click()
+        self.assertFalse(page.locator('.geo-primary').evaluate('el=>el.inert'))
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),1441)
 
     def test_journey_overlays_cluster_choices_and_profile_audits_share_the_map(self):
         page = self.page

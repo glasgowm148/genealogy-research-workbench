@@ -200,13 +200,19 @@ window.GenealogyGeography = async api => {
   const studyNames=new Map((window.GENEALOGY_SITE_DATA.studies||[]).map(s=>[s.id,s.title]));
   // A multi-selection remains distinct from a single-region bookmark.
   const regionZoom=new Map();
+  let regionPanel,fitVisible;
   function checklist(key,label,options) {
     // Even a single region can be switched off and restored from a link.
     if (!options.length || (key!=='regions'&&options.length<2&&!params.has(key))) return;
     const section=node('details',null,'geo-checks');
     const header=node('summary',label), choices=node('div'),entries=new Map();
     const actions=node('div',null,'reader-links');
-    section.append(header,actions,choices);refinements.append(section);
+    section.append(header,actions,choices);
+    if (key==='regions') {
+      regionPanel=section;
+      section.classList.add('geo-regions');
+      section.open=true;
+    } else refinements.append(section);
     let preset;
     try {preset=JSON.parse(params.get(key));} catch {preset=null;}
     if (!Array.isArray(preset) && params.has(key)) {
@@ -232,9 +238,19 @@ window.GenealogyGeography = async api => {
       button.onclick=()=>{for (const el of entries.values()) el.checked=checked;filter();};
       actions.append(button);
     }
+    if(key==='regions'&&fitPlaces){
+      fitVisible=node('button','Fit visible');
+      fitVisible.type='button';
+      fitVisible.onclick=()=>{
+        const ids=new Set();
+        for(const {points} of regionZoom.values())for(const id of points)ids.add(id);
+        if(ids.size)fitPlaces(ids);
+      };
+      actions.append(fitVisible);
+    }
     collectionChoices.set(key,{entries,header,label});
     const restricted=[...entries.values()].some(el=>!el.checked);
-    if (restricted) {section.open=true;refinements.open=true;}
+    if (restricted && key!=='regions') {section.open=true;refinements.open=true;}
   }
   function checked(key) {
     const group=collectionChoices.get(key);
@@ -566,6 +582,16 @@ window.GenealogyGeography = async api => {
     const panel = node('section',null,'geo-side'), explorer = node('div',null,'geo-workspace');
     const primary = node('div',null,'geo-primary'), top = node('div',null,'geo-bar');
     const open = node('button','Show filters'), close = node('button','Hide filters');
+    const narrow = window.matchMedia?.('(max-width: 760px)') || {matches:false};
+    const shade = node('div',null,'geo-shade');
+    shade.setAttribute('aria-hidden','true');
+    const displayGroup = node('div',null,'geo-display-group');
+    displayGroup.append(node('p','Display','eyebrow'));
+    function adaptPanel(){
+      const overlay=narrow.matches && !panel.hidden;
+      primary.inert=overlay;
+      shade.hidden=!overlay;
+    }
     panel.id = 'map-sidebar';
     panel.setAttribute('aria-label','Map filters');
     for (const button of [open,close]) {
@@ -574,14 +600,29 @@ window.GenealogyGeography = async api => {
     function showPanel(show, focus=true) {
       panel.hidden= !show; open.hidden=show;
       explorer.classList.toggle('geo-wide', !show);
+      displayGroup.hidden=!show || !draw;
+      if(show)displayGroup.append(modeButtons);
+      else top.insertBefore(modeButtons,summary);
+      adaptPanel();
       for (const button of [open,close]) button.setAttribute('aria-expanded',String(show));
       if (focus) (show ? close : open).focus();
     }
-    open.onclick=()=>showPanel(true); close.onclick=()=>showPanel(false);
+    open.onclick=()=>showPanel(true);
+    close.onclick=shade.onclick=()=>showPanel(false);
+    panel.addEventListener('keydown',e=>{
+      if(e.key==='Escape' && !e.defaultPrevented && narrow.matches){
+        e.preventDefault();showPanel(false);
+      }
+    });
+    narrow.addEventListener?.('change',adaptPanel);
     modeButtons.setAttribute('role','group'); modeButtons.setAttribute('aria-label','Display mode');
     for (const [value,label] of [['map','Map'],['table','Table'],['','Both']]) {
       const button=node('button',label);button.type='button';button.dataset.view=value;
-      button.onclick=()=>{display.value=value;filter();}; modeButtons.append(button);
+      button.onclick=()=>{
+        display.value=value;filter();
+        if(narrow.matches && !panel.hidden)showPanel(false);
+      };
+      modeButtons.append(button);
     }
     modeButtons.hidden= !draw;
     top.append(open,modeButtons,summary);
@@ -590,13 +631,22 @@ window.GenealogyGeography = async api => {
       host,detail,personBy,personLink,vitalPlaces,
       relatives:id=>{familyIndex ||= relativeIndex();return familyIndex.relatives(id,false);}
     });
-    panel.append(panelTitle,layers,locationList.menu,node('h3','Search and dates'),tools,options,refinements,
+    const main=host.closest('main');
+    const guide=node('details',null,'geo-guide');
+    guide.append(node('summary','About the map'));
+    for(const p of main.querySelectorAll(':scope > .lead,:scope > .reader-links'))guide.append(p);
+    const intro=main.querySelector(':scope > .eyebrow');
+    const heading=main.querySelector(':scope > h1');
+    if(intro)panelTitle.querySelector('h2').before(intro);
+    heading?.classList.add('sr-only');
+    if(regionPanel)pinMode.closest('label').after(regionPanel);
+    panel.append(panelTitle,displayGroup,layers,guide,locationList.menu,node('h3','Search and dates'),tools,options,refinements,
       node('h3','People and movements'),origins,legend,
       node('p','The first line is green and the second is purple. Descendant groups include uncertain parent links. Each journey connects one person’s dated events.','hint'),
       node('h3','Table and downloads'),views);
-    host.before(explorer); explorer.append(panel,primary);
+    host.before(explorer); explorer.append(panel,shade,primary);
     primary.append(top,host,detail,context,results);
-    showPanel(!window.matchMedia?.('(max-width: 760px)').matches || !!location.search, false);
+    showPanel(!narrow.matches || (!params.has('display') && !params.has('view')), false);
   } else {
     updateMap=window.GenealogyRecordMap({host, tools, options, refinements, views, summary, results, detail,
       fields, clear, located, broad, filter});
@@ -872,6 +922,7 @@ window.GenealogyGeography = async api => {
       for (const {points} of regionZoom.values()) points.clear();
       for (const id of byPlace.keys()) regionZoom.get(area(placeBy.get(id)))?.points.add(id);
       for (const {zoom,points} of regionZoom.values()) zoom.disabled=host.hidden||!points.size;
+      if (fitVisible) fitVisible.disabled=host.hidden||!byPlace.size;
     }
     if (updateMap) updateMap(found,byPlace);
     if (draw) draw(byPlace, paths, true);
