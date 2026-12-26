@@ -229,7 +229,7 @@ def _owned(name: str) -> bool:
     return (web_routes.owned(name) or name in ROUTES or name in OPTIONAL_ROUTES or name in DATA_FILES or name in {f"assets/{asset}" for asset in ASSETS}
             or bool(re.fullmatch(r"data/readings/r-[0-9a-f]{64}\.js", name))
             or bool(re.fullmatch(r"people/p-[0-9a-f]{64}(?:\.network)?\.json|data/resolve/[a-z0-9]+(?:-[a-z0-9]+)+\.json", name))
-            or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:(?:references|readings)/r|branches/g|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
+            or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:(?:references|readings)/r|branches/(?:g|region)|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
             or bool(re.fullmatch(r"data/chunks/(?:(?:people|records|families)-index|people|names|events|places|relationships|sources|citations|claims|evidence|hypotheses|questions|findings|studies|searches|haplogroups)-[1-9][0-9]*\.json", name))
             or any(re.fullmatch(rf"browse/{route[:-5]}-[1-9][0-9]*\.html", name) for route in directories.DIRECTORY_ROUTES)
             or bool(re.fullmatch(r"(?:people/p|studies/s|places/pl)-[0-9a-f]{64}\.html|(?:findings|catalogue|sources|studies)/page-[1-9][0-9]*\.html"
@@ -4049,14 +4049,15 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         # data script rather than embedding the whole collection in each page.
         # The paged pages of a large site are plain lists and need no data.
         interactive = "/" not in path and view in {"people", "tree", "timeline", "map", "compare", "connections", "sources", "studies", "findings", "record-map", "advanced-map"}
-        family_map = path == "branches.html" and "data/family-places.js" in reader_files
+        family_map = 'data-geography="families"' in content and "data/family-places.js" in reader_files
         family_page = 'data-geography="group"' in content
         data_script = f'<script defer src="{prefix}data/site-data.js"></script>' if interactive or family_map or family_page else ""
         if family_page:
             data_script += (f'<script defer src="{prefix}data/map-families.js"></script>'
                             f'<script defer src="{prefix}assets/family.js"></script>')
         if family_map:
-            data_script += '<script defer src="data/family-places.js"></script><script defer src="assets/geography.js"></script>'
+            data_script += (f'<script defer src="{prefix}data/family-places.js"></script>'
+                            f'<script defer src="{prefix}assets/geography.js"></script>')
         if path in {"compare.html", "connections.html"}:
             data_script += '<script defer src="data/compare-index.js"></script>'
         if path == "catalogue.html":

@@ -630,6 +630,23 @@ class ReaderTests(unittest.TestCase):
             self.assertLess(html.index('../assets/family.js'), html.index('../assets/site.js'))
         self.assertNotIn('assets/family.js', self.paths["branches.html"].read_text())
 
+    def test_family_region_guides_link_maps_to_their_studies_and_localities(self):
+        guides = [k for k in self.paths if k.startswith("branches/region-") and k.count("/") == 1 and k.endswith(".html")]
+        areas = {r["tags"]["area"] for r in script(self.paths["data/place-index-directory.js"])["rows"]}
+        self.assertTrue(areas)
+        self.assertEqual(len(areas), len(guides))
+        for path in guides:
+            html = self.paths[path].read_text()
+            self.assertIn(f'href="{path}"', self.paths["branches.html"].read_text())
+            self.assertTrue(_owned(path))
+            self.assertIn('data-geography="families" data-area=', html)
+            self.assertIn("../data/family-places.js", html)
+            self.assertIn("../assets/geography.js", html)
+            self.assertIn("Places A–Z", html)
+            alias = path.removesuffix(".html") + "/index.html"
+            self.assertTrue(_owned(alias))
+            self.assertIn("../" + Path(path).name, self.paths[alias].read_text())
+
     def test_only_the_records_map_loads_its_location_panel(self):
         self.assertIn("assets/record-map.js", self.paths)
         self.assertIn("assets/street-map.js", self.paths)

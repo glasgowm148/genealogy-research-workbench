@@ -10,6 +10,8 @@ window.GenealogyGeography = async api => {
   const area = place => place ? regionOfPlace(place, 'Places without a broader jurisdiction') : '';
   const located = p => p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && Math.abs(p.latitude)<=90 && Math.abs(p.longitude)<=180;
   if (geography.dataset.geography==='families') {
+    const {root}=window.GenealogyReader;
+    const region=geography.dataset.area;
     const params=new URLSearchParams(location.search), selectors=node('div',null,'reader-filters');
     const list=node('ul',null,'family-map-key'),detail=node('section',null,'place-inspector');
     const intro=node('p',null,'reader-count');intro.setAttribute('role','status');
@@ -17,7 +19,7 @@ window.GenealogyGeography = async api => {
     const points=new Map();
     for (const [id,total,groups,studies,records,pages] of window.GENEALOGY_FAMILY_PLACES||[]) {
       const p=placeBy.get(id);
-      if (!p) continue;
+      if (!p||(region && area(p)!==region)) continue;
       const text=fold([p.name,area(p),...pages.map(entry=>entry[1])].join(' '));
       points.set(id,{p,total,groups,studies,records,pages,text});
     }
@@ -25,7 +27,9 @@ window.GenealogyGeography = async api => {
     const filter=select([['','All regions'],...areas.map(name=>[name,name])]);
     if (areas.includes(params.get('region'))) filter.value=params.get('region');
     const reset=node('button','Reset map');reset.type='button';
-    selectors.append(field('Find a study area',q),field('Region',filter),reset);
+    selectors.append(field('Find a study area',q));
+    if(!region)selectors.append(field('Region',filter));
+    selectors.append(reset);
     detail.hidden=true;
     list.setAttribute('aria-label','Study areas');
     host.before(selectors,intro);host.after(detail,list);
@@ -34,14 +38,14 @@ window.GenealogyGeography = async api => {
       const row=points.get(p.id);
       if (!row) return;
       const heading=node('h3');heading.tabIndex=-1;
-      heading.append(anchor(urls[p.id],p.name));
+      heading.append(anchor(root+urls[p.id],p.name));
       const entries=node('ul');
       for (const [url,label] of row.pages) {
-        const li=node('li');li.append(anchor(url,label));entries.append(li);
+        const li=node('li');li.append(anchor(root+url,label));entries.append(li);
       }
       const more=node('p',null,'reader-links');
-      more.append(anchor('family-groups.html?q='+encodeURIComponent(p.name),'All matching families'),
-                  anchor('map.html?q='+encodeURIComponent(p.name),'Explore the records'));
+      more.append(anchor(root+'family-groups.html?q='+encodeURIComponent(p.name),'All matching families'),
+                  anchor(root+'map.html?q='+encodeURIComponent(p.name),'Explore the records'));
       const close=node('button','Close place');close.type='button';
       close.onclick=()=>{detail.hidden=true;(host.querySelector('svg')||q).focus();};
       detail.replaceChildren(heading,node('p',summary(row)),entries,more,close);

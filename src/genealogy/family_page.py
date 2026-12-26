@@ -72,3 +72,61 @@ def recorded_places(reader, members, places):
         '<ul class="family-places">' + "".join(item(p) for p in places[start:start + 20]) + "</ul>"
         for start in range(0, len(places), 20)
     ]
+
+
+def region_guides(reader, places, members, groups, studies):
+    """Build an index from each place, including families spanning several regions."""
+    from hashlib import sha256
+
+    addresses = {}
+    for area, ids in sorted(places.items()):
+        path = "branches/region-" + sha256(area.encode()).hexdigest() + ".html"
+        addresses[area] = path
+        people = {pid for key in ids for pid in members[key]}
+        families = {g["id"]: g for key in ids for g in groups[key]}
+        papers = sorted(studies[area], key=lambda sid: (reader.label(sid).casefold(), sid))
+        query = quote(area, safe="")
+        lead = (
+            '<header class="family-heading">'
+            + header("Families & places", area, f"{len(ids):,} places · {len(people):,} people with records here · "
+                     f"{len(families):,} connected families · {len(papers):,} studies")
+            + '</header><section class="family-locations"><h2>Study areas</h2>'
+            f'<div data-geography="families" data-area="{text(area)}"><div id="map-output"></div></div></section>'
+            '<nav class="family-overview" aria-label="Explore this region"><p>Explore the wider records</p>'
+            '<div class="reader-links"><a href="../branches.html">All families & places</a>'
+            + link("../place-index.html?area=" + query, "Search places")
+            + link("../places.html?region=" + query, "Browse this region")
+            + '</div></nav>'
+        )
+
+        def paper(sid):
+            summary = reader.studies[sid].get("summary")
+            return (
+                '<article class="regional-study"><h3>' + link("../" + reader.urls[sid], reader.label(sid)) + '</h3>'
+                + ('<p>' + text(summary[:300] + ("…" if len(summary) > 300 else "")) + '</p>' if summary else "")
+                + '</article>'
+            )
+
+        def group(g):
+            here = len(people.intersection(g["people"]))
+            return ("<li>" + link("../" + g["url"], g["title"]) +
+                    f'<span>{here:,} of {len(g["people"]):,} recorded here</span></li>')
+
+        def place(pid):
+            n = len(members[pid])
+            count = f"{n:,} " + ("person" if n == 1 else "people")
+            return "<li>" + link("../" + reader.urls[pid], reader.label(pid)) + f"<span>{count}</span></li>"
+
+        def listing(rows, item):
+            return [
+                '<ul class="family-places">' + "".join(item(v) for v in rows[i:i+20]) + "</ul>"
+                for i in range(0, len(rows), 20)
+            ]
+
+        ordered = sorted(families.values(), key=lambda g: (-len(g["people"]), g["title"].casefold(), g["id"]))
+        reader.indexes.article(path, "family-groups", area, lead, [
+            ("Studies in this region", [paper(sid) for sid in papers]),
+            ("Connected families", listing(ordered, group)),
+            ("Places A–Z", listing(ids, place)),
+        ])
+    return addresses

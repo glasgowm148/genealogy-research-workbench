@@ -1956,6 +1956,7 @@ class Reader:
         letters = Counter()
         regions = Counter()
         studies_by_region = defaultdict(set)
+        places_by_region = defaultdict(list)
         index, points = [], []
         for pid in sorted(self.places, key=lambda p: (self.places[p]["name"].casefold(), p)):
             p = self.places[pid]
@@ -1963,6 +1964,7 @@ class Reader:
             letters[name[:1].upper()] += 1
             regions[area] += 1
             studies_by_region[area].update(studies[pid])
+            places_by_region[area].append(pid)
             members = sorted(people[pid], key=lambda person: (self.label(person).casefold(), person))
             related = sorted(studies[pid], key=lambda i: (self.label(i).casefold(), i))
             families = groups[pid]
@@ -2018,11 +2020,13 @@ class Reader:
         if not index:
             return
         self.files["data/family-places.js"] = "window.GENEALOGY_FAMILY_PLACES=" + script_data(points) + ";\n"
+        if self.publish_readings:
+            self.region_guides = family_page.region_guides(self, places_by_region, people, groups, studies_by_region)
         cards_by_region = []
         for area, n in regions.most_common(36):
             items = sorted(studies_by_region[area], key=lambda i: (self.label(i).casefold(), i))
             cards_by_region.append(
-                '<li><h3>' + link("place-index.html?area=" + quote(area, safe=""), area)
+                '<li><h3>' + link(self.region_guides.get(area, "place-index.html?area=" + quote(area, safe="")), area)
                 + f'</h3><p>{n:,} places · {len(items):,} studies</p>'
                 + "".join(f'<p>{link(self.urls[i], short(self.label(i), 80))}</p>' for i in items[:3]) + '</li>'
             )
@@ -2243,6 +2247,7 @@ class Reader:
     ) -> None:
         self.references = reference_pages
         self.publish_readings = profiles is not None
+        self.region_guides = {}
         self.transcription_paths = {
             cid: (path.replace("references/", "readings/", 1) if self.publish_readings else path)
             for cid, path in reference_pages.items() if self.citations[cid].get("transcription")

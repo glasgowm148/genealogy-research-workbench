@@ -95,7 +95,7 @@ ITEM_ALIAS = re.compile(
     r"|(?:sources|branches|catalogue)/browse/page-[1-9][0-9]*\.html"
     r"|latest-findings/page/[1-9][0-9]*/index\.html"
     r"|(?:research/queue/q|research/subjects/p|people/research-material/p|research/transcriptions/r"
-    r"|branches/g|free-space/s|latest-findings/studies/s|latest-findings/places/pl"
+    r"|branches/(?:g|region)|free-space/s|latest-findings/studies/s|latest-findings/places/pl"
     r"|sources/collections/c|sources/collections/c-[0-9a-f]{64}/r)-[0-9a-f]{64}/index\.html)"
 )
 
@@ -119,6 +119,8 @@ def item_routes(reader, outputs):
         targets[f"people/by-name/{slug}.html"] = browse.path("names", initial)
     for slug, area in _names(reader.areas):
         targets[f"people/locations/{slug}.html"] = browse.path("region", area)
+    for page in reader.region_guides.values():
+        targets[page.removesuffix(".html") + "/"] = page
     for sid in reader.catalogue_studies:
         key = "s-" + sha256(sid.encode()).hexdigest()
         targets[f"people/clusters/{key}.html"] = browse.path("group", sid)

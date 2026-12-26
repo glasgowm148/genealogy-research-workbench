@@ -837,6 +837,8 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .family-overview p {margin:0}
 .family-overview .reader-links {margin:10px 0 0}
 .family-overview .reader-links a,.family-context section>a {display:inline-flex;align-items:center;gap:8px;border:1px solid #b8c6ad;padding:9px 15px;border-radius:4px;font-size:13px;text-decoration:none;margin:0}
+.regional-study {padding:20px 0;border-bottom:1px solid var(--line)}
+.regional-study p {max-width:78ch;color:var(--muted);margin-bottom:0}
 .family-totals {display:flex;gap:16px 28px;flex-wrap:wrap;margin:22px 0}
 .family-totals strong {font:400 23px/1.2 var(--serif);margin-right:3px}
 .birth-regions,.family-context ul,.family-results,.family-places {margin:0;list-style:none;padding:0}

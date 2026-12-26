@@ -126,6 +126,8 @@ def build(reader: Reader, cohorts, facets) -> Counter[str]:
         lead = header("Browse by location", title, f"{count:,} {'person' if count == 1 else 'people'} across "
                       f"{len(records):,} {'place' if len(records) == 1 else 'places'}. "
                       "An event or cited record connects each person with a place. Check the profile before assuming residence.")
+        if guide := reader.region_guides.get(area):
+            lead += '<p>' + link("../" + guide, "Families and studies in this region →") + '</p>'
         if area in reader.areas:
             lead += actions("catalogue.html?region=" + quote(area, safe=""), "Filter life events in this region")
         else:
