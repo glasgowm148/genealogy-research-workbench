@@ -501,7 +501,7 @@ class BrowserSiteTests(unittest.TestCase):
         self.page.get_by_role('button', name='Birth', exact=True).click()
         self.assertEqual('1700', rows.first.locator('td').nth(1).inner_text())
         # One citation in five is an original record, so a fifth of the people are backed by one.
-        self.filter(self.page.get_by_label('Claims')).select_option('original')
+        self.filter(self.page.get_by_label('Claims', exact=True)).select_option('original')
         self.assertIn(f'{people // 5:,} matches of {people:,} people', self.page.locator('.result-count').inner_text())
         self.assertEqual('1702', rows.first.locator('td').nth(1).inner_text())
 
@@ -574,13 +574,13 @@ class BrowserSiteTests(unittest.TestCase):
         # Eight people have supported parent claims; the seven resting on the register's original entry are
         # "backed by an original record", and the one resting on the letters is not.
         self.page.get_by_role('searchbox', name='Search people').fill('')
-        self.filter(self.page.get_by_label('Claims')).select_option('supported')
+        self.filter(self.page.get_by_label('Claims', exact=True)).select_option('supported')
         self.assertIn('8 matches of 43 people', self.page.locator('.result-count').inner_text())
-        self.page.get_by_label('Claims').select_option('original')
+        self.page.get_by_label('Claims', exact=True).select_option('original')
         self.assertIn('7 matches of 43 people', self.page.locator('.result-count').inner_text())
         self.assertEqual(0, self.page.locator('[data-person-id="person:10"]:visible').count())
         self.assertEqual(1, self.page.locator('[data-person-id="person:05"]:visible').count())
-        self.page.get_by_label('Claims').select_option('')
+        self.page.get_by_label('Claims', exact=True).select_option('')
         self.page.goto(self.base + 'tree.html')
         # The atlas is the first view and opens by default; the whole tree is one press away.
         self.assertTrue(self.page.locator('[data-atlas-canvas]').is_visible())
@@ -1749,7 +1749,9 @@ class BrowserSiteTests(unittest.TestCase):
         box.fill('fable')
         self.search_links().first.wait_for()
         self.assertEqual(12 + 1, self.search_links().count())  # the best twelve, then the catalogue link
-        self.assertRegex(self.page.locator('.site-search-count').inner_text(), r'^The best 12 of \d{3,}')
+        count = self.page.locator('.site-search-count').inner_text()
+        self.assertRegex(count, r'^The best 12 of [\d,\s]+ matches$')
+        self.assertGreaterEqual(int(''.join(c for c in count.split(' of ')[1] if c.isdigit())), self.large_people)
         box.fill('study of person 0042')
         study = self.page.locator('.site-search-group a', has_text='Study of person 0042')
         study.wait_for()
