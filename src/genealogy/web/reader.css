@@ -1511,3 +1511,11 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
   .preview-body h2 {font-size:30px}
 }
 @media print {button.preview-icon,button.preview-action,.research-preview {display:none}}
+
+.tree-stage .atlas-tools {max-height:min(72dvh,590px);overflow:auto;overscroll-behavior:contain}
+.atlas-years>span {min-width:4.5rem;text-align:right}
+.atlas-criteria {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}
+.atlas-criteria :is(input,select) {display:block;margin-top:5px;width:100%;min-width:0;text-transform:none;letter-spacing:normal;font-size:14px}
+.atlas-criteria label:nth-child(3) {grid-column:1/-1}
+.atlas-criteria button {width:max-content;max-width:100%}
+.atlas-tools p.meta {margin:0}

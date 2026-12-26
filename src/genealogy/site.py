@@ -3905,9 +3905,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             found = next((i for i in p.get("external_ids", []) if _url(i.get("url"))), None)
             if found:
                 profile[pid] = [config.tree_name or str(found.get("system") or "Profile"), found["url"]]
+        recorded = defaultdict(set)
+        for cid, ids in reader.record_people.items():
+            for pid in ids:
+                recorded[pid].update(reader.record_locations[cid])
         # Each connected group also carries its earliest-born person, whom the atlas names on the rim.
         shared["site"]["atlas"] = {"groups": [[*group, earliest_of(members)] for group, members in zip(groups, connected)] + [list(group) for group in groups[len(connected):]],
                                    "kids": {pid: row for pid, row in kids.items() if row}, "beside": {pid: row for pid, row in beside.items() if row},
+                                   "record_places": {pid: sorted(ids) for pid, ids in recorded.items() if ids},
                                    "profiles": profile, **({"tree_name": config.tree_name} if config.tree_name else {})}
 
     def tree_metrics() -> str:

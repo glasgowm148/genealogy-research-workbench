@@ -143,6 +143,26 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertTrue(page.locator('.atlas-tools').is_hidden())
         self.assertNotIn(SECRET, page.content())
 
+    def test_atlas_birth_range_and_surname_include_the_endpoints_and_restore_after_focus(self):
+        page = self.open("atlas/tree.html#view=atlas&person=p0003&bornFrom=1825&born=1826")
+        count = page.locator('.atlas-count')
+        self.assertIn('2 people shown of 7', count.inner_text())
+        page.get_by_role('button', name='Filters & tools').click()
+        self.assertEqual('1825', page.get_by_label('Born from').input_value())
+        page.locator('[name=atlas-surname]').fill('fable')
+        self.assertIn('1 person shown of 7', count.inner_text())
+        page.get_by_role('button', name='Filters & tools').click()
+        page.get_by_role('button', name='Ancestors', exact=True).click()
+        self.assertIn('3 people shown of 7', count.inner_text())
+        page.get_by_role('button', name='Back to view').click()
+        self.assertIn('1 person shown of 7', count.inner_text())
+        self.assertIn('surname=fable', self.hash())
+        page.reload()
+        self.assertIn('1 person shown of 7', count.inner_text())
+        page.get_by_role('button', name='Filters & tools').click()
+        page.locator('.atlas-tools').get_by_role('button', name='Clear filters').click()
+        self.assertIn('7 people shown of 7', count.inner_text())
+
     def test_atlas_directory_and_family_focus_use_the_drawn_graph(self):
         page = self.open("atlas/tree.html#view=all&person=p0003")
         def button(label):
