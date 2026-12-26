@@ -470,6 +470,7 @@ class Reader:
             review,
             {"kind": "Type", "status": "Recorded assessment"},
             review=True,
+            headline="Turn a conclusion into a clear decision.",
             before=('<aside class="review-notice"><strong>Decisions stay in this browser.</strong> '
                     'The project changes only after a researcher checks and applies a proposal.</aside>' + shortcuts),
             after='<section class="evidence-note"><h2>Publishing a decision</h2>'
@@ -1347,7 +1348,7 @@ class Reader:
                        for path, title, note in choices)
         self.pages["data.html"] = (
             '<header class="data-hero">'
-            + header("Research tools", "Research data and downloads",
+            + header("Research tools", "Research data and downloads.",
                      "Use the full public collection for analysis or download a smaller file for a person, family or record.")
             + '</header><section class="data-access">' + section("Current release", "Current data and small downloads")
             + release + self.chunks()
@@ -1553,12 +1554,12 @@ class Reader:
         start, end = entries[0].year, entries[-1].year
         periods = Counter(e.year // 50 * 50 for e in entries)
         return (
-            '<aside class="early-guide"><h2>Before the branches join</h2>'
+            '<details class="early-guide"><summary>Browse by period</summary>'
             f'<p>These entries span {start}–{end}. Similar names can belong to different people. '
             'A mention establishes a name in a record, and may leave the family connection open.</p>'
             '<p class="reader-links">' + " ".join(
                 link(f"early-records.html?from={y}&to={y + 49}", f"{y}–{y + 49} ({n:,})") for y, n in sorted(periods.items())
-            ) + '</p><a href="events.html">Include undated mentions →</a></aside>'
+            ) + '</p><a href="events.html">Include undated mentions →</a></details>'
         )
 
     def records(self, records_index: dict[str, Any]) -> None:
@@ -1849,6 +1850,7 @@ class Reader:
             references, {"type": "Collection", "repository": "Repository", "area": "Region", "use": "People",
                          "quality": "Source quality", "status": "Citation status", "reading": "Text", "copy": "Image or document",
                          "held": "Evidence held", "profile": "Linked profile"},
+            headline="Browse the source library.",
             before='<p class="reader-links"><a href="sources.html">Explore all sources</a> · '
                    '<a href="records.html">Records linked to people</a></p>',
             years=True,
@@ -1897,6 +1899,7 @@ class Reader:
             "A name in a record may be a witness or relative. Check each citation before treating a mention as a life event.",
             events,
             {"mode": "Show", "type": "Type", "region": "Country or region"},
+            headline="Lives, mentions and family evidence.",
             years=True,
         )
         add(
@@ -1906,6 +1909,7 @@ class Reader:
             "Explore dated entries from the earliest mention forward. Narrow by century, place or type. Undated entries remain in the events index.",
             early,
             {"era": "Period", "type": "Type", "region": "Country or region", "mode": "Evidence"},
+            headline="Before the branches join.",
             before=self.early_guide(early) + (catalogue_indexes.early_bearers(self) if self.publish_readings else ""),
             years=True,
         )
@@ -2000,13 +2004,10 @@ class Reader:
             '<a href="research-tools.html">how to follow a lead</a>.</p>'
         )
         self.pages["privacy.html"] = (
-            header(
-                "About",
-                "Privacy and publication",
-                "This edition contains only the records released for public reading.",
-            )
-            + "<h2>Public records</h2><p>Living people, restricted material and raw genetic data are excluded. "
-            "Some relatives, records and links may be absent. A missing entry cannot establish that a person or event never existed.</p>"
+            '<p class="eyebrow">Public information</p><h1>Privacy and publication policy</h1>'
+            '<aside class="publication-note"><h2>Public records</h2><p>This edition contains only the records released for public reading. '
+            'Living people, restricted material and raw genetic data are excluded. '
+            'A missing entry cannot establish that a person or event never existed.</p></aside>'
             "<h2>Saved research</h2><p>The notebook, display preferences and staged decisions use storage in your browser. "
             "Remove entries there or clear this site's browser data to forget them. Downloaded copies stay on your device.</p>"
             '<h2>Map detail</h2><p>The <a href="map.html">records map</a> starts with a local overview. '
@@ -2021,7 +2022,10 @@ class Reader:
             "<p>For a correction, give the public page and the reference. Leave out details about living people.</p>"
             + contact
         )
-        self.pages["resources.html"] = resources(home_settings(self.config.raw.get("home", {}))["resources"], contact)
+        self.pages["resources.html"] = resources(
+            home_settings(self.config.raw.get("home", {}))["resources"], contact,
+            self.config.brand[0] if (self.config.raw.get("site") or {}).get("brand_name") else "",
+        )
         cited = {c["source_id"] for c in self.citations.values()}
         counts = [
             (len(self.people), "Public people", "catalogue.html"),
@@ -2297,7 +2301,7 @@ class Reader:
         for key, title, intro, next_view in (
             (
                 "map",
-                "Records in place",
+                "Records in place.",
                 "Find recorded events and source associations by name, place, country and year.",
                 ("advanced-map.html", "Compare families and journeys"),
             ),
@@ -2452,6 +2456,7 @@ class Reader:
             "Follow the branching sequence from each root. Dates are reproduced as reported. The order follows parent links, including branches without dates.",
             timeline,
             {"tier": "Branch level"},
+            headline="The paternal-line timeline.",
             before=(crosslinks + '<p class="reader-links"><a data-lineage-switch href="paternal-lineage.html">Open lineage presentation →</a></p>'
                     '<div data-branch-history></div><h2 id="all-branches">All branches</h2>'),
         )

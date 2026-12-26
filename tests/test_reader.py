@@ -436,6 +436,20 @@ class ReaderTests(unittest.TestCase):
         self.assertFalse(_owned("research/subjects/editor/index.html"))
         self.assertFalse(_owned("people/by-name/../my-notes.html"))
 
+    def test_reader_headings_keep_the_short_directory_labels_for_navigation(self):
+        for page, heading in {
+            "evidence": "How to read the evidence", "privacy": "Privacy and publication policy",
+            "review": "Turn a conclusion into a clear decision.", "early-records": "Before the branches join.",
+            "references": "Browse the source library.", "events": "Lives, mentions and family evidence.",
+            "resources": "Resources for the research community.",
+        }.items():
+            with self.subTest(page=page):
+                self.assertIn(f"<h1>{heading}</h1>", self.paths[page + ".html"].read_text())
+        early = self.paths["early-records.html"].read_text()
+        self.assertIn('<summary>Browse by period</summary>', early)
+        self.assertIn('aria-label="Early records"', early)
+        self.assertIn('aria-label="Review decisions"', self.paths["review.html"].read_text())
+
     def test_about_counts_and_evidence_guide_describe_the_public_catalogue(self):
         about = self.paths["about.html"].read_text()
         total = len(json.loads(self.paths["data/people.json"].read_text()))

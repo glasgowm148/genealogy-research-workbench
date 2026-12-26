@@ -200,7 +200,7 @@ class ShellTests(unittest.TestCase):
     def test_the_tree_page_is_one_workspace_with_its_text_version_for_readers_without_script(self):
         tree = self.pages["tree.html"]
         main = tree.split('<main id="main-content">', 1)[1].split("</main>", 1)[0]
-        self.assertTrue(main.startswith('<div class="tree-intro"><h1>The family tree</h1><dl class="tree-metrics">'))
+        self.assertTrue(main.startswith('<div class="tree-intro"><h1>The family atlas</h1><dl class="tree-metrics">'))
         self.assertIn("<div><dt>public profiles</dt><dd>2</dd></div>", main)
         self.assertIn('<section class="tree-workspace" aria-label="Family tree"><div class="tree-stage"><div class="tree-toolbar"><label>Explore from <select id="tree-root">', main)
         self.assertIn('<footer class="tree-legend">', main)

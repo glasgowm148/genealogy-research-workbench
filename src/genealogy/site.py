@@ -1090,7 +1090,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     # stage (the person search, the view switch and the drawing) beside the selected person's profile, and a key.
     # The readable family list and the recorded connections are its text when scripts do not run.
     pages["tree.html"] = (
-        '<div class="tree-intro"><h1>The family tree</h1><!--tree:metrics--></div>'
+        '<div class="tree-intro"><h1>The family atlas</h1><!--tree:metrics--></div>'
         '<section class="tree-workspace" aria-label="Family tree"><div class="tree-stage"><div class="tree-toolbar">'
         '<label>Explore from <select id="tree-root">' + options + '</select></label></div><div id="tree-output"></div></div></section>'
         '<footer class="tree-legend"><span><i class="tree-line"></i>Parent link</span><span><i class="tree-line tree-line-uncertain"></i>Possible or unassessed</span>'
@@ -2274,7 +2274,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 '<p>Each label is drawn here as it appears on the site; select one, here or on any page, to read its full entry.</p>'
                 + "".join(lists) + (f'<p class="glance-also">Also: {", ".join(also)}.</p>' if also else "") + "</section>")
 
-    guide = ['<p class="eyebrow">Evidence and confidence</p><h1>Reading the evidence</h1><p>Every relationship, claim and finding on this site carries a label describing how far it has been assessed. Labels never claim more than the record behind them. A family-tree export supplies assertions: it cannot by itself prove parentage, supply missing sources, or establish DNA findings.</p>', editorial.evidence_contents(config.grades), guide_glance()]
+    guide = ['<p class="eyebrow">Evidence and confidence</p><h1>How to read the evidence</h1><p>Every relationship, claim and finding on this site carries a label describing how far it has been assessed. Labels never claim more than the record behind them. A family-tree export supplies assertions: it cannot by itself prove parentage, supply missing sources, or establish DNA findings.</p>', editorial.evidence_contents(config.grades), guide_glance()]
     current_group = None
     for anchor, label, meaning, group in guide_entries(config.grades):
         if group != current_group:
@@ -2301,7 +2301,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if "url" in contact:
             send.append(f'<li><a class="contact-address" href="{_text(contact["url"])}" rel="noreferrer">Send a correction online</a></li>')
         pages["corrections.html"] = (
-            '<h1>Corrections</h1><p>Found a mistake, or hold a record that would help? Corrections and new evidence are welcome. '
+            '<h1>Report a correction</h1><p>Found a mistake, or hold a record that would help? Corrections and new evidence are welcome. '
             'Every detail on this site rests on the records it cites, so a correction is most useful when it points to a record too.</p>'
             '<h2>What a useful correction contains</h2><ul>'
             '<li>The person\'s name and the address of their page on this site, or their record ID.</li>'
@@ -2856,8 +2856,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             ("Mapped places with events", mapped, "map.html"),
             ("Birth and death in different regions", sum(moves.values()), "#statistics-view-journeys"),
         ]
-        return ('<header class="statistics-head"><div><p class="eyebrow">The collection at a glance</p><h1>Statistics</h1></div>'
-                '<a href="about-data.html">About the data ↗</a></header>'
+        project_label = " ".join(config.brand) if (config.raw.get("site") or {}).get("brand_caption") else config.brand[0]
+        return (f'<header class="statistics-head"><div><p class="eyebrow">{_text(project_label)}</p><h1>Statistics explorer</h1></div>'
+                '<a href="about-data.html">About the collection <span aria-hidden="true">↗</span></a></header>'
                 + stats.sections(panel, people_tables, cohort_rows, partners, branches, parent_pairs,
                                  project=config.brand[0], linked=sum(map(len, connected)), footprint=footprint, anchors=anchors,
                                  highlights=highlights)

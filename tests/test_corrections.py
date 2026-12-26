@@ -144,7 +144,7 @@ class CorrectionsPageTests(unittest.TestCase):
                                corrections_note="Replies <b>may</b> take a few weeks.\nThank you.")
             pages = self.html(paths)
             page = pages["corrections.html"]
-            self.assertIn("<h1>Corrections</h1>", page)
+            self.assertIn("<h1>Report a correction</h1>", page)
             for words in ("What a useful correction contains", "the address of their page", "The detail that is wrong",
                           "The record that shows it", "Please do not send details of people who may still be living",
                           "should also go to that tree"):

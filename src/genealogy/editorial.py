@@ -104,7 +104,7 @@ def coverage_places(places, searches_by_subject, ref) -> str:
               '<a href="sources.html">Browse the sources</a> · <a href="status.html">Source coverage</a></p>')
 
 
-def resources(items: list[dict[str, str]], contact: str) -> str:
+def resources(items: list[dict[str, str]], contact: str, name: str = "") -> str:
     """Use the same validated community links as the project's front page."""
     def card(url, title, description, label, action):
         external = url.lower().startswith(("https://", "http://"))
@@ -114,8 +114,9 @@ def resources(items: list[dict[str, str]], contact: str) -> str:
                 + (f'<p>{text(description)}</p>' if description else "")
                 + f'<small>{action}{mark}</small></a></li>')
 
+    community = name if name.casefold().startswith("the ") else ("the " + name).strip()
     body = ('<header class="resource-hero"><p class="eyebrow">Continue the research</p>'
-            '<h1>Resources</h1><p class="lead">Follow the sources, check an interpretation or contribute a correction.</p></header>')
+            f'<h1>Resources for {text(community)} research community.</h1><p class="lead">Follow the sources, check an interpretation or contribute a correction.</p></header>')
     if items:
         body += ('<section class="resource-section"><p class="eyebrow">People and shared research</p>'
                  '<h2>Work with the community</h2><ul class="resource-grid" role="list">'
@@ -355,7 +356,7 @@ def corrections(config, *, directory_urls=False):
 def explore(routes, name):
     return (
         '<header class="editorial-hero"><p class="eyebrow">Explore</p>'
-        f'<h1>Choose a way into the family</h1><p class="lead">{text(name)}</p></header>'
+        f'<h1>Choose a way into the family.</h1><p class="lead">{text(name)}</p></header>'
         + route_grid(routes, [
             ("catalogue.html", "people", "People", "Find a person by name, place, identifier or relative.", "Search people"),
             ("tree.html", "family", "The family atlas", "See how families fit together across generations.", "Open the tree"),

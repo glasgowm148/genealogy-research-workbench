@@ -1322,7 +1322,7 @@ class BrowserSiteTests(unittest.TestCase):
             for site, tables in sites.items():
                 with self.subTest(width=width, site=site):
                     self.page.goto(urljoin(self.base, f'../{site}/statistics.html'), wait_until='networkidle')
-                    self.assertEqual('Statistics', self.page.locator('h1').inner_text())
+                    self.assertEqual('Statistics explorer', self.page.locator('h1').inner_text())
                     if tables:
                         self.assertEqual(tables, self.page.locator('table.statistics').count())
                     # Every bar is drawn, at its share of the largest row, inside the page width.

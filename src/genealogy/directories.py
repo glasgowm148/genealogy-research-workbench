@@ -290,6 +290,7 @@ class Directories:
         *,
         before: str = "",
         opening: str = "",
+        headline: str = "",
         empty: str = "No public entries in this collection.",
         years: bool = False,
         review: bool = False,
@@ -299,7 +300,7 @@ class Directories:
         route = view + ".html"
         compact = view in {"person-index", "family-groups"}
         size = BROWSE_SIZE if compact else 12 if view == "review" else PAGE_SIZE
-        intro = (opening or header(section, heading, lead)) + before
+        intro = (opening or header(section, headline or heading, lead)) + before
         if not entries:
             self.pages[route] = intro + f'<p class="empty-state">{text(empty)}</p>' + after
             if not closed:

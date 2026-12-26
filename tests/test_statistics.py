@@ -105,6 +105,7 @@ class StatisticsPageTests(unittest.TestCase):
             self.assertIn('href="statistics.html"', (self.root / page).read_text(), page)
         self.assertIn('data-view="statistics" href="statistics.html" aria-current="page">Statistics</a>', self.html)
         self.assertIn('<title>Statistics — Fictional statistics</title>', self.html)
+        self.assertIn('<p class="eyebrow">Fictional statistics</p><h1>Statistics explorer</h1>', self.html)
         self.assertEqual([], check_site(self.root)["broken"])
 
     def test_five_views_have_real_anchor_targets_and_their_own_readable_counts(self):
