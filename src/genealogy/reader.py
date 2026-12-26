@@ -10,7 +10,7 @@ from typing import Any, Callable
 from urllib.parse import quote
 
 from . import research_pages
-from .editorial import correction_link, explore, maintainer, record_groups, research_tools, transcription_guide
+from .editorial import correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
 from .shell import ICONS, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
@@ -541,6 +541,7 @@ class Reader:
             if isinstance(sid, str) and sid in self.studies:
                 featured[sid] = index
         by_type = Counter()
+        updates = []
         for sid, study in self.studies.items():
             kind = words(study.get("kind")) or "Study"
             by_type[kind] += 1
@@ -559,6 +560,8 @@ class Reader:
                 terms=terms,
             )
             studies.append((featured.get(sid, 10000), entry))
+            if study.get("updated_on"):
+                updates.append((study["updated_on"], entry))
             if kind.casefold() in {"notable", "notables", "biography", "biographical study"}:
                 for pid in ids:
                     notable_entries[pid].append(
@@ -612,13 +615,7 @@ class Reader:
         groups = '<nav class="reader-links" aria-label="Biographical groups">' + " ".join(
             link("notables.html?connection=" + quote(k, safe=""), f"{k} ({n:,})") for k, n in connections.items()
         ) + "</nav>" if connections else ""
-        collections = (
-            '<h2>Explore the collections</h2><div class="reader-links">'
-            + " ".join(
-                link("library.html?kind=" + quote(k, safe=""), f"{k} ({n:,})") for k, n in by_type.most_common(24)
-            )
-            + '</div><h2 id="research-studies">Research studies</h2>'
-        )
+        opening, updates_html = study_library(self.config.name, studies, by_type, updates)
         self.indexes.add(
             "library",
             "Research",
@@ -626,7 +623,8 @@ class Reader:
             "Choose a collection or search by title, topic or person. Each study sets out its reasoning and limits.",
             studies,
             {"kind": "Collection", "status": "Status"},
-            before=collections,
+            opening=opening,
+            after=updates_html,
             years=True,
         )
         self.indexes.add(

@@ -980,6 +980,31 @@
       apply();
     }
   }
+  function studyContents() {
+    if (view!=='study') return;
+    const main=document.getElementById('main-content');
+    const stats=main?.querySelector('.study-stats');
+    if(!stats)return;
+    const headings=[...main.querySelectorAll('h2,.study-body h3')];
+    if(headings.length<2)return;
+    const layout=node('div',null,'study-reading');
+    const nav=node('nav',null,'study-contents'),details=node('details'),list=node('ol');
+    nav.setAttribute('aria-label','Study contents');
+    details.open=!window.matchMedia?.('(max-width: 760px)').matches;
+    details.append(node('summary','On this page'),list);nav.append(details);
+    for(const [i,h] of headings.entries()){
+      if(!h.id)h.id='study-heading-'+(i+1);
+      const li=node('li',null,h.tagName==='H3'?'study-subheading':'');
+      li.append(anchor('#'+h.id,h.textContent.trim()));
+      list.append(li);
+    }
+    const reading=node('div',null,'study-reading-text');
+    while(stats.nextSibling)reading.append(stats.nextSibling);
+    layout.append(nav,reading);
+    stats.after(layout);
+    const current=headings.find(h=>'#'+h.id===location.hash);
+    if(current)current.scrollIntoView({block:'start'});
+  }
   function researchExtract() {
     const target = document.querySelector('[data-research-extract]');
     if (!target) return;
@@ -1022,6 +1047,7 @@
     target.append(area);
   }
   if (document.body.hasAttribute('data-portable')) return;
+  studyContents();
   researchExtract();
   homeTree();
   locators();

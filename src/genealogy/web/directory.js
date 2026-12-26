@@ -98,7 +98,7 @@
     input.type = 'number'; input.min = '1'; input.max = '99';
   }
   const orderLabel=view==='notables'?'Featured biographies':view==='library'?'Featured studies':'Collection order';
-  if (['library','transcriptions','source-copies'].includes(view))
+  if (['transcriptions','source-copies'].includes(view))
     add('display','Show',select([['',view==='source-copies'?'By access route':'Collections'],['list','List']]));
   if (view==='transcriptions') {
     const people=new Map();
@@ -159,7 +159,7 @@
     if (!params.has('to')) params.set('to',last);
     params.delete('era');
   }
-  if (view==='library'&&params.has('category')&&!params.has('kind')) params.set('kind',params.get('category'));
+  if(view==='library'&&!params.has('kind'))params.set('kind',params.get('topic')||params.get('category')||'');
   if (params.get('sort')==='name'&&!params.has('order')) params.set('order','title');
   for (const [key, input] of fields) {
     if (params.has(key)) input.value = params.get(key);
@@ -171,6 +171,73 @@
   let page = Math.max(0, (Number.parseInt(params.get('page'), 10) || 1) - 1);
   const rows = data.rows.map(entry => ({...entry, search: fold([entry.title, entry.detail, entry.year,
     ...Object.values(entry.tags || {}), entry.terms, ...(entry.links || []).map(l => l[1])].join(' '))}));
+
+  let libraryList=false,showCollections,showList;
+  if(view==='library'){
+    libraryList=params.get('display')==='list'||params.get('view')==='all'||
+      (page>0&&params.get('display')!=='collections')||[...fields.values()].some(input=>input.value);
+    const modes=node('div',null,'library-modes');
+    modes.setAttribute('role','group');modes.setAttribute('aria-label','Study display');
+    showCollections=node('button','Collections');
+    showList=node('button','Study list');
+    showCollections.type=showList.type='button';
+    showCollections.onclick=()=>{controls.reset();showCollections.focus();};
+    showList.onclick=()=>{libraryList=true;page=0;render(true);};
+    modes.append(showCollections,showList);box.before(modes);
+    document.querySelector('.library-hero a[href="#research-studies"]')?.addEventListener('click',()=>controls.reset());
+    for(const a of document.querySelectorAll('.library-topics [data-topic]')){
+      a.addEventListener('click',e=>{
+        if(e.button||e.altKey||e.shiftKey||e.ctrlKey||e.metaKey)return;
+        e.preventDefault();openCollection(a.dataset.topic);
+      });
+    }
+    const reveal=()=>{
+      if(location.hash==='#edition-updates'){
+        const updates=document.getElementById('edition-updates');
+        if(updates)updates.open=true;
+      }
+    };
+    reveal();window.addEventListener('hashchange',reveal);
+  }
+
+  function openCollection(kind){
+    fields.forEach(input=>{input.value='';});
+    fields.get('kind').value=kind;
+    libraryList=true;page=0;render(true);
+    document.getElementById('research-studies')?.focus();
+  }
+
+  function collections(found){
+    const groups=new Map();
+    for(const study of found){
+      const topic=study.tags.kind||'Study';
+      if(!groups.has(topic))groups.set(topic,[]);
+      groups.get(topic).push(study);
+    }
+    const total=Math.ceil(groups.size/data.size);
+    page=Math.min(page,Math.max(0,total-1));
+    nav.update(page,total);
+    const start=page*data.size;
+    results.replaceChildren(...[...groups].slice(start,start+data.size).map(([topic,group])=>{
+      const card=node('li',null,'directory-section'),head=node('div',null,'collection-heading');
+      const word=group.length===1?'study':'studies';
+      head.append(node('h3',topic),node('span',group.length.toLocaleString()+' '+word));
+      const primary=group[0],body=node('div',null,'collection-body');
+      body.append(node('p','Principal study','eyebrow'),anchor(primary.url,primary.title));
+      if(primary.detail)body.append(node('p',primary.detail));
+      const more=node('ul');
+      for(const study of group.slice(1,4)){
+        const li=node('li');li.append(anchor(study.url,study.title));more.append(li);
+      }
+      if(more.childElementCount)body.append(more);
+      const browse=node('button','Browse '+group.length.toLocaleString()+' '+word+' →');
+      browse.type='button';browse.setAttribute('aria-label',browse.textContent+' · '+topic);
+      browse.onclick=()=>openCollection(topic);body.append(browse);
+      card.append(head,body);return card;
+    }));
+    summary.textContent=(groups.size===1?'1 collection':groups.size.toLocaleString()+' collections')+
+      ' · '+(found.length===1?'1 study':found.length.toLocaleString()+' studies');
+  }
 
   // Private annotations are local to this published site, separate from the research database.
   const drafts = new Map();
@@ -393,12 +460,21 @@
         ({title, detail, tags, year, reviewed_on, estimate, url, links}));
       download(box.dataset.directory + '.json', JSON.stringify(entries, null, 2) + '\n');
     };
+    if(view==='library'){
+      showCollections.setAttribute('aria-pressed',String(!libraryList));
+      showList.setAttribute('aria-pressed',String(libraryList));
+      results.classList.toggle('study-cards',!libraryList);
+      if(!libraryList){
+        collections(found);
+        if(save)saveQuery({...query,topic:'',category:'',view:'',sort:'',display:page?'collections':'',page:page?page+1:''});
+        return;
+      }
+    }
     const count = Math.ceil(found.length / data.size);
     page = Math.min(page, Math.max(0, count - 1));
     const batch = found.slice(page * data.size, (page + 1) * data.size);
     viewer?.replaceChildren();
-    results.classList.toggle('study-cards',view==='library'&&query.display!=='list');
-    const grouped={notables:'connection','early-records':'era',library:'kind',transcriptions:'collection','source-copies':'route'};
+    const grouped={notables:'connection','early-records':'era',transcriptions:'collection','source-copies':'route'};
     const group=query.display==='list'||(view==='transcriptions'&&(query.q||batch.length<2))?'':grouped[view];
     if (columns) comparison(batch);
     else if (group&&(!query.order||view==='notables')) {
@@ -427,18 +503,19 @@
     nav.update(page, count);
     if (save) saveQuery({...Object.fromEntries(Object.keys(aliases).map(k => [k,''])),
       ...(view === 'candidate-matches' ? {malesOnly:'',males_only:''} : {}),
-      ...(data.review ? {item:selected} : {}), ...(view === 'queue' ? {review:''} : {}), ...query, ...(view==='library'?{category:''}:{}),
+      ...(data.review ? {item:selected} : {}), ...(view === 'queue' ? {review:''} : {}), ...query, ...(view==='library'?{topic:'',category:'',view:'',display:'list'}:{}),
       ...(['library','notables'].includes(view)?{sort:''}:{}), page: page ? page + 1 : ''});
   }
   controls.addEventListener('submit', e => e.preventDefault());
   fields.forEach(input => input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {
+    if(view==='library')libraryList=true;
     page = 0; render(true);
   }));
   if (selection) selection.onchange = () => {page=0;render(true);};
   controls.addEventListener('reset', e => {
     selection?.clear();
     e.preventDefault();
-    selected='';
+    selected='';libraryList=false;
     fields.forEach(input => {input.value = '';});
     page = 0; render(true); search.focus();
   });

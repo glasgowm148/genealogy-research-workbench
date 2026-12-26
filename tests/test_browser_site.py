@@ -1410,6 +1410,28 @@ class BrowserSiteTests(unittest.TestCase):
         editor.get_by_role('button', name='Remove decision').click()
         self.assertTrue(page.locator('.review-actions button').is_disabled())
 
+    def test_study_collections_open_a_filtered_list_and_navigable_reading(self):
+        page = self.page
+        page.goto(self.base + 'library.html')
+        topic = page.locator('.library-topics a').first
+        label = topic.get_attribute('data-topic')
+        topic.click()
+        page.reload()
+        self.assertEqual(label, page.locator('select[name=kind]').input_value())
+        self.assertEqual('true', page.get_by_role('button', name='Study list').get_attribute('aria-pressed'))
+        page.get_by_role('button', name='Collections', exact=True).click()
+        self.assertEqual('', page.locator('select[name=kind]').input_value())
+        page.locator('.collection-body button').first.click()
+        page.locator('.reader-list h2 a').first.click()
+        contents = page.get_by_role('navigation', name='Study contents')
+        target = contents.get_by_role('link', name='Current conclusion')
+        if not target.is_visible():
+            contents.locator('summary').click()
+        section = target.get_attribute('href')
+        target.click()
+        self.assertTrue(page.url.endswith(section))
+        self.assertEqual('Current conclusion', page.locator(section).inner_text())
+
     def test_site_search_finds_a_study_and_a_place_by_keyboard(self):
         self.page.goto(self.base + 'index.html')
         # Loaded on first use, not with the page.

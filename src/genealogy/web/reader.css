@@ -689,12 +689,60 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 [data-directory=early-records] .directory-section .reader-list li::before {
  content:"";position:absolute;left:-34px;top:22px;width:10px;height:10px;background:#345b44;border:3px solid var(--paper);border-radius:50%
 }
-[data-directory=notables] .reader-list li:not(.directory-section) {display:block;padding:20px;background:var(--surface);border-radius:8px;border:1px solid var(--line);margin:0 0 12px}
-.study-cards,.study-cards .reader-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(265px,100%),1fr));gap:14px}
-.study-cards .directory-section {grid-column:1/-1}
-.study-cards li:not(.directory-section) {padding:18px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
-.study-cards li:not(.directory-section):hover {border-color:#86a38b}
-.study-cards li p:not(.eyebrow) {font-size:15px}
+.library-hero {
+  display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:46px;
+  padding:32px 40px;border-radius:10px;background:#234738;color:#fffbed;overflow-wrap:anywhere
+}
+.library-hero>div :is(h1,p,a) {color:inherit}
+.library-hero>div h1 {font:500 clamp(40px,4.7vw,60px)/1.02 var(--serif);letter-spacing:-.025em;margin:16px 0 19px}
+.library-hero>div .eyebrow {color:#e7ce96}
+.library-hero>div span {display:inline-block;font-size:14px;margin-left:16px}
+.library-hero aside {align-self:center;background:#faf7e9;color:var(--ink);padding:25px 28px;box-shadow:8px 8px 0 #0d2b2140}
+.library-hero aside h2 {font-size:26px;margin:6px 0}
+.library-hero aside p:not(.eyebrow) {font-size:.95rem}
+.library-topics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);margin-bottom:35px}
+.library-topics a {display:grid;gap:5px;padding:15px;text-decoration:none;overflow-wrap:anywhere}
+.library-topics a:hover {background:var(--soft)}
+.library-topics span {font-size:14px}
+.library-modes {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.library-modes button[aria-pressed=false] {color:var(--forest);background:var(--surface);border:1px solid var(--line)}
+.study-cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.study-cards>.directory-section {
+  display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;padding:0;
+  border:1px solid #c8d2be;border-top:3px solid #456750;border-radius:8px;background:var(--surface)
+}
+.collection-heading {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:#eaf0e0;padding:21px 23px}
+.study-cards .collection-heading h3 {font:500 25px/1.2 var(--serif);margin:0}
+.collection-heading span {font-size:14px}
+.collection-body {display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:12px;padding:23px}
+.collection-body>a {font:500 22px/1.22 var(--serif)}
+.collection-body p:not(.eyebrow),.collection-body ul {font-size:15px;margin:0}
+.collection-body button {margin-top:auto}
+.library-updates {margin-top:24px;padding:20px;background:var(--soft)}
+.library-updates summary {font-weight:700;cursor:pointer}
+.study-reading {display:grid;grid-template-columns:220px minmax(0,1fr);gap:38px}
+.study-reading :is(h2,h3),#research-studies,.library-updates {scroll-margin-top:90px}
+.study-contents {position:sticky;top:85px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;font-size:13px;line-height:1.65}
+.study-contents summary {font-weight:700;cursor:pointer}
+.study-contents ol {padding-left:18px}
+.study-contents li {margin:9px 0;overflow-wrap:anywhere}
+.study-contents a {text-decoration:none}
+.study-contents a:hover {text-decoration:underline}
+.study-contents .study-subheading {margin-left:12px}
+@media(max-width:1230px) {
+  .study-reading {grid-template-columns:170px minmax(0,1fr);gap:24px}
+  .study-reading .study-header.with-map {grid-template-columns:1fr;gap:0}
+}
+@media(max-width:900px) {
+  .library-hero {display:block;padding:24px 22px}
+  .library-hero aside {margin-top:25px;padding:20px}
+  .library-topics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .study-cards {grid-template-columns:1fr}
+}
+@media(max-width:760px),print {
+  .study-reading {display:block}
+  .study-contents {position:static;max-height:none;margin:18px 0}
+}
 
 .family-row {border-left:2px solid #9aad8b;border-bottom:1px solid #d5dbce;padding:10px 14px;margin-left:var(--indent,0);background:#fdfcf780}
 .family-row .meta:first-child {display:block;font-size:12px}

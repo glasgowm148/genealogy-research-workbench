@@ -4,8 +4,46 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
-from .directories import link, text
+from .directories import Entry, link, text
 from .shell import icon
+
+
+def study_library(project: str, studies: list[Entry], counts, updates: list[tuple[str, Entry]]) -> tuple[str, str]:
+    """Use the project's featured order and public study types as a reading guide."""
+    if not studies:
+        return "", ""
+
+    def count(n: int) -> str:
+        return "1 study" if n == 1 else f"{n:,} studies"
+
+    principal = studies[0]
+    opening = (
+        '<header class="library-hero"><div>'
+        f'<p class="eyebrow">{text(project)}</p><h1>Study collections</h1>'
+        '<p>Explore the people, places and records behind each conclusion.</p>'
+        '<a href="#research-studies">Explore the collections ↓</a>'
+        f'<span>{count(len(studies))}</span></div>'
+        '<aside><p class="eyebrow">Start here</p>'
+        f'<h2>{text(principal.title)}</h2><p>{text(principal.detail)}</p>'
+        f'{link(principal.url, "Read the study →")}</aside></header>'
+        '<nav aria-label="Browse study topics" class="library-topics">'
+    )
+    for topic, total in counts.most_common(4):
+        query = urlencode({"kind": topic, "display": "list"})
+        opening += (
+            f'<a href="library.html?{text(query)}#research-studies" data-topic="{text(topic)}">'
+            f'<strong>{text(topic)}</strong><span>{count(total)} ↓</span></a>'
+        )
+    opening += '</nav><h2 id="research-studies" tabindex="-1">Explore the collections</h2>'
+    after = ""
+    if updates:
+        newest = sorted(updates, key=lambda pair: pair[0], reverse=True)[:12]
+        readings = "".join(f'<li>{text(date)} · {link(e.url, e.title)}</li>' for date, e in newest)
+        after = (
+            '<details id="edition-updates" class="library-updates"><summary>Recent study updates</summary>'
+            f'<ol>{readings}</ol></details>'
+        )
+    return opening, after
 
 
 def route_grid(routes, choices, *, compact: bool = False) -> str:
