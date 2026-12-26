@@ -559,6 +559,56 @@
     selection(null, {id,title,origin});
   }
 
+  // Each group reuses the public list's links, dates and evidence. Inferred
+  // siblings have a shared parent but no independent assessment to display.
+  function familyTables(family) {
+    if (!family) return;
+    const columns=['Person and dates','Relationship','Current assessment','Why this relationship is shown'];
+    for (const heading of family.querySelectorAll(':scope > h3')) {
+      const intro=[];
+      let list=heading.nextElementSibling;
+      while (list&&!list.matches('h3,ul')) {intro.push(list);list=list.nextElementSibling;}
+      if (!list?.matches('ul.record-list')) continue;
+      const rows=[...list.children],names=[];
+      const details=node('details',null,'relation-group');
+      details.open=true;
+      if (list.classList.contains('rejected-links')) details.classList.add('rejected-links');
+      const table=node('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+      table.setAttribute('aria-label',heading.textContent);
+      for (const label of columns) {
+        const th=node('th',label);th.scope='col';head.append(th);
+      }
+      for (const item of rows) {
+        const tr=body.insertRow();
+        const [person,relation,assessment,reason]=columns.map(label=>{
+          const cell=tr.insertCell();cell.dataset.label=label;return cell;
+        });
+        const role=item.querySelector('.family-role');
+        relation.append(role);
+        for (const child of [...item.childNodes]) {
+          if (child.nodeType===Node.TEXT_NODE&&!child.textContent.trim()) continue;
+          if (child.matches?.('.badge,.assessment-change')) assessment.append(child);
+          else if (child.matches?.('p,details')) reason.append(child);
+          else person.append(child);
+        }
+        names.push(person.querySelector('a')?.textContent||person.textContent);
+        if (!assessment.childNodes.length) {
+          assessment.append(node('span','No separate assessment','meta'));
+          reason.append(node('span',role.textContent,'meta'));
+          role.textContent='Sibling';
+        } else if (!reason.childNodes.length) {
+          reason.append(node('span','No supporting notes listed','meta'));
+        }
+      }
+      const summary=node('summary',heading.textContent);
+      summary.append(node('span',rows.length,'count'),
+        node('span',names.slice(0,2).join(', ')+(names.length>2?` and ${names.length-2} more`:''),'meta'));
+      heading.replaceWith(details);
+      details.append(summary,...intro,table);
+      list.remove();
+    }
+  }
+
   // Give the long, linear fallback biography the same reading order and
   // deep links as its sectioned edition. Move original elements so evidence
   // tables, navigation and correction links keep their handlers.
@@ -621,7 +671,8 @@
     const overview=section('overview',['names','biography'],'About '+title,'About');
     section('connected-pages',['connected'],'Connected pages','Connected pages');
     section('research-findings',['research','studies'],'What the research found','Findings and studies');
-    section('family',['family-heading','relationships'],'Family and relationships','Family');
+    const family=section('family',['family-heading','relationships'],'Family and relationships','Family');
+    familyTables(family?.querySelector('.family-summary'));
     const timeline=section('timeline',['events'],'Life and records','Events','events');
     const sources=section('source-reading',['sources','claims'],'','Sources and evidence');
     section('suggested-update',['updates'],'','Suggested update');

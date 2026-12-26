@@ -1891,6 +1891,31 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
 .profile-section.dossier-archive {padding:0;background:#eef2e9;margin:20px 0;border-radius:6px}
 .profile-section .section-details>summary,.dossier-archive>summary {padding:14px 16px;font-weight:650;color:var(--forest);cursor:pointer}
 .profile-section .section-details>summary {padding-inline:0}
+.profile-section .family-summary {padding:0;border:0;background:transparent;margin:0}
+.relation-group {margin:1rem 0;border-block-start:1px solid var(--line)}
+.relation-group>summary {padding:.8rem 0;font-weight:650;overflow-wrap:anywhere}
+.relation-group>summary .count {margin-inline:.6rem;font-variant-numeric:tabular-nums}
+.relation-group>summary .meta {font-weight:400}
+.relation-group table {width:100%;table-layout:fixed;margin:0}
+.relation-group th,.relation-group td {text-align:left;padding:.65rem;vertical-align:top;overflow-wrap:anywhere;white-space:normal}
+.relation-group th {font-size:.78rem;text-transform:none;letter-spacing:normal}
+.relation-group th:nth-child(1) {width:24%}
+.relation-group th:nth-child(2) {width:18%}
+.relation-group th:nth-child(3) {width:21%}
+.relation-group .family-role {min-width:0;text-transform:none;letter-spacing:normal;font-size:.85rem}
+.relation-group td:first-child .meta {display:block}
+.relation-group td p {margin:0 0 .3rem}
+.relation-group td .badge {white-space:normal;display:inline-block;margin:0 .2rem .25rem 0}
+.relation-group.rejected-links td:first-child {border-left:3px solid var(--line)}
+@media(max-width:900px) {
+  .relation-group>summary .meta {display:block}
+  .relation-group table,.relation-group tbody,.relation-group tr,.relation-group td {display:block;width:auto;min-width:0}
+  .relation-group thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .relation-group tr {padding-block:.4rem;border-top:1px solid var(--line)}
+  .relation-group td {padding:.35rem 0;border:none}
+  .relation-group td::before {content:attr(data-label);display:block;font-weight:600;font-size:.75rem;color:var(--muted)}
+  .relation-group.rejected-links td:first-child {padding-left:.6rem}
+}
 .dossier-archive .archive-body {padding:0 16px 16px}
 #parent-candidates details {padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #parent-candidates summary {cursor:pointer;font-weight:600}

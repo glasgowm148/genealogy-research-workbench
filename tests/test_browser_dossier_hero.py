@@ -93,6 +93,25 @@ class BrowserDossierHeroTests(unittest.TestCase):
                         ".map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`)")
                     self.assertEqual([], violations, width)
 
+    def test_family_tables_preserve_evidence_and_collapse_on_a_phone(self):
+        page = self.open(1280)
+        group = page.locator('.family-summary .relation-group').filter(has_text='Tobin Fable').first
+        table = group.get_by_role('table')
+        self.assertEqual(['Person and dates', 'Relationship', 'Current assessment', 'Why this relationship is shown'],
+                         table.get_by_role('columnheader').all_text_contents())
+        self.assertIn('Tobin Fable', table.locator('td:first-child a').first.inner_text())
+        self.assertTrue(table.locator('td:nth-child(3) a.evidence-badge').first.is_visible())
+        self.assertNotIn('Corin Vale', table.inner_text())
+        rejected = page.locator('.family-summary .rejected-links')
+        self.assertIn('Corin Vale', rejected.get_by_role('table').inner_text())
+        self.assertIn('Assessed evidence contradicts', rejected.inner_text())
+        page.set_viewport_size({'width': 390, 'height': 844})
+        group.locator('summary').first.click()
+        self.assertFalse(table.is_visible())
+        group.locator('summary').first.click()
+        self.assertTrue(table.is_visible())
+        self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+
     def test_archive_retains_profile_and_family_downloads_in_the_enhanced_dossier(self):
         page = self.open(390)
         archive = page.locator('#archive-tools')
