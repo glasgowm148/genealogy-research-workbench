@@ -141,3 +141,46 @@ def build(reader: Reader, cohorts, facets) -> Counter[str]:
             sections.append((reader.places[key]["name"], blocks))
         reader.indexes.article(path("region", area), "person-index", title, lead, sections)
     return counts
+
+
+def early_bearers(reader):
+    """A printable chronology with one row per public dated mention."""
+    mentions = sorted(reader.dated_mentions, key=lambda item: (item[0].year, item[0].title.casefold(), item[0].url))
+    title = "Early bearers and recorded mentions"
+    lead = (
+        '<header class="early-bearers">'
+        + header("Documentary history", title, "Start with the earliest dated entries. Two mentions of the same "
+                 "name can refer to different people. A recorded place can be approximate.")
+        + '<nav class="reader-links" aria-label="Early records"><a href="../early-records.html">Filter early records</a>'
+          '<a href="../events.html">Include undated events</a><a href="../map.html">View the map</a></nav></header>'
+    )
+
+    def row(entry, place, date):
+        location = link("../" + reader.urls[place["id"]], place["name"]) if place else "Not recorded"
+        precision = (place or {}).get("precision")
+        mapped = place and place.get("latitude") is not None and place.get("longitude") is not None
+        detail = str(precision).replace("_", " ").capitalize() if precision else "Unspecified"
+        links = " · ".join(link("../" + reader.urls[pid], reader.label(pid)) for pid in entry.ids[:5])
+        who = links or link("../" + entry.url, entry.title)
+        context = link("../" + entry.url, entry.tags["type"])
+        return (
+            f'<tr><td>{who}</td><td>{text(date or entry.year)}</td><td>{location}</td>'
+            f'<td>{context}<p>{text(entry.detail)}</p></td><td>{text(entry.tags["mode"])}</td>'
+            f'<td>{text(detail) if mapped else "No map point"}</td></tr>'
+        )
+
+    blocks = []
+    for i in range(0, len(mentions), 30):
+        part = mentions[i:i+30]
+        blocks.append(
+            '<div class="table-wrap"><table class="early-bearer-table"><caption>'
+            + f'Entries {i+1:,}–{i+len(part):,} of {len(mentions):,}</caption><thead><tr>'
+              '<th>Bearer or entry</th><th>Date</th><th>Documentary place</th><th>Context</th>'
+              '<th>Evidence</th><th>Map precision</th></tr></thead><tbody>'
+            + "".join(row(*entry) for entry in part) + '</tbody></table></div>'
+        )
+    if not blocks:
+        blocks.append('<p>No dated mentions have been published.</p>')
+    path = "browse/early-bearers.html"
+    reader.indexes.article(path, "early-records", title, lead, [("", blocks)])
+    return '<p class="reader-links">' + link(path, "Early bearers and map precision →") + '</p>'

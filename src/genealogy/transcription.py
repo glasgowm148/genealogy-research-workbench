@@ -97,7 +97,7 @@ def family_guide(reader):
     lead = (
         '<nav class="breadcrumbs" aria-label="Reading path"><a href="../research.html">Research</a> / '
         '<a href="../transcriptions.html">Transcriptions</a></nav>'
-        '<header class="transcription-hero">'
+        '<header class="transcription-hero kinship-hero">'
         + header("Kinship review", title, "Which records connect to each family, and how strong is the link?")
         + '</header><p class="note">Families follow the relationships already recorded in this project. '
           'Being named together does not establish kinship. A single entry may appear under several families.</p>'

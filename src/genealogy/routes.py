@@ -17,7 +17,7 @@ from . import browse
 ENTRY_POINTS = {
     "catalogue/": "catalogue.html",
     "people/": "catalogue.html",
-    "people/early-bearers/": "early-records.html",
+    "people/early-bearers/": "browse/early-bearers.html",
     "catalogue/advanced.html": "catalogue.html",
     "catalogue/browse/": "person-index.html",
     "branches/": "branches.html",

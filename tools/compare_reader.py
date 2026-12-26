@@ -35,7 +35,6 @@ LEGACY = {
     "timeline.html": "paternal-timeline.html",
     "ydna.html": "ydna.html",
     "status.html": "status.html",
-    "people/early-bearers/index.html": "early-records.html",
 }
 # Reference pattern, report heading, portable counterpart. Patterns do not
 # match path separators unless a nested segment is explicitly present.

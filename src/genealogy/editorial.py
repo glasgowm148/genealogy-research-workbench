@@ -340,3 +340,63 @@ def place_alphabet(places, people, areas, urls, compact):
         + '<p><a href="place-index.html">Browse all places with their families and studies</a></p>'
         + body + '</section>'
     )
+
+
+def collection_status(reader):
+    """Describe published counts and dates without inventing a compilation timestamp."""
+    from .shell import latest_date, readable_date
+
+    def recent(papers=(), findings=()):
+        value = latest_date(findings, papers)
+        return readable_date(value) if value else "No date supplied"
+
+    mapped = sum(p.get("latitude") is not None and p.get("longitude") is not None for p in reader.places.values())
+    rows = [
+        ("catalogue.html", "Research catalogue", f"{len(reader.people):,} people · {len(reader.citations):,} citations",
+         recent(reader.studies.values(), reader.project["findings"])),
+        ("tree.html", "Family tree", f"{len(reader.rels):,} relationships · {len(reader.family_index):,} connected groups", ""),
+        ("library.html", "Research studies", f"{len(reader.studies):,} studies", recent(reader.studies.values())),
+        ("findings.html", "Latest findings", f'{len(reader.project["findings"]):,} entries',
+         recent(findings=reader.project["findings"])),
+        ("map.html", "Map", f"{mapped:,} of {len(reader.places):,} places with coordinates", ""),
+    ]
+    return (
+        '<h2>Collection coverage</h2><div class="table-wrap"><table class="collection-status">'
+        '<caption>Dates come from the latest published finding or study update.</caption>'
+        '<thead><tr><th>Collection</th><th>Coverage</th><th>Latest research update</th></tr></thead><tbody>'
+        + "".join(f'<tr><th scope="row">{link(url, title)}</th><td>{text(count)}</td><td>{text(date or "—")}</td></tr>'
+                  for url, title, count, date in rows) + '</tbody></table></div>'
+    )
+
+
+def evidence_contents(grades):
+    """Jump to a definition without repeating its anchor or changing its meaning."""
+    from .labels import guide_entries
+
+    targets = {}
+    for key, _, _, group in guide_entries(grades):
+        targets.setdefault(group, "#" + key)
+    return (
+        '<nav class="evidence-contents" aria-label="Evidence topics">'
+        '<a href="#at-a-glance">Labels at a glance</a>'
+        + "".join(link(url, label) for label, url in targets.items())
+        + '<a href="#label-wording">Wording on the page</a><a href="#privacy">Privacy</a></nav>'
+    )
+
+
+def evidence_wording(grades):
+    from .labels import CONFIDENCE
+
+    pairs = [(grade["label"], grade["confidence"]) for grade in grades.values()]
+    pairs.extend([("Unassessed tree link", "unknown"), ("Probable with a recorded percentage", "probable")])
+    return (
+        '<section class="label-wording"><h2 id="label-wording">How the wording maps to confidence</h2>'
+        '<p>Project-specific grades can describe the evidence more precisely. The catalogue and charts '
+        'group each of these under the standard label shown here.</p>'
+        '<div class="table-wrap"><table><thead><tr><th>Wording on the page</th><th>Standard label</th></tr></thead><tbody>'
+        + "".join(
+            f'<tr><td>{text(label)}</td><td>{link("#confidence-" + value, CONFIDENCE[value][0])}</td></tr>'
+            for label, value in pairs
+        ) + '</tbody></table></div><p>Marks imported from another tree describe that tree’s assessment. '
+          'Check the project’s own confidence label before treating a relationship as established.</p></section>'
+    )

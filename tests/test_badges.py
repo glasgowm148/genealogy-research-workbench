@@ -121,6 +121,8 @@ class BadgeSiteTests(unittest.TestCase):
 
     def test_the_guide_opens_with_each_badge_once_and_its_meaning(self):
         glance = re.search(r'<section class="guide-glance" aria-labelledby="at-a-glance">.*?</section>', self.guide).group(0)
+        self.assertIn('Strongly supported</td><td><a href="#confidence-probable">Probable</a>', self.guide)
+        self.assertIn('Ruled out</td><td><a href="#confidence-disproved">Disproved</a>', self.guide)
         self.assertLess(self.guide.index(glance), self.guide.index("<h2>Confidence</h2>"))
         drawn = [anchor for _, anchor, _ in BADGE.findall(glance)]
         self.assertEqual(len(drawn), len(set(drawn)))

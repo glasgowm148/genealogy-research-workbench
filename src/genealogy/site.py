@@ -227,7 +227,7 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_ur
 
 def _owned(name: str) -> bool:
     return (web_routes.owned(name) or name in ROUTES or name in OPTIONAL_ROUTES or name in DATA_FILES or name in {f"assets/{asset}" for asset in ASSETS}
-            or bool(re.fullmatch(r"(?:collections/copies|readings/families)(?:-[1-9][0-9]*)?\.html", name))
+            or bool(re.fullmatch(r"(?:collections/copies|readings/families|browse/early-bearers)(?:-[1-9][0-9]*)?\.html", name))
             or bool(re.fullmatch(r"data/readings/r-[0-9a-f]{64}\.js", name))
             or bool(re.fullmatch(r"people/p-[0-9a-f]{64}(?:\.network)?\.json|data/resolve/[a-z0-9]+(?:-[a-z0-9]+)+\.json", name))
             or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:(?:references|readings)/r|branches/(?:g|region)|collections/t|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
@@ -2142,14 +2142,15 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 '<p>Each label is drawn here as it appears on the site; select one, here or on any page, to read its full entry.</p>'
                 + "".join(lists) + (f'<p class="glance-also">Also: {", ".join(also)}.</p>' if also else "") + "</section>")
 
-    guide = ['<h1>Reading the evidence</h1><p>Every relationship, claim and finding on this site carries a label describing how far it has been assessed. Labels never claim more than the record behind them. A family-tree export supplies assertions: it cannot by itself prove parentage, supply missing sources, or establish DNA findings.</p>', guide_glance()]
+    guide = ['<h1>Reading the evidence</h1><p>Every relationship, claim and finding on this site carries a label describing how far it has been assessed. Labels never claim more than the record behind them. A family-tree export supplies assertions: it cannot by itself prove parentage, supply missing sources, or establish DNA findings.</p>', editorial.evidence_contents(config.grades), guide_glance()]
     current_group = None
     for anchor, label, meaning, group in guide_entries(config.grades):
         if group != current_group:
             guide.append(("</dl>" if current_group else "") + f'<h2>{_text(group)}</h2><dl class="evidence-guide">')
             current_group = group
         guide.append(f'<dt id="{_text(anchor)}">{_text(label)}</dt><dd>{_text(meaning)}</dd>' + guide_more(anchor))
-    guide.append('</dl><h2 id="privacy">Privacy</h2><p>Living people, people whose status is unknown, and restricted, licensed or private material are withheld from every page, search index, map and download. A missing person or record is therefore not evidence that they did not exist.</p>')
+    guide.append('</dl>' + editorial.evidence_wording(config.grades))
+    guide.append('<h2 id="privacy">Privacy</h2><p>Living people, people whose status is unknown, and restricted, licensed or private material are withheld from every page, search index, map and download. A missing person or record is therefore not evidence that they did not exist.</p>')
     pages["evidence.html"] = "".join(guide)
 
     def correction_mailto(pid: str) -> str:

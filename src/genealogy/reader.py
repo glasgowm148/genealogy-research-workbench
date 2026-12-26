@@ -10,7 +10,7 @@ from typing import Any, Callable
 from urllib.parse import quote
 
 from . import browse as catalogue_indexes, family_page, research_pages, source_collections
-from .editorial import correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
+from .editorial import collection_status, correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
 from .transcription import family_guide, guided_reading
 from .shell import ICONS, latest_date, readable_date, reader_sections
 from .config import ProjectConfig, home_settings
@@ -1537,7 +1537,7 @@ class Reader:
                          "mode": "Record dated" if row.get("record_date") else "Record linked to a dated event"},
                         participants,
                         year,
-                        terms=names,
+                        terms=names, ids=name_ids if self.publish_readings else [],
                     )
                 )
                 self.dated_mentions.append((early[-1], place, row.get("record_date")))
@@ -1585,7 +1585,7 @@ class Reader:
                         {"era": period(year), "type": kind, "region": area, "mode": "Life event"},
                         links,
                         year,
-                        terms=names,
+                        terms=names, ids=who if self.publish_readings else [],
                     )
                 )
                 self.dated_mentions.append((early[-1], place, row.get("date")))
@@ -1708,7 +1708,7 @@ class Reader:
             "Explore dated entries from the earliest mention forward. Narrow by century, place or type. Undated entries remain in the events index.",
             early,
             {"era": "Period", "type": "Type", "region": "Country or region", "mode": "Evidence"},
-            before=self.early_guide(early),
+            before=self.early_guide(early) + (catalogue_indexes.early_bearers(self) if self.publish_readings else ""),
             years=True,
         )
         tools = (
@@ -1783,6 +1783,7 @@ class Reader:
               f'{len(self.citations):,} <a href="records.html">cited records</a> and '
               f'{len(self.studies):,} <a href="library.html">studies</a>. '
               'The <a href="findings.html">latest findings</a> link conclusions to the evidence behind them.</p>'
+            + collection_status(self)
             + "<h2>Where should I start?</h2>"
             + cards(overview)
             + f"<h2>How does this relate to {tree_name}?</h2>"

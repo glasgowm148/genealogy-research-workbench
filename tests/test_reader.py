@@ -334,6 +334,18 @@ class ReaderTests(unittest.TestCase):
         self.assertFalse(_owned("research/subjects/editor/index.html"))
         self.assertFalse(_owned("people/by-name/../my-notes.html"))
 
+    def test_about_counts_and_evidence_guide_describe_the_public_catalogue(self):
+        about = self.paths["about.html"].read_text()
+        total = len(json.loads(self.paths["data/people.json"].read_text()))
+        self.assertIn('class="collection-status"', about)
+        self.assertIn(f'<td>{total:,} people ·', about)
+        self.assertIn('Latest research update', about)
+        self.assertNotIn("Withheld Example", about)
+        evidence = self.paths["evidence.html"].read_text()
+        self.assertIn('aria-label="Evidence topics"', evidence)
+        self.assertIn('href="#label-wording"', evidence)
+        self.assertIn('Unassessed tree link</td><td><a href="#confidence-unknown">Unassessed</a>', evidence)
+
     def test_all_glasgow_sections_have_a_local_entry_when_enabled(self):
         # Section names are the contract. Each project supplies its own records.
         sections = (
@@ -543,6 +555,13 @@ class ReaderTests(unittest.TestCase):
         dated = json.loads(self.paths["map/data/early-bearers.json"].read_text())
         rows = script(self.paths["data/early-records-directory.js"])["rows"]
         self.assertEqual([(r["year"], r["url"]) for r in rows], [(r["year"], r["anchor"]) for r in dated])
+        chronologies = [k for k in self.paths if k.startswith("browse/early-bearers")]
+        self.assertTrue(all(_owned(path) for path in chronologies))
+        listing = "".join(self.paths[path].read_text() for path in chronologies)
+        self.assertIn("<th>Map precision</th>", listing)
+        self.assertEqual(len(dated), listing.count("<tr><td>"))
+        for mention in dated:
+            self.assertIn('../' + mention["anchor"], listing)
         branches = json.loads(self.paths["map/data/ydna-timeline.json"].read_text())
         self.assertTrue(branches)
         for row in branches:
