@@ -228,9 +228,9 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_ur
 def _owned(name: str) -> bool:
     return (web_routes.owned(name) or name in ROUTES or name in OPTIONAL_ROUTES or name in DATA_FILES or name in {f"assets/{asset}" for asset in ASSETS}
             or bool(re.fullmatch(r"(?:collections/copies|readings/families|browse/early-bearers)(?:-[1-9][0-9]*)?\.html", name))
-            or bool(re.fullmatch(r"data/readings/r-[0-9a-f]{64}\.js", name))
+            or bool(re.fullmatch(r"data/(?:readings/r|study-history)-[0-9a-f]{64}\.js", name))
             or bool(re.fullmatch(r"people/p-[0-9a-f]{64}(?:\.network)?\.json|data/resolve/[a-z0-9]+(?:-[a-z0-9]+)+\.json", name))
-            or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:(?:references|readings)/r|branches/(?:g|region)|findings/(?:s|pl)|collections/t|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
+            or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:(?:references|readings)/r|branches/(?:g|region)|findings/(?:s|pl)|collections/t|sources/c|queue/q|subjects/(?:s|notes)|studies/(?:timeline|locations)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
             or bool(re.fullmatch(r"data/chunks/(?:(?:people|records|families)-index|people|names|events|places|relationships|sources|citations|claims|evidence|hypotheses|questions|findings|studies|searches|haplogroups)-[1-9][0-9]*\.json", name))
             or any(re.fullmatch(rf"browse/{route[:-5]}-[1-9][0-9]*\.html", name) for route in directories.DIRECTORY_ROUTES)
             or bool(re.fullmatch(r"(?:people/p|studies/s|places/pl)-[0-9a-f]{64}\.html|(?:findings|catalogue|sources|studies)/page-[1-9][0-9]*\.html"
@@ -1702,6 +1702,59 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         found.update((rid, events_by_id[rid]) for rid in row.get("related_ids", []) if rid in events_by_id)
         return list(found.values())
 
+    study_histories: dict[str, str] = {}
+
+    def study_timeline(sid, evs, who, prefix):
+        """Keep every dated public event available beyond the chart's lane limit."""
+        dated = sorted((e for e in evs if year_of(e.get("date")) is not None),
+                       key=lambda e: (date_sort_key(e["date"]), e["id"]))
+        if not dated or (len(who) < 2 and len(dated) < 4):
+            return ""
+        places_seen = {}
+        rows = []
+        history = []
+        for event in dated:
+            eid, place = event["id"], event.get("place_id")
+            participants = event_owners[eid] | set(event.get("participant_ids", ()))
+            links = [(pid, readable(pid)) for pid in sorted(participants) if pid in people]
+            if place in places:
+                places_seen[place] = places_seen.get(place, 0) + 1
+                links.append((place, places[place]["name"]))
+            label = str(event["kind"]).replace("_", " ").capitalize()
+            names = [ref(pid, prefix, title) for pid, title in links]
+            date, precision = event["date"], event.get("date_precision")
+            rows.append(f'<li>{when(date, precision)} · {ref(eid, prefix, label)}'
+                        + (" · " + ", ".join(names) if names else "") + "</li>")
+            history.append([display_date(str(date), precision), record_routes.get(eid), label,
+                            [[record_routes.get(pid), title] for pid, title in links]])
+
+        ids = sorted(places_seen, key=lambda p: (places[p]["name"].casefold(), p))
+        listings = [f'<li>{ref(pid, prefix, places[pid]["name"])} <span class="count">{places_seen[pid]:,}</span></li>'
+                    for pid in ids]
+        lazy = sum(len(s.encode()) for s in rows + listings) > 12_000
+        script = "data/study-history-" + _key(sid)
+        if lazy:
+            data = {"timeline": history, "locations": [[record_routes.get(pid), places[pid]["name"], places_seen[pid]] for pid in ids]}
+            study_histories[script + ".js"] = "window.GENEALOGY_STUDY_HISTORY=" + directories.script_data(data) + ";\n"
+
+        def section(kind, title, summary, items, tag):
+            if not items:
+                return ""
+            head = f'<details id="study-{kind}" class="study-records"><summary>{summary}</summary>'
+            if not lazy:
+                return head + f'<{tag} class="record-list">' + "".join(items) + f"</{tag}></details>"
+            path = f"studies/{kind}-{_key(sid)}.html"
+            back = directories.link(prefix + study_urls[sid] + "#study-" + kind, "← " + studies[sid]["title"])
+            lead = f'<p class="back-link">{back}</p>' + directories.header("Research study", title, summary)
+            directories.Directories(pages, extra_titles, study_histories).article(
+                path, "study", title, lead, [("", items)], list_tag=tag)
+            return (head + f'<p data-history="{script}">'
+                    + directories.link(prefix + path, "Read the full list") + "</p></details>")
+
+        label = "dated event" if len(rows) == 1 else "dated events"
+        return (section("timeline", "Dated events", f"Read all {len(rows):,} {label}, earliest first", rows, "ol")
+                + section("locations", "Places in this study", f"Places in the dated events ({len(ids):,})", listings, "ul"))
+
     def study_kind(row: dict[str, Any]) -> str:
         return (f'<span class="badge study-kind" data-kind="{_text(row["kind"])}">{_text(str(row["kind"]).replace("-", " ").replace("_", " ").capitalize())}</span> '
                 if row.get("kind") else "")
@@ -1765,12 +1818,16 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             if rid in rows:
                 r = rows[rid]
                 return f'<li>{ref(rid, prefix, r.get("conclusion") or r.get("question") or r.get("statement"))}{metadata(r, prefix)}</li>'
-            return subject_item(rid, prefix)
+            result = subject_item(rid, prefix)
+            if rid in people and len(who) > 1:
+                ids = " ".join([rid, *(str(item["value"]) for item in people[rid].get("external_ids", []) if item.get("value"))])
+                return result.replace("<li>", f'<li data-study-profile="{_text(ids)}">', 1)
+            return result
         sections = "".join(f'<section class="study-links-group"><h3>{words} <span class="count">{len(grouped[key]):,}</span></h3>'
                            f'<ul class="record-list">{"".join(item(rid) for rid in grouped[key])}</ul></section>'
                            for key, words in STUDY_LINK_GROUPS if grouped[key])
         return ('<h2>People and records in this study</h2>'
-                + (f'<div class="study-links">{sections}</div>' if sections else '<p class="empty-state">No public people or records are linked.</p>'))
+                + (f'<div class="study-links" id="study-evidence">{sections}</div>' if sections else '<p class="empty-state">No public people or records are linked.</p>'))
 
     for sid, row in studies.items():
         prefix = "../"
@@ -1793,6 +1850,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         content += study_limits(row)
         content += '<h2>Current conclusion</h2>' + (prose(row["conclusion"], prefix, "study-conclusion") if row.get("conclusion") else '<p class="empty-state">No conclusion has been reached yet.</p>')
         content += study_links(row, sid, who, prefix)
+        content += study_timeline(sid, evs, who, prefix)
         pages[study_urls[sid]] = (content + editorial.correction_link(
             routes, study_urls[sid], study=row["title"], question=row.get("question")
         ) + research_pages.notes())
@@ -4087,7 +4145,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                                                   if compact_studies else empty([f'<li><a href="{study_urls[sid]}">{_text(row["title"])}</a></li>' for sid, row in studies.items()])) if studies else "") + '<h2 id="downloads">Machine-readable data</h2>' + download_table(downloads) + '<p>Downloads contain only the public records shown on this site.</p>' + '<h2 id="people">People</h2>' + browse_people
     pages["about-data.html"] = about_data(downloads)
     pages["changes.html"] = change_log()
-    reader_files: dict[str, str] = {}
+    reader_files: dict[str, str] = dict(study_histories)
     if cohort_rows:
         reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, cohort_edges, dated, record_routes, history, networks)
         pages["findings.html"] = "".join([log[0], '<div id="research-progress" data-cohorts="findings"></div>', *log[1:]])

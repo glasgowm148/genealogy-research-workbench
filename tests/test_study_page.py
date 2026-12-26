@@ -121,6 +121,15 @@ class StudyPageTests(unittest.TestCase):
         self.assertNotIn("Related findings and questions", self.page)
         self.assertIn("No public people or records are linked.", self.text(build_empty()))
 
+    def test_study_events_include_group_members_once_in_date_order(self):
+        dates = self.page.split('id="study-timeline"', 1)[1].split('</details>', 1)[0]
+        self.assertEqual(["1801", "1805", "1825", "1870"], re.findall(r'<time datetime="(\d+)"', dates))
+        self.assertEqual(1, dates.count(">Marriage</a>"))
+        self.assertIn("Cara Vale", dates)
+        self.assertIn("Places in the dated events (4)", self.page)
+        self.assertEqual(3, self.page.count("data-study-profile="))
+        self.assertNotIn("id=\"study-timeline\"", self.plain)
+
     def test_links_resolve_and_withheld_records_stay_out(self):
         result = check_site(self.root)
         self.assertEqual(result["broken"], [])
@@ -150,6 +159,17 @@ class StudyPageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             paths = build_site(case, ProjectConfig(name="Fictional"), Path(temporary))
             page = next(path.read_text() for name, path in paths.items() if name.startswith("studies/s-"))
+            script = re.search(r'data-history="([^"]+)"', page)[1]
+            history = paths[script + ".js"].read_text()
+            self.assertEqual(260, history.count('"Residence"'))
+            for kind in ("locations", "timeline"):
+                parts = [path for name, path in paths.items() if name.startswith("studies/" + kind + "-")]
+                self.assertTrue(parts)
+                self.assertTrue(all(path.stat().st_size < 100_000 for path in parts))
+                self.assertEqual(260, sum(path.read_text().count(" (invented)</a>") for path in parts))
+            result = check_site(Path(temporary))
+            self.assertEqual([], result["broken"])
+            self.assertEqual([], result["missing_anchors"])
         svg = re.search(r'<svg class="place-map".*?</svg>', page).group(0)
         self.assertIn('aria-label="Map of 260 places in this study"', svg)
         self.assertEqual(200, svg.count("<circle"))

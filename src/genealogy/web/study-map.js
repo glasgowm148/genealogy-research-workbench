@@ -88,8 +88,8 @@
     let limit=25;
     function draw(){
       const terms=fold(search.value).trim().split(/\s+/).filter(Boolean);
-      const found=matching.filter(li=>terms.every(t=>fold(li.textContent).includes(t)));
-      results.replaceChildren(...found.slice(0,limit).map(li=>li.cloneNode(true)));
+      const found=matching.filter(li=>terms.every(t=>fold(li.textContent+' '+(li.dataset.studyProfile||'')).includes(t)));
+      results.replaceChildren(...found.slice(0,limit).map(li=>{const copy=li.cloneNode(true);copy.hidden=false;copy.removeAttribute('data-study-profile');return copy;}));
       summary.textContent=found.length+' of '+matching.length+' profiles';
       more.hidden=found.length<=limit;
     }

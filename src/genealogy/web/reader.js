@@ -979,11 +979,101 @@
       apply();
     }
   }
+  function studySearch(list, key, rows = null) {
+    if(!list)return;
+    const [label,hint]={
+      members:['Find a person in this study','Name, dates or public ID'],
+      dates:['Find a dated event','Year, name, event or place'],
+      locations:['Find a place in this study','Place name']
+    }[key];
+    const items=rows||[...list.children];
+    const link=(url,text)=>url?anchor(root+url,text):text;
+    function render(row){
+      const li=node('li');
+      if(key==='dates'){
+        const [date,url,title,links]=row;
+        li.append(date+' · ',link(url,title));
+        links.forEach(([href,name],i)=>li.append(i?', ':' · ',link(href,name)));
+      }else{
+        const [url,name,count]=row;
+        li.append(link(url,name),' ',node('span',count.toLocaleString(),'count'));
+      }
+      return li;
+    }
+    if(items.length<2){
+      if(rows)list.replaceChildren(...rows.map(render));
+      return;
+    }
+    const query=new URLSearchParams(location.search);
+    const form=node('form',null,'study-search'),input=node('input');
+    input.type='search';input.value=query.get(key)||'';input.placeholder=hint;
+    const clear=node('button','Clear'),status=node('p',null,'meta');
+    clear.type='reset';status.setAttribute('role','status');
+    form.setAttribute('role','search');form.setAttribute('aria-label',label);
+    form.append(field(label,input),clear,status);
+    list.before(form);
+    const more=node('button','Show more');
+    more.type='button';more.hidden=true;
+    if(rows)list.after(more);
+    const index=items.map(item=>fold(!rows?item.textContent+' '+(item.dataset.studyProfile||''):
+      key==='dates'?[item[0],item[2],...item[3].map(pair=>pair[1])].join(' '):item[1]));
+    let limit=60;
+    function filter(save){
+      const terms=fold(input.value).split(/\s+/).filter(Boolean);
+      const matches=items.filter((item,i)=>{
+        const match=terms.every(t=>index[i].includes(t));
+        if(!rows)item.hidden=!match;
+        return match;
+      });
+      if(rows)list.replaceChildren(...matches.slice(0,limit).map(render));
+      more.hidden=!rows||matches.length<=limit;
+      clear.hidden=!terms.length;
+      status.hidden=clear.hidden&&more.hidden;
+      const shown=more.hidden?matches.length:limit;
+      status.textContent=more.hidden?matches.length.toLocaleString()+' of '+items.length.toLocaleString()+' shown':
+        shown.toLocaleString()+' of '+matches.length.toLocaleString()+' matches shown';
+      if(save)saveQuery({[key]:input.value});
+    }
+    input.oninput=()=>{limit=60;filter(true);};
+    more.onclick=()=>{
+      const first=list.childElementCount;
+      limit+=60;filter(false);
+      list.children[first]?.querySelector('a')?.focus();
+    };
+    form.onreset=e=>{e.preventDefault();input.value='';input.oninput();input.focus();};
+    form.onsubmit=e=>e.preventDefault();
+    if(input.value)form.closest('details')?.setAttribute('open','');
+    filter(false);
+  }
+  function studyRecords(details, key){
+    if(!details)return;
+    const fallback=details.querySelector('[data-history]');
+    if(!fallback){studySearch(details.querySelector('.record-list'),key);return;}
+    async function load(){
+      if(!details.open||fallback.hasAttribute('aria-busy'))return;
+      fallback.setAttribute('aria-busy','true');
+      try{
+        const data=await loadScript(fallback.dataset.history,'GENEALOGY_STUDY_HISTORY',
+          value=>Array.isArray(value?.timeline)&&Array.isArray(value?.locations));
+        const list=node(key==='dates'?'ol':'ul',null,'record-list');
+        fallback.before(list);
+        studySearch(list,key,key==='dates'?data.timeline:data.locations);
+        fallback.remove();
+        details.removeEventListener('toggle',load);
+      }catch(_){fallback.removeAttribute('aria-busy');}
+    }
+    details.addEventListener('toggle',load);
+    if(new URLSearchParams(location.search).get(key))details.open=true;
+    load();
+  }
   function studyContents() {
     if (view!=='study') return;
     const main=document.getElementById('main-content');
     const stats=main?.querySelector('.study-stats');
     if(!stats)return;
+    studySearch(main.querySelector('[data-study-profile]')?.parentElement,'members');
+    studyRecords(main.querySelector('#study-timeline'),'dates');
+    studyRecords(main.querySelector('#study-locations'),'locations');
     const headings=[...main.querySelectorAll('h2,.study-body :is(h3,h4,h5,h6)')];
     if(headings.length<2)return;
     const layout=node('div',null,'study-reading');
@@ -1007,8 +1097,14 @@
       let fragment;
       try {fragment=decodeURIComponent(location.hash.slice(1));}catch(_){return;}
       const key=fragment.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'');
-      const target=document.getElementById(fragment)||document.getElementById('study-body-section-'+key);
-      if(target&&reading.contains(target))target.scrollIntoView({block:'start'});
+      const aliases={'study-hero':'.study-header','study-story':'.study-body','study-question':'.study-question',
+        'county-sources':'.study-links','study-map':'.study-locator'};
+      const target=document.getElementById(fragment)||document.getElementById('study-body-section-'+key)||
+        (Object.hasOwn(aliases,key)&&main.querySelector(aliases[key]));
+      if(target&&reading.contains(target)){
+        if(target.matches('details'))target.open=true;
+        target.scrollIntoView({block:'start'});
+      }
     }
     revealHeading();
     window.addEventListener('hashchange',revealHeading);

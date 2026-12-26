@@ -1597,6 +1597,33 @@ class BrowserSiteTests(unittest.TestCase):
         page.set_viewport_size({"width": 390, "height": 844})
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
 
+    def test_study_filters_restore_people_events_and_places_independently(self):
+        page = self.page
+        studies = (self.root / 'nested' / 'studies').glob('s-*.html')
+        route = next(p.name for p in studies if 'data-study-profile="person:01' in p.read_text())
+        page.goto(self.base + 'studies/' + route)
+        members = page.locator('.study-links input[type=search]')
+        members.fill("person:01")
+        self.assertEqual(1, page.locator('[data-study-profile]:visible').count())
+        page.locator('#study-timeline summary').click()
+        events = page.locator('#study-timeline input')
+        events.fill("No such event")
+        self.assertEqual(0, page.locator('#study-timeline li:visible').count())
+        page.locator('#study-locations summary').click()
+        places = page.locator('#study-locations input')
+        places.fill("Lanternford")
+        page.reload()
+        self.assertEqual("person:01", members.input_value())
+        self.assertEqual("No such event", events.input_value())
+        self.assertTrue(events.is_visible())
+        self.assertEqual("Lanternford", places.input_value())
+        page.locator('#study-locations li:visible').first.wait_for()
+        page.locator('#study-timeline .study-search button').click()
+        page.locator('#study-timeline li:visible').first.wait_for()
+        self.assertNotIn('dates=', page.url)
+        self.assertIn('locations=Lanternford', page.url)
+        self.assertEqual(1, page.locator('[data-study-profile]:visible').count())
+
     def test_study_collections_open_a_filtered_list_and_navigable_reading(self):
         page = self.page
         page.goto(self.base + 'library.html')

@@ -185,7 +185,7 @@ class Directories:
     files: dict[str, str]
 
     def article(self, path: str, view: str, title: str, lead: str, sections: list[tuple[str, list[str]]],
-                *, disclosure: str = "") -> None:
+                *, disclosure: str = "", list_tag: str = "") -> None:
         """Split a long reading at a block boundary. Repeat the section title on continuation pages."""
         batches = [[]]
         size = 0
@@ -206,6 +206,7 @@ class Directories:
         def address(n):
             return path if n == 1 else path[:-5] + f"-{n}.html"
 
+        start = 1
         for n, parts in enumerate(batches, 1):
             page = address(n)
             nav = ""
@@ -218,6 +219,10 @@ class Directories:
                 )
             self.titles[page] = (view, short(title, 110) + (f", page {n}" if n > 1 else ""))
             body = "".join(parts)
+            if list_tag:
+                number = f' start="{start}"' if list_tag == "ol" else ""
+                body = f'<{list_tag} class="record-list"{number}>{body}</{list_tag}>'
+                start += len(parts)
             if disclosure:
                 body = (f'<details open class="reading-disclosure"><summary>{text(disclosure)}</summary>'
                         + body + '</details>')
