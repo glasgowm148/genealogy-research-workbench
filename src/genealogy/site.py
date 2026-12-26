@@ -227,6 +227,7 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_ur
 
 def _owned(name: str) -> bool:
     return (web_routes.owned(name) or name in ROUTES or name in OPTIONAL_ROUTES or name in DATA_FILES or name in {f"assets/{asset}" for asset in ASSETS}
+            or bool(re.fullmatch(r"(?:collections/copies|readings/families)(?:-[1-9][0-9]*)?\.html", name))
             or bool(re.fullmatch(r"data/readings/r-[0-9a-f]{64}\.js", name))
             or bool(re.fullmatch(r"people/p-[0-9a-f]{64}(?:\.network)?\.json|data/resolve/[a-z0-9]+(?:-[a-z0-9]+)+\.json", name))
             or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:(?:references|readings)/r|branches/(?:g|region)|collections/t|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
@@ -4074,9 +4075,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             transcript = f"data/readings/{reading[1]}.js"
             if transcript in reader_files:
                 data_script += f'<script defer src="{prefix}{transcript}"></script>'
-        if path == "documents.html" or path.startswith(("references/", "readings/")):
+        if path == "documents.html" or reading or path.startswith("collections/copies"):
             data_script += f'<script defer src="{prefix}assets/manuscript.js"></script>'
-        if path.startswith(("references/", "readings/")):
+        if reading:
             data_script += f'<script defer src="{prefix}assets/annotations.js"></script>'
         if path == "profile-matches.html" and "data/queue-directory.js" in reader_files:
             data_script += '<script defer src="data/queue-directory.js"></script>'

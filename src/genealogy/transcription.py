@@ -71,3 +71,69 @@ def guided_reading(reader, cid, title, options, copies, blocks, uses):
         '<p class="reader-links"><a href="../transcriptions.html">← All transcriptions</a> · ' + record + '</p>'
     ]))
     reader.indexes.article(path, "records", title, lead, sections)
+
+
+def family_guide(reader):
+    """Group published readings by existing family links. Sharing a record adds no links."""
+    from collections import defaultdict
+
+    from .directories import short
+    from .labels import relationship_label
+
+    owners = {pid: group["id"] for group in reader.family_index for pid in group["people"]}
+    by_group = defaultdict(list)
+    for cid in reader.transcription_paths:
+        found = defaultdict(list)
+        for pid in reader.record_people[cid]:
+            if pid in owners:
+                found[owners[pid]].append(pid)
+        for group, ids in found.items():
+            by_group[group].append((cid, ids))
+    if not by_group:
+        return ""
+    groups = [g for g in reader.family_index if g["id"] in by_group]
+    path = "readings/families.html"
+    title = "Families in the transcriptions"
+    lead = (
+        '<nav class="breadcrumbs" aria-label="Reading path"><a href="../research.html">Research</a> / '
+        '<a href="../transcriptions.html">Transcriptions</a></nav>'
+        '<header class="transcription-hero">'
+        + header("Kinship review", title, "Which records connect to each family, and how strong is the link?")
+        + '</header><p class="note">Families follow the relationships already recorded in this project. '
+          'Being named together does not establish kinship. A single entry may appear under several families.</p>'
+    )
+    sections = []
+    for group in groups:
+        rows = sorted(by_group[group["id"]], key=lambda item: (reader.record_years[item[0]] or 10000, item[0]))
+        blocks = ['<p class="reader-links">' + link("../" + group["url"], "View this family and its places")
+                  + f'<span>{len(rows):,} linked readings</span></p>']
+        for cid, ids in rows:
+            row = reader.citations[cid]
+            source = reader.sources[row["source_id"]]
+            context = " · ".join(str(v) for v in (row.get("record_date"), source["title"], row.get("locator")) if v)
+            claims = reader.cited_by[cid]
+            links = dict.fromkeys(
+                rid for claim in claims for rid in (claim, *reader.supported_relations[claim])
+                if rid in reader.rels and reader.subjects(rid).intersection(ids)
+            )
+            people = " · ".join(link("../" + reader.urls[pid], reader.label(pid)) for pid in ids[:40])
+            if len(ids) > 40:
+                people += " · " + link("../" + reader.references[cid], f"All {len(ids):,} names in this group and other participants")
+            evidence = "".join(
+                '<li>' + link("../" + reader.urls[rid], reader.label(rid))
+                + ' · ' + text(relationship_label(reader.rels[rid], reader.config.grades)) + '</li>'
+                for rid in list(links)[:20]
+            )
+            blocks.append(
+                '<article class="kinship-reading"><h3>'
+                + link("../" + reader.transcription_paths[cid], row.get("record_title") or reader.label(cid)) + '</h3>'
+                + '<p class="meta">' + text(context) + '</p>'
+                + '<p>' + text(short(row["transcription"], 380)) + '</p>'
+                + '<details><summary>People and recorded relationships</summary><p>' + people + '</p>'
+                + ('<ul>' + evidence + '</ul>' if evidence else '<p>No relationship is directly cited here.</p>')
+                + link("../" + reader.references[cid], "Check the record and its assessments") + '</details></article>'
+            )
+        sections.append((group["title"], blocks))
+    reader.indexes.article(path, "records", title, lead, sections)
+    reader.search_rows.append({"t": title, "k": "page", "u": path, "s": "Check family links against transcriptions"})
+    return link(path, "Compare families in the transcriptions")

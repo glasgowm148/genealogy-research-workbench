@@ -68,6 +68,8 @@ ENTRY_POINTS = {
     "research/recovered-sources/": "collections.html",
     "records/source-copies/": "source-copies.html",
     "documents/": "documents.html",
+    "sources/collections/published/": "collections/copies.html",
+    "research/transcriptions/early-families/": "readings/families.html",
     "feedback.html": "corrections.html",
 }
 

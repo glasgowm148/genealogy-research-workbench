@@ -326,7 +326,11 @@ class ReaderTests(unittest.TestCase):
                              ("transcriptions", "research/transcriptions/"),
                              ("findings-by-study", "latest-findings/studies/")):
             rows = script(self.paths[f"data/{view}-directory.js"])["rows"]
-            self.assertEqual({r["url"] for r in rows}, {v for k,v in entries.items() if k.startswith(folder) and k!=folder})
+            expected = {r["url"] for r in rows}
+            if view == "transcriptions":
+                self.assertEqual("readings/families.html", entries[folder + "early-families/"])
+                expected.add("readings/families.html")
+            self.assertEqual(expected, {v for k, v in entries.items() if k.startswith(folder) and k != folder})
         self.assertFalse(_owned("research/subjects/editor/index.html"))
         self.assertFalse(_owned("people/by-name/../my-notes.html"))
 
@@ -913,6 +917,16 @@ class ReaderTests(unittest.TestCase):
         rows = script(self.paths["data/transcriptions-directory.js"])["rows"]
         self.assertIn('<figure class="reading-cover"><blockquote>', readings)
         self.assertIn('class="reading-people"', readings)
+        guide = "readings/families.html"
+        self.assertIn(guide, readings)
+        self.assertTrue(_owned(guide))
+        families = self.paths[guide].read_text()
+        self.assertIn('class="kinship-reading"', families)
+        self.assertIn('../branches/g-', families)
+        self.assertIn('../readings/r-', families)
+        self.assertIn('../references/r-', families)
+        self.assertNotIn('Withheld Example', families)
+        self.assertNotIn('assets/annotations.js', families)
         for row in rows:
             group = quote(row["tags"]["collection"], safe="")
             self.assertIn(f'transcriptions.html?collection={group}#readings', readings)
@@ -981,6 +995,13 @@ class ReaderTests(unittest.TestCase):
             reading = json.loads(paths[item_path].read_text())
             self.assertEqual(body, reading["citation"]["transcription"])
             self.assertEqual(["images/A%20%26%20B.png"], reading["copies"])
+            gallery = paths["collections/copies.html"].read_text()
+            self.assertIn('../images/A%20%26%20B.png', gallery)
+            self.assertIn(body, gallery)
+            self.assertNotIn("Withheld reading", gallery)
+            self.assertIn("../assets/manuscript.js", gallery)
+            self.assertTrue(_owned("collections/copies.html"))
+            self.assertNotIn("readings/families.html", paths)
             self.assertNotIn("Withheld reading", str(reading))
             self.assertNotIn("Withheld reading", html)
             self.assertFalse(check_site(Path(tmp))["broken"])

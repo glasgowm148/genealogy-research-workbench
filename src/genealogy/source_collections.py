@@ -73,3 +73,55 @@ def publish(reader, references, collections):
         ]
         reader.indexes.article(path, "sources", collection.title, lead, [("Sources in this collection", source_list)])
         reader.search_rows.append({"t": collection.title, "k": "page", "u": path, "s": span})
+
+
+def published_copies(reader):
+    """Show the supplied public file beside its own citation, never an internal asset path."""
+    sections = defaultdict(list)
+    for cid, row in reader.citations.items():
+        copies = reader.copies[cid]
+        if not copies:
+            continue
+        sid = row["source_id"]
+        title = row.get("record_title") or reader.label(cid)
+        detail = " · ".join(str(v) for v in (row.get("record_date"), row.get("locator")) if v)
+        field = next((field for field in ("transcription", "quotation", "abstract") if row.get(field)), "")
+        passage = row.get(field, "")
+        if len(passage) > 2200:
+            passage = passage[:2199].rstrip() + "…"
+        links = [link("../" + reader.references[cid], "Source record"), link("../" + reader.urls[sid], "Collection details")]
+        if cid in reader.transcription_paths:
+            links.append(link("../" + reader.transcription_paths[cid], "Guided reading"))
+        media = []
+        for url, name in copies:
+            image = url.lower().endswith((".jpg", ".jpeg", ".webp", ".png", ".gif", ".avif"))
+            visible = (f'<a href="../{text(url)}"><img loading="lazy" alt="{text(name)}" '
+                       f'src="../{text(url)}"></a>') if image else ""
+            media.append(
+                '<figure>' + visible + '<figcaption>'
+                + f'<a data-copy href="../{text(url)}">{text(name)}</a></figcaption></figure>'
+            )
+        sections[sid].append(
+            '<article class="published-copy"><header><h3>' + text(title) + '</h3>'
+            + ('<p class="meta">' + text(detail) + '</p>' if detail else "") + '</header>'
+            '<div>' + "".join(media) + '</div><div>'
+            + ('<h4>' + field.capitalize() + '</h4><p class="copy-reading">' + text(passage) + '</p>' if passage else "")
+            + '<p class="reader-links">' + " · ".join(links) + '</p></div></article>'
+        )
+    if not sections:
+        return ""
+    path = "collections/copies.html"
+    title = "Published copies and readings"
+    lead = (
+        '<header class="collection-hero">'
+        + header("Records & sources", title, "Compare the published files with the accompanying text. "
+                 "Open a source record for the full passage, publication details and evidence.")
+        + '<nav class="reader-links" aria-label="More source material"><a href="../documents.html">All documents</a>'
+          '<a href="../transcriptions.html">Transcriptions</a><a href="../sources.html">Source collections</a></nav>'
+          '</header>'
+    )
+    reader.indexes.article(path, "sources", title, lead, [
+        (reader.sources[sid]["title"], sections[sid]) for sid in sorted(sections, key=lambda s: reader.label(s).casefold())
+    ])
+    reader.search_rows.append({"t": title, "k": "page", "u": path, "s": "Files with their citations and readings"})
+    return link(path, "Copies and readings")

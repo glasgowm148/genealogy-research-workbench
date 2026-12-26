@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 from . import browse as catalogue_indexes, family_page, research_pages, source_collections
 from .editorial import correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
-from .transcription import guided_reading
+from .transcription import family_guide, guided_reading
 from .shell import ICONS, latest_date, readable_date, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
@@ -1679,6 +1679,7 @@ class Reader:
             sources,
             {"type": "Record type", "repository": "Repository", "use": "Citation status"},
         )
+        kinship = family_guide(self) if self.publish_readings else ""
         add(
             "transcriptions",
             "Records & sources",
@@ -1688,6 +1689,7 @@ class Reader:
             {"type": "Record type", "collection": "Collection or repository", "copy": "Published copy"},
             years=True,
             opening=transcription_guide(self, transcripts),
+            before=f'<p class="reader-links">{kinship}</p>' if kinship else "",
             empty="No approved transcriptions have been published.",
         )
         add(
@@ -1918,6 +1920,7 @@ class Reader:
             self.search_rows.append({"t": title, "u": href, "s": "Published " + kind.lower(), "k": "record"})
         if not entries:
             return
+        gallery = source_collections.published_copies(self) if self.publish_readings else ""
         self.indexes.add(
             "documents",
             "Records & sources",
@@ -1925,10 +1928,11 @@ class Reader:
             "Open a file to read it at full size. Only files individually approved for publication are listed.",
             entries,
             {"kind": "File type", "format": "Format"},
-            before="<div data-document-viewer></div>",
+            before=gallery + "<div data-document-viewer></div>",
         )
         browse = (
-            f'<p class="reader-links"><a href="documents.html">Browse published documents ({len(entries):,})</a></p>'
+            f'<p class="reader-links"><a href="documents.html">Browse published documents ({len(entries):,})</a>'
+            + (' · ' + gallery if gallery else "") + '</p>'
         )
         for route in ("sources.html", "records.html", "data.html", "transcriptions.html", "source-copies.html"):
             self.pages[route] = self.pages[route].replace("</h1>", "</h1>" + browse, 1)

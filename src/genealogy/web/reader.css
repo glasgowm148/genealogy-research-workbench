@@ -910,6 +910,18 @@ body[data-view=family-groups] main .family-context h2 {font:700 11px/1.5 var(--s
 .records-head>div {min-width:0}
 .records-method {border-top:1px solid var(--line);padding:18px 0;margin-top:32px;color:var(--muted)}
 .records-method summary,.collected summary {font-weight:650;cursor:pointer}
+.kinship-reading,.published-copy {padding:24px 0;border-top:1px solid var(--line)}
+.kinship-reading h3,.published-copy h3 {font:400 26px/1.2 var(--serif)}
+.kinship-reading>p {max-width:78ch}
+.kinship-reading details {background:#f4f6ec}
+.published-copy {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 32px}
+.published-copy header,.published-copy .manuscript {grid-column:1/-1}
+.published-copy figure {margin:0 0 16px}
+.published-copy img {display:block;width:100%;max-height:620px;object-fit:contain;background:var(--surface);border:1px solid var(--line)}
+.published-copy figcaption {display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;padding-top:8px}
+.published-copy h4 {margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.09em}
+.copy-reading {font:400 19px/1.6 var(--serif);white-space:pre-wrap}
+@media(max-width:760px) {.published-copy {grid-template-columns:minmax(0,1fr)}}
 .collection-hero {padding:2rem 0}
 body[data-view=sources] main .collection-hero h1 {font:400 clamp(33px,3.4vw,48px)/1.18 var(--serif);margin:10px 0 18px;letter-spacing:0}
 .collection-locations {display:flex;gap:.6rem;flex-wrap:wrap;list-style:none;margin:1rem 0;padding:0}

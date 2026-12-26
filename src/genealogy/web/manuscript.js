@@ -140,12 +140,19 @@
   const reading=node('div',null,'manuscript-reading');
   workspace.append(viewer,reading);
   const guided=document.querySelector('[data-guided-passage]');
-  if(guided)guided.append(workspace);
+  if(document.querySelector('.published-copy'))workspace.hidden=true;
+  else if(guided)guided.append(workspace);
   else (blocks.at(-1)||copies.at(-1)?.parentNode||document.querySelector('[data-annotation-source],.transcription-hero'))?.after(workspace);
   copies.forEach(a=>{
     const button=node('button','Inspect image');
     button.setAttribute('aria-label','Inspect image · '+a.textContent);
-    button.onclick=()=>preview(viewer,{title:a.textContent,url:a.getAttribute('href')},button);
+    button.onclick=()=>{
+      const item=a.closest('.published-copy');
+      if(item){item.append(workspace);workspace.hidden=false;}
+      preview(viewer,{title:a.textContent,url:a.getAttribute('href'),onClose:()=>{
+        if(item)workspace.remove();
+      }},button);
+    };
     a.after(' ',button);
   });
   if (!raw) return;
