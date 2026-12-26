@@ -44,7 +44,7 @@ def guided_reading(reader, cid, title, options, copies, blocks, uses):
             'abbreviation, another language or a change of name.</p>',
         ]))
     sections.append(("Guided reading", [
-        '<details class="reading-handbook"><summary>How to read this entry</summary>'
+        '<details class="reading-handbook" id="passage-index-description"><summary>How to read this entry</summary>'
         '<div><p><strong>Find the passage</strong><br>Read the surrounding sentences first. Check who made '
         'the record and when.</p><p><strong>Compare the hand</strong><br>Look for repeated letters, '
         'ascenders, descenders and contracted endings elsewhere in the same hand.</p>'

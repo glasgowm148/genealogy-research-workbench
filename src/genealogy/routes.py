@@ -141,8 +141,8 @@ def item_routes(reader, outputs):
         target = reader.references[cid]
         key = posixpath.basename(target).removesuffix(".html")
         targets[f"sources/{key}/"] = target
-        if row.get("transcription"):
-            targets[f"research/transcriptions/{key}/"] = reader.transcription_paths[cid]
+        if cid in reader.reading_targets:
+            targets[f"research/transcriptions/{key}/"] = reader.reading_targets[cid]
         if reader.copies[cid]:
             source = sha256(row["source_id"].encode()).hexdigest()
             targets[f"sources/collections/c-{source}/{key}/"] = target

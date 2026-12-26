@@ -271,14 +271,17 @@ def transcription_guide(reader, transcripts):
 
     if not transcripts:
         return ""
+    ready = sum(r.tags.get("stage") == "Transcribed" for r in transcripts)
+    pending = len(transcripts) - ready
     originals = sum(r.tags.get("copy") == "Published copy" for r in transcripts)
     people = Counter()
     cover = ""
     featured = None
     for cid, record in reader.citations.items():
+        if cid in reader.reading_targets:
+            people.update(reader.record_people[cid])
         if not record.get("transcription"):
             continue
-        people.update(reader.record_people[cid])
         if not featured:
             featured = (reader.transcription_paths[cid], record)
         image = next((url for url, _ in reader.copies[cid]
@@ -292,20 +295,28 @@ def transcription_guide(reader, transcripts):
         snippet = passage[:270].rstrip() + ("…" if len(passage) > 270 else "")
         cover = (f'<blockquote>{text(snippet)}</blockquote><figcaption>'
                  + link(url, record.get("record_title") or "Read the entry") + "</figcaption>")
+    if not cover and pending:
+        entry = transcripts[0]
+        cover = ('<blockquote>' + text(entry.detail or entry.title) + '</blockquote><figcaption>'
+                 + link(entry.url, "Start a reading") + '</figcaption>')
     guide = (
         '<nav class="reader-links" aria-label="Reading library"><a href="records.html">Records</a> · '
         '<a href="sources.html">Sources</a> · <a href="source-copies.html">Copies to obtain</a></nav>'
         '<header class="reading-hero"><div><p class="eyebrow">Transcriptions</p>'
         '<h1>Read the records.<br>Follow the evidence.</h1>'
-        '<p class="lead">Check a reading against its citation, the people linked to it and any published copy.</p>'
+        '<p class="lead">Check a reading against its citation or start from the original record. Index descriptions and abstracts are labelled separately.</p>'
         '<a href="#readings">Search the full text ↓</a></div>'
         f'<figure class="reading-cover">{cover}</figure></header>'
         '<dl class="reading-counts">'
         + "".join(f'<div><dt>{label}</dt><dd>{count:,}</dd></div>' for label, count in (
-            ("Transcriptions", len(transcripts)), ("With a linked copy", originals),
-            ("Text only", len(transcripts) - originals)))
+            ("Transcriptions", ready), ("With a linked copy", originals), ("To transcribe", pending)))
         + "</dl>"
     )
+    if pending:
+        guide += ('<nav class="reader-links" aria-label="Reading status">'
+                  + (link("transcriptions.html?stage=Transcribed#readings", "Read transcriptions") if ready else "")
+                  + link("transcriptions.html?stage=To+transcribe#readings", "Find records to transcribe")
+                  + '</nav>')
     if people:
         frequent = sorted(people, key=lambda pid: (-people[pid], reader.label(pid).casefold(), pid))[:24]
         guide += (

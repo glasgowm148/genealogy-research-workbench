@@ -116,6 +116,14 @@ class RecordsBrowserTests(unittest.TestCase):
         self.assertEqual('unresolved', page.locator('[name=citation]').input_value())
         self.assertEqual(['1800', '1820'], self.years())
         self.assertNotIn('Withheld imports', page.locator('main').inner_text())
+        page.goto(self.base + 'quay/transcriptions.html?stage=To+transcribe#readings')
+        self.assertEqual('To transcribe', page.locator('[name=stage]').input_value())
+        page.locator('.reader-list').get_by_role('link', name='Early tolls', exact=False).first.click()
+        page.locator('#passage-index-description').wait_for()
+        self.assertEqual(0, page.locator('.annotation-lines li button').count())
+        self.assertIn('No transcription supplied', page.locator('.annotation-lines').inner_text())
+        page.get_by_role('button', name='Add an explicit text line').click()
+        self.assertEqual('', page.locator('.annotation-editor').get_by_label('Original wording').input_value())
 
     def test_filters_sort_and_the_address(self):
         self.open('small')

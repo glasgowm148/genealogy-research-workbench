@@ -1054,6 +1054,32 @@ class ReaderTests(unittest.TestCase):
             self.assertFalse(any(root.glob("sources/c-*.html")))
             self.assertFalse((root / "sources/register/index.html").exists())
 
+    def test_index_descriptions_and_unread_copies_are_distinct_from_transcriptions(self):
+        case = quay_records()
+        case.add(Citation("c4", "s1", locator="entry 7", abstract="Harbour fees collected from a fisher.", sensitivity=A.PUBLIC))
+        case.add(Citation("c5", "s1", locator="entry 9", transcription="Two pennies received.", sensitivity=A.PUBLIC))
+        case.add(Citation("c6", "s1", locator="entry 10", sensitivity=A.PUBLIC))
+        with tempfile.TemporaryDirectory() as temp:
+            paths = build_site(case, ProjectConfig(), Path(temp), directory_urls=True)
+            rows = script(paths["data/transcriptions-directory.js"])["rows"]
+            self.assertEqual(4, len(rows))
+            self.assertEqual("Transcribed", rows[0]["tags"]["stage"])
+            self.assertIn('id="passage-index-description"', paths[rows[0]["url"]].read_text())
+            aliases = json.loads(paths["data/entry-points.json"].read_text())
+            self.assertIn('transcriptions.html?stage=To+transcribe#readings', paths["transcriptions.html"].read_text())
+            for row in rows[1:]:
+                self.assertEqual("To transcribe", row["tags"]["stage"])
+                target, fragment = row["url"].split("#")
+                self.assertEqual("passage-index-description", fragment)
+                self.assertEqual(row["url"], aliases["research/transcriptions/" + Path(target).stem + "/"])
+                page = paths[target].read_text()
+                self.assertIn("A record to transcribe", page)
+                self.assertIn('data-annotation-source=', page)
+                self.assertNotIn('data-reading="transcription"', page)
+                self.assertNotIn("Withheld imports", page)
+            result = check_site(Path(temp))
+            self.assertEqual([], result["broken"] + result["missing_anchors"])
+
     def test_reading_directory_has_collection_and_person_filters_and_copy_routes(self):
         from urllib.parse import quote
 

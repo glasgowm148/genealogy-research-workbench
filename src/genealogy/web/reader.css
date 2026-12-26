@@ -1707,6 +1707,9 @@ body[data-view=data] main :is(td,code) {overflow-wrap:anywhere}
 .reading-cover blockquote {white-space:pre-line;overflow-wrap:anywhere;font:italic 19px/1.53 var(--serif);
   padding:24px;margin:10px;border:1px solid #a6ad91;color:#413b28}
 .reading-cover figcaption {font:500 14px/1.5 var(--serif);margin:10px 22px 18px}
+.record-to-read {margin-block:22px;padding:22px;border-top:3px solid var(--forest);background:var(--surface)}
+.record-to-read h2 {margin:8px 0 12px}
+.record-to-read .eyebrow {margin:0}
 .reading-counts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:20px 0;
   border-block:1px solid #bccbb0;margin:0 0 22px}
 .reading-counts>div {display:flex;align-items:center;gap:10px;padding:6px 22px}

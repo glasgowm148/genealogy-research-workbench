@@ -1376,6 +1376,18 @@ class Reader:
             record_links.insert(0, link("../" + reading, "Guided reading"))
         if record_links:
             parts.append('<p class="reader-links">' + " · ".join(record_links) + "</p>")
+        if cid in self.reading_targets and not reading:
+            wording = row.get("abstract") or row.get("quotation") or row.get("record_title")
+            kind = "Abstract" if row.get("abstract") else "Quotation" if row.get("quotation") else "Index description"
+            parts.append(
+                '<section id="passage-index-description" class="record-to-read">'
+                '<p class="eyebrow">Transcription review</p><h2>A record to transcribe</h2>'
+                + (f'<p><strong>{kind}</strong> · {text(short(wording, 440))}</p>' if wording else "")
+                + '<p>No full transcription is published here. Check the original before interpreting names or relationships. '
+                'Use Read together to add a local reading or attach your own copy.</p>'
+                '<p class="reader-links"><a href="../transcriptions.html?stage=To+transcribe#readings">Other records to transcribe</a>'
+                '<a href="../source-copies.html">Find an original</a></p></section>'
+            )
         parts.append(f'<div data-annotation-source="{text(cid)}" data-expanded></div>')
         sections = []
         copies = [
@@ -1597,17 +1609,20 @@ class Reader:
                     "u": url, "k": kind, "ids": name_ids, "quality": row.get("quality"),
                     "basis": "record" if row.get("place_id") else "linked event" if place_id else "place missing",
                 })
-            if row.get("transcription"):
+            if cid in self.reading_targets:
+                complete = bool(row.get("transcription"))
+                passage = row.get("transcription") or row.get("abstract") or row.get("quotation") or row.get("locator")
                 transcripts.append(
                     Entry(
                         title,
-                        self.transcription_paths[cid],
-                        short(row["transcription"], 280),
+                        self.reading_targets[cid],
+                        short(passage, 280),
                         {"type": kind, "collection": source.get("repository") or source["title"],
-                         "copy": "Published copy" if self.copies[cid] else "Text only"},
+                         "stage": "Transcribed" if complete else "To transcribe",
+                         "copy": "Published copy" if self.copies[cid] else "Text only" if complete else "No published copy"},
                         participants,
                         year,
-                        terms=joined(names, row["transcription"]),
+                        terms=joined(names, passage),
                         people=[(pid, self.label(pid)) for pid in name_ids],
                     )
                 )
@@ -1727,7 +1742,7 @@ class Reader:
         sources.sort(key=lambda e: e.title.casefold())
         add = self.indexes.add
         enquiries.sort(key=lambda r: (r.tags["route"], r.tags["repository"].casefold(), r.title.casefold()))
-        transcripts.sort(key=lambda r: (r.tags["collection"].casefold(), r.year or 10000, r.title.casefold()))
+        transcripts.sort(key=lambda r: (r.tags["collection"].casefold(), r.tags["stage"] != "Transcribed", r.year or 10000, r.title.casefold()))
         references.sort(key=lambda e: (e.year is None, e.year or 0, e.title.casefold(), e.url))
         if self.collections:
             source_collections.publish(self, references, self.collections)
@@ -1770,9 +1785,9 @@ class Reader:
             "transcriptions",
             "Records & sources",
             "Transcriptions",
-            "Open a source to read its full public transcription alongside the citation and evidence.",
+            "Open a source to examine a reading or start with the published record description.",
             transcripts,
-            {"type": "Record type", "collection": "Collection or repository", "copy": "Published copy"},
+            {"stage": "Reading status", "type": "Record type", "collection": "Collection or repository", "copy": "Published copy"},
             years=True,
             opening=transcription_guide(self, transcripts),
             before=f'<p class="reader-links">{kinship}</p>' if kinship else "",
@@ -2392,6 +2407,12 @@ class Reader:
             for cid in citation_ids:
                 if cid in self.citations:
                     self.copies[cid].append((quote(target, safe="/"), PurePosixPath(target).name))
+        self.reading_targets = dict(self.transcription_paths)
+        if self.publish_readings:
+            for cid, row in self.citations.items():
+                if cid not in self.reading_targets and (self.copies[cid] or row.get("abstract") or row.get("quotation")
+                                                        or (row.get("record_title") and (row.get("locator") or row.get("record_date")))):
+                    self.reading_targets[cid] = reference_pages[cid] + "#passage-index-description"
         self.record_people = {}
         self.record_locations = record_locations
         self.finding_people = {
