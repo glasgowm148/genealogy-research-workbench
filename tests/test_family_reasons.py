@@ -131,6 +131,12 @@ class FamilyReasonTests(unittest.TestCase):
         self.assertNotIn("link-reason", bram)
         self.assertNotIn("link-records", bram)
 
+    def test_only_current_birth_fathers_feed_the_opening_question(self):
+        self.assertIn("data-birth-father", self.item("ada", "Parents", "Tobin Fable"))
+        self.assertNotIn("data-birth-father", self.item("ada", "Parents", "Wren Fable"))
+        self.assertNotIn("data-birth-father", self.section("ada", "Rejected and superseded links"))
+        self.assertNotIn("data-birth-father", self.dossier("quill"))
+
     def test_a_rejected_parent_is_set_apart_and_does_not_compete(self):
         parents = self.section("ada", "Parents")
         self.assertNotIn("Corin Vale", parents)

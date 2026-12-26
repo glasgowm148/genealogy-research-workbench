@@ -25,7 +25,12 @@ class BrowserDossierHeroTests(unittest.TestCase):
         cls.root = Path(cls.temp.name)
         config = ProjectConfig(name='Fictional heroes', raw={'site': {'contact_email': 'corrections@example.invalid'}})
         config.validate()
-        paths = build_site(hero_case(), config, cls.root, directory_urls=True)
+        case = hero_case()
+        for link in case.records('Relationship'):
+            if link.id in ('r-tobin', 'r-corin'):
+                link.kind = 'father'
+                link.rationale = 'The register names him. See the full entry.'
+        paths = build_site(case, config, cls.root, directory_urls=True)
         cls.ada = next(key for key, path in paths.items() if key.startswith('people/') and 'data-person-id="ada"' in path.read_text())
         cls.quill = next(key for key, path in paths.items() if key.startswith('people/p-') and 'data-person-id="quill"' in path.read_text())
         from test_study_page import study_case
@@ -162,6 +167,28 @@ class BrowserDossierHeroTests(unittest.TestCase):
                         "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations"
                         ".map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`)")
                     self.assertEqual([], violations, width)
+
+    def test_father_question_uses_current_public_links_and_returns_from_the_selected_study(self):
+        page = self.open(1280)
+        question = page.locator('#family-question')
+        self.assertIn('Who was Ada Fable’s father?', question.inner_text())
+        self.assertIn('Tobin Fable · Documented', question.inner_text())
+        self.assertIn('The register names him.', question.inner_text())
+        self.assertNotIn('See the full entry.', question.inner_text())
+        self.assertNotIn('Corin Vale', question.inner_text())
+        question.get_by_role('link', name='Read the evidence').click()
+        self.assertIn('#family-heading', page.url)
+        self.assertIn('See the full entry.', page.locator('#family').inner_text())
+        question.get_by_role('link', name='A fictional study of Ada').click()
+        page.locator('.study-origin').wait_for()
+        self.assertIn('Ada Fable', page.locator('.study-origin').inner_text())
+        page.get_by_role('link', name='Back to Ada Fable').click()
+        question.get_by_role('link', name='Find records for Ada Fable').click()
+        self.assertIn('person=ada', page.url)
+        page.get_by_role('link', name='Back to biography').click()
+        self.assertTrue(question.is_visible())
+        page.goto(self.base + self.quill)
+        self.assertIn('No father is named', question.inner_text())
 
     def test_family_tables_preserve_evidence_and_collapse_on_a_phone(self):
         page = self.open(1280)

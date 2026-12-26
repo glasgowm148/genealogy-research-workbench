@@ -953,6 +953,11 @@ body[data-view=paternal-timeline] .stage-card:first-child .reader-links {justify
 .profile-heading .latest-finding .research-date {display:none}
 .profile-corrections {display:flex;gap:6px 16px;align-items:baseline;flex-wrap:wrap;margin:16px 0;font-size:14px}
 .profile-corrections p {margin:0;padding:0;border:0}
+#family-question {margin:16px 0;padding:16px 20px;border-inline-start:3px solid #738b70;background:#f4f6f0;color:#27382d}
+#family-question h2 {font-size:1.15rem;margin:0 0 8px;color:inherit}
+#family-question p {margin:8px 0;max-width:78ch}
+#family-question + .profile-question {margin-top:0}
+.study-links .study-origin {background:#e6eddc;border-inline-start:3px solid #738b70;padding-inline:14px;scroll-margin-top:90px}
 .profile-question {background:#fafaf2;border-left:3px solid var(--forest);margin:-16px 0 28px;padding:15px 20px}
 .profile-question h2 {font:400 21px/1.25 var(--serif);margin:0}
 .profile-question p {margin:8px 0 0}

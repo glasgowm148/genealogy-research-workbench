@@ -598,7 +598,11 @@
     const crumb = document.querySelector('.site-breadcrumb ol');
     if (!id && from && /^[0-9a-f]{64}$/.test(from)) {
       const back = node('li');
-      back.append(anchor(root + 'people/p-' + from + '.html', 'Back to biography'));
+      const profile='people/p-'+from+'.html';
+      const member=document.querySelector(`.study-links a[href$="${profile}"]`);
+      const label=member?'Back to '+member.textContent.trim():'Back to biography';
+      if (member) member.closest('li')?.classList.add('study-origin');
+      back.append(anchor(root+profile,label));
       crumb.prepend(back);
     }
     if (!id) return;
@@ -723,11 +727,70 @@
   // Give the long, linear fallback biography the same reading order and
   // deep links as its sectioned edition. Move original elements so evidence
   // tables, navigation and correction links keep their handlers.
+  // Read the same public names, grades and reasons as the family table. Keep
+  // competing links separate and never promote a search suggestion to a parent.
+  function familyQuestion(hero,profile,title) {
+    const person=document.body.dataset.personId;
+    if (!hero || !person) return;
+    const box=node('section');
+    box.id='family-question';
+    const heading=node('h2',`Who was ${title}’s father?`);
+    heading.id='father-question';
+    box.setAttribute('aria-labelledby',heading.id);
+    box.append(heading);
+    const fathers=profile.querySelectorAll('.family-summary [data-birth-father]');
+    if (!fathers.length) box.append(node('p','No father is named in the current public family links.'));
+    for (const role of fathers) {
+      const row=role.closest('li'), name=role.nextElementSibling;
+      const paragraph=node('p'), summary=node('strong');
+      summary.append(name.cloneNode(true));
+      for (const label of row.querySelectorAll(':scope > .evidence-badge')) {
+        const badge=label.cloneNode(true);
+        badge.querySelector('.badge-glyph')?.remove();
+        summary.append(' · '+badge.textContent.trim());
+      }
+      paragraph.append(summary);
+      const reason=row.querySelector('.link-reason')?.textContent.replace(/^Reason:\s*/,'');
+      if (reason) paragraph.append(node('br'),reason.split(/(?<=[.!?])\s+(?=[A-Z])/)[0]);
+      else if (row.querySelector('.evidence-badge[href$="#confidence-tree-link"]'))
+        paragraph.append(node('br'),'This tree link has no individual evidence assessment.');
+      box.append(paragraph);
+    }
+    const actions=node('p');
+    const link=(href,label)=>{
+      if (actions.childElementCount) actions.append(' · ');
+      actions.append(anchor(href,label));
+    };
+    const origin=current.slice('people/p-'.length,-5);
+    const withReturn=href=>{
+      const url=new URL(href,location.href);
+      url.searchParams.set('fromPerson',origin);
+      return url.href;
+    };
+    link('#family-heading','Read the evidence');
+    if (profile.querySelector('#parent-candidates')) link('#parent-candidates','Review possible parents');
+    const question=document.querySelector('.profile-question');
+    if (question) {
+      question.id='next-checks-account';
+      link('#next-checks-account','What could change the answer?');
+    }
+    const tree=hero.querySelector('#profile-tree-links a[href*="view=hourglass"]') ||
+      hero.querySelector('#profile-tree-links a[href*="view=atlas"]');
+    if (tree) link(withReturn(tree.href),profile.querySelector('[data-competing-parents]')?
+      'Compare parent theories in the family tree':'See the family tree');
+    link(withReturn(root+'records.html?'+new URLSearchParams({person})),'Find records for '+title);
+    const studies=profile.querySelectorAll('#studies + ul > li > a[href*="studies/"]');
+    for (const study of [...studies].slice(0,3)) link(withReturn(study.href+'#study-families'),study.textContent);
+    if (studies.length>3) link('#studies','All related studies');
+    box.append(actions);hero.after(box);
+  }
+
   function biography() {
     const profile = document.querySelector('.dossier-body');
     if (!profile) return;
     const title = document.querySelector('main h1').textContent.trim();
     const hero=document.querySelector('.dossier-hero');
+    familyQuestion(hero,profile,title);
     const external=profile.querySelector('#external + ul a[href^="http"]');
     const trees=hero?.querySelector('#profile-tree-links');
     if(trees){
@@ -955,6 +1018,7 @@
     const aliases={
       'wikitree-update':['updates','archive-tools'], 'research-update':['updates','archive-tools'],
       research:['research-findings','overview'], 'research-findings':['overview'],
+      'parents-account':['family-heading'],
       'full-research':['research-findings','overview'], 'imported-identity':[outline.some(([id])=>id==='family')?'family':'overview'],
       sources:['source-reading'], 'source-register':['source-notebook'], about:['overview'],
       'review-provenance':['archive-tools'], 'research-tools':['archive-tools'], 'original-notes':['archive-tools']
@@ -1370,12 +1434,15 @@
       const key=fragment.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'');
       const aliases={'study-hero':'.study-opening','study-story':'.study-body','study-question':'.study-question',
         'study-families':'.study-groups,.study-links','county-sources':'.study-links','study-map':'.study-locator'};
-      const target=document.getElementById(fragment)||document.getElementById('study-body-section-'+key)||
+      const target=(key==='study-families' && main.querySelector('.study-origin:not([hidden])')) ||
+        document.getElementById(fragment)||document.getElementById('study-body-section-'+key)||
         (key.startsWith('chapter-')&&(document.getElementById('study-body-section-'+key.slice(8))||
           (/^chapter-\d+$/.test(key)&&contents[Number(key.slice(8))])))||
         (Object.hasOwn(aliases,key)&&main.querySelector(aliases[key]));
       if(target&&main.contains(target)){
-        if(target.matches('details'))target.open=true;
+        for (let el=target;el&&el!==main;el=el.parentElement) {
+          if (el.matches('details')) el.open=true;
+        }
         target.scrollIntoView({block:'start'});
       }
     }
@@ -1537,13 +1604,13 @@
     target.append(area);
   }
   if (document.body.hasAttribute('data-portable')) return;
+  rail();
+  selectedPerson();
   studyContents();
   studyEditions();
   researchExtract();
   homeTree();
   locators();
-  rail();
-  selectedPerson();
   groupOverview();
   biography();
   corrections();

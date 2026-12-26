@@ -846,7 +846,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
 
     def person_item(pid: str, role: str, row: dict[str, Any] | None, prefix: str, extra: str = "") -> str:
         span = lifespan(pid)
-        return (f'<li><span class="family-role">{_text(role)}</span> {ref(pid, prefix)}' + (f' <span class="meta">{_text(span)}</span>' if span else "")
+        # Only current birth fathers belong in the biography's opening question.
+        marker = " data-birth-father" if role == "Father" and row and not rejected(row) else ""
+        return (f'<li><span class="family-role"{marker}>{_text(role)}</span> {ref(pid, prefix)}' + (f' <span class="meta">{_text(span)}</span>' if span else "")
                 + (metadata(row, prefix, relationship=True) + change_notes(row["id"], prefix) + link_reason(row, prefix) if row else "") + extra + "</li>")
 
     def rejected(row: dict[str, Any]) -> bool:
