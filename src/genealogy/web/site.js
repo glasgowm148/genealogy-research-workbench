@@ -1477,7 +1477,9 @@ function connections(){
   const queue=[from],seen=new Map([[from,null]]);for(let i=0;i<queue.length&&!seen.has(to);i++)for(const n of adjacency.get(queue[i])||[])if(!seen.has(n.id)){seen.set(n.id,{previous:queue[i],relation:n.relation});queue.push(n.id);}
   if(!seen.has(to))return null;const path=[];for(let id=to;seen.get(id);id=seen.get(id).previous)path.unshift({from:seen.get(id).previous,to:id,relation:seen.get(id).relation});return path;}
  function draw(){out.replaceChildren();const pa=personBy.get(a.value),pb=personBy.get(b.value);
-  if(!pa||!pb){out.append(empty(pa||pb?'Choose a second person to find the connection.':'Choose two people to explore their recorded connections.'));return;}
+  a.form?.classList.toggle('empty-pair',!pa&&!pb);
+  if(!pa&&!pb)return;
+  if(!pa||!pb){out.append(empty('Choose a second person to find the connection.'));return;}
   if(pa===pb){out.append(empty('Choose two different people.'));return;}
   const s=settings(),path=route(pa.id,pb.id,s),changed=s.level!=='any'||!s.partners||s.uncertain;
   keepAddress([['a',pa.id],['b',pb.id],['evidence',changed?s.level:''],['partners',changed&&s.partners?'1':''],['uncertain',changed&&s.uncertain?'1':''],['policy',''],['proposed',''],['person','']]);

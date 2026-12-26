@@ -248,12 +248,16 @@ class FormBrowserTests(unittest.TestCase):
             page.goto(self.base + route)
             first, second = (page.get_by_role('combobox', name=f'Find the {n} person') for n in ('first', 'second'))
             self.assertEqual('e.g. Ada Fable', first.get_attribute('placeholder'))
+            self.assertFalse(page.locator('[data-person-swap]').is_visible())
+            if route == 'connections.html':
+                self.assertFalse(page.locator('#connection-result').is_visible())
             self.assertEqual('e.g. Bram Fable', second.get_attribute('placeholder'))
             self.assertEqual(2, page.locator('[data-person-form] [role=combobox]').count())
             self.assertEqual(0, page.locator('[data-person-form] select[name=a]:visible, [data-person-form] select[name=b]:visible').count())
             first.fill('ada')
             page.keyboard.press('Enter')
             page.locator('[data-person-form] button[type=submit]').click()
+            self.assertTrue(page.locator('[data-person-swap]').is_visible())
             self.assertTrue(second.evaluate('e => e === document.activeElement'), route)  # the empty side is next
             second.fill('dell')
             page.keyboard.press('Enter')

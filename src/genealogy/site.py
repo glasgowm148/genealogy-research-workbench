@@ -3805,7 +3805,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         "Compare", compare_presets())
     pages["connections.html"] = tool_page(
         "connections.html", "How are they connected?", "connection", "Follow the links",
-        "Choose two people to see the shortest route between them through recorded family links, the kind of relationship at each step and the evidence behind it.",
+        "Choose two people to see the shortest route between them and the evidence for each family link.",
         "Find the connection →", connection_presets(),
         '<div class="person-form-options"><label>Evidence threshold <select name="evidence" data-connection-evidence>'
         '<option value="any">Any recorded link, including unassessed</option><option value="probable">Probable and above</option><option value="documented">Documented only</option></select></label>'
