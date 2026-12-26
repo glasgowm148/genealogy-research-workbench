@@ -37,7 +37,7 @@ def atlas_case():
     """Ada Fable and Bram Fable (no parents) with two children; Cora Vale marries in; a loner; a withheld child."""
     case = ResearchCase("fictional-atlas", "Fictional atlas")
     records = [
-        *person("p0001", "Ada Fable", 1801, external_ids=[ExternalIdentifier("FableTree", "Fable-1", url="https://example.invalid/Fable-1")]),
+        *person("p0001", "Ada Fable", 1801, former_ids=["Fable-20"], external_ids=[ExternalIdentifier("FableTree", "Fable-1", url="https://example.invalid/Fable-1")]),
         *person("p0002", "Bram Fable", 1799, external_ids=[ExternalIdentifier("FableTree", "Fable-2", url="javascript:alert(1)")]),
         *person("p0003", "Corin Fable", 1825), *person("p0004", "Dora Fable", 1828),
         *person("p0005", "Cora Vale", 1826), *person("p0006", "Eli Fable", 1850),

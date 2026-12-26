@@ -384,6 +384,11 @@ class AtlasBrowserTests(unittest.TestCase):
         search.fill('fable')
         self.assertIn('5 people match', page.locator('.atlas-results [role=status]').inner_text())
         self.assertEqual(5, page.locator('.atlas-results li').count())
+        # Ada's former ID also matches, but Bram's exact ID wins over alphabetical order.
+        search.fill('fable-2')
+        self.assertEqual(2, page.locator('.atlas-results li').count())
+        page.keyboard.press('Enter')
+        self.assertEqual('Bram Fable', page.locator('[data-atlas-panel] h3').inner_text())
         search.fill('dora')
         page.keyboard.press('Enter')
         self.assertEqual('Dora Fable', page.locator('[data-atlas-panel] h3').inner_text())
