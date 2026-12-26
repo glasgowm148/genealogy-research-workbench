@@ -81,7 +81,7 @@ A merge (`Research.merge_people`) moves references and records them for
 - Never keep a write transaction open while browsing, downloading, calling a
   model or waiting for a person: prepare the change, then write it.
 - Bulk or agent-written changes go through a **proposal** file
-  (`docs/proposals.md` format, see `genealogy proposal check|diff|apply`):
+  ([file format and reader exports](proposals.md), see `genealogy proposal check|diff|apply`):
   every operation names the revision it expects; apply re-checks all of them
   in one transaction and records the proposal as proposed → approved → applied.
 
@@ -201,6 +201,7 @@ genealogy --project DIR hypothesis add TEXT [--kind identity] [--about ID]
 genealogy --project DIR note add [TEXT | --file F] [--about ID]
 genealogy --project DIR asset add FILE [--root NAME] [--about ID] [--supersedes ASSET];  asset verify
 genealogy --project DIR approval add FILE PUBLIC-PATH --authority WHO;  approval list
+genealogy --project DIR proposal from-review staged-decisions.json --output proposed.json
 genealogy --project DIR proposal check|diff|apply FILE
 genealogy --project DIR wikitree capture FILE --captured-on DATE [--accept-baseline]
 genealogy --project DIR wikitree compare PROFILE LOCAL.json [--record-proposal]

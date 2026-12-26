@@ -402,7 +402,25 @@ ul.browse-list button {font-size:11px}
 .reader-pager {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:16px 0;font-size:14px}
 .review-actions {align-items:center;justify-content:space-between;background:var(--soft);padding:14px;border-radius:6px}
 .review-actions button,.review-editor button:first-of-type,.correction-outline button {background:var(--forest);color:white}
+.review-notice {margin:1.5rem 0;padding:16px 20px;background:var(--soft);border-left:3px solid var(--forest)}
+.review-notice strong {display:block}
+.review-columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:1rem 0}
+.review-columns>div {padding:16px 20px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.review-columns h3 {margin:0 0 12px;font:400 21px var(--serif)}
+.review-columns dl,.review-columns p {font-size:14px;margin:0 0 .6em}
+.review-columns dd {white-space:pre-wrap;margin:0 0 .6em;overflow-wrap:anywhere}
+.review-columns dt {font-size:12px;color:var(--muted);font-weight:600}
 .review-editor {margin-top:12px;max-width:56rem}
+.review-fields {min-width:0;border:1px solid var(--line);padding:14px;border-radius:9px;margin:0 0 16px}
+.review-fields legend {font-weight:600}
+.review-fields textarea {font:14px/1.45 ui-monospace,monospace}
+.review-editor .review-include {display:flex;flex-direction:row;align-items:center;gap:10px}
+.review-include input {inline-size:18px;flex-shrink:0;accent-color:var(--forest)}
+.review-templates {display:flex;gap:8px;flex-wrap:wrap}
+.review-editor .review-templates button {font:500 14px var(--sans);margin:0;background:var(--surface);color:var(--forest)}
+.review-warning {padding:12px;border-left:3px solid #a85829}
+@media(max-width:760px){.review-columns {grid-template-columns:minmax(0,1fr)}}
+
 .review-editor summary,.atlas-export summary {cursor:pointer;font-weight:600}
 .review-editor label,.correction-outline label {margin:16px 0}
 .review-editor :is(textarea,select),.correction-outline textarea {padding:10px;background:white;border:1px solid #afbcaa;color:var(--ink);font-size:15px;max-width:100%;width:100%;resize:vertical;border-radius:5px}

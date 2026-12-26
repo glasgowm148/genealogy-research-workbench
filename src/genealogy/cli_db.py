@@ -314,6 +314,9 @@ def add_parsers(commands: Any) -> None:
 
     proposal = commands.add_parser("proposal", help="check, diff or apply a reviewable change proposal")
     pr_sub = proposal.add_subparsers(dest="proposal_command", required=True)
+    prepare = pr_sub.add_parser("from-review", help="prepare a proposal from confirmed changes in a reader export")
+    prepare.add_argument("file", type=Path)
+    prepare.add_argument("--output", required=True, type=Path, help="new proposal file for check and diff")
     for name in ("check", "diff", "apply"):
         sub = pr_sub.add_parser(name)
         sub.add_argument("file", type=Path)
@@ -703,7 +706,17 @@ def run(args: argparse.Namespace) -> int:
             return 0
         if command == "proposal":
             from .store import proposals
-            document = proposals.load(json.loads(args.file.read_text(encoding="utf-8")))
+            content = json.loads(args.file.read_text(encoding="utf-8"))
+            if args.proposal_command == "from-review":
+                from .store.review import prepare
+                document = prepare(project, content)
+                with args.output.open("x", encoding="utf-8") as stream:
+                    json.dump(document, stream, indent=2, ensure_ascii=False)
+                    stream.write("\n")
+                count = len(document["operations"])
+                print(f"Prepared {count} field edit(s). Left {len(content) - count} note(s) for manual review.")
+                return 0
+            document = proposals.load(content)
             if args.proposal_command == "check":
                 stale = proposals.check(store, document)
                 _print({"stale": stale, "ok": not stale})

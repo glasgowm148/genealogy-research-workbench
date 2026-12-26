@@ -16,6 +16,7 @@ from .shell import ICONS, latest_date, readable_date, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
 from .directories import Directories, Entry, cards, external_url, header, link, script_data, short, text
+from .review import context as review_context
 from .labels import OUTSTANDING, assessment_label, relationship_label, status_label
 
 Row = dict[str, Any]
@@ -160,6 +161,8 @@ class Reader:
 
         def item(row, kind, title, detail="", links=(), tags=None):
             rid = row["id"]
+            table = {"Question": "question", "Finding": "finding", "Amendment": "finding",
+                     "Hypothesis": "hypothesis", "Profile identity": "study"}.get(kind)
             return Entry(
                 short(title),
                 self.urls[rid],
@@ -169,6 +172,7 @@ class Reader:
                 year_of(row.get("recorded_on")),
                 opaque(kind, rid),
                 record_id=rid,
+                review_context=review_context(table, row) if table else {},
             )
 
         # The archive keeps closed decisions for browsing. Only open
@@ -277,6 +281,8 @@ class Reader:
                             entry.links,
                             key=entry.key,
                             record_id=row["id"],
+                            review_context=review_context("relationship", row),
+                            clue=clue, caution=caution,
                         )
                     )
         self.proposals = research_pages.profile_proposals(self)
@@ -435,11 +441,12 @@ class Reader:
             "review",
             "Research",
             "Review decisions",
-            "Read the original item, record your conclusion and cite the evidence. Drafts stay in this browser. Export them for the researcher to check.",
+            "Compare the recorded facts with the research. Stage a sourced decision and export it for review.",
             review,
             {"kind": "Type", "status": "Recorded assessment"},
             review=True,
-            before=shortcuts,
+            before=('<aside class="review-notice"><strong>Decisions stay in this browser.</strong> '
+                    'The project changes only after a researcher checks and applies a proposal.</aside>' + shortcuts),
             after='<section class="evidence-note"><h2>Publishing a decision</h2>'
             '<p>Export the staged decisions and give the file to the project researcher. '
             'Each item includes its public record ID, assessment and source. '

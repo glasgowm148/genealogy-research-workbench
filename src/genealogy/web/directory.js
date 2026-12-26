@@ -392,9 +392,10 @@
     }
     exportButton.addEventListener('click', () => {
       const decisions = rows.filter(r => drafts.has(r.key)).map(r => {
-        const {summary, source, confidence, next} = drafts.get(r.key);
+        const {summary, source, confidence, next, rationale, changes, confirmed, review_context} = drafts.get(r.key);
         return {review_item: r.key, record_id: r.record_id, title: r.title, url: r.url, kind: r.tags.kind,
-                current_status: r.tags.status, summary, source, confidence, next};
+                current_status: r.tags.status, summary, source, confidence, next, rationale, changes,
+                confirmed:confirmed===true, review_context};
       });
       download('staged-decisions.json', JSON.stringify(decisions, null, 2) + '\n');
     });
@@ -408,7 +409,8 @@
     const form = node('form');
     const inputs = {};
     for (const [key, label, required] of [['summary', 'Decision summary', true], ['source', 'Source and locator', true],
-                                         ['confidence', 'Confidence', true], ['next', 'Next check', false]]) {
+                                         ['confidence', 'Confidence', true], ['rationale','Rationale or source passage',false],
+                                         ['next', 'Next check', false]]) {
       const input = key === 'confidence' ? select([['', 'Choose an assessment'], ...[
         'Documented', 'Probable', 'Possible', 'Disproved', 'Unassessed'
       ].map(v => [v, v])]) : node('textarea');
@@ -419,6 +421,63 @@
       inputs[key] = input;
       form.append(field(label, input));
     }
+    const basis = row.review_context;
+    const changes = node('textarea'), confirm = node('input'), warning = node('p',null,'review-warning');
+    changes.name = 'changes'; changes.rows = 4; changes.maxLength = 20000; changes.spellcheck = false;
+    changes.addEventListener('input',()=>changes.setCustomValidity(''));
+    confirm.type = 'checkbox'; confirm.name = 'confirmed';
+    confirm.onchange = () => { changes.setCustomValidity(''); inputs.rationale.setCustomValidity(''); };
+    if (basis) {
+      const options = Object.keys(basis.fields);
+      const edits = node('fieldset',null,'review-fields');
+      const templates = node('div',null,'review-templates');
+      const help = node('p','Optional. Choose a field to insert its current value. Edit the value inside the quotation marks.','meta');
+      if (basis.type==='relationship')
+        help.append(' A new assessment leaves the previous grade and estimate in the assessment history.');
+      for (const key of options) {
+        const button = node('button','Edit '+key.replaceAll('_',' '));
+        button.type='button';
+        button.onclick=()=>{
+          let obj;
+          try { obj=changes.value.trim()?JSON.parse(changes.value):{}; } catch { obj=null; }
+          if (!obj||Array.isArray(obj)||typeof obj!=='object') {
+            changes.setCustomValidity('Enter a JSON object before adding another field.'); changes.reportValidity(); return;
+          }
+          if (!Object.hasOwn(obj,key)) obj[key]=key==='confidence' && inputs.confidence.value ?
+            level(inputs.confidence.value) : basis.fields[key];
+          changes.value=JSON.stringify(obj,null,2);
+          changes.dispatchEvent(new Event('input',{bubbles:true}));
+          changes.focus();
+        };
+        templates.append(button);
+      }
+      const include=node('label',null,'review-include');
+      include.append(confirm,'Include this edit in the change proposal');
+      edits.append(node('legend','Proposed field changes'),help,templates,field('Structured changes (JSON)',changes),include);
+      form.append(edits);
+    }
+    function level(name) {
+      return name==='Unassessed'?'unknown':name.toLowerCase();
+    }
+    function readChanges(){
+      if(!changes.value.trim()&&!confirm.checked)return {};
+      let obj;
+      try { obj=JSON.parse(changes.value); } catch { obj=null; }
+      if (!obj||typeof obj!=='object'||Array.isArray(obj)||!Object.keys(obj).length)
+        throw Error('Enter a non-empty JSON object with a proposed field change.');
+      for(const [key,value] of Object.entries(obj)){
+        if(!Object.hasOwn(basis.fields,key))throw Error('Choose a field listed above.');
+        if(typeof value!=='string'||!value.trim()||value.length>4000)throw Error('Each new value needs 1 to 4,000 characters.');
+        if(value.trim()===basis.fields[key])throw Error('Change the existing value or remove the field.');
+        if(key==='confidence'&&level(inputs.confidence.value)!==value.trim())
+          throw Error('Use the selected confidence in the changes. Write unassessed as “unknown”.');
+      }
+      return obj;
+    }
+    inputs.confidence.addEventListener('change',()=>changes.setCustomValidity(''));
+    inputs.rationale.addEventListener('input',()=>inputs.rationale.setCustomValidity(''));
+    changes.addEventListener('input',()=>inputs.rationale.setCustomValidity(''));
+    form.prepend(warning);
     const preview = node('output', '', 'decision-preview');
     const updateDraft = () => {
       preview.hidden = !inputs.summary.value.trim();
@@ -433,6 +492,13 @@
       const value = drafts.get(row.key);
       legend.textContent = value ? 'Staged locally · edit decision' : 'Stage a sourced decision';
       for (const [key, input] of Object.entries(inputs)) input.value = value?.[key] || '';
+      const stale = value?.review_context && value.review_context.version!==basis?.version;
+      warning.hidden = !stale;
+      warning.textContent = stale?'The record has changed since you staged this decision. Check the new values before saving again.':'';
+      changes.value = value?.changes && Object.keys(value.changes).length ? JSON.stringify(value.changes,null,2) : '';
+      confirm.checked = !stale && value?.confirmed===true;
+      changes.setCustomValidity('');
+      for (const input of Object.values(inputs)) input.setCustomValidity('');
       remove.hidden = !value;
       updateDraft();
     }
@@ -443,7 +509,14 @@
           input.setCustomValidity('Enter a value.'); input.reportValidity(); return;
         }
       }
-      drafts.set(row.key, Object.fromEntries(Object.entries(inputs).map(([k,v]) => [k, v.value.trim()])));
+      let proposed;
+      try{proposed=readChanges();}
+      catch(error){changes.setCustomValidity(error.message);changes.reportValidity();return;}
+      if(confirm.checked&&!inputs.rationale.value.trim()){
+        inputs.rationale.setCustomValidity('Give a reason for the proposed change.');inputs.rationale.reportValidity();return;
+      }
+      const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));
+      drafts.set(row.key,{...values,changes:proposed,confirmed:confirm.checked,review_context:basis});
       persist(row.key); fill(); details.open = false;
       if (fields.get('draft').value === 'pending') { render(false); summary.focus(); }
       else legend.focus();
@@ -459,6 +532,28 @@
     return details;
   }
   const viewer = document.querySelector('[data-document-viewer]');
+  function reviewed(row, li) {
+    const columns=node('div',null,'review-columns');
+    const before=node('div'), issue=node('div');
+    before.append(node('h3','Recorded value'));
+    const facts=node('dl');
+    const context=row.review_context;
+    for(const [key,value] of Object.entries({...context.fields,...context.original})){
+      const title=key.replaceAll('_',' ');
+      facts.append(node('dt',title[0].toUpperCase()+title.slice(1)),
+        node('dd',Array.isArray(value)?value.join(' · '):key==='estimate'?value+'%':value||'Not recorded'));
+    }
+    before.append(facts);
+    issue.append(node('h3','Current conclusion or question'));
+    if (row.detail) issue.append(node('p',row.detail));
+    else issue.append(node('p',row.tags.status));
+    for(const [title,clue] of [['Evidence',row.clue],['Caution',row.caution]]){
+      if(!clue)continue;
+      const p=node('p'); p.append(node('strong',title+' '),anchor(clue[0],clue[1])); issue.append(p);
+    }
+    columns.append(before,issue);
+    li.append(columns);
+  }
   function item(row,level=2) {
     const li = node('li');
     if (row.portrait) {
@@ -475,7 +570,8 @@
     title.append(anchor(row.url, row.title));
     if (view==='person-index'||view==='notables') title.append(peek('person',row.url,row.title));
     li.append(title);
-    if (row.detail) li.append(node('p', row.detail));
+    if(view==='review'&&row.review_context)reviewed(row,li);
+    else if (row.detail) li.append(node('p', row.detail));
     if (row.links?.length) {
       const related = node(view==='notables'?'ul':'p', '', 'meta');
       row.links.forEach(([url, label], i) => {

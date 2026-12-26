@@ -145,6 +145,7 @@ class Entry:
     record_place: tuple[str, str] | None = None  # location page and name
     clue: tuple[str, str] | None = None  # public record URL and its supporting assessment
     caution: tuple[str, str] | None = None  # challenge or documented limitation
+    review_context: dict = field(default_factory=dict)  # public values behind a staged edit
     reviewed_on: str = ""  # retain the date precision supplied in the finding
 
     def public(self) -> dict:
@@ -297,7 +298,7 @@ class Directories:
     ) -> None:
         route = view + ".html"
         compact = view in {"person-index", "family-groups"}
-        size = BROWSE_SIZE if compact else PAGE_SIZE
+        size = BROWSE_SIZE if compact else 12 if view == "review" else PAGE_SIZE
         intro = (opening or header(section, heading, lead)) + before
         if not entries:
             self.pages[route] = intro + f'<p class="empty-state">{text(empty)}</p>' + after

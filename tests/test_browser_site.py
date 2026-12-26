@@ -1672,6 +1672,52 @@ class BrowserSiteTests(unittest.TestCase):
         page.goto(self.base + 'review.html?draft=staged')
         self.assertEqual(2, page.locator('.review-editor').count())
 
+    def test_review_field_edits_export_the_recorded_context_and_require_evidence(self):
+        from store_fixtures import Fixture
+        from genealogy.store.build import build_from_database
+        from genealogy.store.review import prepare
+        fx = Fixture()
+        self.addCleanup(fx.close)
+        with fx.write() as tx:
+            qid = fx.research.add_question(tx, question="Where was Iona born?", next_action="Find the register", access="public")
+        build_from_database(fx.project, self.root / "review-example")
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 850})
+        page.goto(urljoin(self.base, "../review-example/review.html"))
+        self.assertIn("Find the register", page.locator(".review-columns").inner_text())
+        editor = page.locator(".review-editor")
+        editor.locator("summary").click()
+        editor.locator("[name=summary]").fill("Follow the household")
+        editor.locator("[name=source]").fill("Book of Fennwick, entry 12")
+        editor.locator("[name=confidence]").select_option("Probable")
+        editor.get_by_role("button", name="Edit next record").click()
+        changes = editor.locator("[name=changes]")
+        self.assertEqual(json.loads(changes.input_value()), {"next_record": "Find the register"})
+        editor.locator("[name=confirmed]").check()
+        submit = editor.get_by_role("button", name="Stage decision")
+        for invalid in ('{"access":"public"}', '[]', '{"next_record":""}', '{'):
+            changes.fill(invalid)
+            submit.click()
+            self.assertFalse(changes.evaluate("el => el.validity.valid"))
+        changes.fill('{"next_record":"Read the household roll"}')
+        submit.click()
+        reason = editor.locator("[name=rationale]")
+        self.assertFalse(reason.evaluate("el => el.validity.valid"))
+        reason.fill("The entry names the whole household.")
+        submit.click()
+        page.reload()
+        self.assertIn("1 staged decision", page.locator(".review-actions").inner_text())
+        editor.locator("summary").click()
+        self.assertTrue(editor.locator("[name=confirmed]").is_checked())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        with page.expect_download() as saved:
+            page.get_by_role("button", name="Export staged decisions").click()
+        edits = json.loads(saved.value.path().read_text())
+        op, = prepare(fx.project, edits)["operations"]
+        self.assertEqual(op["id"], qid)
+        self.assertEqual(op["set"], {"next_action": "Read the household roll"})
+        self.assertEqual(fx.project.store.get("question", qid)["next_action"], "Find the register")
+
     def test_reader_compare_places_and_stage_review(self):
         page = self.page
         page.goto(self.base + 'branch-comparison.html?a=person%3A01&b=person%3A03')

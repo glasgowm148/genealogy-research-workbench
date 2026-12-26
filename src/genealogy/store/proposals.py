@@ -40,6 +40,7 @@ UPDATABLE = {
                "place_wording", "summary", "information", "access"},
     "citation": {"locator", "accessed_on", "note", "access"},
     "claim": {"proposition", "relation_type", "value_text", "access", "publication_status"},
+    "hypothesis": {"statement"},
     "finding": {"statement", "status", "qualification", "limitations", "access", "publication_status", "kind"},
     "question": {"question", "status", "priority", "resolves", "next_action", "resume_condition", "closed_on", "access"},
     "search": {"result", "outcome", "limitation", "access"},
@@ -115,6 +116,8 @@ def diff(store: Store, document: Mapping[str, Any]) -> list[str]:
         target, actual, current = _current(store, research, op)
         flag = "" if actual == op["expected_revision"] else f"  STALE (expected r{op['expected_revision']}, now r{actual})"
         lines.append(f"[{index}] {op['op']} {target}{flag}")
+        if op.get("review"):
+            lines.append("      review: " + json.dumps(op["review"], ensure_ascii=False, sort_keys=True))
         if op["op"] == "withdraw_finding":
             lines.append(f"      status: {current and current['status']!r} -> 'withdrawn' ({op.get('reason')})")
         for key, value in op.get("set", {}).items():

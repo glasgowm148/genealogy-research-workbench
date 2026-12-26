@@ -1431,8 +1431,8 @@
     reading.readOnly=true;
     reading.rows=12;
     const actions=textActions(reading,'notes','research-notes.txt');
-    area.addEventListener('toggle',()=>{
-      if (!area.open || reading.value) return;
+    function populate() {
+      if (reading.value) return;
       const blocks = document.querySelectorAll('main h1,main h2,main h3,main p,main li,main tr');
       const parts=[];
       for (const block of blocks) {
@@ -1444,7 +1444,11 @@
         parts.push([value,...links].join('\n'));
       }
       reading.value=parts.join('\n\n')+'\n';
-    });
+    }
+    // Native toggle events are queued. Populate before the first click or
+    // keyboard activation can expose an empty copy field.
+    area.querySelector('summary').addEventListener('click',populate);
+    area.addEventListener('toggle',()=>{ if (area.open) populate(); });
     area.append(field('Public text on this page and links relative to it',reading),actions);
     target.append(area);
   }
