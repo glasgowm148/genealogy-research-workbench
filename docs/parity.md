@@ -41,7 +41,7 @@ The first column uses the reference site's paths. The second names the portable 
 
 ## Trying the workbench offline
 
-1. In the demo, follow **Family** on a biography. Expand a relationship to see the original assessment, evidence and recorded objections. A sibling inferred through a shared parent has no separate assessment.
+1. In the demo, open **Family tree** under **In the family tree** on a biography. Adjust ancestor and descendant depth independently, include siblings or switch to **Horizontal**. The address remembers those settings. Back on the biography, follow **Family**. Expand a relationship to see the original assessment, evidence and recorded objections. A sibling inferred through a shared parent has no separate assessment.
 2. Open `transcriptions.html`. Choose a collection, inspect a reading and use **Compare families in the transcriptions** to follow the same record across family groups. The original source register lists each record once.
 3. Open `assets/unified/atlas-standalone.html` from a directory-URL build. The tree tools and their data travel in one file. Keep the full site together for links out to dossiers and research pages.
 4. Open `ydna.html` and choose **Full evidence**. Choose **Overview** to collapse the optional chapters or **Full evidence** to expand them. The address keeps the selected chapter and filters. A branch-step count comes from the recorded hierarchy. Reported marker distances come from studies.

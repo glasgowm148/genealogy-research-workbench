@@ -122,6 +122,32 @@ class TreeViewBrowserTests(unittest.TestCase):
             node.press("Enter")
             self.assertEqual(0, relative.count())
 
+    def test_one_tree_family_bookmarks_show_siblings_and_independent_generation_controls(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(self.base + 'competing/onetree/#person=child&view=family')
+        chart = page.locator('[data-hourglass]')
+        chart.wait_for()
+        for person in ("sister", "brother"):
+            self.assertEqual(1, chart.locator(f'[data-person="{person}"]').count())
+        self.assertEqual("4", page.get_by_role("group", name="Ancestors", exact=True).locator("strong").inner_text())
+        fewer = page.get_by_role("button", name="Show one fewer generation of descendants")
+        fewer.click()
+        self.assertEqual(0, chart.locator('[data-person="daughter"]').count())
+        self.assertEqual(1, chart.locator('[data-person="recorded"]').count())
+        page.get_by_role("button", name="Show siblings").click()
+        self.assertEqual(0, chart.locator('[data-person="sister"],[data-person="brother"]').count())
+        page.get_by_role("button", name="Horizontal", exact=True).click()
+        self.assertIn("orient=h", page.url)
+        page.reload()
+        self.assertEqual("horizontal", chart.get_attribute("data-hourglass"))
+        self.assertEqual(0, chart.locator('[data-person="daughter"],[data-person="brother"]').count())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+        page.get_by_role("button", name="Choose descendant depth automatically").click()
+        self.assertEqual(1, chart.locator('[data-person="daughter"]').count())
+        page.get_by_role("button", name="Vertical", exact=True).click()
+        self.assertEqual("vertical", chart.get_attribute("data-hourglass"))
+
     def test_hourglass_rows_expand_fold_and_dashed_parents(self):
         nodes = self.page.locator('[data-hourglass] .tree-node')
         # Vera Cairn: her parent and grandparent above, her daughter below.
