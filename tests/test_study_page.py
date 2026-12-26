@@ -84,6 +84,11 @@ class StudyPageTests(unittest.TestCase):
         self.assertIn('role="img" aria-label="Map of 3 places in this study"', svg)
         self.assertIn('href="../assets/world.svg"', svg)
         self.assertEqual(3, svg.count("<circle"))
+        self.assertIn('../assets/study-map.js', self.page)
+        self.assertNotIn('../assets/study-map.js', self.plain)
+        self.assertIn('data-members="0,1"', svg)
+        self.assertIn('data-members="2"', svg)
+        self.assertEqual(3, svg.count('data-place="../places/'))
         self.assertEqual(1, svg.count('class="broad"'))
         for name in ("Millbrook (invented)", "Quayside (invented)", "Farfield (invented)"):
             self.assertIn(f"<title>{name}</title>", svg)

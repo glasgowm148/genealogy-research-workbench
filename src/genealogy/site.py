@@ -139,7 +139,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "catalogue-map.js", "references.js")
-ASSETS += ("atlas.js", "atlas-research.js", "reader.js", "preview.js", "reader.css", "family.js", "geography.js", "record-map.js", "street-map.js", "map-table.js", "map-navigation.js", "directory.js", "manuscript.js", "annotations.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "atlas-research.js", "reader.js", "preview.js", "reader.css", "family.js", "study-map.js", "geography.js", "record-map.js", "street-map.js", "map-table.js", "map-navigation.js", "directory.js", "manuscript.js", "annotations.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -1710,7 +1710,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return ('<ul class="study-stats" aria-label="This study at a glance">'
                 + "".join(f'<li><strong>{n:,}</strong> <span>{_text(one if n == 1 else many)}</span></li>' for n, one, many in counts) + "</ul>")
 
-    def study_locator(row: dict[str, Any], evs: list[dict[str, Any]], prefix: str) -> str:
+    def study_locator(row: dict[str, Any], evs: list[dict[str, Any]], who: list[str], prefix: str) -> str:
         """The place-page basemap cropped to fit every located place of the study, one marker each."""
         ids = dict.fromkeys([*(e["place_id"] for e in evs if e.get("place_id")), *(rid for rid in row.get("related_ids", []) if rid in places)])
         located = sorted((places[i] for i in ids if i in places and places[i].get("latitude") is not None and places[i].get("longitude") is not None),
@@ -1724,7 +1724,15 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         h = w / 2
         left = min(max((max(xs) + min(xs)) / 2 - w / 2, 0), 960 - w)
         top = min(max((max(ys) + min(ys)) / 2 - h / 2, 0), 480 - h)
+        # These indexes address only the public people already listed below the map.
+        local = defaultdict(list)
+        for i, pid in enumerate(who):
+            for place in dict.fromkeys(e.get("place_id") for e in events_by_person[pid]):
+                if place in places:
+                    local[place].append(i)
         marks = "".join(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="{w * (0.022 if p.get("precision") in BROAD_PRECISIONS else 0.011):.2f}"'
+                        + f' data-members="{",".join(map(str, local[p["id"]]))}"'
+                        + f' data-place="{_text(prefix + record_routes[p["id"]])}"'
                         + (' class="broad"' if p.get("precision") in BROAD_PRECISIONS else "") + f'><title>{_text(p["name"])}</title></circle>'
                         for p, (x, y) in list(zip(located, xy))[:STUDY_MAP_DRAWN])
         named = [ref(p["id"], prefix, p["name"]) for p in located[:STUDY_MAP_NAMED]]
@@ -1775,7 +1783,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         content += study_stats([(len(who), "person", "people"), (len(linked), "linked record", "linked records"),
                                 (len(evs), "event", "events"), (len(findings_linked), "finding linked", "findings linked")])
         question = (f'<p class="lead">{_text(row["summary"])}</p>' if row.get("summary") else "") + ('<h2>Why this study</h2>' + prose(row["rationale"], prefix, "study-why") if row.get("rationale") else "")
-        locator = study_locator(row, evs, prefix)
+        locator = study_locator(row, evs, who, prefix)
         if question or locator:
             content += f'<div class="study-header{" with-map" if locator else ""}"><div class="study-question">{question}</div>{locator}</div>'
         if row.get("body"):
@@ -4075,6 +4083,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             transcript = f"data/readings/{reading[1]}.js"
             if transcript in reader_files:
                 data_script += f'<script defer src="{prefix}{transcript}"></script>'
+        if path.startswith("studies/s-") and 'class="place-locator study-locator"' in content:
+            data_script += f'<script defer src="{prefix}assets/study-map.js"></script>'
         if path == "documents.html" or reading or path.startswith("collections/copies"):
             data_script += f'<script defer src="{prefix}assets/manuscript.js"></script>'
         if reading:

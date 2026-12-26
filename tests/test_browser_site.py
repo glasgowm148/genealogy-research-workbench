@@ -1506,6 +1506,29 @@ class BrowserSiteTests(unittest.TestCase):
         editor.get_by_role('button', name='Remove decision').click()
         self.assertTrue(page.locator('.review-actions button').is_disabled())
 
+    def test_study_map_zooms_and_expands_without_losing_the_selected_location(self):
+        page = self.page
+        studies = (self.root / 'nested' / 'studies').glob('s-*.html')
+        route = next(p.name for p in studies if 'data-members="0' in p.read_text())
+        page.goto(self.base + 'studies/' + route)
+        page.get_by_role('button', name='Zoom study map in').click()
+        self.assertEqual('150%', page.locator('.study-map-controls output').inner_text())
+        page.get_by_role('button', name='Enlarge map').click()
+        dialog = page.locator('dialog.study-map-dialog')
+        mark = dialog.locator('circle[data-members^="0"]').first
+        title = mark.get_attribute('aria-label')
+        mark.press("Enter")
+        self.assertEqual(title, dialog.locator('.study-map-selection > a').inner_text())
+        dialog.locator('.study-map-selection > button').click()
+        self.assertIn('../people/p-', dialog.locator('li a').first.get_attribute('href'))
+        page.keyboard.press("Escape")
+        page.locator('.study-locator .study-map-frame').wait_for()
+        self.assertEqual(title, page.locator('.study-map-selection > a').inner_text())
+        page.locator('.study-map-controls').get_by_role('button', name='Fit', exact=True).click()
+        self.assertEqual('100%', page.locator('.study-map-controls output').inner_text())
+        page.set_viewport_size({"width": 390, "height": 844})
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+
     def test_study_collections_open_a_filtered_list_and_navigable_reading(self):
         page = self.page
         page.goto(self.base + 'library.html')

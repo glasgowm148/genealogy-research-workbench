@@ -1,0 +1,128 @@
+/* Make the printed study map navigable without loading a second catalogue. */
+(() => {
+  'use strict';
+  const figure=document.querySelector('.study-locator'),svg=figure?.querySelector('.place-map');
+  if(!svg)return;
+  const {node,anchor,field,select,fold}=window.GenealogyReader;
+  const marks=[...svg.querySelectorAll('circle[data-place]')];
+  const people=[...document.querySelectorAll('.study-links>.study-links-group:first-child>.record-list>li')];
+  const label=m=>m.querySelector('title').textContent;
+  const profiles=m=>m.dataset.members?m.dataset.members.split(',').map(n=>people[Number(n)]).filter(Boolean):[];
+  const frame=node('div',null,'study-map-frame');
+  const controls=node('div',null,'study-map-controls');
+  const inspect=node('div',null,'study-map-selection');
+  const choice=select([['','Choose a place'],...marks.map((m,i)=>[String(i),label(m)])]);
+  const scale=node('output');scale.setAttribute('aria-label','Study map magnification');
+  function action(title,fn) {
+    const b=node('button',title);b.type='button';b.onclick=fn;return b;
+  }
+  const [left,top,width,height]=svg.getAttribute('viewBox').trim().split(/\s+/).map(Number);
+  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+  const radii=marks.map(m=>Number(m.getAttribute('r')));
+  const minus=action('−',()=>zoom(z/1.5)),plus=action('+',()=>zoom(z*1.5));
+  minus.setAttribute('aria-label','Zoom study map out');
+  plus.setAttribute('aria-label','Zoom study map in');
+  const fit=action('Fit',()=>zoom(1,left+width/2,top+height/2));
+  let z=1,x=left+width/2,y=top+height/2;
+  function zoom(value,cx=x,cy=y){
+    z=clamp(value,1,32);
+    const w=width/z,h=height/z;
+    x=clamp(cx,w/2,960-w/2);y=clamp(cy,h/2,480-h/2);
+    svg.setAttribute('viewBox',[x-w/2,y-h/2,w,h].join(' '));
+    scale.textContent=Math.round(z*100)+'%';
+    minus.disabled=z===1;plus.disabled=z===32;
+    marks.forEach((m,i)=>m.setAttribute('r',radii[i]/z));
+  }
+  controls.append(minus,fit,plus,scale);
+  let drag;
+  svg.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.closest('circle'))return;
+    const box=svg.getBoundingClientRect();
+    drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x,y,scale:width/(box.width*z)};
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    zoom(z,drag.x-(e.clientX-drag.startX)*drag.scale,drag.y-(e.clientY-drag.startY)*drag.scale);
+  });
+  svg.addEventListener('lostpointercapture',()=>{drag=null;});
+  svg.setAttribute('role','group');svg.setAttribute('tabindex','0');
+  svg.setAttribute('aria-description','Arrow keys pan the map, plus and minus zoom. Home fits the study.');
+  svg.addEventListener('keydown',e=>{
+    if(e.key==='+'||e.key==='=')plus.click();
+    else if(e.key==='-')minus.click();
+    else if(e.key==='Home'||e.key==='0')fit.click();
+    else if(e.key==='ArrowRight')zoom(z,x+width/(8*z));
+    else if(e.key==='ArrowLeft')zoom(z,x-width/(8*z));
+    else if(e.key==='ArrowUp')zoom(z,x,y-height/(8*z));
+    else if(e.key==='ArrowDown')zoom(z,x,y+height/(8*z));
+    else return;
+    e.preventDefault();
+  });
+  function show(mark){
+    inspect.replaceChildren();
+    choice.value=mark?String(marks.indexOf(mark)):'';
+    for(const m of marks)m.setAttribute('aria-pressed',String(m===mark));
+    if(!mark)return;
+    zoom(z,Number(mark.getAttribute('cx')),Number(mark.getAttribute('cy')));
+    const link=anchor(mark.dataset.place,label(mark));
+    inspect.append(link);
+    if(mark.classList.contains('broad'))inspect.append(node('p','Only a broad location is recorded.','meta'));
+    const matching=profiles(mark);
+    if(!matching.length){
+      inspect.append(node('p','No person in this study has an event recorded here.','meta'));
+      return;
+    }
+    const count=matching.length+' matching '+(matching.length===1?'profile':'profiles');
+    const panel=node('div'),toggle=action('Show '+count,()=>{
+      panel.hidden=!panel.hidden;
+      toggle.textContent=(panel.hidden?'Show ':'Hide ')+count;
+      toggle.setAttribute('aria-expanded',String(!panel.hidden));
+      if(!panel.hidden)draw();
+    });
+    panel.hidden=true;toggle.setAttribute('aria-expanded','false');
+    const search=node('input');search.type='search';
+    const results=node('ul'),summary=node('p',null,'meta');
+    summary.setAttribute('role','status');
+    const more=action('More profiles',()=>{limit+=25;draw();});
+    let limit=25;
+    function draw(){
+      const terms=fold(search.value).trim().split(/\s+/).filter(Boolean);
+      const found=matching.filter(li=>terms.every(t=>fold(li.textContent).includes(t)));
+      results.replaceChildren(...found.slice(0,limit).map(li=>li.cloneNode(true)));
+      summary.textContent=found.length+' of '+matching.length+' profiles';
+      more.hidden=found.length<=limit;
+    }
+    search.oninput=()=>{limit=25;draw();};
+    if(matching.length>1)panel.append(field('Find a matching profile',search),summary);
+    panel.append(results,more);
+    inspect.append(toggle,panel);
+  }
+  for(const mark of marks){
+    mark.setAttribute('role','button');mark.setAttribute('tabindex','0');
+    mark.setAttribute('aria-label',label(mark));mark.setAttribute('aria-pressed','false');
+    const pick=()=>show(mark.getAttribute('aria-pressed')==='true'?null:mark);
+    mark.addEventListener('click',pick);
+    mark.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}
+    });
+  }
+  choice.onchange=()=>show(marks[choice.value]);
+  svg.before(frame);
+  frame.append(controls,svg,field('Study location',choice),inspect);
+  if(window.HTMLDialogElement?.prototype.showModal){
+    const enlarge=action('Enlarge map',()=>{
+      const dialog=node('dialog',null,'study-map-dialog');
+      dialog.setAttribute('aria-label','Places in this study');
+      const close=action('Close map',()=>dialog.close());
+      enlarge.replaceWith(close);
+      dialog.append(frame);document.body.append(dialog);
+      dialog.addEventListener('close',()=>{
+        close.replaceWith(enlarge);figure.prepend(frame);dialog.remove();enlarge.focus();
+      },{once:true});
+      dialog.showModal();close.focus();
+    });
+    controls.append(enlarge);
+  }
+  zoom(1);
+})();
