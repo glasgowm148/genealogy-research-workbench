@@ -285,9 +285,33 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual([], check["broken"])
         self.assertEqual([], check["missing_anchors"])
 
+    def test_printable_name_region_and_group_pages_link_to_people_and_search(self):
+        entries = json.loads(self.paths["data/entry-points.json"].read_text())
+        catalogue = self.paths["catalogue.html"].read_text()
+        for kind, target in [("by-name", "names"), ("locations", "region"), ("clusters", "group")]:
+            sheets = [v for k, v in entries.items() if k.startswith(f"people/{kind}/")]
+            self.assertTrue(sheets, kind)
+            for url in sheets:
+                self.assertTrue(url.startswith(f"browse/{target}-"), url)
+                html = self.paths[url].read_text()
+                self.assertIn(f'href="{url}"', catalogue)
+                self.assertIn('href="../people/p-', html)
+                self.assertNotIn("site-data.js", html)
+                self.assertTrue(_owned(url))
+                if kind != "locations":
+                    for name in ("Person", "Birth", "Death", "Birth location", "Death location", "Recorded in"):
+                        self.assertIn(f'<th scope="col">{name}</th>', html)
+                if kind == "clusters":
+                    self.assertIn("Membership alone cannot establish", html)
+                    self.assertIn("../catalogue.html?study=", html)
+                    self.assertIn("../studies/s-", html)
+                if kind == "locations":
+                    self.assertIn("Browse by location", html)
+                    self.assertIn("Explore this place", html)
+
     def test_nested_shortcuts_match_their_own_content_and_can_be_retired(self):
         entries = json.loads(self.paths["data/entry-points.json"].read_text())
-        self.assertEqual(entries["people/by-name/a.html"], "person-index.html?initial=A")
+        self.assertIn('person-index.html?initial=A', self.paths[entries["people/by-name/a.html"]].read_text())
         self.assertIn("people/early-bearers/", entries)
         self.assertIn("people/locations/", " ".join(entries))
         for path in entries:
@@ -722,6 +746,11 @@ class ReaderTests(unittest.TestCase):
             page_two = root / "catalogue/browse/page-2.html"
             self.assertIn("../../browse/person-index-2.html", page_two.read_text())
             self.assertTrue((root / "people/by-name/e.html").is_file())
+            sheet = root / json.loads((root / "data/entry-points.json").read_text())["people/by-name/e.html"]
+            more = sheet.with_name(sheet.stem + "-2.html")
+            self.assertIn(more.name, sheet.read_text())
+            self.assertEqual(PAGE_SIZE, sheet.read_text().count('data-label="Person"'))
+            self.assertEqual(1, more.read_text().count('data-label="Person"'))
             self.assertIn("../people/", second.read_text())
             self.assertEqual(len(script(root / "data/profile-matches-directory.js")["rows"]), PAGE_SIZE + 1)
             self.assertEqual("timeline.html", json.loads((root / "data/entry-points.json").read_text())["timeline/"])
@@ -729,6 +758,8 @@ class ReaderTests(unittest.TestCase):
             self.assertFalse(second.exists())
             self.assertFalse(page_two.exists())
             self.assertFalse((root / "people/by-name/e.html").exists())
+            self.assertFalse(sheet.exists())
+            self.assertFalse(more.exists())
             self.assertFalse((root / "map/index.html").exists())
             for name in (
                 "llms.txt",

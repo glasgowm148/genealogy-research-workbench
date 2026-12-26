@@ -40,9 +40,9 @@ LEGACY = {
 # Reference pattern, report heading, portable counterpart. Patterns do not
 # match path separators unless a nested segment is explicitly present.
 TEMPLATES = [
-    (r"people/by-name/[^/]+\.html", "Name indexes", "person-index.html"),
-    (r"people/locations/[^/]+\.html", "Regional indexes", "places.html"),
-    (r"people/clusters/[^/]+\.html", "Possible groups", "family-groups.html"),
+    (r"people/by-name/[^/]+\.html", "Name indexes", "browse/names-*.html"),
+    (r"people/locations/[^/]+\.html", "Regional indexes", "browse/region-*.html"),
+    (r"people/clusters/[^/]+\.html", "Possible groups", "browse/group-*.html"),
     (r"people/research-material/[^/]+/index\.html", "Profile research material", "subjects/s-*.html"),
     (r"people/[^/]+\.html", "People", "people/p-*.html"),
     (r"places/[^/]+\.html", "Places", "places/pl-*.html"),

@@ -898,7 +898,15 @@ body[data-view=research-tools] .editorial-hero {padding:7px 0 23px;margin:0}
 @media(max-width:760px) {.profile-suggestions h2 {font-size:27px}}
 .profile-suggestions p {max-width:75ch;margin:8px 0 14px}
 .profile-suggestions li {margin-block:6px}
-.queue-table td:first-child {white-space:normal}
+.catalogue-sheet td:first-child,.queue-table td:first-child {white-space:normal}
+.catalogue-sheet td:last-child {width:26%}
+.catalogue-sheet th {white-space:normal}
+body[data-view=person-index] main:has(.catalogue-sheet) .lead {max-width:72ch}
+@media(max-width:810px) {
+ .catalogue-sheet td:last-child {width:100%}
+ body[data-view=person-index] main:has(.by-name) h1 {font-size:37px}
+}
+body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem,6vw,4.8rem)/.98 var(--serif);margin:.15em 0}
 .queue-table summary {cursor:pointer;color:var(--forest);font-weight:600}
 .queue-table .review-editor[open] {padding:12px}
 .queue-table .review-editor :is(button,select,textarea) {min-width:0;max-width:100%;white-space:normal}

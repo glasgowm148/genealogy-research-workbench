@@ -10,6 +10,8 @@ import re
 import unicodedata
 from urllib.parse import quote, urlsplit
 
+from . import browse
+
 # The permanent documents and their canonical URLs remain the flat portable files.
 # The shared reader also understands older bookmarks to the surname project's sections.
 ENTRY_POINTS = {
@@ -107,19 +109,19 @@ def _names(values):
         if not name or name in used:
             name = (name or "other") + "-" + sha256(value.encode()).hexdigest()
         used.add(name)
-        yield name, quote(value, safe="")
+        yield name, value
 
 
 def item_routes(reader, outputs):
     """Resolve each nested directory to the exact public record, filter or archive page."""
     targets = {}
     for slug, initial in _names(reader.initials):
-        targets[f"people/by-name/{slug}.html"] = "person-index.html?initial=" + initial
+        targets[f"people/by-name/{slug}.html"] = browse.path("names", initial)
     for slug, area in _names(reader.areas):
-        targets[f"people/locations/{slug}.html"] = "catalogue.html?region=" + area
+        targets[f"people/locations/{slug}.html"] = browse.path("region", area)
     for sid in reader.catalogue_studies:
         key = "s-" + sha256(sid.encode()).hexdigest()
-        targets[f"people/clusters/{key}.html"] = "catalogue.html?study=" + quote(sid, safe="")
+        targets[f"people/clusters/{key}.html"] = browse.path("group", sid)
     for subject, ids in reader.finding_groups.items():
         for rid in ids:
             key = ("s-" if subject == "study" else "pl-") + sha256(rid.encode()).hexdigest()

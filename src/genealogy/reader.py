@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from typing import Any, Callable
 from urllib.parse import quote
 
-from . import research_pages
+from . import browse as catalogue_indexes, research_pages
 from .editorial import correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
 from .shell import ICONS, latest_date, readable_date, reader_sections
 from .config import ProjectConfig, home_settings
@@ -832,7 +832,7 @@ class Reader:
             + '<div class="catalogue-proposal-grid">' + "".join(cards) + '</div></section>'
         )
 
-    def catalogue(self, cohorts, facets) -> None:
+    def catalogue(self, cohorts, facets, *, published=False) -> None:
         """Add an alphabetical index with ordinary links and catalogue starting points."""
         people = []
         letters = Counter()
@@ -850,7 +850,7 @@ class Reader:
             if born and died and born != died:
                 crossed += 1
             areas.update({
-                str(p.get("region") or p["name"].split(",")[-1]).strip()
+                catalogue_indexes.region_name(p)
                 for i in self.event_places.get(pid, ()) if (p := self.places.get(i))
             } - {""})
         people.sort(key=lambda r: (r.title.casefold(), r.url))
@@ -864,6 +864,8 @@ class Reader:
         for row in facets:
             groups.update(row.get("study_ids", []))
         self.initials, self.areas, self.catalogue_studies = letters, areas, groups
+        if published:
+            self.areas = catalogue_indexes.build(self, cohorts, facets)
         located = sum(p.get("latitude") is not None and p.get("longitude") is not None for p in self.places.values())
         families = [g for g in self.family_index if len(g["people"]) > 1]
         linked = sum(len(g["people"]) for g in families)
@@ -888,14 +890,24 @@ class Reader:
         start = page.index('<form class="catalogue-finder"')
         content = page[:start] + stats + page[start:]
 
-        def browse(title: str, base: str, counts: Counter) -> str:
+        def browse(title: str, base: str, kind: str, counts: Counter) -> str:
             if not counts:
                 return ""
             def label(key):
                 return self.studies[key]["title"] if key in self.studies and base.endswith("study=") else key
             keys = sorted(counts, key=lambda k: (label(k).casefold(), k))
             # The catalogue can have thousands of groups. Keep the menus small and link the complete index.
-            items = "".join(f'<li>{link(base + quote(k, safe=""), label(k))} ({counts[k]:,})</li>' for k in keys[:96])
+            def entry(key):
+                target = base + quote(key, safe="")
+                if not published:
+                    return link(target, label(key))
+                sheet = catalogue_indexes.path(kind, key)
+                if sheet not in self.pages:
+                    return link(target, label(key))
+                if kind == "region" and key not in areas:
+                    return link(sheet, label(key))
+                return link(sheet, label(key)) + ' · ' + link(target, "Filter")
+            items = "".join(f'<li>{entry(k)} ({counts[k]:,})</li>' for k in keys[:96])
             extra = ""
             if len(keys) > 96:
                 destination = "studies.html" if base.endswith("study=") else "person-index.html" if base.endswith("initial=") else "places.html"
@@ -923,9 +935,9 @@ class Reader:
             '<a href="data.html">Download research data</a></p>'
             + (f'<p class="catalogue-held"><a href="queue.html">Held and pending research · {len(self.pending):,} '
                f'{"item" if len(self.pending) == 1 else "items"} →</a></p>' if self.pending else "")
-            + browse("Browse by name", "person-index.html?initial=", letters)
-            + browse("Browse by country or region", "catalogue.html?region=", areas)
-            + browse("Browse by possible group", "catalogue.html?study=", groups)
+            + browse("Browse by name", "person-index.html?initial=", "names", letters)
+            + browse("Browse by country or region", "catalogue.html?region=", "region", self.areas)
+            + browse("Browse by possible group", "catalogue.html?study=", "group", groups)
             + '</section><details class="catalogue-about"><summary>About this catalogue, privacy and data downloads</summary>'
             '<p>This catalogue contains the public research selection. See '
             '<a href="about-data.html">what is covered</a>, <a href="privacy.html">privacy and publication</a> and '
