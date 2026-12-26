@@ -1021,6 +1021,7 @@
     area.append(field('Public text on this page and links relative to it',reading),actions);
     target.append(area);
   }
+  if (document.body.hasAttribute('data-portable')) return;
   researchExtract();
   homeTree();
   locators();

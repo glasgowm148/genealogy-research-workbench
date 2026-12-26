@@ -262,7 +262,8 @@
           for (const c of checks) {
             const p=node('p');
             const address='compare.html?a='+encodeURIComponent(id)+'&b='+encodeURIComponent(c.id);
-            p.append(anchor(h.links[c.id],label(c.id)),' · '+c.why+' · ',anchor(address,'Compare'));
+            p.append(anchor(h.links[c.id],label(c.id)),' · '+c.why);
+            if (!h.portable) p.append(' · ',anchor(address,'Compare'));
             li.append(p);
           }
         } else {

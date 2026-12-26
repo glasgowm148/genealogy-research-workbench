@@ -15,7 +15,9 @@ const personBy=new Map(people.map(p=>[p.id,p])), eventBy=new Map(events.map(e=>[
 const regionOfPlace=(p,unplaced='')=>{if(p.region)return String(p.region).trim();const parts=String(p.name).split(',').map(s=>s.trim()).filter(Boolean);return parts.length>1?parts[parts.length-1]:unplaced||parts[0]||'';};
 // Only citations that state their quality or information are shipped.
 const citationBy=new Map(list('citations').map(c=>[c.id,c]));
-const links=Object.fromEntries(Object.entries(data.site?.people_urls||{}).map(([id,url])=>[id,window.GENEALOGY_SITE_DATA?root+url:url]));
+const portable=document.body.hasAttribute('data-portable');
+const links=Object.fromEntries(Object.entries(data.site?.people_urls||{}).map(([id,url])=>
+ [id,portable?'#view=family&person='+encodeURIComponent(id):window.GENEALOGY_SITE_DATA?root+url:url]));
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;};
@@ -870,7 +872,7 @@ let openTreeView=null;
 // One helper object for the atlas and the tree page's person drawer, both drawn by atlas.js.
 let atlasH=null;
 const atlasHelpers=()=>{if(atlasH)return atlasH;const studyUrls=data.site?.study_urls||{};
- return atlasH={data,people,personBy,placeBy,kin,name,selectPerson,personId,lifespan,shownDates,pe,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year,byDate,prefix:root,
+ return atlasH={portable,data,people,personBy,placeBy,kin,name,selectPerson,personId,lifespan,shownDates,pe,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year,byDate,prefix:root,
   studies:list('studies'),claimsOf:id=>claimsByPerson.get(id)||[],studyUrl:id=>root+(studyUrls[id]||`studies/s-${sha256(id)}.html`),open:(value,id)=>openTreeView?.(value,id)};};
 TREE_VIEWS.atlas=(output,menu)=>{if(typeof window.GenealogyAtlas!=='function'){output.append(empty('The atlas could not be loaded. Choose another view.'));return NO_VIEW;}
  return window.GenealogyAtlas(output,menu,atlasHelpers());};
@@ -1759,6 +1761,24 @@ function catalogueViews(){
  const mark=()=>{const here=pairs(location.search),current=links.find(a=>pairs(a.dataset.catalogueView)===here);for(const a of links){if(a===current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
   if(current)home.removeAttribute('aria-current');else home.setAttribute('aria-current','page');};
  mark();for(const type of ['input','change','click','keydown','submit'])document.addEventListener(type,()=>setTimeout(mark));window.addEventListener('popstate',mark);
+}
+if(portable){
+ // In the downloaded file, person links select the family here. Keep
+ // contextual labels readable without links to absent library pages.
+ const offlineLinks=new MutationObserver(entries=>{
+  const inspect=a=>{
+   const href=a.getAttribute('href')||'';
+   if(!href||href.startsWith('#view=')||/^(?:https?:|blob:|data:)/.test(href))return;
+   a.removeAttribute('href');
+  };
+  for(const entry of entries)for(const part of entry.addedNodes)if(part.nodeType===1){
+   if(part.matches('a'))inspect(part);
+   part.querySelectorAll('a[href]').forEach(inspect);
+  }
+ });
+ offlineLinks.observe(document.querySelector('main'),{childList:true,subtree:true});
+ tree();personPickers();
+ return;
 }
 const tasks=[bookmarks,overview,catalogue,tree,comparison,connections,timeline,sourceSearch,studySearch,map,personPickers,personForms,openTargets];for(const task of tasks){try{task();}catch(error){console.warn('Optional genealogy enhancement unavailable:',task.name,error);}}
 try{siteSearch();}catch(error){console.warn('Optional genealogy enhancement unavailable: siteSearch',error);}

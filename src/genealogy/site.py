@@ -13,7 +13,7 @@ import unicodedata
 from urllib.parse import quote, urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
-from . import cohorts, directories, editorial, exports, paternal, progress, public_index, research_pages, routes as web_routes
+from . import cohorts, directories, editorial, exports, paternal, portable, progress, public_index, research_pages, routes as web_routes
 from .reader import Reader, document_target, family_path
 from .public_profiles import PublicProfiles
 from . import statistics as stats
@@ -113,6 +113,7 @@ DATA_FILES.add("data/progress-history.json")  # kept between builds: the progres
 PROGRESS_COUNTS = ("people", "with_assessed_parent", "parent_links", "assessed_parent_links", "connected_groups", "family_heads",
                    "open_questions", "draft_findings")
 DATA_FILES |= {"data/search-index.json", "data/search-index.js"}  # the sidebar search: titles and one short line per record
+DATA_FILES.update({"data/portable-atlas.js", "assets/crest.svg"})
 DATA_FILES.add("data/records-index.js")  # the records table: one compact row per public citation
 DATA_FILES.add("data/findings-index.js")  # a long findings log's filters search every finding, not only the newest
 # The fields the browser script reads. ``data/site.json`` keeps every public
@@ -4095,7 +4096,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             data_script += '<script defer src="assets/branches.js"></script>'
         if path == "ydna.html":
             data_script += '<script defer src="data/paternal.js"></script><script defer src="assets/reported-distances.js"></script><script defer src="assets/paternal.js"></script>'
-        payload = {"project": project["project"], "site": {"root": prefix}}
+        payload = {"site": {"root": prefix}}
         corrections_link = f' · <a href="{prefix}corrections.html">Corrections</a>' if "corrections.html" in routes else ""
         canonical = f'<link rel="canonical" href="{_text(base_url + quote(path))}">' if base_url else ""
         outputs[path] = f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{_text(description)}"><title>{_text(title)} — {_text(config.name)}</title>{canonical}<link rel="icon" href="{prefix}assets/favicon.svg"><meta name="theme-color" content="#193f33"><link rel="stylesheet" href="{prefix}assets/site.css"><link rel="stylesheet" href="{prefix}assets/reader.css"><script defer src="{prefix}data/navigation.js"></script><script defer src="{prefix}assets/reader.js"></script>{data_script}<script defer src="{prefix}assets/site.js"></script><noscript><style>.site-sidebar nav{{display:grid!important}}#menu-toggle{{display:none!important}}</style></noscript></head><body data-view="{view}"{person_attribute}><a class="skip-link" href="#main-content">Skip to content</a><div class="site-shell"><aside class="site-sidebar" id="site-sidebar">{shell.brand(prefix, *config.brand, short=bool((config.raw.get("site") or {}).get("brand_name")))}<nav aria-label="Main navigation">{nav}</nav></aside><div class="site-content"><header class="site-header"><button id="menu-toggle" aria-controls="site-sidebar" aria-expanded="false">Menu</button>{shell.breadcrumb(path, prefix, view, title, routes)}{stamp}{search_form(prefix)}</header><main id="main-content">{content}</main><footer class="site-footer"><p>Public research edition · <a href="{prefix}sitemap.html">Site index and downloads</a> · <a href="{prefix}evidence.html">Reading the evidence</a> · <a href="{prefix}privacy.html">Privacy</a>{corrections_link}</p><p>Missing information is unknown; confidence and status remain attached to recorded claims.</p></footer></div></div><script type="application/json" id="site-data">{_json(payload)}</script></body></html>'
@@ -4117,6 +4118,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         # (Netlify only with "301!", as the stub exists; see deployment.md).
         root = urlsplit(base_url).path
         outputs["_redirects"] = "".join(f"{root}{old} {root}{new} 301\n" for old, new in sorted(moved.items()))
+    outputs["assets/crest.svg"] = shell.CREST_ASSET
     asset_root = Path(__file__).with_name("web")
     for filename in ASSETS:
         asset = asset_root / filename
@@ -4124,6 +4126,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             outputs["assets/" + filename] = asset.read_text(encoding="utf-8")
         else:
             raise FileNotFoundError(f"website asset missing: {asset}")
+    if people:
+        outputs["data/portable-atlas.js"] = portable.atlas(outputs, pages["tree.html"], config.name)
     if directory_urls:
         web_routes.directory_routes(outputs, {**routes, **extra_titles}, base_url, source_sections, reader)
         public_index.discover(outputs, reader, cohort_rows, finding_subjects, base_url, build_date,

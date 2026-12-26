@@ -42,11 +42,18 @@ CREST = ('<svg class="brand-crest" viewBox="0 0 40 52" aria-hidden="true"><path 
          '<path d="M20 42V15m0 18-9-8m9 0 8-8m-8 20 10-6m-10-9-6-6"/>'
          '<path class="brand-dots" d="M20 12h0M11 23h0M29 15h0M31 29h0M13 14h0"/></svg>')
 
+# Detail pages share the same drawing without repeating every path.
+CREST_ASSET = CREST.replace(
+    '<svg ', '<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#d2dbbd" stroke-width="1.6" '
+    'stroke-linecap="round" stroke-linejoin="round" ', 1
+).replace('class="brand-dots"', 'stroke-width="4.8"')
+
 
 def brand(prefix: str, name: str, caption: str, short: bool = False) -> str:
     """The sidebar's home link: the crest beside the wordmark and its caption. A short ``[site] brand_name`` is set
     in spaced capitals, as on the Glasgow site; a full project name keeps its own case."""
-    return (f'<a class="site-brand brand{" brand-short" if short else ""}" href="{prefix}index.html">{CREST}<span class="brand-copy">'
+    crest = f'<img class="brand-crest" src="{prefix}assets/crest.svg" width="34" height="44" alt="">' if prefix else CREST
+    return (f'<a class="site-brand brand{" brand-short" if short else ""}" href="{prefix}index.html">{crest}<span class="brand-copy">'
             f'<span class="brand-name">{escape(name)}</span><span class="brand-caption">{escape(caption)}</span></span></a>')
 
 

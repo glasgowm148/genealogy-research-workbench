@@ -172,6 +172,14 @@ class ShellTests(unittest.TestCase):
         self.assertIn('<a class="site-brand brand" href="index.html"><svg class="brand-crest"', brand)
         self.assertIn('<span class="brand-name">Fictional shell</span><span class="brand-caption">People · records · evidence</span>', brand)
 
+    def test_detail_page_uses_the_same_crest_from_a_shared_asset(self):
+        page = next(html for path, html in self.pages.items() if path.startswith("people/p-"))
+        self.assertIn('src="../assets/crest.svg"', page)
+        self.assertNotIn('<svg class="brand-crest"', page)
+        home = self.pages["index.html"].split('<svg class="brand-crest"', 1)[1].split('</svg>', 1)[0]
+        self.assertEqual(re.findall(r' d="([^"]+)"', home),
+                         re.findall(r' d="([^"]+)"', (self.out / "assets/crest.svg").read_text()))
+
     def test_a_short_brand_name_and_caption_replace_the_wordmark(self):
         config = ProjectConfig(name="Fictional shell (preview build)", raw={"site": {"brand_name": "Fable", "brand_caption": "Surname Project"}})
         with tempfile.TemporaryDirectory() as directory:

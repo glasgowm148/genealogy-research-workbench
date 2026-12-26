@@ -143,6 +143,26 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertTrue(page.locator('.atlas-tools').is_hidden())
         self.assertNotIn(SECRET, page.content())
 
+    def test_exported_atlas_searches_locally_without_the_rest_of_the_archive(self):
+        page = self.open('atlas/tree.html')
+        page.evaluate("localStorage.setItem('test', 'local-only-review-draft')")
+        page.locator('.atlas-export summary').click()
+        with page.expect_download() as export:
+            page.get_by_role('button', name='Download interactive atlas').click()
+        self.assertEqual('family-atlas.html', export.value.suggested_filename)
+        download = self.root / 'saved' / 'family-atlas.html'
+        export.value.save_as(download)
+        self.assertNotIn('local-only-review-draft', download.read_text())
+        requested = []
+        page.on('request', lambda r: requested.append(r.url))
+        page.goto(download.as_uri())
+        self.assertIn('7 people shown', page.locator('.atlas-count').inner_text())
+        page.locator('#atlas-search').fill('Bram Fable')
+        page.locator('.atlas-result').first.click()
+        self.assertIn('Bram Fable', page.locator('.atlas-panel').first.inner_text())
+        self.assertNotIn(SECRET, page.content())
+        self.assertEqual([download.as_uri()], requested)
+
     def test_atlas_birth_range_and_surname_include_the_endpoints_and_restore_after_focus(self):
         page = self.open("atlas/tree.html#view=atlas&person=p0003&bornFrom=1825&born=1826")
         count = page.locator('.atlas-count')

@@ -1,6 +1,8 @@
 """The whole-tree atlas on tree.html: its script, its layout data and its readable family list."""
 from __future__ import annotations
 
+import base64
+import gzip
 import json
 from pathlib import Path
 import re
@@ -80,6 +82,19 @@ class AtlasPageTests(unittest.TestCase):
         self.assertIn("window.GenealogyAtlas=", script)
         self.assertNotIn("innerHTML", script)
         self.assertNotRegex(script, r"fetch\(|XMLHttpRequest|https?://")
+
+    def test_standalone_download_bundles_only_public_data_and_no_runtime_dependencies(self):
+        encoded = (self.out / "data/portable-atlas.js").read_text().split("=", 1)[1].strip().removesuffix(";")
+        html = gzip.decompress(base64.b64decode(json.loads(encoded))).decode("utf-8")
+        self.assertIn("data-portable", html)
+        self.assertIn("window.GenealogyAtlas=", html)
+        self.assertIn("window.GENEALOGY_SITE_DATA=", html)
+        self.assertIn("Bram Fable", html)
+        self.assertNotIn("javascript:alert(1)", html)
+        self.assertNotIn(SECRET, html)
+        self.assertNotIn("p0900", html)
+        self.assertNotRegex(html, r'<script[^>]+src=|<link[^>]+rel="stylesheet"')
+        self.assertNotIn("portable-atlas.js", self.tree)
 
     def test_readable_family_list_nests_children_under_a_parent_with_partners_beside(self):
         section = re.search(r'<section class="atlas-families".*?</section>', self.tree, re.S)[0]

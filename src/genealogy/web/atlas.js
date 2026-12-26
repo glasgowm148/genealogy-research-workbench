@@ -31,22 +31,22 @@ function personPanel(panel,id,h,o){
  const [born,died]=h.shownDates(p);panel.append(head,el('p',p.external_id||id,'record-id'),title,el('p',[born,died].filter(v=>v!=='Unknown').join(' – ')||'Dates not recorded','lifespan'));
  const actions=el('p',undefined,'atlas-actions'),profile=A.profiles?.[id];
  if(profile){const a=linkTo(profile[1],`${profile[0]} ↗`,'button');a.target='_blank';a.rel='noopener noreferrer';actions.append(a,' ');}
- actions.append(linkTo(`${h.prefix}catalogue.html?q=${encodeURIComponent(p.external_id||id)}`,'Catalogue','button button-quiet'));panel.append(actions);
+ if(!h.portable)actions.append(linkTo(`${h.prefix}catalogue.html?q=${encodeURIComponent(p.external_id||id)}`,'Catalogue','button button-quiet'));panel.append(actions);
  if(window.GenealogyReader?.savePerson&&h.links[id])actions.append(window.GenealogyReader.savePerson(id));
  const branch=window.GENEALOGY_BRANCHES?.find(b=>b.people.some(([pid])=>pid===id));
  if(branch)panel.append(linkTo(h.prefix+branch.url,'◆ '+branch.name+' · branch placement','person-branch'));
- const reads=el('ul',undefined,'atlas-reads');if(h.links[id]){const li=el('li');li.append(linkTo(h.links[id],'Read current assessment & sources →'));reads.append(li);const ev=el('li');ev.append(linkTo(`${h.links[id]}#events`,'Open this person’s events and places'));reads.append(ev);}if(reads.childElementCount)panel.append(reads);
+ const reads=el('ul',undefined,'atlas-reads');if(!h.portable&&h.links[id]){const li=el('li');li.append(linkTo(h.links[id],'Read current assessment & sources →'));reads.append(li);const ev=el('li');ev.append(linkTo(`${h.links[id]}#events`,'Open this person’s events and places'));reads.append(ev);}if(reads.childElementCount)panel.append(reads);
  const ev=h.pe(p).sort(h.byDate),regions=[];for(const e of ev){const pl=h.placeBy.get(e.place_id);const r=pl&&h.regionOfPlace(pl);if(r&&regions[regions.length-1]!==r)regions.push(r);}
  if(regions.length)panel.append(el('p',regions.join(' → '),'atlas-route'));
  const tabs=el('div',undefined,'atlas-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',`About ${name(p)}`);const bodies=[];
- const overview=el('dl',undefined,'atlas-facts');for(const e of ev.slice(0,8)){const pl=h.placeBy.get(e.place_id),row=el('div');row.append(el('dt',e.kind.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase())));const dd=el('dd',h.eventDate(e));if(pl)dd.append(el('span',pl.name,'meta'));row.append(dd);overview.append(row);}
- if(!ev.length)overview.append(el('p','No public events recorded.','meta'));if(ev.length>8)overview.append(el('p',`${ev.length-8} more events on the person’s page.`,'meta'));
+ const overview=el('dl',undefined,'atlas-facts');for(const e of h.portable?ev:ev.slice(0,8)){const pl=h.placeBy.get(e.place_id),row=el('div');row.append(el('dt',e.kind.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase())));const dd=el('dd',h.eventDate(e));if(pl)dd.append(el('span',pl.name,'meta'));row.append(dd);overview.append(row);}
+ if(!ev.length)overview.append(el('p','No public events recorded.','meta'));if(!h.portable&&ev.length>8)overview.append(el('p',`${ev.length-8} more events on the person’s page.`,'meta'));
  const fam=el('div');fam.append(relativeList('Parents',parents.get(id)||[]),relativeList('Spouses and partners',partners.get(id)||[]),relativeList('Children',children.get(id)||[]));
  const research=el('div'),claims=(h.claimsOf(id)||[]),studies=h.studies.filter(s=>(s.related_ids||[]).includes(id)),changes=p.changes||[];
  research.append(el('p',claims.length?`${h.plural(claims.length,'claim')} recorded, ${claims.filter(c=>c.status==='supported').length} supported by evidence.`:'No claims recorded yet.'));
  if(studies.length){research.append(el('h4','Studies'));const ul=el('ul');for(const s of studies){const li=el('li');li.append(linkTo(h.studyUrl(s.id),s.title||s.id));ul.append(li);}research.append(ul);}
  if(changes.length)research.append(el('p',`${h.plural(changes.length,'relationship change')} waiting to be made on ${A.tree_name||'the tree'}.`,'meta'));
- if(h.links[id]){const more=el('p');more.append(linkTo(`${h.links[id]}#research`,'Research notes on the person’s page →'));research.append(more);}
+ if(!h.portable&&h.links[id]){const more=el('p');more.append(linkTo(`${h.links[id]}#research`,'Research notes on the person’s page →'));research.append(more);}
  for(const [key,words,body] of [['overview','Overview',overview],['family','Family',fam],['research','Research',research]]){const tab=button(words),pane=el('div',undefined,'atlas-pane');tab.id=`${uidp}-tab-${key}`;pane.id=`${uidp}-pane-${key}`;tab.setAttribute('role','tab');tab.setAttribute('aria-controls',pane.id);pane.setAttribute('role','tabpanel');pane.setAttribute('aria-labelledby',tab.id);pane.tabIndex=0;pane.append(body);tab.dataset.tab=key;tabs.append(tab);bodies.push([key,tab,pane]);
   tab.addEventListener('click',()=>{o.setTab(key);show();});}
  const show=()=>{const current=bodies.some(([key])=>key===o.tab())?o.tab():'overview';for(const [key,tab,pane] of bodies){const on=key===current;tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;pane.hidden=!on;}};
@@ -230,11 +230,35 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   const url=URL.createObjectURL(blob),a=el('a');a.download='family-atlas.png';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  });
  actions.append(png);
- for(const [file,title] of [['public-tree.ged','Public tree · GEDCOM'],['site.csv','Research · CSV'],['site.json','Research · JSON']]){
+ if(!h.portable){
+  const offline=el('button','Download interactive atlas'),status=el('span','','meta');
+  offline.type='button';status.setAttribute('role','status');
+  offline.onclick=async()=>{
+   offline.disabled=true;
+   status.textContent='Preparing the offline atlas…';
+   try{
+    const encoded=await window.GenealogyReader.loadScript('data/portable-atlas','GENEALOGY_PORTABLE_ATLAS',v=>typeof v==='string');
+    const binary=atob(encoded),bytes=new Uint8Array(binary.length);
+    for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
+    if(typeof DecompressionStream==='undefined'){
+     download('family-atlas.html.gz',bytes,'application/gzip');
+     status.textContent='Uncompress the downloaded file to open the atlas.';
+    }else{
+     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+     download('family-atlas.html',await new Response(stream).blob(),'text/html;charset=utf-8');
+     status.textContent='Open the downloaded HTML file to explore the family tree offline.';
+    }
+   }catch{status.textContent='The offline atlas could not be prepared. Check that the download folder is available and try again.';}
+   finally{offline.disabled=false;}
+  };
+  actions.append(offline,status);
+ }
+ if(!h.portable)for(const [file,title] of [['public-tree.ged','Public tree · GEDCOM'],['site.csv','Research · CSV'],['site.json','Research · JSON']]){
   const a=el('a',title);a.href=h.prefix+'data/'+file;a.download=file;actions.append(a);
  }
  const readable=el('a','Readable family list');readable.href=h.prefix+'family-list.html';readable.className='atlas-readable';
- bar.append(readable,actions);
+ if(!h.portable)bar.append(readable);
+ bar.append(actions);
  const swatches=el('ul',undefined,'atlas-swatches');swatches.setAttribute('aria-label','Colour key');tools.append(swatches);
  const layout=el('div',undefined,'atlas-layout'),stage=el('div',undefined,'atlas-stage'),canvas=el('canvas');canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.dataset.atlasCanvas='';
  const help=el('p','Drag to pan, scroll or pinch to zoom, select a dot to read about a person. With the keyboard: arrow keys pan, + and − zoom, 0 fits the tree, Escape clears the selection; the search box and the readable family list reach every person.','hint');help.id=`${uid}-help`;canvas.setAttribute('aria-describedby',help.id);
