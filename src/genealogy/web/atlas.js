@@ -67,8 +67,24 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   if(hash.get('colour')==='branch')state.colour='family';
  }
  const {parents,children,partners}=h.kin(),nodes=new Map;
- const dna=new Map();
- for(const branch of window.GENEALOGY_BRANCHES||[])for(const [pid] of branch.people)dna.set(pid,branch);
+ const dna=new Map(),placementNotes=new Map(),branchIndex=new Map(),branchPaths=new Map();
+ for(const branch of window.GENEALOGY_BRANCHES||[]){
+  branchIndex.set(branch.id,branch);
+  for(const [pid,,,note] of branch.people){
+   dna.set(pid,branch);
+   if(note)placementNotes.set(pid,note);
+  }
+ }
+ // Walk the published hierarchy only for the placements being browsed.
+ function placement(id){
+  const branch=dna.get(id);
+  if(!branchPaths.has(branch.id)){
+   const path=[];
+   for(let b=branch;b && path.length<branchIndex.size;b=branchIndex.get(b.parent))path.push(b.name);
+   branchPaths.set(branch.id,path.reverse().join(' → '));
+  }
+  return {branch:branch.name,branchPath:branchPaths.get(branch.id),note:placementNotes.get(id)||''};
+ }
  state.markers ??= hash.get('markers')!=='off';
  state.region ??= hash.get('geo')||'';
  state.split ??= hash.get('split')!=='0'&&hash.get('colour-mode')!=='first';
@@ -599,12 +615,14 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  savedField.className='atlas-directory-saved';
  const {savePerson,hasSavedPerson}=window.GenealogyReader;
  const saveRows=action('Download selection',()=>{
-  const rows=selectedRows.map(({id,label,year,count,description})=>({id,label,year,count,description,profile:h.links[id]}));
+  const rows=selectedRows.map(({id,label,year,count,description})=>({id,label,year,count,description,profile:h.links[id],
+   ...(kind==='dna'?placement(id):{})}));
   download('atlas-'+kind+'.json',JSON.stringify(rows,null,2));
  });
  const csvRows=action('Export these records',()=>{
   const rows=[['Person ID','Name','Birth','Death','Birth place','Death place','Parent IDs','Partner IDs',
     'Parent link assessments','Layout year','Year estimated','Region','Family anchor ID','Profile']];
+  if(kind==='dna')rows[0].push('Branch','Published branch path','Placement note');
   for(const {id,label,year} of selectedRows){
    const n=nodes.get(id),events=h.pe(n.p);
    const record=k=>events.find(e=>e.kind===k);
@@ -613,6 +631,10 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    rows.push([id,label,h.eventDate(record('birth'),''),h.eventDate(record('death'),''),place('birth'),place('death'),
     links.map(x=>x.id).join('; '),(partners.get(id)||[]).map(x=>x.id).join('; '),
     links.map(x=>family(x.r)).join('; '),year,n.est?'Yes':'No',n.country,n.sector?.anchor,h.links[id]]);
+   if(kind==='dna'){
+    const {branch,branchPath,note}=placement(id);
+    rows[rows.length-1].push(branch,branchPath,note);
+   }
   }
   download('atlas-'+kind+'.csv',window.GenealogyAtlasResearch.csv(rows),'text/csv;charset=utf-8');
  });
@@ -737,8 +759,9 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    });
   return candidates.map(n=>{
    const branch=dna.get(n.id);
-   const description=[n.est?'Estimated year':'',n.country,n.sector?.title,branch?.name,n.id].filter(Boolean).join(' · ');
-   return {id:n.id,label:name(n.p),year:n.year,description,search:fold([searchText.get(n.id),description].join(' '))};
+   const detail=kind==='dna'?placement(n.id):null;
+   const description=[n.est?'Estimated year':'',n.country,n.sector?.title,detail?.branchPath||branch?.name,n.id].filter(Boolean).join(' · ');
+   return {id:n.id,label:name(n.p),year:n.year,description,search:fold([searchText.get(n.id),description,detail?.note].join(' '))};
   });
  }
  function familyMatches(li,sector,terms){
@@ -771,6 +794,11 @@ window.GenealogyAtlas=function atlas(output,menu,h){
     closeDirectory(false);select(row.id,{centre:true,focus:true});changed();
    });
    li.append(open,el('p',[row.year,row.description].filter(Boolean).join(' · '),'meta'));
+   if(kind==='dna'){
+    const branch=dna.get(row.id),note=placementNotes.get(row.id);
+    if(note)li.append(el('p',note));
+    li.append(anchor(h.prefix+branch.url,'Open '+branch.name),' · ');
+   }
    const url=h.links[row.id];
    if(url)li.append(anchor(url,'Profile'));
    if(url&&kind!=='families'&&savePerson)li.append(savePerson(row.id));
@@ -815,7 +843,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    const families=kind==='families';
    directoryLabel(families);
    directory.classList.toggle('family-index',families);
-   directorySearch.placeholder=families?'Name, place or ID…':'Person, family, place or ID';
+   directorySearch.placeholder=families?'Name, place or ID…':kind==='dna'?'Person, branch, placement note or ID':'Person, family, place or ID';
    if(state.tools){state.tools=false;sync();}
    sortBy.replaceChildren(...orders[families?'families':'people'].map(([value,label])=>new Option(label,value)));
    if(kind==='early')sortBy.value='early';

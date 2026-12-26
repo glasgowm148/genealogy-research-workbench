@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from functools import partial
 from http.server import ThreadingHTTPServer
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -77,6 +78,30 @@ class BrowserDnaPageTests(unittest.TestCase):
         return self.page.evaluate("async () => (await axe.run(document, {runOnly: {type: 'tag', values: "
                                   "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations"
                                   ".map(v => `${v.id}: ${v.nodes[0].target.join(' ')} ${v.nodes[0].failureSummary}`)")
+
+    def test_atlas_searches_public_placement_paths_and_exports_the_selected_branch(self):
+        page = self.page
+        page.goto(self.base + "tree.html#view=all")
+        page.get_by_role("button", name="DNA placements", exact=True).click()
+        directory = page.locator(".atlas-directory")
+        search = directory.get_by_role("searchbox")
+        search.fill("R-FABLE2")
+        results = directory.locator(".atlas-directory-list li")
+        self.assertEqual(3, results.count())
+        self.assertNotIn("SECRET", directory.inner_text())
+        search.fill("R-FABLE1 reported root")
+        self.assertEqual(1, results.count())
+        self.assertIn("R-FABLE1 → R-FABLE2 → R-FABLE3", results.first.inner_text())
+        self.assertTrue(results.get_by_role("link", name="Open R-FABLE3").is_visible())
+        with page.expect_download() as selection:
+            directory.get_by_role("button", name="Download selection", exact=True).click()
+        row, = json.loads(selection.value.path().read_text())
+        self.assertEqual(("ada", "R-FABLE3", "reported root"), (row["id"], row["branch"], row["note"]))
+        with page.expect_download() as records:
+            directory.get_by_role("button", name="Export these records", exact=True).click()
+        self.assertIn(row["branchPath"], records.value.path().read_text())
+        page.set_viewport_size({"width": 390, "height": 844})
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
 
     def test_the_chain_is_a_row_of_links_to_the_branch_pages(self):
         self.page.goto(self.base + 'dna.html', wait_until='networkidle')
