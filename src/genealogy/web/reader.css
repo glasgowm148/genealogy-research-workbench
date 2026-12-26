@@ -368,6 +368,13 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .life-timeline {margin-block:22px;--column:clamp(9rem,22vw,15rem)}
 .life-timeline :is(.time-labels,li) {display:grid;grid-template-columns:var(--column) minmax(0,1fr);align-items:center;padding:9px 10px;gap:20px;border-bottom:1px solid var(--line);font-size:13px}
 .life-timeline .time-labels {background:var(--soft)}
+.life-timeline .time-group {background:var(--soft);margin-top:8px;padding-block:12px}
+.life-timeline .time-group h3 {margin:0;font-size:18px;overflow-wrap:anywhere}
+.life-timeline .time-group span {color:var(--muted)}
+.life-timeline .time-region {flex-basis:100%;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.life-timeline .time-region::before {content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--lane-colour);margin-right:5px}
+.life-timeline .time-dot {background:var(--lane-colour)}
+.life-timeline .time-plot.undated {visibility:hidden}
 .time-labels div {display:flex;justify-content:space-between;gap:4px}
 .life-timeline li>div:first-child {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:5px}
 .life-timeline li.is-current {background:#e7eedf}

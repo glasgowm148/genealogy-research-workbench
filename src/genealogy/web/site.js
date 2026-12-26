@@ -601,6 +601,7 @@ function tree(){
  const asked=key=>new URLSearchParams(location.hash.slice(1)).get(key)||new URLSearchParams(location.search).get(key);
  const sun=()=>!asked('person')&&personId(asked('sun'));
  const modeFromAddress=()=>sun()?'sun':asked('view')==='family'&&['ancestors','descendants'].includes(asked('lens'))?'atlas':
+  asked('view')==='lanes'&&!asked('person')?'timeline':
   ({all:'atlas',ydna:'dna'})[asked('view')]||asked('view');
  const requested=personId(asked('person'))||sun();if(requested)selectPerson(root,requested);
  // The page's workspace (site.py): a toolbar with the person search, the views and the zoom; the drawing; the person drawer.
@@ -659,6 +660,7 @@ function tree(){
   }
   if(!['atlas','branches'].includes(mode)){
    const hash=new URLSearchParams({view:mode});if(root.value)hash.set('person',root.value);
+   if(wholeController?.address)for(const [k,v] of wholeController.address())hash.set(k,v);
    try{history.replaceState(history.state,'',location.pathname+location.search+'#'+hash);}catch(_){}
   }
  }
@@ -866,7 +868,7 @@ const TREE_VIEWS={hourglass:hourglassTree,sun:familySun,lanes:familyLanes};
 // A view in its own module (reading_room.js, the Branch cards view) registers a maker before this script runs; it is
 // handed the shared data and helpers, and an assessment read as a badge reads it: a grade counts as its confidence.
 const assess=r=>{const c=String(r?.confidence||'unknown'),g=GRADES[r?.grade],level=(g&&data.site?.grade_confidence?.[r.grade])||c;return {level,family:FAMILY[level]||'unassessed',words:(g||CONFIDENCE[c]||'Unassessed')+(Number.isInteger(r?.estimate)?` · ${r.estimate}%`:'')};};
-for(const [key,make] of Object.entries(window.GENEALOGY_TREE_VIEWS||{})){try{TREE_VIEWS[key]=make({people,personBy,placeBy,relationships,links,el,svgEl,name,lifespan,pe,year,assess,empty,PARENT_KINDS,PARTNER_KINDS,SIBLING_KINDS});}catch(error){console.warn('Optional genealogy enhancement unavailable:',key,error);}}
+for(const [key,make] of Object.entries(window.GENEALOGY_TREE_VIEWS||{})){try{TREE_VIEWS[key]=make({people,personBy,placeBy,relationships,links,atlas:data.site?.atlas,portable,regionOfPlace,el,svgEl,name,lifespan,pe,year,assess,empty,PARENT_KINDS,PARTNER_KINDS,SIBLING_KINDS});}catch(error){console.warn('Optional genealogy enhancement unavailable:',key,error);}}
 // The atlas lives in atlas.js, loaded on the tree page only; it draws with these helpers.
 let openTreeView=null;
 // One helper object for the atlas and the tree page's person drawer, both drawn by atlas.js.

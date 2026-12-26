@@ -235,6 +235,31 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertEqual(0, people.count())
         self.assertTrue(directory.get_by_role('button', name='Export these records').is_disabled())
 
+    def test_branch_timeline_groups_dated_relatives_and_remembers_the_filtered_band(self):
+        page = self.open('atlas/tree.html#view=lanes')
+        controls = page.locator('.timeline-controls')
+        bands = page.locator('.life-timeline .time-group')
+        people = page.locator('.life-timeline .time-region')
+        self.assertEqual(2, bands.count())
+        self.assertEqual(7, people.count())
+        controls.get_by_label('Order').select_option('size')
+        self.assertIn('6 people', bands.first.inner_text())
+        controls.get_by_label('Find on the timeline').fill('Ada 1801')
+        page.locator('.life-timeline').get_by_role('button', name='Ada Fable', exact=True).click()
+        page.reload()
+        self.assertEqual('size', controls.get_by_label('Order').input_value())
+        self.assertEqual('Ada 1801', controls.get_by_label('Find on the timeline').input_value())
+        self.assertEqual(1, bands.count())
+        self.assertEqual(1, people.count())
+        self.assertIn('Ada Fable', page.locator('.life-timeline .is-current').inner_text())
+        with page.expect_download() as exported:
+            controls.get_by_role('button', name='Export timeline').click()
+        self.assertEqual(2, len(exported.value.path().read_text().splitlines()))
+        controls.get_by_role('button', name='Clear filters').click()
+        controls.get_by_label('Order').select_option('people')
+        self.assertEqual(7, people.count())
+        self.assertEqual(0, bands.count())
+
     def test_research_marks_combine_and_export_the_visible_selection(self):
         page = self.open('atlas/tree.html#view=atlas')
         page.get_by_role('button', name='Research marks').click()

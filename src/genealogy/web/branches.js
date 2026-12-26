@@ -260,44 +260,107 @@
     return stationary;
   };
 
+  // The same connected groups and partners as the whole-tree drawing. The
+  // last group can contain people without links. They are not one family.
+  function timelineIndex({atlas, people, pe, year, name, placeBy, regionOfPlace}) {
+    const groupFor = new Map();
+    for (const [title, roots, size, anchor] of atlas?.groups || []) {
+      const group = {title, size, anchor, first: Infinity};
+      const ids = new Set(roots);
+      for (const id of ids) {
+        groupFor.set(id, group);
+        for (const child of atlas.kids?.[id] || []) ids.add(child);
+        for (const partner of atlas.beside?.[id] || []) ids.add(partner);
+      }
+    }
+    const unplaced = {title:'Other people', first:Infinity};
+    const rows = people.map(p => {
+      const all = pe(p);
+      const events = all.map(e => [year(e.date), e]).filter(([y]) => y !== null).sort((a,b) => a[0]-b[0]);
+      const birth = events.find(([,e]) => e.kind === 'birth')?.[0];
+      const death = events.find(([,e]) => e.kind === 'death')?.[0];
+      const group = groupFor.get(p.id) || unplaced;
+      const start = events[0]?.[0], end = events.at(-1)?.[0];
+      if (start != null) group.first = Math.min(group.first, start);
+      const places = all.map(e => placeBy.get(e.place_id)).filter(Boolean);
+      const place = placeBy.get(all.find(e => e.kind === 'birth')?.place_id) ||
+        events.map(([,e]) => placeBy.get(e.place_id)).find(Boolean) || places[0];
+      const region = (place && regionOfPlace(place)) || 'Location unknown';
+      const words = fold([p.id, p.external_id, ...(p.names || []).map(n=>n.value), group.title, region,
+        ...all.map(e=>e.date), ...places.map(p=>p.name)].join(' '));
+      return {p, events, group, start, end, birth, death, title:name(p), region, words};
+    });
+    const colours = ['#3f6ea8','#b5762a','#2f7d62','#8a4f9e','#c0504d','#3c97ad','#8c7d22','#c4688f'];
+    const regions = new Map();
+    let lo = Infinity, hi = -Infinity;
+    for (const r of rows) {
+      regions.set(r.region,(regions.get(r.region)||0)+1);
+      if (r.start != null) {lo = Math.min(lo,r.start); hi = Math.max(hi,r.end);}
+    }
+    const palette = new Map([...regions].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]))
+      .map(([label],i) => [label, colours[i] || '#737b74']));
+    return {rows, palette, lo, hi:Math.max(hi,lo+1)};
+  }
+
   views.timeline = api => {
-    const {people, pe, year, name, links} = api;
+    const {links, portable} = api;
     let cache;
     return (output, root, choose) => {
-      if (!cache) cache = people.map(p => {
-        const events = pe(p).map(e => [year(e.date), e]).filter(([y]) => y !== null).sort((a,b) => a[0]-b[0]);
-        if (!events.length) return null;
-        const birth = events.find(([,e]) => e.kind === 'birth')?.[0];
-        const death = events.find(([,e]) => e.kind === 'death')?.[0];
-        return {p, events, start:events[0][0], end:events.at(-1)[0], birth, death, title:name(p)};
-      }).filter(Boolean).sort((a,b) => a.start-b.start || a.title.localeCompare(b.title));
+      const {rows:people, palette, lo, hi} = cache ??= timelineIndex(api);
       const title = node('h2', 'The family timeline');
-      const note = node('p', 'Each line spans the first and last dated events. A solid line marks a recorded birth to death. Select a name for the dossier.');
+      const note = node('p', 'Each band follows one family. Dots mark events, colour shows the birth or first known region, and a solid line runs from recorded birth to death. Select a name for the dossier.');
       output.append(title, note);
-      if (!cache.length) {output.append(node('p', 'No dated events available.')); return stationary;}
-      const allYears = cache.map(r => r.end);
-      const lo = cache[0].start, hi = allYears.reduce((m,y) => Math.max(m,y), lo + 1);
+      if (!people.length) {output.append(node('p', 'No public people available.')); return stationary;}
+      const hash = new URLSearchParams(location.hash.slice(1));
+      const params = new URLSearchParams(location.search);
+      const read = key => hash.get(key) || params.get(key) || '';
+      const filters = node('div', null, 'reader-filters timeline-controls');
+      const search = node('input');
+      search.type = 'search'; search.value = read('laneSearch'); search.placeholder = 'Name, place, year or ID';
+      const order = select([['oldest','Earliest roots'],['size','Largest families'],['people','Individual dates']]);
+      if (['oldest','size','people'].includes(read('laneSort'))) order.value = read('laneSort');
+      const regions = select([['','All regions'], ...[...palette.keys()].map(region => [region,region])]);
+      if (palette.has(read('laneRegion'))) regions.value = read('laneRegion');
+      const reset = node('button','Clear filters'), save = node('button','Export timeline');
+      reset.type = save.type = 'button';
+      filters.append(field('Find on the timeline',search),field('Order',order),field('Birth or first known region',regions),save,reset);
+      const count = node('p',null,'meta'); count.setAttribute('role','status');
       const section = node('div', null, 'life-timeline'), rail = node('div', null, 'time-labels');
       const labels = node('div');
-      for (let i = 0; i < 5; i++) labels.append(node('span', Math.round(lo + (hi-lo)*i/4)));
-      rail.append(node('strong', 'Recorded years'), labels);
-      let page = Math.max(0, Math.floor(cache.findIndex(r => r.p.id === root.value)/40));
+      if (Number.isFinite(lo)) {
+        const ticks = Math.min(4,hi-lo);
+        for (let i=0; i<=ticks; i++) labels.append(node('span',Math.round(lo+(hi-lo)*i/ticks)));
+        rail.append(node('strong','Recorded years'), labels);
+      } else rail.hidden = true;
+      let found = [], page = 0;
       const nav = pager('People on the timeline', next => {page = next; draw();});
-      const scale = year => 100 * (year - lo) / (hi-lo) + '%';
-      const search = node('input');
-      search.type = 'search';
+      const scale = yr => 100 * (yr-lo) / (hi-lo) + '%';
       const rows = node('ul');
-      let found = cache;
       function draw() {
         rows.replaceChildren();
-        const pages = Math.ceil(found.length / 40);
-        nav.update(page, pages);
-        for (const row of found.slice(page*40, page*40+40)) {
+        nav.update(page,Math.ceil(found.length/40));
+        let previous;
+        for (const row of found.slice(page*40,page*40+40)) {
+          if (order.value !== 'people' && row.group !== previous) {
+            const group = node('li',null,'time-group');
+            group.append(node('h3',row.group.title));
+            if (row.group.anchor) {
+              const label = row.group.size.toLocaleString() + ' people';
+              group.append(node('span',Number.isFinite(row.group.first) ? label+' · From '+row.group.first : label));
+            }
+            rows.append(group); previous = row.group;
+          }
           const li = node('li');
           if (row.p.id === root.value) li.className = 'is-current';
-          const select = node('button', row.title);
-          select.type = 'button'; select.onclick = () => choose(row.p.id);
-          const plot = node('div', null, 'time-plot');
+          const open = node('button',row.title);
+          open.type = 'button'; open.onclick = () => choose(row.p.id);
+          const label = node('div'), plot = node('div', null, 'time-plot');
+          li.style.setProperty('--lane-colour',palette.get(row.region));
+          const years = row.start == null ? 'Undated' : row.start === row.end ? String(row.start) : `${row.start}–${row.end}`;
+          const dates = anchor(links[row.p.id]+(portable?'':'#events'),years);
+          label.append(open,dates,node('span',row.region,'time-region'));
+          li.append(label,plot); rows.append(li);
+          if (row.start == null) {plot.classList.add('undated'); continue;}
           const line = node('span', null, 'time-span');
           line.style.left = scale(row.start); line.style.right = 100 - parseFloat(scale(row.end)) + '%';
           if (row.birth != null && row.death != null && row.death >= row.birth) {
@@ -310,18 +373,50 @@
             const dot = node('span', null, 'time-dot');
             dot.style.left = scale(y); dot.title = e.kind + ' · ' + e.date; plot.append(dot);
           }
-          const years = anchor(links[row.p.id] + '#events', row.start === row.end ? String(row.start) : `${row.start}–${row.end}`);
-          const label = node('div');
-          label.append(select, years);
-          li.append(label, plot); rows.append(li);
         }
-        if (!found.length) rows.append(node('li', 'No matching people.'));
+        if (!found.length) rows.append(node('li','No matching people.'));
       }
-      search.oninput = () => {found = cache.filter(r => fold(r.title).includes(fold(search.value.trim()))); page = 0; draw();};
+      function address() {
+        const active = new URLSearchParams();
+        if (order.value !== 'oldest') active.set('laneSort',order.value);
+        if (regions.value) active.set('laneRegion',regions.value);
+        if (search.value) active.set('laneSearch',search.value);
+        return active;
+      }
+      const earliest = (a,b) => (a.start ?? Infinity) - (b.start ?? Infinity) || a.title.localeCompare(b.title);
+      function update(saveAddress = true) {
+        const words = fold(search.value).trim().split(/\s+/).filter(Boolean);
+        found = people.filter(row => (!regions.value || row.region === regions.value) && words.every(w=>row.words.includes(w)));
+        found.sort((a,b) => {
+          if (a.group === b.group || order.value === 'people') return earliest(a,b);
+          const x = a.group, y = b.group;
+          return Number(!x.anchor)-Number(!y.anchor) || (order.value==='size' && y.size-x.size) ||
+            x.first-y.first || x.title.localeCompare(y.title) || String(x.anchor).localeCompare(String(y.anchor));
+        });
+        page = saveAddress ? 0 : Math.max(0,Math.floor(found.findIndex(r=>r.p.id===root.value)/40));
+        save.disabled = !found.length;
+        count.textContent = found.length.toLocaleString()+' of '+people.length.toLocaleString()+' people';
+        if (saveAddress) {
+          const url = new URL(location.href);
+          for (const key of ['laneSort','laneRegion','laneSearch']) url.searchParams.delete(key);
+          const state = address();
+          state.set('view','timeline');
+          if (root.value) state.set('person',root.value);
+          url.hash = state;
+          history.replaceState(history.state,'',url);
+        }
+        draw();
+      }
+      search.oninput = order.onchange = regions.onchange = () => update();
+      reset.onclick = () => {order.value='oldest';regions.value=search.value='';update();search.focus();};
+      save.onclick = () => downloadCSV('family-timeline',[
+        ['Family','ID','Person','Region','First event','Last event','Birth','Death','Profile'],
+        ...found.map(r=>[r.group.title,r.p.id,r.title,r.region,r.start,r.end,r.birth,r.death,links[r.p.id]])
+      ]);
       section.append(rail, rows, nav.element);
-      output.append(field('Find on the timeline', search), section);
-      draw();
-      return stationary;
+      output.append(filters,count,section);
+      update(false);
+      return {...stationary,address};
     };
   };
 })();
