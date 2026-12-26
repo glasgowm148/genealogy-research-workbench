@@ -558,6 +558,21 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertNotIn('placeGroup=', page.url)
         self.assertNotIn('· 1 mapped place ·', summary.inner_text())
 
+    def test_line_placements_follow_selection_without_assigning_relatives_to_the_branch(self):
+        page = self.page
+        page.goto(self.base + 'events.html?person=person%3A05')
+        bar = page.locator('.selected-person')
+        bar.get_by_role('link', name='DNA connections').click()
+        status = page.locator('[data-line-explorer] .reader-count')
+        bar.get_by_role('combobox').wait_for()
+        self.assertIn('No direct placement', status.inner_text())
+        bar.get_by_role('combobox').select_option('family')
+        self.assertIn('1 of 2', status.inner_text())
+        self.assertIn('Ada Alder', page.locator('.public-lines').inner_text())
+        self.assertNotIn('Elara Cairn', page.locator('.public-lines').inner_text())
+        bar.get_by_role('link', name='Show everyone').click()
+        self.assertIn('2 of 2', status.inner_text())
+
     def test_dossier_menu_and_explore_links_prefill_the_tools(self):
         dossier = next(p for p in (self.root / 'nested' / 'people').glob('*.html') if 'data-person-id="person:01"' in p.read_text())
         self.page.goto(self.base + 'people/' + dossier.name)

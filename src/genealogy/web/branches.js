@@ -63,7 +63,11 @@
   const lines = branches.flatMap(branch => branch.people.map(([id, name, url, note, external, places]) =>
     ({branch,id,name,url,note,external,places, search:fold([name,id,note,external,places,branch.name].join(' '))})));
   const linesBox = document.querySelector('[data-line-explorer]');
+  const address=new URLSearchParams(location.search);
+  const scoped=['person','familyGroup','placeGroup'].some(key=>address.get(key));
+  if (!linesBox && scoped && document.querySelector('.line-reader')) window.GenealogyReader.readSelection();
   if (linesBox && lines.length) {
+    let selection;
     const controls = node('div', '', 'reader-filters');
     const query = node('input');
     query.type = 'search'; query.placeholder = 'Name, branch, place or ID';
@@ -103,6 +107,7 @@
     function filter(save) {
       const terms = fold(query.value).split(/\s+/).filter(Boolean);
       matches = lines.filter(row => {
+        if (selection && !selection.matches([row.id])) return false;
         if (group.value) {
           if (!parents.has(row.branch.id)) parents.set(row.branch.id,new Set(chain(row.branch.id).map(b => b.id)));
           if (!parents.get(row.branch.id).has(group.value)) return false;
@@ -111,6 +116,9 @@
       });
       exportLines.disabled = !matches.length;
       status.textContent = matches.length+' of '+lines.length+' documentary placements';
+      if (selection?.members && !lines.some(r=>selection.members.has(r.id))) {
+        status.textContent = 'No direct placement has been published for this selection. Sharing a family or place alone does not establish a DNA connection.';
+      }
       render(0);
       if (save) saveQuery({line:query.value,branch:group.value,notes:attachment.value});
     }
@@ -118,8 +126,17 @@
     if (written?.querySelector('table')) written.hidden = true;
     linesBox.append(controls,status,list,pages.element);
     controls.oninput = () => filter(true);
-    reset.onclick = () => {query.value = group.value = attachment.value = '';filter(true);query.focus();};
-    filter(false);
+    reset.onclick = () => {selection?.clear();query.value = group.value = attachment.value = '';filter(true);query.focus();};
+    if (scoped) {
+      status.textContent='Finding linked lines…';
+      controls.inert=true;
+      window.GenealogyReader.readSelection().then(value=>{
+        selection=value;
+        if (selection) selection.onchange = () => filter(false);
+        controls.inert=false;
+        filter(false);
+      });
+    } else filter(false);
   }
   const host = document.querySelector('[data-branch-comparison]');
   if (host && branches.length) {

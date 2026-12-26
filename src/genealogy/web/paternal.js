@@ -677,7 +677,8 @@
   const chapters = [...root.querySelectorAll('.line-chapter')];
   const nav = [...root.querySelectorAll('.line-nav a')];
   function show(move) {
-    const active = chapters.find(c=>'#'+c.id===location.hash) || chapters[0];
+    const linked = !location.hash && ['person','familyGroup','placeGroup'].some(k=>query.has(k));
+    const active = chapters.find(c=>linked?c.id==='roots':'#'+c.id===location.hash) || chapters[0];
     if (!visited.has(active.id)) {
       init[active.id]?.();
       if (active.id!=='dna-overview') readings(active.id);

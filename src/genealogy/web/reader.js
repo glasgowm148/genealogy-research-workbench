@@ -328,7 +328,7 @@
     const query = new URLSearchParams(location.search);
     const people = source?.people || [];
     let byID;
-    const params = {};
+    const params = Object.fromEntries(['from','to','country'].map(key=>[key,query.get(key)]));
     const band = node('div', null, 'selected-person');
     const label = node('p', null, 'eyebrow');
     const all = anchor(root + (profile ? 'catalogue.html' : group?.overview ? group.place ? 'place-index.html' : 'family-groups.html' : current), 'Show everyone', 'button');
@@ -354,13 +354,13 @@
       else if (group.place) entries.push(['catalogue.html?place='+encodeURIComponent(group.title),'People']);
       entries.push(
         ['map.html?'+terms,'Map'],['events.html?'+terms,'Life events'],
-        ['records.html?'+terms,'Records'],['advanced-map.html?'+terms,'Advanced map'],
-        ['timeline.html?'+terms,'Timeline']
+        ['records.html?'+terms,'Records']
       );
+      if (nav.some(item=>item.u==='ydna.html')) entries.push(['ydna.html?'+terms+'#roots','DNA connections']);
+      entries.push(['advanced-map.html?'+terms,'Advanced map'],['timeline.html?'+terms,'Timeline']);
       if (!group) {
         const id = encodeURIComponent(person.id);
         entries.push([tree+'#view=hourglass&person='+id,'Family tree']);
-        if (!profile || profile.dna) entries.push([tree+'#view=dna&person='+id,'DNA connections']);
       }
       tabs.replaceChildren();
       for (const [path,title] of entries) {
@@ -486,7 +486,7 @@
   }
   async function readSelection(source) {
     const query=new URLSearchParams(location.search);
-    const family = query.get('familyGroup') || (view!=='advanced-map' && query.get('branch'));
+    const family = query.get('familyGroup') || (!['advanced-map','ydna','dna'].includes(view) && query.get('branch'));
     const legacy = query.get('place');
     // Records also accepts a free-text place search. Only a place ID
     // or its public page slug can select a place from that address.
@@ -549,7 +549,7 @@
       try {sessionStorage.setItem(previous,JSON.stringify({path:url.pathname.slice(base.pathname.length),time:Date.now(),id:origin}));}
       catch { /* Optional navigation history. */ }
     });
-    selection(null, {id,title,origin,dna:!!document.querySelector('.dossier-hero a[href*="/dna/"]')});
+    selection(null, {id,title,origin});
   }
 
   // Give the long, linear fallback biography the same reading order and
