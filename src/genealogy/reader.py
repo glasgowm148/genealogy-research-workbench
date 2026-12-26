@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from typing import Any, Callable
 from urllib.parse import quote
 
-from . import browse as catalogue_indexes, family_page, research_pages
+from . import browse as catalogue_indexes, family_page, research_pages, source_collections
 from .editorial import correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
 from .transcription import guided_reading
 from .shell import ICONS, latest_date, readable_date, reader_sections
@@ -1293,6 +1293,8 @@ class Reader:
             options.append(f'<a download href="../{download}">Source item JSON</a>')
         reading = self.transcription_paths.get(cid)
         record_links = options.copy()
+        if group := self.collection_by_source.get(row["source_id"]):
+            record_links.append(link("../" + group.path, group.title + " collection"))
         if reading and reading != path:
             record_links.insert(0, link("../" + reading, "Guided reading"))
         if record_links:
@@ -1465,7 +1467,8 @@ class Reader:
                      "quality": words(row.get("quality")), "status": tag,
                      "reading": "Transcribed" if row.get("transcription") else "",
                      "copy": "Published copy" if self.copies[cid] else ""},
-                    participants, year, terms=joined(names, source.get("author"), source.get("publication"), row.get("record_date")),
+                    collection=self.collection_by_source[row["source_id"]].key if self.collections else "",
+                    links=participants, year=year, terms=joined(names, source.get("author"), source.get("publication"), row.get("record_date")),
                 )
             )
             url = self.references[cid]
@@ -1612,6 +1615,7 @@ class Reader:
                         short(joined(source.get("author"), source.get("publication"), source.get("access_note"))),
                         {"type": words(source.get("source_type")), "repository": source.get("repository") or "",
                          "use": "Bibliography only", "status": "No citations"},
+                        collection=self.collection_by_source[sid].key if self.collections else "",
                     )
                 )
             locators = " ".join(str(self.citations[r].get("locator") or "") for r in cited)
@@ -1640,6 +1644,8 @@ class Reader:
         enquiries.sort(key=lambda r: (r.tags["route"], r.tags["repository"].casefold(), r.title.casefold()))
         transcripts.sort(key=lambda r: (r.tags["collection"].casefold(), r.year or 10000, r.title.casefold()))
         references.sort(key=lambda e: (e.year is None, e.year or 0, e.title.casefold(), e.url))
+        if self.collections:
+            source_collections.publish(self, references, self.collections)
         add(
             "references", "Records & sources", "Browse source references",
             "Dated and undated citations, including records with no person attached and sources awaiting their first citation.",
@@ -2244,7 +2250,10 @@ class Reader:
         profiles,
         record_locations,
         source_links,
+        collections,
     ) -> None:
+        self.collections = collections
+        self.collection_by_source = {sid: group for group in collections for sid in group.sources}
         self.references = reference_pages
         self.publish_readings = profiles is not None
         self.region_guides = {}

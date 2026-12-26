@@ -227,6 +227,23 @@ class BrowserSiteTests(unittest.TestCase):
         page.set_viewport_size({"width": 390, "height": 844})
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
 
+    def test_collection_search_filters_references_and_preserves_the_query_across_collections(self):
+        page = self.page
+        page.goto(urljoin(self.base, "../reading/sources/accounts/"), wait_until="networkidle")
+        box = page.locator('[data-collection="accounts"]')
+        box.locator('.reference-table tbody tr').first.wait_for()
+        self.assertEqual(1, box.locator('.reference-table tbody tr').count())
+        box.get_by_label("Search references").fill("Fictional register")
+        self.assertEqual(1, box.locator('.reference-table tbody tr').count())
+        box.get_by_role("link", name="Search all collections").click()
+        self.assertEqual('Fictional register', page.locator('[name=ref_q]').input_value())
+        page.go_back(wait_until="networkidle")
+        box.get_by_label("Search references").fill("Withheld reading")
+        self.assertEqual(0, box.locator('.reference-table tbody tr').count())
+        box.get_by_role("button", name="Clear reference filters").click()
+        box.locator('.reference-table tbody tr a').first.click()
+        self.assertIn("/references/r-", page.url)
+
     def test_search_full_transcript_step_through_words_and_inspect_approved_copy(self):
         page = self.page
         page.goto(urljoin(self.base, "../reading/transcriptions.html"), wait_until="networkidle")

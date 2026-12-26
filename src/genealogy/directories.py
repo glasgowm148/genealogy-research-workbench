@@ -135,6 +135,7 @@ class Entry:
     evidence_urls: list[str] = field(default_factory=list)  # citations for an event or recorded relationship
     portrait: tuple[str, str, str] | None = None  # approved image, caption, citation page
     dates: str = ""
+    collection: str = ""  # stable type key for the source library
     reviewed_on: str = ""  # retain the date precision supplied in the finding
 
     def public(self) -> dict:

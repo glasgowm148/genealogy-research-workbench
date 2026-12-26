@@ -277,9 +277,9 @@ class ReaderTests(unittest.TestCase):
             self.assertIn(path, redirects)
         self.assertNotIn("documents/", redirects)
         self.assertEqual(redirects["timeline/"], "paternal-timeline.html")
-        self.assertEqual(
-            redirects["sources/fictional-parish-register/"], "sources.html#type-fictional-parish-register"
-        )
+        collection = redirects["sources/fictional-parish-register/"]
+        self.assertTrue(collection.startswith("collections/t-") and _owned(collection))
+        self.assertIn('../sources.html#type-fictional-parish-register', self.paths[collection].read_text())
         self.assertEqual(redirects["records/source-copies/"], "source-copies.html")
         for path, target in redirects.items():
             html = self.paths[entry_path(path)].read_text()
@@ -851,6 +851,16 @@ class ReaderTests(unittest.TestCase):
                              [r["tags"]["use"] for r in rows])
             self.assertEqual(3, len(set(r["url"] for r in rows)))
             self.assertNotIn("restricted", str(rows).casefold())
+            aliases = json.loads(paths["data/entry-points.json"].read_text())
+            self.assertNotIn("sources/ledger/", aliases)
+            self.assertEqual(["accounts", "accounts", "handbook"], [r['collection'] for r in rows])
+            guide = paths[aliases["sources/accounts/"]].read_text()
+            self.assertIn('data-collection="accounts"', guide)
+            self.assertIn("1810–1811", guide)
+            self.assertIn("../data/references-directory.js", guide)
+            self.assertNotIn("restricted entry", guide)
+            self.assertNotIn("Bibliography only", guide)
+            self.assertIn("../" + aliases["sources/accounts/"], paths[rows[0]["url"]].read_text())
             self.assertNotIn("map/data/ydna-timeline.json", paths)
             with paths["data/source-review.csv"].open(newline="") as file:
                 self.assertEqual([(r["id"], r["direction"]) for r in csv.DictReader(file)],

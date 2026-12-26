@@ -17,7 +17,7 @@ from . import cohorts, directories, editorial, exports, paternal, portable, prog
 from .reader import Reader, document_target, family_path
 from .public_profiles import PublicProfiles
 from . import statistics as stats
-from . import shell
+from . import shell, source_collections
 from .directories import external_url as _url
 from . import haplogroups
 from .case import ResearchCase
@@ -229,7 +229,7 @@ def _owned(name: str) -> bool:
     return (web_routes.owned(name) or name in ROUTES or name in OPTIONAL_ROUTES or name in DATA_FILES or name in {f"assets/{asset}" for asset in ASSETS}
             or bool(re.fullmatch(r"data/readings/r-[0-9a-f]{64}\.js", name))
             or bool(re.fullmatch(r"people/p-[0-9a-f]{64}(?:\.network)?\.json|data/resolve/[a-z0-9]+(?:-[a-z0-9]+)+\.json", name))
-            or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:(?:references|readings)/r|branches/(?:g|region)|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
+            or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:(?:references|readings)/r|branches/(?:g|region)|collections/t|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
             or bool(re.fullmatch(r"data/chunks/(?:(?:people|records|families)-index|people|names|events|places|relationships|sources|citations|claims|evidence|hypotheses|questions|findings|studies|searches|haplogroups)-[1-9][0-9]*\.json", name))
             or any(re.fullmatch(rf"browse/{route[:-5]}-[1-9][0-9]*\.html", name) for route in directories.DIRECTORY_ROUTES)
             or bool(re.fullmatch(r"(?:people/p|studies/s|places/pl)-[0-9a-f]{64}\.html|(?:findings|catalogue|sources|studies)/page-[1-9][0-9]*\.html"
@@ -1302,12 +1302,16 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     type_pages = {slug: [f"sources/type-{slug}.html" if n == 0 else f"sources/type-{slug}--{n + 1}.html"
                          for n in range(-(-len(by_type[slug]) // SOURCES_PER_PAGE))] for slug in type_order} if compact_sources else {}
     grouped = compact_sources or len(by_type) > 1 or any(slug in type_wording for slug in by_type)
-    type_rows, source_sections = [], {}
+    type_rows, source_sections, collection_pages = [], {}, []
     for slug in type_order:
         members = by_type[slug]
         cited_people = {pid for sid in members for pid in support[sid][0]}
         target = type_pages[slug][0] if compact_sources else f"#type-{slug}"
         source_sections[slug] = target if compact_sources else "sources.html" + (target if grouped else "")
+        if directory_urls:
+            guide = source_collections.Collection(slug, type_label(slug), source_sections[slug], members, type_note(slug))
+            collection_pages.append(guide)
+            target = source_sections[slug] = guide.path
         type_rows.append(f'<tr><td><a href="{target}">{_text(type_label(slug))}</a></td><td>{len(members):,}</td>'
                          f'<td>{sum(len(citations_by_source[sid]) for sid in members):,}</td><td>{len(cited_people):,}</td></tr>')
     type_table = ('<h2>By record type</h2><p class="meta">Grouped by each source\'s recorded type. People cited: public people with a claim resting on the type\'s citations.</p>'
@@ -3981,6 +3985,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     reader.build(records_index=records_index, parent_kinds=PARENT_KINDS, download_table=download_table(downloads),
                  dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
                  reference_pages=reference_pages, profiles=profiles, record_locations=record_locations,
+                 collections=collection_pages,
                  source_links=[(target, type_label(slug)) for slug, target in source_sections.items() if target != "sources.html"])
     if dna_branches:
         paternal.build(reader, parent_links, sex, rejected)
@@ -4096,8 +4101,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             data_script += '<script defer src="assets/cohorts.js"></script>'
         if path == "records.html":
             data_script += '<script defer src="data/record-facets.js"></script>'
-        if path in {"sources.html", "records.html"} and "data-references=" in content:
-            data_script += '<script defer src="data/references-directory.js"></script><script defer src="assets/references.js"></script>'
+        if "data-references=" in content:
+            data_script += (f'<script defer src="{prefix}data/references-directory.js"></script>'
+                            f'<script defer src="{prefix}assets/references.js"></script>')
         branch_views = {"tree.html", "branch-comparison.html", "paternal-timeline.html", "dna.html", "ydna.html"}
         if (path in branch_views or path == "advanced-map.html") and dna_branches:
             data_script += '<script defer src="data/branch-model.js"></script>'
