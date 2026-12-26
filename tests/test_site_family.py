@@ -97,7 +97,9 @@ class FamilySiteTests(unittest.TestCase):
     def test_shared_data_script_downloads_and_sitemap_contain_only_public_records(self):
         everything = "\n".join(path.read_text() for path in self.root.rglob("*") if path.is_file())
         self.assertNotIn("SECRET LIVING", everything)
-        self.assertNotIn('"id": "living"', self.paths["data/site-data.js"].read_text())
+        script = self.paths["data/site-data.js"].read_text()
+        people = json.loads(script.split("=", 1)[1].strip().removesuffix(";"))["people"]
+        self.assertNotIn("living", {person["id"] for person in people})
         catalogue = self.paths["catalogue.html"].read_text()
         self.assertNotIn('"people":', catalogue)
         self.assertIn('data-surname="Vale"', catalogue)

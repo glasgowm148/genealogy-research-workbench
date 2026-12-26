@@ -174,7 +174,8 @@ class LargeSiteTests(unittest.TestCase):
         self.assertIn(f'id="{_anchor("p0390-src")}"', self.text(page[1]))
         self.assertIn(f'id="{_anchor("p0390-cit")}"', self.text(page[1]))
         script = self.text("data/site-data.js")
-        self.assertIn('"title": "Invented register volume 0390"', script)
+        sources = json.loads(script.split("=", 1)[1].strip().removesuffix(";"))["sources"]
+        self.assertEqual(["Invented register volume 0390"], [r["title"] for r in sources if r["id"] == "p0390-src"])
         self.assertIn("sources/page-", script)
 
     def test_each_record_type_has_pages_of_its_own(self):
@@ -236,7 +237,8 @@ class LargeSiteTests(unittest.TestCase):
         self.assertNotIn("Study of person 0123", self.text("sitemap.html"))
         # The script can search every study, but never carries a study's body.
         script = self.text("data/site-data.js")
-        self.assertIn('"title": "Study of person 0390"', script)
+        entries = json.loads(script.split("=", 1)[1].strip().removesuffix(";"))["studies"]
+        self.assertEqual(["Study of person 0390"], [r["title"] for r in entries if r["id"] == "p0390-s"])
         self.assertIn("studies/s-", script)
         self.assertNotIn("BODY-ONLY-ON-THE-STUDY-PAGE", script)
         study = next(p for p in (self.out / "studies").glob("s-*.html") if "<h1>Study of person 0390</h1>" in p.read_text()).read_text()
