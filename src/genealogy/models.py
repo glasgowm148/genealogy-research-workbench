@@ -385,6 +385,7 @@ class Search(Record):
     limitation: str | None = None  # what the search could not cover: gaps, indexes only
     citation_ids: list[str] = field(default_factory=list)
     sensitivity: Sensitivity = Sensitivity.PRIVATE
+    outcome: str | None = None  # Older cases recorded only a written result.
 
 
 @dataclass(slots=True)
@@ -423,6 +424,7 @@ MODEL_TYPES["Haplogroup"] = Haplogroup
 # Evidence Explained terms: an original record, a derivative (copy, transcript,
 # abstract or index) or an authored work; primary information from someone with
 # first-hand knowledge, secondary information from hearsay, or undetermined.
+SEARCH_OUTCOMES = ("positive", "negative", "partial", "unknown")
 CITATION_QUALITIES = ("original", "derivative", "authored")
 CITATION_INFORMATION = ("primary", "secondary", "undetermined")
 PLACE_PRECISIONS = ("exact", "building", "street", "settlement", "parish", "district", "county", "region", "country", "approximate")

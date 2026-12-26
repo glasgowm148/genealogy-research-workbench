@@ -357,7 +357,9 @@ class RecordLoader:
                                            **{k: v for k, v in group.items() if k not in ("id", "title", "note", "member_ids")}})
 
     def _Search(self, record: Search) -> None:
-        outcome = "negative" if NEGATIVE_RESULT.match(record.result or "") else ("positive" if record.citation_ids else "unknown")
+        outcome = record.outcome
+        if outcome is None:
+            outcome = "negative" if NEGATIVE_RESULT.match(record.result or "") else ("positive" if record.citation_ids else "unknown")
         self.research.log_search(
             self.tx, id=self.id_for(record.id), scope=record.search, result=record.result, outcome=outcome,
             searched_on=record.searched_on, limitation=record.limitation, access=self._access(record),

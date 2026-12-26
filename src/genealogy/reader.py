@@ -270,7 +270,11 @@ class Reader:
                             record_id=row["id"],
                         )
                     )
-        related = {row["id"]: row.get("related_ids", []) for key in ("questions", "hypotheses", "findings")
+        self.proposals = research_pages.profile_proposals(self)
+        for sid in self.proposals:
+            row = self.studies[sid]
+            pending.append(item(row, "Profile identity", row["title"], row.get("summary"), row.get("related_ids", [])))
+        related = {row["id"]: row.get("related_ids", []) for key in ("questions", "hypotheses", "findings", "studies")
                    for row in self.project[key]}
         questions = {row["id"]: row for row in self.project["questions"]}
         for entry in [*pending, *closed]:
@@ -280,7 +284,9 @@ class Reader:
                 for value in [self.label(p["id"]), *(v["value"] for v in p.get("external_ids", [])),
                               *(self.label(place) for place in sorted(self.event_places[p["id"]]))]
             )
-            if members:
+            if entry.record_id in self.proposals:
+                entry.tags["profiles"] = "New profile suggested"
+            elif members:
                 count = sum(bool(p.get("external_ids")) for p in members)
                 entry.tags["profiles"] = (
                     "All named people linked"
@@ -341,7 +347,7 @@ class Reader:
                 "profiles": "External profiles",
                 "plan": "Research plan",
             },
-            before=shortcuts + (
+            before=shortcuts + research_pages.suggestions(self) + (
                 '<p>Stage a decision here or in <a href="review.html">Review decisions</a>. '
                 'Staged items are saved only in this browser. Export them to share your decisions.</p>'
                 if pending else ""
@@ -930,7 +936,7 @@ class Reader:
             detail = " · ".join(f"{text(kind)} {count:,}" for kind, count in sorted(Counter(
                 e.tags["kind"] for e in self.pending
             ).items()))
-            page_end += (
+            page_end += research_pages.suggestions(self) + (
                 '<section class="catalogue-research" id="research-queue"><h2>Research queue</h2>'
                 f'<p>{pending:,} open · {len(self.closed):,} closed</p>'
                 '<details data-catalogue-queue><summary>Review questions and proposed changes</summary>'

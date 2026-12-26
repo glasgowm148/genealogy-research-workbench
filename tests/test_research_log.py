@@ -65,6 +65,7 @@ class ValidationTests(unittest.TestCase):
 
     def test_text_dates_and_references_are_checked(self):
         bad = [
+            Search("s0", "Names", "None", outcome="maybe"),
             search("s1", "", "Nothing."),
             search("s2", "A register", ""),
             search("s3", "A register", "Nothing.", on="2026-13-01"),
@@ -73,7 +74,7 @@ class ValidationTests(unittest.TestCase):
             Search("s6", search="A register", result="Nothing.", related_ids=[""], limitation=3),
         ]
         errors = validate_case(log_case(*bad))
-        for expected in ("s1.search must be a non-empty string", "s2.result must be a non-empty string",
+        for expected in ("s0.outcome must be one of", "s1.search must be a non-empty string", "s2.result must be a non-empty string",
                          "s3.searched_on must be an ISO date", "s4.related_ids references missing record: nobody",
                          "s5.citation_ids must reference a Citation: register", "s6.related_ids must be a list of non-empty ids",
                          "s6.limitation must be a string or null"):
@@ -224,11 +225,12 @@ class CommandTests(unittest.TestCase):
                                       "--result", "nothing", "--on", "2026-03-02", "--for", "ada", "harbour",
                                       "--limitation", "1799 missing", "--sensitivity", "public"]))
             self.assertEqual(0, main([*project, "search", "add", "s-burials", "Invented register, burials",
-                                      "--result", "One entry", "--for", "ada", "--cite", "burial-1870"]))
+                                      "--result", "One entry", "--for", "ada", "--cite", "burial-1870", "--outcome", "partial"]))
             stored = [record.to_dict() for record in private_view(root)[0].records("Search")]
             self.assertEqual({"id": "s-baptisms", "search": "Invented register, baptisms 1795–1810", "result": "nothing",
                               "related_ids": ["ada", "harbour"], "searched_on": "2026-03-02", "limitation": "1799 missing",
-                              "citation_ids": [], "sensitivity": "public"}, stored[0])
+                              "citation_ids": [], "sensitivity": "public", "outcome": "negative"}, stored[0])
+            self.assertEqual("partial", stored[1]["outcome"])
             self.assertEqual((["burial-1870"], "private"), (stored[1]["citation_ids"], stored[1]["sensitivity"]))
             with open_project(root) as opened:
                 self.assertEqual(opened.store.get("search", "s-baptisms")["outcome"], "negative")

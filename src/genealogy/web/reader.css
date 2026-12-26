@@ -875,6 +875,26 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .research-table :is(th,td) {padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 .research-table td:first-child {font-variant-numeric:tabular-nums;white-space:nowrap}
 .research-table td:last-child {width:36%}
+.rq-disclosure,.profile-suggestions {margin:24px 0}
+.rq-disclosure>summary,.profile-suggestions summary {color:var(--forest);font-size:16px;font-weight:600;cursor:pointer}
+.rq-disclosure>summary {padding:14px 16px;background:#edf0e6;border:1px solid var(--line);border-radius:8px}
+.rq-disclosure[open]>summary {margin-bottom:16px}
+.profile-suggestions h2 {margin-bottom:8px}
+.profile-suggestions p {max-width:75ch;margin:8px 0 14px}
+.profile-suggestions li {margin-block:6px}
+.queue-table td:first-child {white-space:normal}
+.queue-table summary {cursor:pointer;color:var(--forest);font-weight:600}
+.queue-table .review-editor[open] {padding:12px}
+.queue-table .review-editor :is(button,select,textarea) {min-width:0;max-width:100%;white-space:normal}
+.queue-table .review-editor button+button {margin:6px 0 0}
+@media (min-width:961px) {
+ .queue-table {table-layout:fixed}
+ .queue-table th:first-child {width:23%}
+ .queue-table th:last-child {width:36%}
+}
+@media (max-width:960px) {
+ .queue-table .review-editor {max-width:100%}
+}
 .research-table td p {margin:6px 0 0}
 .research-table td div a {display:block;margin-bottom:5px}
 .reader-directory+.evidence-note {margin-top:28px}
@@ -1557,7 +1577,6 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
 .catalogue-research > details > summary {font-size:16px;font-weight:650;color:var(--forest)}
 .catalogue-research .reader-filters {margin-block:16px;align-items:end}
 .catalogue-research :is(input,select,textarea) {min-width:0;max-width:100%}
-.catalogue-research .reader-list h3 {font:500 20px/1.3 var(--serif);margin:4px 0}
 .catalogue-research .review-actions {flex-wrap:wrap}
 @media(max-width:640px) {
   .catalogue-research > details {padding:12px}

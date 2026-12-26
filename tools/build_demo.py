@@ -50,7 +50,8 @@ def add_example(project):
                 sex=sex,
                 names=[NameInput(given + " Harrow", given=given, surname="Harrow", preferred=True)],
             )
-            research.map_external(tx, person, "example", "Harrow-" + born)
+            if uid == "otis":
+                research.map_external(tx, person, "example", "Harrow-" + born)
         research.create_place(
             tx,
             id="place:cross",
@@ -153,6 +154,19 @@ def add_example(project):
             estimate_kind="subjective",
             estimate_percent=78,
             reasoning="The wording is explicit. A household record would help confirm both identities.",
+        )
+        check = research.log_search(
+            tx, id="search:engraver", scope="Alderwick demonstration tree, Harrow and Harro, born 1793–1803",
+            result="No matching engraver was listed.", outcome="negative", searched_on="2026-10-29",
+            limitation="Only indexed names were searched. Check the household entries as well.",
+            access="public", links=["person:iona"],
+        )
+        research.add_study(
+            tx, id="study:engraver-profile", kind="profile-proposal", status="draft", access="public",
+            title="Draft a profile for Iona Harrow", updated_on="2026-10-30",
+            summary="Identify her by the 1822 commission. Keep the proposed father separate until the link is checked.",
+            body="The payment for [[cite:plates|two plates]] names [[person:iona]] as the engraver.",
+            links=["person:iona", citation, check],
         )
         research.add_study(
             tx,

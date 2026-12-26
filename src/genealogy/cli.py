@@ -19,7 +19,7 @@ from .exports import (
     build_public_views, configured_views, project_for_public_export, render, safe_output_path,
 )
 from .artifacts import read_case_artifact_bundle, write_case_artifact_bundle
-from .models import AccessLevel, Confidence, Finding, MODEL_TYPES, Record, Search, record_from_dict
+from .models import AccessLevel, Confidence, Finding, MODEL_TYPES, Record, SEARCH_OUTCOMES, Search, record_from_dict
 from .research import ResearchService
 
 def load_case(directory: Path, case_id: str | None = None) -> tuple[ResearchCase, ProjectConfig]:
@@ -273,6 +273,7 @@ def parser(log_search: bool = False) -> argparse.ArgumentParser:
         add_search.add_argument("search_id")
         add_search.add_argument("search", help="what was searched: repository, collection, years and names")
         add_search.add_argument("--result", required=True, help='what was found, including "nothing"')
+        add_search.add_argument("--outcome", choices=SEARCH_OUTCOMES, help="Researcher’s assessment of this search")
         add_search.add_argument("--on", dest="searched_on", help="ISO date of the search (YYYY, YYYY-MM or YYYY-MM-DD)")
         add_search.add_argument("--for", dest="related", nargs="+", action="extend", required=True, metavar="RELATED_ID",
                                 help="the people, places or sources searched for")
@@ -423,7 +424,7 @@ def run_project_command(args: argparse.Namespace) -> int:
             return 0
         if args.command == "search" and getattr(args, "search_command", None) == "add":
             search = Search(id=args.search_id, search=args.search, result=args.result, related_ids=args.related,
-                            searched_on=args.searched_on, limitation=args.limitation, citation_ids=args.cite,
+                            outcome=args.outcome, searched_on=args.searched_on, limitation=args.limitation, citation_ids=args.cite,
                             sensitivity=AccessLevel(args.sensitivity))
             case, _ = public_case(project, everything=True)
             case.add(search)

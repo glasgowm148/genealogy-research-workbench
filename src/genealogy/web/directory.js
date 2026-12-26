@@ -17,9 +17,16 @@
     const tag=(rows,closure,closed)=>rows.map(r=>({...r,closed,tags:{...r.tags,closure}}));
     return [...tag(queue.rows,'Open actions',false),...tag(queue.closed||[],'Closed decisions',true)];
   };
+  const proposals=document.querySelector('#wikitree-new-profiles details');
+  if(proposals){
+    const show=()=>{if(location.hash==='#wikitree-new-profiles')proposals.open=true;};
+    window.addEventListener('hashchange',show);
+    show();
+  }
   if(embedded){
     const openQueue=()=>{
       if(!['#research-queue','#wikitree-new-profiles'].includes(location.hash)) return;
+      if(location.hash==='#wikitree-new-profiles' && document.getElementById('wikitree-new-profiles'))return;
       embedded.open=true;
       if(location.hash!=='#research-queue')embedded.scrollIntoView({block:'start'});
     };
@@ -56,6 +63,20 @@
     data={...data,facets:{kind:'Work',status:'Status',...data.facets,closure:'Open or closed'},rows:[...profiles,...work]};
   }
   if (!data?.rows?.length) return;
+  const register = view==='queue'||view==='profile-matches';
+  if (register && !embedded) {
+    const disclosure = node('details', null, 'rq-disclosure');
+    const inventory = data.rows.filter(r=>r.tags.closure==='Profile inventory').length;
+    const closed = data.rows.filter(r=>r.closed).length;
+    const total = data.rows.length;
+    const counts = [total.toLocaleString()+(total===1?' register entry':' register entries')];
+    if (inventory) counts.push(inventory.toLocaleString()+' profiles');
+    counts.push((total-inventory-closed).toLocaleString()+' open',closed.toLocaleString()+' closed');
+    disclosure.open=true;
+    disclosure.id='research-queue';
+    box.before(disclosure);
+    disclosure.append(node('summary',counts.join(' · ')),box);
+  }
   const results = box.querySelector('.reader-list');
   const summary = node('p', '', 'reader-count');
   summary.setAttribute('role', 'status');
@@ -383,12 +404,13 @@
   // Plain HTML has the same rows as a paginated list. Align the comparable
   // fields in columns when the local index is available.
   const candidates = view === 'candidate-matches';
-  const columns = candidates ? ['Rank','Profile needing a parent','Potential parent','Estimate','Evidence and caution'] :
+  const columns = register ? ['Person or study','Status','Work type','Profile match','Assessment and evidence'] :
+    candidates ? ['Rank','Profile needing a parent','Potential parent','Estimate','Evidence and caution'] :
     view === 'relationship-audit' ? ['Review date','Person','Relationship','Earlier → new grade','Evidence and scope'] : null;
-  const table = node('table', null, 'research-table');
+  const table = node('table', null, register ? 'research-table queue-table' : 'research-table');
   if (columns) {
     const region = node('div', null, 'table-wrap');
-    table.setAttribute('aria-label', candidates ? 'Potential parentage' : 'Recorded confidence changes');
+    table.setAttribute('aria-label', register ? (view==='queue'?'Research queue':'Profile matching audit') : candidates ? 'Potential parentage' : 'Recorded confidence changes');
     const head = table.createTHead().insertRow();
     for (const name of columns) {
       const th = node('th', name);
@@ -410,7 +432,28 @@
       };
       const refs = row.links || [], tags = row.tags;
       const related = i => refs[i] ? anchor(...refs[i]) : row.title;
-      if (candidates) {
+      if (register) {
+        const identity = node('div');
+        identity.append(anchor(row.url,row.title));
+        if (tags.priority) identity.append(node('p',tags.priority+' priority','meta'));
+        cell(identity);
+        cell(tags.status || tags.closure);
+        cell(tags.kind);
+        cell(tags.profiles || tags.match || 'Unassessed');
+        const assessment = node('details',null,'identity-assessment');
+        assessment.append(node('summary','Identity assessment'));
+        if (row.detail) assessment.append(node('p',row.detail));
+        if (tags.plan || tags.merged) assessment.append(node('p',tags.plan || tags.merged,'meta'));
+        const links = node('p');
+        const targets = refs.length ? refs : [[row.url,view==='profile-matches'?'View details':'Read entry']];
+        targets.forEach(([url,label],i)=>{
+          if(i)links.append(' · ');
+          links.append(anchor(url,label));
+          if(url.startsWith('people/p-'))links.append(peek('person',url,label));
+        });
+        assessment.append(links);
+        cell(assessment, ...(data.review&&!row.closed?[editor(row)]:[]));
+      } else if (candidates) {
         cell(String(page * data.size + index + 1));
         cell(related(0), node('p', [row.year, tags.area].filter(Boolean).join(' · '), 'meta'));
         cell(related(1), node('p', tags.role, 'meta'));
@@ -495,7 +538,7 @@
       }));
     } else results.replaceChildren(...batch.map(entry=>item(entry,embedded?3:2)));
     if (selected && found.length===1) {
-      const form = results.querySelector('.review-editor');
+      const form = (columns?table:results).querySelector('.review-editor');
       if (form) form.open=true;
     }
     summary.textContent = found.length ? `${found.length.toLocaleString()} of ${rows.length.toLocaleString()} entries` :

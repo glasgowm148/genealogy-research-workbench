@@ -180,7 +180,7 @@ class BrowserSiteTests(unittest.TestCase):
     def test_open_one_question_from_the_queue_and_return_to_all_review_items(self):
         page = self.page
         page.goto(self.base + "queue.html", wait_until="networkidle")
-        page.locator(".reader-list h2 a").first.click()
+        page.locator(".queue-table tbody tr td:first-child a").first.click()
         page.locator(".research-extract summary").click()
         self.assertIn(page.locator("h1").inner_text(), page.locator(".research-extract textarea").input_value())
         page.get_by_role("link", name="Review this item").click()
@@ -346,12 +346,17 @@ class BrowserSiteTests(unittest.TestCase):
                 page.goto(self.base + route + '.html?closure=closed&kind=Research+question')
                 self.assertEqual('Closed decisions', page.locator('select[name=closure]').input_value())
                 self.assertEqual('Question', page.locator('select[name=kind]').input_value())
-                self.assertIn('Was the harbour reference resolved?', page.locator('.reader-list').inner_text())
+                self.assertEqual(['Person or study', 'Status', 'Work type', 'Profile match', 'Assessment and evidence'],
+                                 page.locator('.queue-table thead th').all_inner_texts())
+                self.assertIn('Was the harbour reference resolved?', page.locator('.queue-table').inner_text())
+                assessment = page.locator('.queue-table .identity-assessment').first
+                assessment.locator('summary').click()
+                self.assertTrue(assessment.locator('a').first.is_visible())
                 self.assertEqual(0, page.locator('.review-editor').count())
                 page.locator('select[name=closure]').select_option('Open actions')
                 page.reload()
-                self.assertNotIn('Was the harbour reference resolved?', page.locator('.reader-list').inner_text())
-                self.assertGreater(page.locator('.reader-list li').count(), 0)
+                self.assertNotIn('Was the harbour reference resolved?', page.locator('.queue-table').inner_text())
+                self.assertGreater(page.locator('.queue-table tbody tr').count(), 0)
                 if route == 'queue':
                     self.assertGreater(page.locator('.review-editor').count(), 0)
                 else:

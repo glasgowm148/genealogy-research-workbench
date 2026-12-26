@@ -505,7 +505,7 @@ def public_case(project: Project, *, build_year: int | None = None,
         links = related(row["id"])
         if allowed(row, "search", links):
             scope = f"{row['repository']}: {row['scope']}" if row["repository"] else row["scope"]
-            research.append(Search(id=row["id"], search=scope, result=row["result"],
+            research.append(Search(id=row["id"], search=scope, result=row["result"], outcome=row["outcome"],
                             related_ids=[rid for rid in links if rid not in citations],
                             searched_on=_iso(row["searched_on"]), limitation=row["limitation"],
                             citation_ids=[rid for rid in links if rid in citations], sensitivity=sens(row)))

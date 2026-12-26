@@ -5,8 +5,10 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
+from .dates import display_date
 from .directories import header, link, script_data, short, text
 from .editorial import correction_link
+from .labels import OUTSTANDING
 
 if TYPE_CHECKING:
     from .reader import Reader
@@ -21,8 +23,70 @@ def paragraphs(value):
     return [f'<p class="reading-prose">{text(value[i:i+5000])}</p>' for i in range(0, len(value or ""), 5000)]
 
 
+def profile_proposals(reader: Reader) -> dict:
+    """Read authored drafts, never derive a proposal from an absent profile ID."""
+    searches = {row["id"]: row for row in reader.project["searches"]}
+    drafts = {}
+    for sid, study in reader.studies.items():
+        if (study.get("kind") or "").casefold() != "profile-proposal" or study["status"].casefold() not in OUTSTANDING:
+            continue
+        related = study.get("related_ids", [])
+        people = {rid for rid in related if rid in reader.people}
+        if len(people) != 1 or not any(rid in reader.references for rid in related):
+            continue
+        pid = people.pop()
+        if reader.people[pid].get("external_ids"):
+            continue
+        checks = [searches[rid] for rid in related if rid in searches and pid in searches[rid].get("related_ids", [])]
+        if checks and all(search.get("outcome") == "negative" for search in checks):
+            drafts[sid] = (pid, checks)
+    return drafts
+
+
+def suggestions(reader: Reader) -> str:
+    count = len(reader.proposals)
+    if not count:
+        return ""
+    entries = [
+        "<li>" + link(reader.queue_paths[sid], reader.label(pid)) + " · " + text(short(reader.studies[sid]["title"])) + "</li>"
+        for sid, (pid, _) in list(reader.proposals.items())[:24]
+    ]
+    if count > len(entries):
+        entries.append('<li><a href="queue.html?profiles=New%20profile%20suggested">Read all suggestions →</a></li>')
+    tree = text(reader.config.tree_name + " " if reader.config.tree_name else "")
+    return (
+        f'<section class="profile-suggestions" id="wikitree-new-profiles"><h2>Suggested new {tree}profiles</h2>'
+        '<p>Each draft includes a source and the search for an existing profile. Check for later matches before creating a profile.</p>'
+        f'<details><summary>Read the new-profile suggestions ({count:,})</summary><ol>'
+        + "".join(entries) + "</ol></details></section>"
+    )
+
+
+def proposal_sections(reader: Reader, sid: str):
+    pid, checks = reader.proposals[sid]
+    person = reader.people[pid]
+    facts = [("Name", reader.label(pid)), ("Public ID", pid)]
+    names = list(dict.fromkeys(n["value"] for n in person.get("names", []) if n["value"] != reader.label(pid)))
+    if names:
+        facts.append(("Other recorded names", " · ".join(names)))
+    birth = reader.births.get(pid)
+    if birth:
+        where = reader.places.get(birth.get("place_id"), {}).get("name")
+        when = display_date(birth.get("date"), birth.get("date_precision"))
+        if when or where:
+            facts.append((birth["kind"].capitalize(), " · ".join(filter(None, (when, where)))))
+    blocks = [f"<p><strong>{text(k)}</strong> · {text(v)}</p>" for k, v in facts]
+    blocks.extend(paragraphs(reader.studies[sid].get("summary")))
+    yield "Proposed profile fields", blocks
+    for check in checks:
+        blocks = paragraphs(check["search"]) + paragraphs(check["result"])
+        if check.get("limitation"):
+            blocks.extend(paragraphs("Search limits · " + check["limitation"]))
+        yield "Existing-profile search" + (" · " + check["searched_on"] if check.get("searched_on") else ""), blocks
+
+
 def queue(reader: Reader) -> dict[str, str]:
-    records = {r["id"]: r for k in ("questions", "hypotheses", "findings") for r in reader.project[k]}
+    records = {r["id"]: r for k in ("questions", "hypotheses", "findings", "studies") for r in reader.project[k]}
     articles = {entry.record_id: "queue/q-" + entry.key + ".html" for entry in reader.pending}
     for i, entry in enumerate(reader.pending):
         record = records[entry.record_id]
@@ -38,7 +102,9 @@ def queue(reader: Reader) -> dict[str, str]:
         )
         sections = []
         full = record.get("question") or record.get("statement") or record.get("conclusion")
-        if full != entry.title:
+        if entry.record_id in reader.proposals:
+            sections.extend(proposal_sections(reader, entry.record_id))
+        if full and full != entry.title:
             sections.append(("Full entry", paragraphs(full)))
         for field, title in (("resolves", "What the answer would settle"), ("next_record", "Next record to check"),
                              ("supports", "Reasons in favour"), ("objections", "Reasons against"),

@@ -12,6 +12,8 @@ a standard confidence. Labels are never equated because their names sound alike.
 
 from __future__ import annotations
 
+from ..models import SEARCH_OUTCOMES as SEARCH_OUTCOMES
+
 FINDING_STATUSES = ("draft", "current", "qualified", "withdrawn", "superseded")
 FINDING_MAP = {
     "draft": "draft", "proposed": "draft", "pending": "draft",
@@ -58,7 +60,6 @@ PROPOSAL_TRANSITIONS = {
     "superseded": set(),
 }
 
-SEARCH_OUTCOMES = ("positive", "negative", "partial", "unknown")
 
 
 def normalise(value: str | None, mapping: dict[str, str], fallback: str) -> tuple[str, str | None]:

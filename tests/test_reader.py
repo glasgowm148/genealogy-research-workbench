@@ -24,12 +24,14 @@ from genealogy.models import (
     ClaimStatus,
     Event,
     Evidence,
+    ExternalIdentifier,
     LivingStatus as L,
     Name,
     Person,
     Place,
     Relationship,
     ResearchQuestion,
+    Search,
     Source,
     Study,
 )
@@ -310,6 +312,42 @@ class ReaderTests(unittest.TestCase):
             target = shortcuts[section + "/"]
             self.assertIn(target.split("#")[0], self.paths)
             self.assertIn(f"{section}/index.html", self.paths)
+
+    def test_only_authored_unmatched_sourced_drafts_reach_the_proposal_list(self):
+        case = ResearchCase("proposal", "Fictional profile search")
+        case.add_many([
+            Person("a", names=[Name("Alice Harbour")], sensitivity=A.PUBLIC, living=L.DECEASED),
+            Person("b", names=[Name("Bea Quay")], sensitivity=A.PUBLIC, living=L.DECEASED,
+                   external_ids=[ExternalIdentifier("example", "Q-103")]),
+            Source("book", "Harbour book", "register", sensitivity=A.PUBLIC),
+            Citation("line", "book", locator="line 7", sensitivity=A.PUBLIC),
+            Search("lookup", "Names 1800 to 1810", "No match found.", ["a", "b"], outcome="negative",
+                   searched_on="2026-01-09", limitation="Only the index survives.", sensitivity=A.PUBLIC),
+            Search("other", "By surname", "Possible identity.", ["a"], outcome="partial", sensitivity=A.PUBLIC),
+            Search("hide", "HIDDEN CHECK", "Nothing found.", ["a"], outcome="negative", sensitivity=A.PRIVATE),
+        ])
+        for key, links in {
+            "eligible": ["a", "line", "lookup"], "ambiguous": ["a", "b", "line", "lookup"],
+            "linked": ["b", "line", "lookup"], "uncited": ["a", "lookup"], "no-search": ["a", "line"],
+            "withheld": ["a", "line", "hide"], "mixed": ["a", "line", "lookup", "other"],
+            "done": ["a", "line", "lookup"], "ordinary": ["a", "line", "lookup"],
+        }.items():
+            case.add(Study(key, "Draft " + key, kind="biography" if key == "ordinary" else "profile-proposal",
+                           related_ids=links, status="reviewed" if key == "done" else "draft", sensitivity=A.PUBLIC))
+        with tempfile.TemporaryDirectory() as temp:
+            paths = build_site(case, ProjectConfig(name="Fictional survey"), Path(temp))
+            for route in ("queue.html", "catalogue.html"):
+                html = paths[route].read_text()
+                self.assertIn("Read the new-profile suggestions (1)", html)
+                self.assertNotIn("HIDDEN CHECK", html)
+            work = script(paths["data/queue-directory.js"])["rows"]
+            self.assertEqual(["eligible"], [entry["record_id"] for entry in work])
+            self.assertEqual("New profile suggested", work[0]["tags"]["profiles"])
+            reading = paths[work[0]["url"]].read_text()
+            for value in ("Proposed profile fields", "Alice Harbour", "Existing-profile search · 2026-01-09",
+                          "No match found.", "Only the index survives.", "Source references"):
+                self.assertIn(value, reading)
+            self.assertIn("eligible", [e["record_id"] for e in script(paths["data/review-directory.js"])["rows"]])
 
     def test_catalogue_retains_closed_questions_without_reopening_them(self):
         case = ResearchCase("closed-queue", "Fictional closed research")
