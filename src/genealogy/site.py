@@ -3580,6 +3580,15 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     def tool_page(route: str, heading: str, hook: str, eyebrow: str, intro: str, submit: str, presets: list[tuple[str, str, str]], extra: str = "") -> str:
         known = "".join(f'<li><a href="{route}?a={_text(quote(a, safe=""))}&amp;b={_text(quote(b, safe=""))}">{_text(person_name(a))} and {_text(person_name(b))}</a> <span class="meta">· {_text(note)}</span></li>'
                         for a, b, note in presets)
+        guidance = ""
+        if hook == "compare":
+            report = '<a href="corrections.html">Report a correction</a> · ' if "corrections.html" in routes else ""
+            guidance = (
+                '<aside class="comparison-note" aria-label="Checking a comparison">'
+                '<p>The family map and these profiles use the same records. Check the citations behind a date, '
+                'name or proposed family before treating a match as evidence of identity.</p>'
+                f'<p><a href="changes.html">Change log</a> · {report}<a href="status.html">Catalogue status</a></p></aside>'
+            )
         return (f'<p class="eyebrow">{eyebrow}</p><h1>{heading}</h1><p class="tool-intro">{intro}</p>'
                 f'<form class="person-form" method="get" action="{route}" data-person-form><div class="person-form-pair">'
                 f'<label>First person <select name="a" data-{hook}-a>{options}</select></label>'
@@ -3587,13 +3596,13 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 f'<label>Second person <select name="b" data-{hook}-b>{options}</select></label>'
                 f'<button type="submit" class="button">{submit}</button></div>{extra}</form>'
                 f'<noscript><p class="note">The result is drawn in the browser and needs JavaScript; every person&#39;s own page lists the same details.</p></noscript>'
-                f'<div id="{hook}-result" role="status"></div>'
+                f'<div id="{hook}-result" role="status"></div>{guidance}'
                 + (f'<h2>Start with a known question</h2><ul class="preset-pairs">{known}</ul>' if known else "")
                 + '<p class="tool-browse"><a href="catalogue.html">Browse the name index →</a></p>')
 
     pages["compare.html"] = tool_page(
         "compare.html", "Compare two people", "compare", "Test a possible connection",
-        "Compare two people&#39;s recorded dates, names, places, relatives and claims side by side. Details they share are leads, not proof that they are one person or related.",
+        "Compare two people&#39;s recorded dates, names, places, relatives and claims side by side. Choose a name or enter a public identifier.",
         "Compare", compare_presets())
     pages["connections.html"] = tool_page(
         "connections.html", "How are they connected?", "connection", "Follow the links",

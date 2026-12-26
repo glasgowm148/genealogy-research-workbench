@@ -82,6 +82,13 @@ class FormPageTests(unittest.TestCase):
         self.assertIn('<input type="checkbox" name="partners" value="1" checked data-connection-partners> Allow connections through partnership', html)
         self.assertIn('<input type="checkbox" name="uncertain" value="1" data-connection-uncertain> Include uncertain relationships', html)
 
+    def test_comparison_links_to_the_build_and_omits_unavailable_contact(self):
+        html = self.text("compare.html")
+        note = re.search(r'<aside class="comparison-note".*?</aside>', html, re.S)[0]
+        self.assertIn('href="changes.html"', note)
+        self.assertIn('href="status.html"', note)
+        self.assertNotIn('href="corrections.html"', note)
+
     def presets(self, route):
         block = re.search(r'<h2>Start with a known question</h2><ul class="preset-pairs">(.*?)</ul>', self.text(route))
         self.assertIsNotNone(block, route)
