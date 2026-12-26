@@ -87,6 +87,10 @@ def manuscript_example(root):
 
 
 class ReaderScriptTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for source annotations")
+    def test_source_annotation_interchange_and_image_bounds(self):
+        subprocess.run(["node", str(Path(__file__).with_name("annotations.cjs"))], check=True, timeout=20)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for the map projection check")
     def test_street_tiles_match_the_local_projection_and_visible_bounds(self):
         subprocess.run(["node", str(Path(__file__).with_name("street-map.cjs"))], check=True, timeout=20)
@@ -914,7 +918,34 @@ class ReaderTests(unittest.TestCase):
             self.assertIn('data-copy href="../images/A%20%26%20B.png"', html)
             self.assertIn('data-reading="transcription"', html)
             self.assertIn("../assets/manuscript.js", html)
+            self.assertIn("../assets/annotations.js", html)
+            self.assertIn('data-annotation-source="r1"', html)
+            item_path = "data/readings/" + Path(entry["url"]).stem + ".json"
+            self.assertIn('download href="../' + item_path + '"', html)
+            self.assertTrue(_owned(item_path))
+            reading = json.loads(paths[item_path].read_text())
+            self.assertEqual(body, reading["citation"]["transcription"])
+            self.assertEqual(["images/A%20%26%20B.png"], reading["copies"])
+            self.assertNotIn("Withheld reading", str(reading))
             self.assertNotIn("Withheld reading", html)
+            self.assertFalse(check_site(Path(tmp))["broken"])
+
+    def test_continuation_pages_share_one_unabridged_reading_and_line_ids(self):
+        case = ResearchCase("long", "A long transcription")
+        body = ("Paper & ink.\n" * 4800) + "The final line."
+        case.add(Source("s", "Fictional ledger", sensitivity=A.PUBLIC))
+        case.add(Citation("c", "s", transcription=body, sensitivity=A.PUBLIC))
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(), Path(tmp))
+            pages = [v for k, v in paths.items() if k.startswith("references/")]
+            self.assertGreater(len(pages), 1)
+            item, = [k for k in paths if k.startswith("data/readings/") and k.endswith(".js")]
+            self.assertEqual(body, script(paths[item]))
+            self.assertTrue(_owned(item))
+            for page in pages:
+                html = page.read_text()
+                self.assertLess(html.index(item), html.index("assets/manuscript.js"))
+                self.assertIn('data-annotation-source="c"', html)
             self.assertFalse(check_site(Path(tmp))["broken"])
 
     def test_document_links_are_relative_and_passive(self):

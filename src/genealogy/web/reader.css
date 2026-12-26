@@ -231,9 +231,10 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
   body[data-view=map] main h1 {font:500 clamp(2.3rem,6vw,4.8rem)/.98 var(--serif);margin:.15em 0}
   body[data-view^=findings] main h1 {font:500 clamp(36px,4vw,58px)/1.08 var(--serif);letter-spacing:-.035em;margin:12px 0 20px}
   body[data-view=records] main h1 {font:400 clamp(32px,3.5vw,48px)/1.1 var(--serif);letter-spacing:-.025em}
-  body[data-view=records] main:has(.reference-facts) h1 {font:400 clamp(33px,3.4vw,48px)/1.18 var(--serif);letter-spacing:0}
-  body[data-view=records] main:has([data-reading=transcription]) {--page-measure:1390px}
-  body[data-view=records] main:has([data-reading=transcription]) h1 {font-size:clamp(34px,4.2vw,53px);line-height:1.04;margin:10px 0 21px}
+  body[data-view=records] main:has(.reference-facts) h1 {font:400 32px/1.2 var(--serif);margin:10px 0;letter-spacing:0}
+  body[data-view=records] #main-content:has(.reference-facts) {max-width:none;padding:22px 24px}
+  body[data-view=records] main:has(.transcription-hero) {--page-measure:1390px}
+  body[data-view=records] main:has(.transcription-hero) h1 {font-size:clamp(34px,4.2vw,53px);line-height:1.04;margin:10px 0 21px}
   body[data-view=transcriptions] main h1 {font:500 clamp(44px,5.2vw,76px)/1.02 var(--serif);letter-spacing:-.045em}
   .tree-intro h1 {font:400 25px/1.15 var(--serif);letter-spacing:0}
 }
@@ -251,7 +252,8 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
   body[data-view=paternal-timeline] #main-content {padding:35px 15px 0}
   body[data-view=paternal-timeline] main h1 {font-size:42px}
   body[data-view=resources] main h1 {font-size:46px}
-  body[data-view=records] main:has(.reference-facts):not(:has([data-reading=transcription])) h1 {font-size:35px;line-height:1.2}
+  body[data-view=records] main:has(.reference-facts) h1 {font-size:27px}
+  body[data-view=records] #main-content:has(.reference-facts) {padding:16px}
   body[data-view=transcriptions] main h1 {font-size:52px}
   body[data-view=records] .records-head h1 {font-size:32px}
   body[data-view=data] #main-content {padding-inline:16px}
@@ -416,6 +418,66 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 [data-document-viewer]:not(:empty) {margin:1.5rem 0;scroll-margin-top:6rem}
 .document-viewport {max-height:70vh;overflow:auto;background:var(--surface);border:1px solid var(--line)}
 .document-viewport img {max-width:none;display:block;height:auto}
+.document-sheet {position:relative;max-width:none}
+.document-sheet img {width:100%}
+.document-region {position:absolute;pointer-events:none;background:#ffe4774d;outline:2px solid #923d13;box-shadow:0 0 0 1px #fff8cf,0 0 0 100vmax #1b2c2533}
+.source-workshop {margin:24px 0 30px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.source-workshop>summary {font:400 24px/1.25 var(--serif);padding:16px 18px;cursor:pointer}
+.source-workshop .annotation-toolbar {margin:0;padding:11px 15px;gap:8px 15px;justify-content:space-between;background:#e9edde;border-block:1px solid #cbd6bd;font-size:12px}
+.annotation-status {margin:12px 18px 15px;font-size:13px;color:var(--muted)}
+.annotation-layout {display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr) minmax(220px,.7fr);min-height:590px;background:#fffdf6;border-top:1px solid var(--line)}
+.annotation-pane {min-width:0;padding:17px;max-height:700px;overflow:auto}
+.annotation-pane+.annotation-pane {border-left:1px solid var(--line)}
+.annotation-pane>h3 {margin:-17px -17px 17px;padding:11px 17px;background:#eef2e9;text-transform:uppercase;letter-spacing:1.5px;font:700 10px/1.4 var(--sans,system-ui,sans-serif)}
+.annotation-pane h4 {font-size:14px}
+.annotation-pane .reader-links {margin:8px 0}
+.annotation-pane .annotation-id {display:block;font-size:12px;color:var(--muted)}
+.source-workshop :is(input,button,textarea,select),.annotation-editor :is(input,button,textarea,select) {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;font:inherit}
+.source-workshop button,.annotation-editor button {padding:7px 10px;font-size:13px}
+.source-workshop :is(input,select),.annotation-editor :is(input,textarea) {padding:8px;min-height:38px;color:var(--ink);background:#fff;border:1px solid #9bac90;border-radius:5px}
+.source-workshop label,.annotation-editor label {display:grid;gap:4px;max-width:100%;min-width:0;margin:10px 0;font-size:13px}
+.source-workshop input[type=file] {width:100%;padding:6px}
+.annotation-switches,.annotation-mobile {display:none}
+.annotation-viewer {margin:12px 0}
+.annotation-viewer:empty {display:none}
+.annotation-viewer h2 {font:400 20px/1.2 var(--serif)}
+.annotation-pdf {width:100%;height:48vh;border:1px solid var(--line)}
+.annotation-lines {padding-left:25px;list-style:decimal;font-variant-numeric:tabular-nums}
+.annotation-lines li {margin:6px 0}
+.annotation-lines button {width:100%;background:none;color:var(--ink);text-align:left;border:1px solid transparent;white-space:pre-wrap;padding:9px 12px;font:400 17px/1.55 var(--serif)}
+.annotation-lines button[aria-pressed=true] {border-color:#aa975d;background:#f7edcb}
+.annotation-lines button:hover {border-color:var(--forest)}
+.annotation-lines button span {display:block}
+.annotation-lines button .meta,.annotation-modern {font:14px/1.5 system-ui,sans-serif;color:#4a5c44}
+.annotation-selection {padding:14px;border-top:1px solid var(--line);background:#f0f2e9}
+.annotation-selection button {margin:9px 8px 0 0}
+.annotation-editor {border:1px solid var(--line);border-radius:12px;width:min(590px,94vw);max-height:88vh;overflow:auto;padding:22px;background:var(--surface);color:var(--ink)}
+.annotation-editor::backdrop {background:#193c365e}
+.annotation-editor h2 {margin:0 0 14px;font:400 28px/1.2 var(--serif)}
+.annotation-editor textarea {width:100%;min-height:70px;resize:vertical}
+.annotation-editor fieldset {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-width:0;border:1px solid var(--line)}
+.annotation-editor label:has(input[type=checkbox]) {display:flex;align-items:center;gap:12px}
+.annotation-editor input[type=checkbox] {min-height:0}
+.annotation-error {color:#8b3219}
+@media(max-width:1220px) {
+ .annotation-layout {grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);min-height:auto}
+ .annotation-layout #annotation-links {grid-column:1/-1;border-left:none;border-top:1px solid var(--line)}
+}
+@media(max-width:640px) {
+ .annotation-layout {display:block}
+ .annotation-pane {max-height:620px}
+ .annotation-pane+.annotation-pane {border:0}
+ .annotation-pane:not(.active) {display:none}
+ .annotation-switches {display:flex;flex-wrap:wrap;gap:6px;margin:14px 16px}
+ .annotation-switches button[aria-pressed=false] {color:var(--forest);background:none;border-color:var(--line)}
+ .annotation-mobile {display:inline-block}
+}
+@media(max-width:600px) {
+ .annotation-editor fieldset {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .annotation-editor {padding:14px}
+ .source-workshop :is(button,input,select),.annotation-editor :is(button,input,textarea,select) {font-size:16px}
+}
+@media print {.source-workshop,.annotation-editor {display:none}}
 
 
 /* Interactive cohort charts share the ink and paper of the static tables. */

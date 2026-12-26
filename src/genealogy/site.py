@@ -139,7 +139,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "catalogue-map.js", "references.js")
-ASSETS += ("atlas.js", "atlas-research.js", "reader.js", "preview.js", "reader.css", "geography.js", "record-map.js", "street-map.js", "map-table.js", "map-navigation.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "atlas-research.js", "reader.js", "preview.js", "reader.css", "geography.js", "record-map.js", "street-map.js", "map-table.js", "map-navigation.js", "directory.js", "manuscript.js", "annotations.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -227,8 +227,9 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_ur
 
 def _owned(name: str) -> bool:
     return (web_routes.owned(name) or name in ROUTES or name in OPTIONAL_ROUTES or name in DATA_FILES or name in {f"assets/{asset}" for asset in ASSETS}
+            or bool(re.fullmatch(r"data/readings/r-[0-9a-f]{64}\.js", name))
             or bool(re.fullmatch(r"people/p-[0-9a-f]{64}(?:\.network)?\.json|data/resolve/[a-z0-9]+(?:-[a-z0-9]+)+\.json", name))
-            or bool(re.fullmatch(r"(?:data/dossiers/p-[0-9a-f]{64}\.json|(?:references/r|branches/g|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
+            or bool(re.fullmatch(r"(?:data/(?:dossiers/p|readings/r)-[0-9a-f]{64}\.json|(?:references/r|branches/g|sources/c|queue/q|subjects/(?:s|notes)|browse/(?:names|region|group))-[0-9a-f]{64}(?:-[1-9][0-9]*)?\.html)", name))
             or bool(re.fullmatch(r"data/chunks/(?:(?:people|records|families)-index|people|names|events|places|relationships|sources|citations|claims|evidence|hypotheses|questions|findings|studies|searches|haplogroups)-[1-9][0-9]*\.json", name))
             or any(re.fullmatch(rf"browse/{route[:-5]}-[1-9][0-9]*\.html", name) for route in directories.DIRECTORY_ROUTES)
             or bool(re.fullmatch(r"(?:people/p|studies/s|places/pl)-[0-9a-f]{64}\.html|(?:findings|catalogue|sources|studies)/page-[1-9][0-9]*\.html"
@@ -4059,9 +4060,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             data_script += '<script defer src="assets/catalogue-map.js"></script>'
             if reader.pending or reader.closed:
                 data_script += '<script defer src="assets/directory.js"></script>'
-        if path == "documents.html" or (path.startswith("references/") and
-                                        ('data-reading="transcription"' in content or '<a data-copy' in content)):
+        if reading := re.fullmatch(r"references/(r-[0-9a-f]{64})(?:-[1-9][0-9]*)?\.html", path):
+            transcript = f"data/readings/{reading[1]}.js"
+            if transcript in reader_files:
+                data_script += f'<script defer src="{prefix}{transcript}"></script>'
+        if path == "documents.html" or path.startswith("references/"):
             data_script += f'<script defer src="{prefix}assets/manuscript.js"></script>'
+        if path.startswith("references/"):
+            data_script += f'<script defer src="{prefix}assets/annotations.js"></script>'
         if path == "profile-matches.html" and "data/queue-directory.js" in reader_files:
             data_script += '<script defer src="data/queue-directory.js"></script>'
         if f"data/{view}-directory.js" in reader_files and "/" not in path:

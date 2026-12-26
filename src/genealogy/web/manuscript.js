@@ -16,6 +16,9 @@
     viewport.setAttribute('aria-label',row.title+' · Arrow keys pan, plus and minus zoom');
     const image=node('img');
     image.alt=row.title; image.draggable=false;
+    const sheet=node('div',null,'document-sheet'),region=node('span',null,'document-region');
+    region.hidden=true;region.setAttribute('aria-hidden','true');
+    sheet.append(image,region);
     const brightness=range(40,180,5,100), contrast=range(50,300,5,100), scale=range(100,600,10,100);
     const minus=node('button','Zoom out'), plus=node('button','Zoom in');
     const reset=node('button','Fit width'), ink=node('button','Clean ink');
@@ -29,12 +32,12 @@
         'brightness('+brightness.value+'%) contrast('+contrast.value+'%)';
     }
     function zoom(value) {
-      const old=Number.parseFloat(image.style.width)||100;
+      const old=Number.parseFloat(sheet.style.width)||100;
       scale.value=value;
       const ratio=Number(scale.value)/old;
       const left=(viewport.scrollLeft+viewport.clientWidth/2)*ratio-viewport.clientWidth/2;
       const top=(viewport.scrollTop+viewport.clientHeight/2)*ratio-viewport.clientHeight/2;
-      image.style.width=scale.value+'%';
+      sheet.style.width=scale.value+'%';
       size.textContent=scale.value+'%';
       minus.disabled=scale.value===scale.min;
       plus.disabled=scale.value===scale.max;
@@ -53,7 +56,7 @@
     contrast.oninput=brightness.oninput=adjust;
     ink.onclick=()=>{clean=!clean;adjust();};
     reset.onclick=fit;
-    close.onclick=()=>{view.replaceChildren();trigger.focus();};
+    close.onclick=()=>{view.replaceChildren();row.onClose?.();trigger.focus();};
     viewport.onkeydown=e=>{
       if (e.key==='+'||e.key==='=') plus.click();
       else if (e.key==='-') minus.click();
@@ -76,7 +79,7 @@
     viewport.onlostpointercapture=()=>{origin=null;};
     controls.append(minus,field('Zoom',scale),size,plus,ink,field('Brightness',brightness),
       field('Contrast',contrast),reset,anchor(row.url,'Open original'),close);
-    viewport.append(image);
+    viewport.append(sheet);
     view.replaceChildren(heading,controls,viewport);
     image.onerror=()=>{
       viewport.replaceChildren(node('p','Unable to display this image. Try opening the file.'));
@@ -84,29 +87,39 @@
     };
     image.src=row.url;
     fit();close.focus();view.scrollIntoView({block:'start'});
+    return rect=>{
+      region.hidden=!rect;
+      if(!rect)return;
+      Object.assign(region.style,{left:rect.x+'%',top:rect.y+'%',width:rect.w+'%',height:rect.h+'%'});
+      const centre=()=>{
+        viewport.scrollLeft=region.offsetLeft+(region.offsetWidth-viewport.clientWidth)/2;
+        viewport.scrollTop=region.offsetTop+(region.offsetHeight-viewport.clientHeight)/2;
+      };
+      if(image.complete)centre();else image.onload=centre;
+    };
   }
   window.GenealogyReader.preview=preview;
   const copies=[...document.querySelectorAll('a[data-copy]')].filter(a=>/\.(png|jpe?g|gif|avif|webp)$/i.test(a.pathname));
   const blocks=[...document.querySelectorAll('[data-reading="transcription"]')];
-  if (!copies.length && !blocks.length) return;
+  const raw=window.GENEALOGY_TRANSCRIPTION||blocks.map(b=>b.textContent).join('');
+  if (!copies.length && !raw) return;
   const workspace=node('div',null,'manuscript');
   const viewer=node('div');
   viewer.dataset.documentViewer='';
   viewer.className='manuscript-view';
   const reading=node('div',null,'manuscript-reading');
   workspace.append(viewer,reading);
-  (blocks.at(-1)||copies.at(-1).parentNode).after(workspace);
+  (blocks.at(-1)||copies.at(-1)?.parentNode||document.querySelector('[data-annotation-source]')).after(workspace);
   copies.forEach(a=>{
     const button=node('button','Inspect image');
     button.setAttribute('aria-label','Inspect image · '+a.textContent);
     button.onclick=()=>preview(viewer,{title:a.textContent,url:a.getAttribute('href')},button);
     a.after(' ',button);
   });
-  if (!blocks.length) return;
+  if (!raw) return;
 
   // The published reading remains selectable in full. Step through a local
   // passage using character offsets so spelling, punctuation and gaps survive.
-  const raw=blocks.map(b=>b.textContent).join('');
   const steps=[...raw.matchAll(/[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’\-\u2010-\u2014]*/gu)];
   if (!steps.length) return;
   const details=node('details');

@@ -1278,6 +1278,22 @@ class Reader:
             + "".join(f"<dt>{label}</dt><dd>{text(value)}</dd>" for label, value in facts if value)
             + "</dl>"
         )
+        options = []
+        if url := external_url(source.get("url")):
+            options.append(f'<a rel="noopener noreferrer" target="_blank" href="{text(url)}">Original archive ↗</a>')
+        if self.publish_readings:
+            download = "data/readings/" + PurePosixPath(path).stem + ".json"
+            self.files[download] = script_data({
+                "schema_version": 1, "id": cid, "title": title, "citation": row, "source": source,
+                "people": self.record_people[cid], "places": self.record_locations[cid],
+                "copies": [url for url, _ in self.copies[cid]], "url": path,
+                "claims": list(self.cited_by[cid]), "assessments": list(self.assessments.get(cid, ())),
+                "findings": list(self.findings[cid]),
+            }) + "\n"
+            options.append(f'<a download href="../{download}">Source item JSON</a>')
+        if options:
+            parts.append('<p class="reader-links">' + " · ".join(options) + "</p>")
+        parts.append(f'<div data-annotation-source="{text(cid)}" data-expanded></div>')
         sections = []
         if self.copies[cid]:
             sections.append(
@@ -1309,7 +1325,10 @@ class Reader:
             (
                 "Linked people and places",
                 [
-                    "<p>" + " · ".join(ref(rid) for rid in related[start : start + 20]) + "</p>"
+                    "<p>" + " · ".join(
+                        f'<a data-source-person="{text(rid)}" href="../{text(self.urls[rid])}">{text(self.label(rid))}</a>'
+                        if rid in self.people else ref(rid) for rid in related[start : start + 20]
+                    ) + "</p>"
                     for start in range(0, len(related), 20)
                 ],
             )
@@ -1337,6 +1356,10 @@ class Reader:
             uses.append('<p class="meta">No public claim or finding cites this record yet.</p>')
         sections.append(("How the record is used", uses))
         self.indexes.article(path, "records", title, "".join(parts), sections)
+        if row.get("transcription") and path[:-5] + "-2.html" in self.pages:
+            # Give continuation pages identical line numbers even over file://.
+            key = "data/readings/" + PurePosixPath(path).stem + ".js"
+            self.files[key] = "window.GENEALOGY_TRANSCRIPTION=" + script_data(row["transcription"]) + ";\n"
 
     @staticmethod
     def early_guide(entries: list[Entry]) -> str:
@@ -2217,6 +2240,7 @@ class Reader:
         source_links,
     ) -> None:
         self.references = reference_pages
+        self.publish_readings = profiles is not None
         self.copies = defaultdict(list)
         for target, citation_ids in sorted(published_files.items()):
             for cid in citation_ids:

@@ -190,6 +190,43 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertGreater(page.locator(".review-editor").count(), 1)
         self.assertNotIn("?item=", page.url)
 
+    def test_annotated_passages_preserve_the_source_and_image_region(self):
+        page = self.page
+        page.goto(urljoin(self.base, "../reading/transcriptions.html"), wait_until="networkidle")
+        page.locator('.reader-list h2 a').first.click()
+        workshop = page.locator('.source-workshop')
+        if not workshop.evaluate("node => node.open"):
+            workshop.locator(':scope > summary').click()
+        workshop.get_by_role('button', name='Add an explicit text line').click()
+        dialog = page.locator('.annotation-editor')
+        dialog.get_by_label('Original wording').fill('The quay')
+        dialog.get_by_label('Modern interpretation').fill('The harbour')
+        dialog.get_by_label('Mark the reading as uncertain').check()
+        for name, value in (("x", 70), ("y", 20), ("w", 40), ("h", 10)):
+            dialog.locator(f'[name="{name}"]').fill(str(value))
+        dialog.get_by_role('button', name='Save annotation').click()
+        self.assertIn("inside the image", dialog.locator('[role=alert]').inner_text())
+        dialog.locator('[name=w]').fill('20')
+        dialog.get_by_role('button', name='Save annotation').click()
+        dialog.wait_for(state='hidden')
+        self.assertIn("Uncertain", workshop.locator('.annotation-selection').inner_text())
+        workshop.get_by_role("button", name="View cited image", exact=False).click()
+        workshop.locator('.document-region').wait_for()
+        self.assertEqual("70%", workshop.locator('.document-region').evaluate('e => e.style.left'))
+        with page.expect_download() as event:
+            workshop.get_by_role("button", name="Export annotations").click()
+        payload = json.loads(event.value.path().read_text())
+        line = payload['documents']['r1']['lines'][-1]
+        self.assertEqual(('The quay', 'The harbour', True), (line['text'], line['modern'], line['uncertain']))
+        page.reload(wait_until="networkidle")
+        if not workshop.evaluate("node => node.open"):
+            workshop.locator(':scope > summary').click()
+        workshop.locator('.annotation-lines button').last.click()
+        self.assertIn("Uncertain", workshop.locator('.annotation-selection').inner_text())
+        self.assertEqual(self.reading, page.locator('[data-reading=transcription]').text_content())
+        page.set_viewport_size({"width": 390, "height": 844})
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+
     def test_search_full_transcript_step_through_words_and_inspect_approved_copy(self):
         page = self.page
         page.goto(urljoin(self.base, "../reading/transcriptions.html"), wait_until="networkidle")
