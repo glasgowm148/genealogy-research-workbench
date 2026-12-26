@@ -539,6 +539,14 @@ class Reader:
             )
 
     def library(self) -> None:
+        from .labels import quality_label
+        from .markup import references
+
+        def record_link(cid):
+            record = self.citations[cid]
+            title = record.get("record_title") or self.label(cid)
+            return self.references[cid], joined(short(title, 125), record.get("record_date"), quality_label(record))
+
         studies = []
         notable_entries = defaultdict(list)
         featured = {}
@@ -613,6 +621,8 @@ class Reader:
             if study.get("updated_on"):
                 updates.append((study["updated_on"], entry))
             if kind.casefold() in {"notable", "notables", "biography", "biographical study"}:
+                cited = dict.fromkeys([*study.get("related_ids", []), *references(study.get("body") or "")])
+                readings = [record_link(cid) for cid in cited if cid in self.references]
                 for pid in ids:
                     notable_entries[pid].append(
                         Entry(
@@ -620,7 +630,7 @@ class Reader:
                             self.urls[pid],
                             short(study.get("summary") or study["title"]),
                             {"field": kind},
-                            self.links([sid]),
+                            self.links([sid]) + readings,
                             entry.year,
                         )
                     )
@@ -638,7 +648,8 @@ class Reader:
                         self.urls[pid],
                         short(claim["value"]),
                         {"field": words(claim["predicate"]), "status": status_label(claim["status"])},
-                        self.links([claim["id"], *sorted(self.claim_citations[claim["id"]])]),
+                        self.links([claim["id"]]) + [record_link(cid) for cid in sorted(self.claim_citations[claim["id"]])
+                                                    if cid in self.references],
                     )
                 )
         studies = [e for _, e in sorted(studies, key=lambda t: (t[0], -(t[1].year or 0), t[1].title.casefold()))]
@@ -655,11 +666,11 @@ class Reader:
             year = year_of(first.get("date"))
             dates = joined(f"{words(first.get('kind'))} {year}" if year else "",
                            f"Death {deaths[pid]}" if deaths.get(pid) else "")
-            related_links = self.links(sorted(related[pid]))
+            related_links = self.links(sorted(related[pid]), len(related[pid]))
             links = list(dict.fromkeys([ln for r in entries for ln in r.links] + related_links))
             notables.append(Entry(self.label(pid), self.urls[pid], short(details, 530),
                                   {"connection": connection, "field": fields.get(pid, entries[0].tags.get("field", "")),
-                                   "status": status}, links[:12], year, terms=joined(details, dates),
+                                   "status": status}, links, year, terms=joined(details, dates),
                                   portrait=portraits.get(pid), dates=dates))
         connections = Counter(e.tags["connection"] for e in notables if e.tags["connection"])
         groups = '<nav class="reader-links" id="family-connections" aria-label="Biographical groups">' + " ".join(

@@ -451,15 +451,19 @@
     li.append(title);
     if (row.detail) li.append(node('p', row.detail));
     if (row.links?.length) {
-      const related = node('p', '', 'meta');
+      const related = node(view==='notables'?'ul':'p', '', 'meta');
       row.links.forEach(([url, label], i) => {
+        if(view==='notables'){
+          const link=node('li');
+          link.append(anchor(url,label));related.append(link);return;
+        }
         if (i) related.append(' · ');
         related.append(anchor(url, label));
         if (view==='events'&&url.startsWith('people/p-')) related.append(peek('person',url,label));
       });
       if(view==='notables'){
         const more=node('details');
-        more.append(node('summary','Sources and connections'),related);
+        more.append(node('summary','Sources & evidence'),related);
         li.append(more);
       }else li.append(related);
     }

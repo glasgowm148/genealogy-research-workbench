@@ -220,6 +220,31 @@ class ReaderTests(unittest.TestCase):
         self.assertIn("Illustrated the text", a["detail"])
         self.assertNotIn("Not for publication", str(directory))
 
+    def test_notables_include_all_public_citations_from_biographies_and_distinctions(self):
+        case = quay_records()
+        case.add(Person("p", names=[Name("Aster")], living=L.DECEASED, sensitivity=A.PUBLIC))
+        case.add(Study("bio", "Quay workers", kind="biography", related_ids=["p", "c1"], body="See [[c2]].",
+                       sensitivity=A.PUBLIC))
+        sources = [f"extra-{n}" for n in range(40)]
+        for cid in sources:
+            case.add(Citation(cid, "s1", locator=cid, record_date="1811", quality="original", sensitivity=A.PUBLIC))
+        case.add(Claim("work", "p", "distinction", "Designed the ferry.", citation_ids=["c1", *sources], sensitivity=A.PUBLIC))
+        with tempfile.TemporaryDirectory() as temp:
+            paths = build_site(case, ProjectConfig(), Path(temp), directory_urls=True)
+            row, = script(paths["data/notables-directory.js"])["rows"]
+            readings = [(url, label) for url, label in row["links"] if url.startswith("references/")]
+            self.assertEqual(42, len(readings))
+            self.assertEqual(42, len({url for url, _ in readings}))
+            first, more = paths["notables.html"].read_text(), paths["browse/notables-2.html"].read_text()
+            self.assertIn("Sources and evidence continued", more)
+            for url, _ in readings:
+                self.assertIn(url, first + more)
+            self.assertTrue(all(url in paths for url, _ in readings))
+            self.assertIn("Original record", str(readings))
+            self.assertIn("1811", str(readings))
+            self.assertNotIn("Withheld imports", str(row))
+            self.assertIn("<summary>Sources &amp; evidence</summary>", paths["notables.html"].read_text())
+
     def test_notable_portraits_require_one_approved_image_and_a_supported_public_caption(self):
         case = ResearchCase("portraits", "Fictional biographies")
         case.add(Person("a", names=[Name("Ada Alder")], living=L.DECEASED, sensitivity=A.PUBLIC))

@@ -7,7 +7,7 @@ script. Interactive filtering uses the same rows, in a local script for file://.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from html import escape
 import json
 from typing import Any
@@ -148,7 +148,7 @@ class Entry:
     def public(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v or v == 0}
 
-    def render(self, prefix: str) -> str:
+    def render(self, prefix: str, *, notable: bool = False) -> str:
         portrait = ""
         if self.portrait:
             image, caption, source = self.portrait
@@ -171,11 +171,32 @@ class Entry:
                 action = link(prefix + url, "Read evidence") if url else ""
                 detail += f'<p><strong>{heading}</strong> {text(words)} {action}</p>'
         related = " · ".join(link(prefix + url, label) for url, label in self.links if url)
+        if related:
+            related = f'<p class="meta">{related}</p>'
+            if notable:
+                related = '<details><summary>Sources &amp; evidence</summary>' + related + '</details>'
         return (
             f"<li>{portrait}{kicker}<h2>{link(prefix + self.url if self.url else '', self.title)}</h2>{detail}"
-            + (f'<p class="meta">{related}</p>' if related else "")
-            + "</li>"
+            + related + "</li>"
         )
+
+
+def notable_pages(entries: list[Entry]) -> list[list[Entry]]:
+    """Keep even a long bibliography complete when JavaScript is disabled."""
+    pages = [[]]
+    size = 0
+    for entry in entries:
+        for start in range(0, max(len(entry.links), 1), 32):
+            links = entry.links[start : start + 32]
+            item = (Entry(entry.title, entry.url, "Sources and evidence continued", links=links)
+                    if start else replace(entry, links=links))
+            weight = len(item.render("../", notable=True).encode())
+            if pages[-1] and (start or len(pages[-1]) >= PAGE_SIZE or size + weight > 52_000):
+                pages.append([])
+                size = 0
+            pages[-1].append(item)
+            size += weight
+    return pages
 
 
 @dataclass
@@ -278,7 +299,8 @@ class Directories:
             )
             return
         total = len(entries)
-        last = (total + PAGE_SIZE - 1) // PAGE_SIZE
+        biographies = notable_pages(entries) if view == "notables" else []
+        last = len(biographies) or (total + PAGE_SIZE - 1) // PAGE_SIZE
 
         def path(n: int) -> str:
             return route if n == 1 else f"browse/{view}-{n}.html"
@@ -287,8 +309,8 @@ class Directories:
             n = i + 1
             prefix = "../" if i else ""
             start = i * PAGE_SIZE
-            batch = entries[start : start + PAGE_SIZE]
-            summary = f"{start + 1:,}–{start + len(batch):,} of {total:,}"
+            batch = biographies[i] if biographies else entries[start : start + PAGE_SIZE]
+            summary = f"Page {n} of {last}" if biographies else f"{start + 1:,}–{start + len(batch):,} of {total:,}"
             prev = link(prefix + path(n - 1), "← Previous") if i else ""
             more = link(prefix + path(n + 1), "Next →") if n < last else ""
             nav = (
@@ -296,7 +318,7 @@ class Directories:
                 if last > 1
                 else ""
             )
-            body = '<ol class="reader-list" role="list">' + "".join(e.render(prefix) for e in batch) + "</ol>" + nav
+            body = '<ol class="reader-list" role="list">' + "".join(e.render(prefix, notable=view == 'notables') for e in batch) + "</ol>" + nav
             if i:
                 self.titles[path(n)] = (view, f"{heading}, page {n}")
                 self.pages[path(n)] = (
