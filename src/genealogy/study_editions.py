@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from difflib import unified_diff
+from difflib import SequenceMatcher, unified_diff
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -14,12 +14,15 @@ if TYPE_CHECKING:
     from .reader import Reader
 
 
+MAX_DIFF_LINES = 3_000
+
+
 def changes(earlier, current, target="Current study body"):
     """Compare the writing itself, without mixing generated headings and citations into the diff."""
     before, after = earlier.splitlines(), current.splitlines()
     if before == after:
         return "The two readings agree line by line."
-    if len(before) + len(after) > 3_000:
+    if len(before) + len(after) > MAX_DIFF_LINES:
         return "These readings differ. Use the two complete texts below to compare long documents."
     return "\n".join(unified_diff(before, after, "Earlier publication", target, lineterm=""))
 
@@ -82,7 +85,13 @@ def reading(reader: Reader, sid: str) -> dict:
         date, cid, label, previous = max(copies)
         data["snapshot"] = {"label": label, "date": date, "url": reader.references[cid], "text": previous}
         if body:
-            data["changes"] = changes(previous, body, "Suggested biography" if "biography" in data else "Current study body")
+            profile = "biography" in data
+            data["changes"] = changes(previous, body, "Suggested biography" if profile else "Current study body")
+            if profile:
+                # Send line ranges, never another pair of complete biographies.
+                before, after = previous.splitlines(), body.splitlines()
+                if before != after and len(before) + len(after) <= MAX_DIFF_LINES:
+                    data["alignment"] = SequenceMatcher(None, before, after).get_opcodes()
     return data
 
 

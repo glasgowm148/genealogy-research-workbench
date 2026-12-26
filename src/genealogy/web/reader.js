@@ -1182,6 +1182,57 @@
     actions.append(copy,file,status);
     return actions;
   }
+  function biographyComparison(details,data) {
+    const label=node('label',null,'profile-diff-controls'),only=node('input');
+    only.type='checkbox';only.className='profile-diff-changes-only';
+    label.append(only,' Show changes only');
+    const status=node('span',null,'meta');
+    status.setAttribute('role','status');
+    const scroll=node('div',null,'profile-diff-scroll');
+    scroll.tabIndex=0;
+    scroll.setAttribute('role','region');
+    scroll.setAttribute('aria-label','Biography comparison');
+    const table=node('table',null,'profile-update-diff');
+    const header=table.createTHead().insertRow();
+    for (const title of ['Captured biography','Suggested biography']) {
+      const th=node('th',title);th.scope='col';header.append(th);
+    }
+    const rows=table.createTBody();
+    // Match str.splitlines in the edition builder, including CRLF source copies.
+    const lines=value=>value.split(/\r\n|[\n\v\f\r\x1c-\x1e\x85\u2028\u2029]/);
+    const before=lines(data.snapshot.text),after=lines(data.biography);
+    const unchanged=[];
+    let count=0;
+    function cell(row,source,i,end,marker) {
+      const td=row.insertCell();
+      if(i>=end){td.setAttribute('aria-label','No corresponding line');return;}
+      const number=node('span',marker+(i+1),'profile-diff-line-number');
+      td.append(number,node('span',source[i],'profile-diff-text'));
+    }
+    function update() {
+      for(const row of unchanged)row.hidden=only.checked;
+      status.textContent=(only.checked?count-unchanged.length:count)+' of '+count+' rows shown';
+    }
+    function render() {
+      if(!details.open)return;
+      details.removeEventListener('toggle',render);
+      for(const [kind,a,b,c,d] of data.alignment) {
+        for(let i=0;i<Math.max(b-a,d-c);i++) {
+          const row=rows.insertRow(),same=kind==='equal';
+          if(same)unchanged.push(row);
+          else row.className='profile-diff-change';
+          cell(row,before,a+i,b,same?'':'−');
+          cell(row,after,c+i,d,same?'':'+');
+          count++;
+        }
+      }
+      update();
+    }
+    only.onchange=update;
+    scroll.append(table);
+    details.append(label,status,scroll);
+    details.addEventListener('toggle',render);
+  }
   function studyEditions(){
     for(const area of document.querySelectorAll('details[data-edition]')){
       async function load(){
@@ -1217,8 +1268,14 @@
           if(data.changes){
             const difference=node('details',null,'edition-difference');
             difference.append(node('summary',profile?'Compare the biographies line by line':'Compare the study body line by line'),
-              node('p','A minus marks earlier wording. A plus marks new wording. Generated titles and source lists are excluded.','meta'),
-              node('pre',data.changes));
+              node('p','A minus marks earlier wording. A plus marks new wording. Generated titles and source lists are excluded.','meta'));
+            const raw=node('pre',data.changes);
+            if(profile&&data.alignment){
+              biographyComparison(difference,data);
+              const text=node('details');
+              text.append(node('summary','Plain text changes'),raw);
+              difference.append(text);
+            }else difference.append(raw);
             area.append(difference);
           }
           area.append(columns);

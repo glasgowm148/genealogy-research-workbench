@@ -740,6 +740,7 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual("A family\nAda Shell.", data["biography"])
             self.assertEqual("A family\nBefore </textarea>.", data["snapshot"]["text"])
             self.assertIn("+++ Suggested biography", data["changes"])
+            self.assertEqual([["equal", 0, 1, 0, 1], ["replace", 1, 2, 1, 2]], data["alignment"])
             self.assertNotIn("PRIVATE", page + str(data))
             self.assertFalse(check_site(Path(tmp))["broken"])
 
