@@ -1344,6 +1344,17 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
   .catalogue-year-track {margin:0 70px}
   .catalogue-year-grip span {position:absolute;clip-path:inset(50%)}
 }
+.catalogue-map-panel {margin-bottom:18px;border-radius:12px;overflow:hidden;background:white;border:1px solid #bfd4ca}
+.catalogue-map-toggle {display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;
+  border:0;border-radius:0;color:#155747;background:#edf5ef;text-align:left;font:inherit}
+.catalogue-map-toggle:hover {background:#e1efe6;color:#155747}
+.catalogue-map-toggle:focus-visible {outline:3px solid var(--gold);outline-offset:-4px}
+.catalogue-map-toggle strong {font-size:1rem}
+.catalogue-map-toggle svg {flex:none}
+.catalogue-map-toggle span {display:flex;align-items:center;gap:10px;margin-left:auto;font-size:.82rem;font-weight:600}
+.catalogue-map-toggle span::after {content:'';flex:none;width:7px;height:7px;border:solid;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.catalogue-map-toggle[aria-expanded=true] span::after {transform:translateY(2px) rotate(225deg)}
+.catalogue-map {padding:0 16px 12px}
 .catalogue-map-regions:not([hidden]) {display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
 .catalogue-map-regions button {padding:5px 11px;font-size:14px;border-radius:18px}
 .catalogue-map-regions button[aria-pressed=true] {background:var(--forest);color:var(--surface);border-color:var(--forest)}

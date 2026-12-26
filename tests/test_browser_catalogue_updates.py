@@ -1,4 +1,4 @@
-"""Opt-in browser contract: update priority in the catalogue — the line and chips under a name, the update sorts, the Table / Map tabs."""
+"""Opt-in browser contract: update priority in the catalogue — the line and chips under a name, the update sorts, the map disclosure."""
 from __future__ import annotations
 
 from functools import partial
@@ -115,34 +115,31 @@ class CatalogueUpdatesBrowserTests(unittest.TestCase):
         labels = sort.locator('option').evaluate_all('o => o.filter(n => !n.hidden).map(n => n.textContent)')
         self.assertEqual(['Best match', 'Update priority: new fathers first', 'Update significance', 'Father changes: highest confidence', 'Name A–Z'], labels[:5])
 
-    def test_table_and_map_are_tabs(self):
+    def test_keyboard_map_disclosure_preserves_the_table(self):
         for width in (1440, 390):
             with self.subTest(width=width):
                 self.page.set_viewport_size({'width': width, 'height': 900})
                 self.open()
                 page = self.page
-                tabs = page.get_by_role('tablist', name='Show the people as').get_by_role('tab')
-                self.assertEqual(['Table', 'Map'], tabs.all_inner_texts())
-                table, map_tab = page.get_by_role('tab', name='Table', exact=True), page.get_by_role('tab', name='Map', exact=True)
-                self.assertEqual(['true', 'false'], [table.get_attribute('aria-selected'), map_tab.get_attribute('aria-selected')])
-                self.assertEqual(['0', '-1'], [table.get_attribute('tabindex'), map_tab.get_attribute('tabindex')])
-                self.assertEqual('tabpanel', page.locator(f'#{table.get_attribute("aria-controls")}').get_attribute('role'))
+                toggle = page.get_by_role('button', name='Map of results Expand map')
+                self.assertEqual('false', toggle.get_attribute('aria-expanded'))
+                view = page.locator(f'#{toggle.get_attribute("aria-controls")}')
+                self.assertFalse(view.is_visible())
+                self.assertTrue(page.locator('[data-catalogue]').is_visible())
                 self.axe()
-                table.focus()
-                page.keyboard.press('ArrowRight')
-                self.assertEqual('true', map_tab.get_attribute('aria-selected'))
-                self.assertTrue(map_tab.evaluate('t => t === document.activeElement'))
-                self.assertTrue(page.locator('.catalogue-map').is_visible())
+                toggle.press('Enter')
+                expanded = page.get_by_role('button', name='Map of results Collapse map')
+                self.assertEqual('true', expanded.get_attribute('aria-expanded'))
+                self.assertTrue(expanded.evaluate('b => b === document.activeElement'))
+                self.assertTrue(view.is_visible())
                 self.assertTrue(page.locator('[data-catalogue]').is_visible())
                 self.assertEqual({'view': 'map'}, self.query())
                 self.axe()
-                page.keyboard.press('Home')
-                self.assertEqual('true', table.get_attribute('aria-selected'))
+                expanded.press('Space')
+                self.assertEqual('false', toggle.get_attribute('aria-expanded'))
+                self.assertFalse(view.is_visible())
                 self.assertTrue(page.locator('[data-catalogue]').is_visible())
-                page.keyboard.press('ArrowLeft')  # wraps round to the last tab
-                self.assertEqual('true', map_tab.get_attribute('aria-selected'))
-                page.keyboard.press('End')
-                self.assertEqual('true', map_tab.get_attribute('aria-selected'))
+                self.assertEqual({}, self.query())
                 self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width + 1)
 
     def test_without_javascript_the_line_and_chips_are_written(self):

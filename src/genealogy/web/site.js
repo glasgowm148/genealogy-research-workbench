@@ -429,12 +429,20 @@ function catalogue(){
  const groupName=r=>groupParts(r).map(([k,none],i)=>byBranch.checked&&i===(byLocation.checked?1:0)?branchName(k):k||none).join(' · ');
  let groupRank;
  const groupOrder=(a,b)=>{const x=groupParts(a),y=groupParts(b);for(let i=0;i<x.length;i++){const branch=byBranch.checked&&i===(byLocation.checked?1:0),p=branch?branchName(x[i][0]):x[i][0],q=branch?branchName(y[i][0]):y[i][0];const d=(p?0:1)-(q?0:1)||groupRank(x[i][0],y[i][0],branch)||p.localeCompare(q)||codeOrder(x[i][0],y[i][0]);if(d)return d;}return 0;};
- const view=select([['table','Table'],['map','Map']]),tools=el('div',undefined,'catalogue-tools catalogue-result-toolbar'),toggle=el('div',undefined,'view-toggle'),asTable=el('button','Table'),asMap=el('button','Map'),total=el('strong',undefined,'result-total'),options=el('div',undefined,'catalogue-result-options');
- // Table / Map is a tab list: one tab in the tab order, the arrow keys (and Home, End) moving between them and choosing.
- toggle.setAttribute('role','tablist');toggle.setAttribute('aria-label','Show the people as');[asTable,asMap].forEach(b=>{b.type='button';b.setAttribute('role','tab');b.id=`catalogue-tab-${b.textContent.toLowerCase()}`;toggle.append(b);});
- options.append(grouping,detailLabel,filters.locationField,filters.familyField,sortLabel,filters.pageField);tools.append(total);if(places.some(locatedPlace))tools.append(toggle);tools.append(options);
+ const view=select([['table','Table'],['map','Map']]),tools=el('div',undefined,'catalogue-tools catalogue-result-toolbar'),total=el('strong',undefined,'result-total'),options=el('div',undefined,'catalogue-result-options');
+ options.append(grouping,detailLabel,filters.locationField,filters.familyField,sortLabel,filters.pageField);
+ tools.append(total,options);
+ // The map is a disclosure above the table. Its filters do not discard table grouping or a tree selection.
+ const mapPanel=el('div',undefined,'catalogue-map-panel'),toggle=el('button',undefined,'catalogue-map-toggle');
+ const action=el('span'),icon=svgEl('svg',{viewBox:'0 0 48 36',width:48,height:36,'aria-hidden':'true'});
+ icon.append(svgEl('path',{d:'M2 8 16 3 32 8 46 3V28L32 33 16 28 2 33Z',fill:'#d1e5db',stroke:'currentColor'}),
+  svgEl('path',{d:'M16 3 32 8V33L16 28Z',fill:'#f6f3dc',stroke:'currentColor'}),
+  svgEl('path',{d:'M24 26Q16 17 16 11A8 8 0 1 1 32 11Q32 17 24 26Z',fill:'currentColor',stroke:'white'}),
+  svgEl('circle',{cx:24,cy:11,r:3,fill:'white'}));
+ toggle.type='button';toggle.id='catalogue-map-toggle';toggle.setAttribute('aria-controls','catalogue-map');
+ toggle.append(icon,el('strong','Map of results'),action);
  const mapBox=el('section',undefined,'catalogue-map');mapBox.hidden=true;mapBox.setAttribute('aria-labelledby','catalogue-map-heading');mapBox.id='catalogue-map';
- if(places.some(locatedPlace)){host.id||=`catalogue-table`;for(const [tab,panel] of [[asTable,host],[asMap,mapBox]]){tab.setAttribute('aria-controls',panel.id);panel.setAttribute('role','tabpanel');}host.setAttribute('aria-labelledby',asTable.id);}
+ mapPanel.append(toggle,mapBox);mapPanel.hidden=!places.some(locatedPlace);
  const placeUrls=Object.fromEntries(Object.entries(data.site?.place_urls||{}).map(([id,url])=>[id,window.GENEALOGY_SITE_DATA?root+url:url]));
  const mapHeading=el('h2','Birth places on the map'),mapResults=el('div');
  mapHeading.id='catalogue-map-heading';
@@ -490,7 +498,7 @@ function catalogue(){
   mapResults.replaceChildren(panel,focus,note,spots.length?items:empty('No matching person has a birth place with supplied coordinates.'));}
  const count=el('p',undefined,'result-count');count.setAttribute('role','status');
  const clear=el('button','Clear');clear.type='button';clear.className='filter-clear';clear.setAttribute('aria-label','Clear search and filters');pillRow.append(clear);
- host.before(filters.chips,count,filters.years,tools,mapBox);
+ host.before(filters.chips,count,filters.years,mapPanel,tools);
  const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');buttons.append(prev,next);pager.append(info,buttons);host.after(treeBox,pager);
  const words=v=>fold(v||'').trim().split(/\s+/).filter(Boolean),val=k=>F(k)?.value||'',on=k=>!!F(k)?.checked;
  const num=k=>{const v=val(k).trim();return v&&Number.isFinite(Number(v))?Number(v):null;};
@@ -536,8 +544,7 @@ function catalogue(){
   const out=[],sizes=new Map;let last=null;if(grouped)filtered.forEach(r=>{const k=groupName(r);sizes.set(k,(sizes.get(k)||0)+1);});
   for(const r of current){if(grouped){const k=groupName(r);if(k!==last){last=k;const tr=el('tr',undefined,'group'),th=el('th',k),n=sizes.get(k);th.colSpan=heads.length||8;th.scope='colgroup';th.append(el('span',` · ${n.toLocaleString()} ${n===1?'person':'people'}`,'meta'));tr.append(th);out.push(tr);}}out.push(r.row);}
   if(compact)tbody.replaceChildren(...out);else{const shown=new Set(current);records.forEach(r=>r.row.hidden=!shown.has(r));tbody.replaceChildren(...out,...records.filter(r=>!shown.has(r)).map(r=>r.row));}
-  const map=view.value==='map',tree=!map&&byTree.checked;
-  const standalone=map&&filters.mapOnly.checked;
+  const map=view.value==='map',standalone=map&&filters.mapOnly.checked,tree=byTree.checked&&!standalone;
   const everyone=records.length.toLocaleString(),n=filtered.length,range=standalone?'shown on the map':tree?'shown in one tree':n?`${(page*size+1).toLocaleString()}–${(page*size+current.length).toLocaleString()} shown`:'none shown';
   count.textContent=idle()?`Browsing all ${everyone} people · ${range}`:`${n.toLocaleString()} ${n===1?'match':'matches'} of ${everyone} people · ${range}`;
   total.textContent=idle()?`All ${everyone} people`:`${n.toLocaleString()} result${n===1?'':'s'}`;
@@ -555,15 +562,13 @@ function catalogue(){
    (target||panel?.querySelector('summary')||search).focus();
   });
   host.hidden=standalone||tree;pager.hidden=standalone||tree;mapBox.hidden=!map;treeBox.hidden=!tree;
-  if(toggle.isConnected)host.setAttribute('role',map&&!standalone?'region':'tabpanel');
-  grouping.hidden=map;detailLabel.hidden||=map||tree;
+  toggle.setAttribute('aria-expanded',String(map));
+  action.textContent=map?'Collapse map':'Expand map';
+  tools.hidden=standalone;
+  detailLabel.hidden||=tree;
   filters.locationField.hidden=detailLabel.hidden;
-  filters.familyField.hidden=map||tree||!byBranch.checked;
-  filters.pageField.hidden=standalone||tree;
-  if(toggle.isConnected){
-   asTable.setAttribute('aria-controls',tree?treeBox.id:host.id);
-   if(tree)treeBox.setAttribute('role','tabpanel');else treeBox.removeAttribute('role');
-  }
+  filters.familyField.hidden=tree||!byBranch.checked;
+  filters.pageField.hidden=tree;
   for(const label of [locationLabel,branchLabel,surnameLabel])label.hidden=tree;
   if(tree){
    if(!lineage){
@@ -579,7 +584,8 @@ function catalogue(){
    }
    lineage.show(filtered);
   }
-  for(const [tab,on] of [[asTable,!map],[asMap,map]]){tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;}if(map)drawMap(filtered);}
+  if(map)drawMap(filtered);
+ }
  // Every control lives in the page address under its form name (?q=&first=&sex=&year_from=…), so a filtered view can be shared; other parameters are kept.
  const named=['q','first','last','birthSurname','marriageSurname','county','parish','radius','last_scope','name','exact',...RELATIONS,'date_type','year_from','year_to','place_type','place','region','exclude_place','study','record_type','quality','evidence',
   'born_surname','married_surname','suffix','missing_father','missing_mother','has_children','no_spouse','no_external','needs_update','change_relationship','change_action','change_confidence'];
@@ -607,9 +613,11 @@ function catalogue(){
  // Search (or Enter) closes the menus and, with a query, orders by best match; without the script the form is submitted.
  form.addEventListener('submit',e=>{e.preventDefault();pills.forEach(g=>{g.d.open=false;});if(search.value.trim())sort.value='relevance';changed();});
  clear.addEventListener('click',()=>{state.forEach(([key,n])=>{if(!KEEP.has(key))put(n,defaults.get(n));});sync(true);changed();search.focus();});
- for(const [b,v] of [[asTable,'table'],[asMap,'map']])b.addEventListener('click',()=>{view.value=v;if(v==='table')filters.mapOnly.checked=false;render();keep();});
- toggle.addEventListener('keydown',e=>{const tabs=[asTable,asMap],at=tabs.indexOf(document.activeElement),to={ArrowRight:at+1,ArrowDown:at+1,ArrowLeft:at-1,ArrowUp:at-1,Home:0,End:tabs.length-1}[e.key];
-  if(at<0||to===undefined)return;e.preventDefault();const tab=tabs[(to+tabs.length)%tabs.length];tab.focus();tab.click();});
+ toggle.addEventListener('click',()=>{
+  view.value=view.value==='map'?'table':'map';
+  if(view.value==='table')filters.mapOnly.checked=false;
+  render();keep();
+ });
  sync(true);prev.addEventListener('click',()=>{page--;render();keep();});next.addEventListener('click',()=>{page++;render();keep();});render();keep();
 }
 // The tree views' icons in the view switch: one stroked path each, drawn in the button's colour.

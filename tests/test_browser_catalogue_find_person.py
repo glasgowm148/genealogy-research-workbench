@@ -361,8 +361,8 @@ class FindAPersonBrowserTests(unittest.TestCase):
         self.assertIn('Lanternby, North Shire, Fableland · Descendants of Bram Fabel (b. 1775) · 3 people', groups.all_text_contents())
         # Grouping and the order are how the people are shown, so Clear keeps them.
         self.assertTrue(page.get_by_role('button', name='Clear search and filters').is_hidden())
-        page.get_by_role('tab', name='Map', exact=True).click()
-        self.assertFalse(detail.is_visible())
+        page.locator('.catalogue-map-toggle').click()
+        self.assertTrue(detail.is_visible())
         self.assertEqual('All 10 people', total.inner_text())
 
     def test_the_page_address_restores_every_control(self):
