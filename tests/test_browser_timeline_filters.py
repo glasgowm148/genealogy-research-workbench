@@ -58,7 +58,7 @@ class TimelineFilterBrowserTests(unittest.TestCase):
         self.page.goto(self.base + 'timeline.html')
         self.page.get_by_role('spinbutton', name='From year').fill('1750')
         self.page.get_by_role('spinbutton', name='To year').fill('1800')
-        self.page.get_by_role('combobox').select_option(label='birth')
+        self.page.get_by_role('combobox', name='Event type').select_option(label='birth')
         self.page.get_by_role('searchbox', name='Search timeline').fill('Person')
         self.assertIn('from=1750', self.page.url); self.assertIn('to=1800', self.page.url); self.assertIn('kind=birth', self.page.url)
         self.page.reload(); self.assertEqual('1750', self.page.get_by_role('spinbutton', name='From year').input_value())

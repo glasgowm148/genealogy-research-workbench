@@ -290,11 +290,12 @@ def correction_link(routes, page, **context):
     return '<p class="correction-link">' + link("../corrections.html?" + query, "Prepare a correction or add evidence") + "</p>"
 
 
-def corrections(config):
+def corrections(config, *, directory_urls=False):
+    index = "people" if directory_urls else "site"
     return (
         '<section class="correction-outline"><h2>Prepare your message</h2>'
         '<p>Fill in the outline, then copy it into your own message. This page does not save or send a draft.</p>'
-        '<p id="feedback-person-line" hidden><strong id="feedback-person"></strong></p>'
+        f'<p id="feedback-person-line" data-index="{index}" hidden><strong id="feedback-person"></strong></p>'
         '<label for="feedback-template">Correction or new evidence</label>'
         '<textarea id="feedback-template" rows="12" autocomplete="off" spellcheck="true">'
         'Person or record ID\n\nPage address\n\nSuggested correction\n\n'

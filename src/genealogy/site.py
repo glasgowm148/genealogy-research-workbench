@@ -448,11 +448,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     cited_places = {c.get("place_id") for c in citations.values()}
     place_urls = {pid: "places/pl-" + _key(pid) + ".html" for pid in places
                   if events_by_place.get(pid) or sub_places.get(pid) or pid in cited_places}
-    # On a large site a relationship or claim lives on its subject's page,
-    # where it is already shown with the same anchor.
-    home_of = {}
-    if compact_relationships or directory_urls:
-        home_of.update({r["id"]: people_urls[r["subject_id"]] for r in project["relationships"] if r["subject_id"] in people_urls})
+    # Every relationship has a working anchor on its subject's dossier.
+    # The small tree's copy lives inside noscript, so the interactive
+    # tree cannot resolve an evidence link to that copy.
+    home_of = {r["id"]: people_urls[r["subject_id"]] for r in project["relationships"] if r["subject_id"] in people_urls}
     if compact_claims:
         home_of.update({c["id"]: people_urls[c["subject_id"]] for c in project["claims"] if c["subject_id"] in people_urls})
         home_of.update({e["id"]: home_of[e["claim_id"]] for e in project["evidence"] if e["claim_id"] in home_of})
@@ -2304,7 +2303,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             + (f'<p class="preserve-lines">{_text(contact["note"])}</p>' if "note" in contact else "")
             + '<h2>Imported trees</h2><p>Some details here may come from an imported family tree. If a person\'s page lists an external identifier, '
             'such as a profile on an online tree, a correction to an imported detail should also go to that tree, so the two stay in step.</p>'
-            + editorial.corrections(config))
+            + editorial.corrections(config, directory_urls=directory_urls))
     numbers = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
     count = lambda n, one, many: f'{numbers[n] if n < len(numbers) else f"{n:,}"} {one if n == 1 else many}'
     listed = lambda items: items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
@@ -3802,7 +3801,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         def text_field(label: str, ident: str, name: str, placeholder: str = "", kind: str = "search", extra: str = "") -> str:
             return f'<label><span>{label}</span><input id="{ident}" name="{name}" type="{kind}"{attr("placeholder", placeholder)}{extra}></label>'
         def menu(label: str, ident: str, name: str, options: list[tuple[str, str]]) -> str:
-            return (f'<label><span>{label}</span><select id="{ident}" name="{name}">'
+            return (f'<label><span>{label}</span><select id="{ident}" name="{name}" aria-label="{_text(label)}">'
                     + "".join(f'<option value="{_text(v)}">{_text(t)}</option>' for v, t in options) + "</select></label>")
         def tick(ident: str, name: str, label: str, note: str = "") -> str:
             return (f'<label class="check"><input id="{ident}" name="{name}" type="checkbox" value="1"><span>{_text(label)}'

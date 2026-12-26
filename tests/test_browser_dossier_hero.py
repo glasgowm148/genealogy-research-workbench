@@ -55,7 +55,10 @@ class BrowserDossierHeroTests(unittest.TestCase):
     def test_region_map_opens_and_bookmarks_its_local_research(self):
         page = self.open(390)
         page.goto(self.base + 'branches.html')
-        page.locator('.family-regions h3 a').first.click()
+        region = page.locator('.family-regions li').first
+        # A study link in the same card must not cover the region link.
+        region.locator('p a').first.click(trial=True)
+        region.locator('h3 a').click()
         page.locator('.family-map-key button').first.click()
         guide = page.locator('.place-inspector a[href^="#study-area-"]')
         fragment = guide.get_attribute('href')

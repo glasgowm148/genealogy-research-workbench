@@ -1713,7 +1713,7 @@ class BrowserSiteTests(unittest.TestCase):
         page.locator('.reader-list h2 a').first.click()
         contents = page.get_by_role('navigation', name='Study contents')
         target = contents.get_by_role('link', name='Current conclusion')
-        if not target.is_visible():
+        if not contents.locator('details').evaluate('el => el.open'):
             contents.locator('summary').click()
         section = target.get_attribute('href')
         target.click()

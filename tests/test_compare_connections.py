@@ -60,6 +60,14 @@ class FormPageTests(unittest.TestCase):
     def text(self, path):
         return (self.out / path).read_text()
 
+    def test_evidence_links_target_an_interactive_dossier_even_for_a_small_tree(self):
+        index = json.loads(self.text("data/compare-index.js").split("=", 1)[1].rstrip(";\n"))
+        self.assertIn("r-dc", index["links"])
+        for link in index["links"].values():
+            page, anchor = link["url"].split("#")
+            self.assertTrue(page.startswith("people/p-"))
+            self.assertEqual(1, self.text(page).count(f'id="{anchor}"'))
+
     def test_each_page_is_one_get_form_that_names_both_people_without_javascript(self):
         for route, hook, submit in (("compare.html", "compare", "Compare"), ("connections.html", "connection", "Find the connection →")):
             html = self.text(route)

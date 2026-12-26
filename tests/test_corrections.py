@@ -131,6 +131,7 @@ class CorrectionsPageTests(unittest.TestCase):
                 self.assertIn("A &amp; B &lt;Circle&gt;", pages[name])
                 self.assertNotIn("<Circle>", pages[name])
             self.assertIn('<textarea id="feedback-template"', pages["corrections.html"])
+            self.assertIn('data-index="site"', pages["corrections.html"])
             self.assertIn("What this source establishes", pages["corrections.html"])
         for name in (" ", True, "a" * 161, "One\nTwo"):
             with self.assertRaisesRegex(ValueError, "public_maintainer"):

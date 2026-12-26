@@ -904,7 +904,17 @@
     }
     copy.hidden=false;
     fill(null);
-    if(person||profile)loadScript('data/people-index','GENEALOGY_PEOPLE_INDEX').then(rows=>{
+    async function publicPeople() {
+      if (heading?.dataset.index !== 'site') return loadScript('data/people-index','GENEALOGY_PEOPLE_INDEX');
+      // The standard edition shares its public person data with
+      // the selection bar. The directory edition also has profile links.
+      const data=await loadScript('data/site-data','GENEALOGY_SITE_DATA',s=>Array.isArray(s?.people));
+      return data.people.map(p=>({
+        id:p.id,name:p.names?.[0]?.value||p.id,url:data.site.people_urls[p.id],
+        profile_ids:[p.external_id,...(p.alternate_ids||[])].filter(Boolean)
+      }));
+    }
+    if(person||profile)publicPeople().then(rows=>{
       const key=(person||profile).toLowerCase();
       const exact=rows.find(r=>r.id===(person||profile));
       const matches=exact?[exact]:rows.filter(r=>[r.id,...(r.profile_ids||[])].some(v=>v.toLowerCase()===key));
