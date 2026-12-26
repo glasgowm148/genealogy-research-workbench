@@ -1161,7 +1161,7 @@ function map(){
  const familyMap=geography?.dataset.geography==='advanced-map';
  const recordMap=geography?.dataset.geography==='map';
  let spread;
- const startGeography=draw=>window.GenealogyGeography?.({geography,host,draw,broad:BROAD,people,personBy,places,placeBy,
+ const startGeography=(draw,fitPlaces)=>window.GenealogyGeography?.({geography,host,draw,fitPlaces,broad:BROAD,people,personBy,places,placeBy,
   events,relationships,links,name,year,pe,lifespan,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,surnameFacets,svgEl});
  if(!located.length){if(geography)startGeography(null);return;}
  const panel=el('div',undefined,'map-panel'),svg=svgEl('svg',{viewBox:'0 0 900 470',role:'group',tabindex:0,'aria-label':'Interactive recorded places on a Natural Earth world overview','aria-describedby':'map-instructions'});const xy=(lon,lat)=>[(lon+180)*2.5,(90-lat)*2.5];
@@ -1239,7 +1239,22 @@ function map(){
   svg.setAttribute('viewBox',`${box.x} ${box.y} ${box.w} ${box.h}`);const factor=box.w/(svg.clientWidth||900);markers.forEach(({node,hit})=>{node.setAttribute('r',(node.classList.contains('broad')?10:5)*factor);node.style.strokeWidth=String(1.5*factor);hit.setAttribute('r',12*factor);});cluster(factor);}
  const point=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=svg.getScreenCTM();return matrix?p.matrixTransform(matrix.inverse()):{x:box.x+box.w/2,y:box.y+box.h/2};};
  function zoom(factor,center={x:box.x+box.w/2,y:box.y+box.h/2}){const w=Math.min(1800,Math.max(familyMap||recordMap ? .0025 : 12.5,box.w*factor)),ratio=w/box.w;box={x:center.x-(center.x-box.x)*ratio,y:center.y-(center.y-box.y)*ratio,w,h:box.h*ratio};render();}
- const controls=el('div',undefined,'tree-controls map-controls'),minus=el('button','−'),plus=el('button','+'),fit=el('button','Fit places'),world=el('button','World');minus.setAttribute('aria-label','Zoom map out');plus.setAttribute('aria-label','Zoom map in');fit.setAttribute('aria-label','Fit map to places shown');world.setAttribute('aria-label','Reset map to world view');world.title='Reset map to world view';fit.dataset.mapFit='';world.dataset.mapWorld='';controls.append(minus,plus,fit,world);minus.addEventListener('click',()=>zoom(1.3));plus.addEventListener('click',()=>zoom(1/1.3));world.addEventListener('click',()=>{box={x:0,y:0,w:900,h:470};render();});fit.addEventListener('click',()=>{const on=markers.filter(m=>m.on),positions=(on.length?on:markers).map(m=>[m.x,m.y]),xs=positions.map(p=>p[0]),ys=positions.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),w=Math.min(900,Math.max(familyMap||recordMap ? .5 : 35,(maxX-minX)*1.3,(maxY-minY)*1.3/aspect()));box={x:(minX+maxX-w)/2,y:(minY+maxY-w*470/900)/2,w,h:w*470/900};render();});
+ const controls=el('div',undefined,'tree-controls map-controls'),minus=el('button','−'),plus=el('button','+'),fit=el('button','Fit places'),world=el('button','World');minus.setAttribute('aria-label','Zoom map out');plus.setAttribute('aria-label','Zoom map in');fit.setAttribute('aria-label','Fit map to places shown');world.setAttribute('aria-label','Reset map to world view');world.title='Reset map to world view';fit.dataset.mapFit='';world.dataset.mapWorld='';controls.append(minus,plus,fit,world);minus.addEventListener('click',()=>zoom(1.3));plus.addEventListener('click',()=>zoom(1/1.3));world.addEventListener('click',()=>{box={x:0,y:0,w:900,h:470};render();});
+ function fitMarkers(rows){
+  if(!rows.length)return;
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+  for(const m of rows){
+   left=Math.min(left,m.x);right=Math.max(right,m.x);
+   top=Math.min(top,m.y);bottom=Math.max(bottom,m.y);
+  }
+  const ratio=aspect(),minimum=(familyMap||recordMap) ? .5 : 35;
+  const w=Math.min(900,Math.max(minimum,(right-left)*1.3,(bottom-top)*1.3/ratio)),h=w*ratio;
+  box={x:(left+right-w)/2,y:(top+bottom-h)/2,w,h};render();
+ }
+ fit.addEventListener('click',()=>{
+  const visible=markers.filter(m=>m.on);
+  fitMarkers(visible.length?visible:markers);
+ });
  let drag;svg.addEventListener('pointerdown',e=>{if(e.target.closest('.map-marker,.map-spread'))return;const p=point(e);drag={p};svg.setPointerCapture(e.pointerId);});svg.addEventListener('pointermove',e=>{if(!drag)return;const p=point(e);box.x+=drag.p.x-p.x;box.y+=drag.p.y-p.y;render();});svg.addEventListener('pointerup',()=>drag=null);svg.addEventListener('pointercancel',()=>drag=null);svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,point(e));},{passive:false});svg.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','Home'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')box.x-=box.w*.08;if(e.key==='ArrowRight')box.x+=box.w*.08;if(e.key==='ArrowUp')box.y-=box.h*.08;if(e.key==='ArrowDown')box.y+=box.h*.08;if(e.key==='+'||e.key==='=')zoom(1/1.3);if(e.key==='-')zoom(1.3);if(e.key==='Home')box={x:0,y:0,w:900,h:470};render();});
  const instructions=el('p','Drag to pan; use the wheel or +/− to zoom. Keyboard: arrows pan, +/− zoom, Home returns to the world. Markers keep their screen size; places closer together than a marker merge into one counted marker until you zoom in. The filters keep a place while one of its events matches; Fit places frames the places shown, keeping a minimum regional span. Coordinates are the supplied values.','hint');instructions.id='map-instructions';panel.append(svg,info,list);
  if(geography){
@@ -1284,7 +1299,7 @@ function map(){
     box={x:x-w/2,y:y-h/2,w,h};render();
    });
   }
-  startGeography(draw);
+  startGeography(draw,ids=>fitMarkers(markers.filter(m=>m.on&&ids.has(m.p.id))));
   if(recordMap||familyMap){
    spread=window.GenealogyMapNavigation({host,panel,svg,controls,svgEl,world:new URL('world.svg',scriptSource).href,info});
    host.dispatchEvent(new CustomEvent('mapviewport',{detail:{...box}}));

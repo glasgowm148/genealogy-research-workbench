@@ -1358,7 +1358,17 @@ class BrowserSiteTests(unittest.TestCase):
         rows = page.locator('[data-geography] table tbody tr')
         self.assertGreater(rows.count(), 0)
         page.locator('.geo-checks > summary', has_text='Include regions').click()
+        fit_region = page.locator('.geo-region button:enabled').first
+        original_count, original_url = rows.count(), page.url
+        page.locator('[data-map-world]').click()
+        viewport = page.locator('#map-output svg').first
+        world = viewport.get_attribute('viewBox')
+        fit_region.click()
+        self.assertNotEqual(world, viewport.get_attribute('viewBox'))
+        self.assertEqual(original_count, rows.count())
+        self.assertEqual(original_url, page.url)
         page.get_by_role('button', name='None · Include regions').click()
+        self.assertEqual(0, page.locator('.geo-region button:enabled').count())
         self.assertEqual(0, rows.count())
         page.reload()
         self.assertEqual(0, rows.count())

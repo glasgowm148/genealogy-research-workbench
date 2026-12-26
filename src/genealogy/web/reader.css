@@ -988,6 +988,9 @@ body[data-view=family-groups] main .family-context h2 {font:700 11px/1.5 var(--s
 .geo-checks label {display:flex;align-items:baseline;gap:7px;font-size:14px;line-height:1.45;overflow-wrap:anywhere;cursor:pointer}
 .geo-checks label input[type=checkbox] {flex-shrink:0;width:16px;height:16px;accent-color:var(--forest)}
 .geo-checks .reader-links {margin:10px 0;gap:8px}
+.geo-region {display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.geo-region label {min-width:0}
+.geo-region button {flex:none;font-size:13px;padding:4px 10px}
 .geo-checks .reader-links button {padding:5px 10px;font-size:13px}
 
 /* The records search also narrows the collected references. */

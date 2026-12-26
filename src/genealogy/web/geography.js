@@ -1,7 +1,7 @@
 /* The places map supplies the projection, pan, zoom, keyboard controls and clustering. */
 window.GenealogyGeography = async api => {
   'use strict';
-  const {geography, host, draw, broad, people, personBy, places, placeBy, events, relationships, links,
+  const {geography, host, draw, fitPlaces, broad, people, personBy, places, placeBy, events, relationships, links,
     name, year, regionOfPlace, assess, PARENT_KINDS, relativeIndex, givenPart, surnamePart, surnameFacets} = api;
   const {node, anchor, fold, field, select, saveQuery, pager, download} = window.GenealogyReader;
   const advanced = geography.dataset.geography === 'advanced-map';
@@ -170,6 +170,7 @@ window.GenealogyGeography = async api => {
   const collectionChoices = new Map();
   const studyNames=new Map((window.GENEALOGY_SITE_DATA.studies||[]).map(s=>[s.id,s.title]));
   // A multi-selection remains distinct from a single-region bookmark.
+  const regionZoom=new Map();
   function checklist(key,label,options) {
     // Even a single region can be switched off and restored from a link.
     if (!options.length || (key!=='regions'&&options.length<2&&!params.has(key))) return;
@@ -186,7 +187,15 @@ window.GenealogyGeography = async api => {
     for (const [id,title] of options) {
       const input=node('input');input.type='checkbox';input.value=id;input.checked=!Array.isArray(preset)||preset.includes(id);
       entries.set(id,input);
-      const item=node('label');item.append(input,title);choices.append(item);
+      const item=node('label');item.append(input,title);
+      if(key==='regions'&&fitPlaces){
+        const pair=node('div',null,'geo-region'),points=new Set();
+        const zoom=node('button','Fit');zoom.type='button';
+        zoom.setAttribute('aria-label','Zoom to '+title);
+        zoom.onclick=()=>fitPlaces(points);
+        regionZoom.set(id,{zoom,points});
+        pair.append(item,zoom);choices.append(pair);
+      }else choices.append(item);
       input.onchange=()=>filter();
     }
     for (const [title,checked] of [['All',true],['None',false]]) {
@@ -827,6 +836,9 @@ window.GenealogyGeography = async api => {
       for (const button of modeButtons.children) button.setAttribute('aria-pressed',String(button.dataset.view===display.value));
       addContext();
       locationList.update(byPlace);
+      for (const {points} of regionZoom.values()) points.clear();
+      for (const id of byPlace.keys()) regionZoom.get(area(placeBy.get(id)))?.points.add(id);
+      for (const {zoom,points} of regionZoom.values()) zoom.disabled=host.hidden||!points.size;
     }
     if (updateMap) updateMap(found,byPlace);
     if (draw) draw(byPlace, paths, true);
