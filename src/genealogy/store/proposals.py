@@ -38,6 +38,7 @@ UPDATABLE = {
     "source": {"title", "kind", "author", "publication", "url", "originality", "licence", "access_note", "access"},
     "record": {"title", "record_type", "locator", "date_original", "date_start", "date_end", "date_kind",
                "place_wording", "summary", "information", "access"},
+    "event": {"date_start", "date_basis", "place_id"},
     "citation": {"locator", "accessed_on", "note", "access"},
     "claim": {"proposition", "relation_type", "value_text", "access", "publication_status"},
     "hypothesis": {"statement"},

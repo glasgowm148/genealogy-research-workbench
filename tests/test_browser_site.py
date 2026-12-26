@@ -1718,6 +1718,51 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertEqual(op["set"], {"next_action": "Read the household roll"})
         self.assertEqual(fx.project.store.get("question", qid)["next_action"], "Find the register")
 
+    def test_review_compares_conflicting_vital_dates_with_the_other_record(self):
+        from store_fixtures import Fixture
+        from genealogy.store.build import build_from_database
+        from genealogy.store.review import prepare
+        fx = Fixture()
+        self.addCleanup(fx.close)
+        pid = fx.person("Iona Harrow")
+        with fx.write() as tx:
+            fx.research.add_question(tx, question="Is there a baptism?", access="public")
+            for date in ("1812", "1815-06"):
+                fx.research.add_event(tx, kind="birth", date_kind="exact", date_start=date,
+                                      participants=[(pid, "principal")], access="public")
+        build_from_database(fx.project, self.root / "review-dates")
+        page = self.page
+        page.goto(urljoin(self.base, "../review-dates/review.html?kind=Date%2Frole%20conflict"))
+        entries = page.locator(".reader-list > li")
+        self.assertEqual(entries.count(), 2)
+        other = entries.first.get_by_role("link", name="Other record")
+        self.assertEqual(other.get_attribute("href"), entries.last.locator("h2 a").get_attribute("href"))
+        kinds = page.locator("select[name=kind]")
+        kinds.select_option("Maintained conclusion")
+        self.assertEqual(entries.count(), 1)
+        self.assertIn("baptism?", entries.first.inner_text())
+        kinds.select_option("Date/role conflict")
+        editor = entries.first.locator(".review-editor")
+        editor.locator("summary").click()
+        for key, value in (("summary", "Correct the year"), ("source", "Book, p. 4"), ("rationale", "The page is dated.")):
+            editor.locator(f"[name={key}]").fill(value)
+        editor.locator("[name=confidence]").select_option("Documented")
+        editor.get_by_role("button", name="Edit date").click()
+        changes = editor.locator("[name=changes]")
+        editor.locator("[name=confirmed]").check()
+        submit = editor.get_by_role("button", name="Stage decision")
+        changes.fill('{"date":"1815-02-30"}')
+        submit.click()
+        self.assertFalse(changes.evaluate("el => el.validity.valid"))
+        changes.fill('{"date":"1815-06-03"}')
+        submit.click()
+        with page.expect_download() as saved:
+            page.get_by_role("button", name="Export staged decisions").click()
+        edits = json.loads(saved.value.path().read_text())
+        op, = prepare(fx.project, edits)["operations"]
+        self.assertEqual(op["set"]["date_start"], "1815-06-03")
+        self.assertIn("Book, p. 4", op["set"]["date_basis"])
+
     def test_reader_compare_places_and_stage_review(self):
         page = self.page
         page.goto(self.base + 'branch-comparison.html?a=person%3A01&b=person%3A03')

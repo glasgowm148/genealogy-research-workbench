@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+
+from ..dates import machine_date
 from ..exports import project_for_public_export
-from ..review import COLLECTION, FIELDS, context
+from ..review import COLLECTION, FIELDS, conflicts, context
 from . import proposals
 from .errors import ConstraintError
 from .projection import public_case
@@ -14,6 +17,21 @@ def _text(value, label):
     if not isinstance(value, str) or not value.strip() or len(value) > 4000:
         raise ConstraintError(f"review needs a non-empty {label} of at most 4000 characters")
     return value.strip()
+
+
+def _event_changes(row, record, values, places, review):
+    if "place_id" in values and (values["place_id"] not in places or row["place_id"] != record.get("place_id")):
+        raise ConstraintError("the change must use public places")
+    if "date_start" not in values:
+        return
+    date = values["date_start"]
+    if machine_date(date) != date:
+        raise ConstraintError("use a valid YYYY, YYYY-MM or YYYY-MM-DD date")
+    extra = json.loads(row.get("extra_json") or "{}")
+    if row["date_end"] or row["calendar"] or extra.get("date_precision") or row["date_kind"] != "exact":
+        raise ConstraintError("review this event's date precision or calendar in the research project")
+    # Retain the original transcription alongside the corrected interpretation.
+    values["date_basis"] = review["rationale"] + "\n" + review["source"]
 
 
 def prepare(project, decisions):
@@ -30,13 +48,16 @@ def prepare(project, decisions):
         case, _ = public_case(project)
         public = project_for_public_export(case, project.config)
         targets = {(table, row["id"]): row for table, key in COLLECTION.items() for row in public[key]}
+        issues = conflicts(public, project.config.grades)
+        places = {place["id"] for place in public["places"]}
         operations = []
         for item in selected:
             basis = item.get("review_context")
             table = basis.get("type") if isinstance(basis, dict) else None
             rid = _text(item.get("record_id"), "record ID")
             record = targets.pop((table, rid), None) if isinstance(table, str) else None
-            if not record or basis != context(table, record):
+            issue = issues.get(rid)
+            if not record or (table == "event" and not issue) or basis != context(table, record, issue):
                 raise ConstraintError(f"review of {rid!r} is stale, repeated or unavailable in this public project")
             changes = item.get("changes")
             if not isinstance(changes, dict) or not changes or set(changes) - set(FIELDS[table]):
@@ -66,7 +87,10 @@ def prepare(project, decisions):
                         values[key] = current[key]
                 op = {"op": "assess", "claim": rid, "expected_revision": current.get("current_revision", 0)}
             else:
-                op = {"op": "update", "table": table, "id": rid, "expected_revision": store.get(table, rid)["revision"]}
+                current = store.get(table, rid)
+                if table == "event":
+                    _event_changes(current, record, values, places, review)
+                op = {"op": "update", "table": table, "id": rid, "expected_revision": current["revision"]}
             operations.append({**op, "set": values, "review": review})
     finally:
         store.conn.rollback()

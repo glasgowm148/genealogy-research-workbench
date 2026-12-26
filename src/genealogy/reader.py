@@ -16,7 +16,7 @@ from .shell import ICONS, latest_date, readable_date, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
 from .directories import Directories, Entry, cards, external_url, header, link, script_data, short, text
-from .review import context as review_context
+from .review import conflicts, context as review_context
 from .labels import OUTSTANDING, assessment_label, relationship_label, status_label
 
 Row = dict[str, Any]
@@ -140,6 +140,29 @@ class Reader:
         if subject in self.events:
             return self.participants[subject]
         return {subject} if subject in self.people else set()
+
+    def review_conflicts(self, grades):
+        for rid, conflict in conflicts(self.project, grades).items():
+            pid, other, reason = conflict
+            if rid in self.events:
+                table, row = "event", self.events[rid]
+                tag, status = "Date conflict", "Needs review"
+                title = joined(self.label(pid), words(row["kind"]), display_date(row["date"], row["date_precision"]))
+                alternative = joined(words(other["kind"]), display_date(other["date"], other["date_precision"]))
+                related = [pid, row.get("place_id"), other.get("place_id")]
+            else:
+                table, row = "relationship", self.rels[rid]
+                tag, status = "Role conflict", relationship_label(row, grades)
+                title = joined(self.label(pid), words(row["kind"]), self.label(row["object_id"]))
+                alternative = joined(words(other["kind"]), relationship_label(other, grades))
+                related = [pid, row["object_id"]]
+            yield Entry(
+                short(title), self.urls[rid], reason + " Compare " + alternative + ".",
+                {"kind": tag, "status": status},
+                [(self.urls[other["id"]], "Other record"), *self.links(related)],
+                key=opaque("link" if table == "relationship" else "event", rid), record_id=rid,
+                review_context=review_context(table, row, conflict),
+            )
 
     def research(self, parent_kinds: set[str], grades: dict) -> None:
         from .cohorts import sex_label
@@ -436,7 +459,9 @@ class Reader:
             + '<p><a href="tree.html">See these relationships in the tree →</a></p>',
             empty="No public finding records a relationship change.",
         )
-        review = pending + staged
+        issues = list(self.review_conflicts(grades))
+        flagged = {e.record_id for e in issues}
+        review = pending + issues + [e for e in staged if e.record_id not in flagged]
         add(
             "review",
             "Research",

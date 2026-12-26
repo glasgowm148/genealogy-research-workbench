@@ -28,12 +28,30 @@ manual review. The queue exports only decisions for its own items.
 | Hypothesis | `statement` |
 | Profile proposal | `title`, `summary` |
 | Parent relationship | `confidence` |
+| Birth or death in a date conflict | `date`, `place_id` |
 
 A relationship edit must agree with the decision's confidence. Use
 `documented`, `probable`, `possible`, `disproved` or `unknown` (unassessed).
 This creates a new assessment with the cited reason. Its former grade,
 estimate and date remain on the historical assessment. A field edit cannot
 change access or publish a document.
+
+## Reviewing a date or role conflict
+
+Select **Date and role conflicts** under **Type**. Use **Other record**
+to compare the two entries. These checks cover incompatible birth or death
+dates for the same principal, death before birth, and the same two people
+linked explicitly as both father and mother. They exclude estimates,
+witnesses and disproved roles. A year and a matching month within that
+year can both be correct.
+
+For an exact date enter `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. The correction
+updates the normalised date and records the reason and source. The original
+wording stays in the database. Use a published place ID for `place_id`.
+Review intervals, calendars and nonstandard precision in the research
+project. If either side of the conflict changes before preparation, restage
+the decision. Reassess a disputed role by its confidence. A new parent or
+a change to participant identities needs separate research.
 
 ## Preparing and inspecting a proposal
 

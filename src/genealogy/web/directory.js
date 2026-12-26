@@ -117,7 +117,10 @@
   for (const [key, label] of Object.entries(data.facets)) {
     const unique = [...new Set(data.rows.map(r => r.tags?.[key]).filter(Boolean))];
     unique.sort((a,b) => a.localeCompare(b, undefined, {numeric: true}));
-    add(key, label, select([['', 'All'], ...unique.map(v => [v, v])]));
+    const groups = view==='review' && key==='kind' ? [
+      ['', 'All review items'], ['Maintained conclusion','Maintained conclusions'], ['Date/role conflict','Date and role conflicts']
+    ] : [['','All']];
+    add(key, label, select([...groups, ...unique.map(v => [v, v])]));
   }
   if (data.years) {
     for (const [key, label] of [['from', 'From year'], ['to', 'To year']]) {
@@ -432,6 +435,8 @@
       const edits = node('fieldset',null,'review-fields');
       const templates = node('div',null,'review-templates');
       const help = node('p','Optional. Choose a field to insert its current value. Edit the value inside the quotation marks.','meta');
+      if (basis.type==='event')
+        help.append(' Enter an exact date as YYYY, YYYY-MM or YYYY-MM-DD. A place needs its public place ID.');
       if (basis.type==='relationship')
         help.append(' A new assessment leaves the previous grade and estimate in the assessment history.');
       for (const key of options) {
@@ -469,6 +474,12 @@
         if(!Object.hasOwn(basis.fields,key))throw Error('Choose a field listed above.');
         if(typeof value!=='string'||!value.trim()||value.length>4000)throw Error('Each new value needs 1 to 4,000 characters.');
         if(value.trim()===basis.fields[key])throw Error('Change the existing value or remove the field.');
+        if (key==='date') {
+          const date = value.trim();
+          if (!/^[1-9]\d{3}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.test(date) ||
+              (date.length===10 && new Date(date).toISOString().slice(0,10)!==date))
+            throw Error('Enter a valid date as YYYY, YYYY-MM or YYYY-MM-DD.');
+        }
         if(key==='confidence'&&level(inputs.confidence.value)!==value.trim())
           throw Error('Use the selected confidence in the changes. Write unassessed as “unknown”.');
       }
@@ -722,11 +733,19 @@
     const terms = fold(query.q).split(/\s+/).filter(Boolean);
     const locations = fold(query.location).split(/\s+/).filter(Boolean);
     const active = Object.keys(data.facets).filter(k => query[k]);
+    const matchesFacet = (row, k) => {
+      if (view==='review' && k==='kind') {
+        const conflict = ['Date conflict', 'Role conflict'].includes(row.tags.kind);
+        if (query[k]==='Date/role conflict') return conflict;
+        if (query[k]==='Maintained conclusion') return !conflict;
+      }
+      return row.tags?.[k] === query[k];
+    };
     focusBar.hidden = !selected;
     selection?.update({from:query.from,to:query.to,country:query.region});
     const found = rows.filter(r => (!selection || selection.matches(r.ids)) && (!selected || r.key === selected) &&
       (!query.person || r.people?.some(([id])=>id===query.person)) && terms.every(t => r.search.includes(t)) &&
-      active.every(k => r.tags?.[k] === query[k]) &&
+      active.every(k => matchesFacet(r,k)) &&
       locations.every(term => fold(r.terms).includes(term)) &&
       (!query.draft || (!r.closed && drafts.has(r.key) === (query.draft === 'staged'))) &&
       (!automatic || !Number.isFinite(r.score) || r.score >= Number(query.score)) &&
