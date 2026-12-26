@@ -77,6 +77,36 @@
       viewport.scrollTop=origin.y-e.clientY;
     };
     viewport.onlostpointercapture=()=>{origin=null;};
+    if (typeof HTMLDialogElement !== 'undefined' && HTMLDialogElement.prototype.showModal) {
+      const expand=node('button','Expand image');
+      expand.onclick=()=>{
+        const dialog=node('dialog',null,'document-expanded');
+        const back=node('button','Return to reading');
+        dialog.setAttribute('aria-label',row.title);
+        document.body.append(dialog);
+        const top=viewport.scrollTop,left=viewport.scrollLeft;
+        expand.replaceWith(back);
+        dialog.append(controls,viewport);
+        const restore=()=>{
+          if(!dialog.isConnected)return;
+          dialog.close();
+          back.replaceWith(expand);
+          view.append(controls,viewport);
+          dialog.remove();
+          expand.focus();
+        };
+        back.onclick=restore;
+        dialog.oncancel=e=>{e.preventDefault();restore();};
+        dialog.onkeydown=e=>{
+          if(e.key==='Escape'){e.preventDefault();e.stopPropagation();restore();}
+        };
+        close.onclick=()=>{restore();view.replaceChildren();row.onClose?.();trigger.focus();};
+        dialog.showModal();
+        viewport.scrollTop=top;viewport.scrollLeft=left;
+        back.focus();
+      };
+      controls.append(expand);
+    }
     controls.append(minus,field('Zoom',scale),size,plus,ink,field('Brightness',brightness),
       field('Contrast',contrast),reset,anchor(row.url,'Open original'),close);
     viewport.append(sheet);
@@ -109,7 +139,9 @@
   viewer.className='manuscript-view';
   const reading=node('div',null,'manuscript-reading');
   workspace.append(viewer,reading);
-  (blocks.at(-1)||copies.at(-1)?.parentNode||document.querySelector('[data-annotation-source]')).after(workspace);
+  const guided=document.querySelector('[data-guided-passage]');
+  if(guided)guided.append(workspace);
+  else (blocks.at(-1)||copies.at(-1)?.parentNode||document.querySelector('[data-annotation-source],.transcription-hero'))?.after(workspace);
   copies.forEach(a=>{
     const button=node('button','Inspect image');
     button.setAttribute('aria-label','Inspect image · '+a.textContent);
@@ -120,10 +152,12 @@
 
   // The published reading remains selectable in full. Step through a local
   // passage using character offsets so spelling, punctuation and gaps survive.
-  const steps=[...raw.matchAll(/[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’\-\u2010-\u2014]*/gu)];
+  const stepsPattern=/[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’\-\u2010-\u2014]*/gu;
+  const steps=[...raw.matchAll(stepsPattern)];
   if (!steps.length) return;
   const details=node('details');
   details.append(node('summary','Examine the transcription'));
+  details.open=!!guided;
   reading.append(details);
   const controls=node('div',null,'manuscript-controls');
   const previous=node('button','Previous'), next=node('button','Next step');
@@ -179,6 +213,57 @@
     draw(Math.max(0,index));
   };
   slider.oninput=()=>draw(Number(slider.value)-1);
+  if (document.querySelector('.transcription-hero')) {
+    // Index complete words once so a large set of people does not re-scan the transcript.
+    const fold=s=>s.normalize('NFC').toLowerCase();
+    const words=steps.map(m=>fold(m[0]));
+    const occurrences=new Map();
+    words.forEach((word,index)=>{
+      if(!occurrences.has(word))occurrences.set(word,[]);
+      occurrences.get(word).push(index);
+    });
+    const matches=value=>{
+      const tokens=[...value.matchAll(stepsPattern)].map(m=>fold(m[0]));
+      const first=occurrences.get(tokens[0])||[];
+      return tokens.length<2?first:first.filter(i=>tokens.every((token,j)=>token===words[i+j]));
+    };
+    const visit=index=>{
+      details.open=true;
+      mode.value='word'; draw(index);
+      slider.focus({preventScroll:true});
+      details.scrollIntoView({block:'center'});
+    };
+    for(const tag of document.querySelectorAll('[data-check-spelling]')){
+      const name=tag.textContent,results=matches(name);
+      if(!results.length){tag.after(node('small','No matching words'));continue;}
+      let i=0;
+      const button=node('button',results.length===1?'See in text':'See in text · '+results.length);
+      button.setAttribute('aria-label','Find '+name+' in the transcription');
+      button.onclick=()=>{
+        visit(results[i]);
+        button.textContent='In text · '+(i+1)+' of '+results.length;
+        i=(i+1)%results.length;
+      };
+      tag.after(button);
+    }
+    const search=node('input');search.type='search';
+    const find=node('form',null,'manuscript-controls');
+    const submit=node('button','Find next'),count=node('span');
+    count.setAttribute('role','status');
+    find.append(field('Find words in the text',search),submit,count);
+    details.insertBefore(find,controls);
+    search.oninput=()=>{count.textContent='';};
+    find.onsubmit=e=>{
+      e.preventDefault();
+      const indexes=matches(search.value);
+      if(!indexes.length){count.textContent='No matching words';return;}
+      const offset=(mode.value==='word'?steps:lines)[position].index;
+      const j=indexes.findIndex(i=>steps[i].index>offset);
+      const hit=j<0?0:j;
+      count.textContent=(hit+1)+' of '+indexes.length+' matches';
+      visit(indexes[hit]);
+    };
+  }
   draw(0);scale.oninput();
   if (copies.length) viewer.addEventListener('focusin',()=>{details.open=true;},{once:true});
 })();

@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 from . import browse as catalogue_indexes, research_pages
 from .editorial import correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
+from .transcription import guided_reading
 from .shell import ICONS, latest_date, readable_date, reader_sections
 from .config import ProjectConfig, home_settings
 from .dates import display_date, year_of
@@ -1291,20 +1292,19 @@ class Reader:
                 "findings": list(self.findings[cid]),
             }) + "\n"
             options.append(f'<a download href="../{download}">Source item JSON</a>')
-        if options:
-            parts.append('<p class="reader-links">' + " · ".join(options) + "</p>")
+        reading = self.transcription_paths.get(cid)
+        record_links = options.copy()
+        if reading and reading != path:
+            record_links.insert(0, link("../" + reading, "Guided reading"))
+        if record_links:
+            parts.append('<p class="reader-links">' + " · ".join(record_links) + "</p>")
         parts.append(f'<div data-annotation-source="{text(cid)}" data-expanded></div>')
         sections = []
-        if self.copies[cid]:
-            sections.append(
-                (
-                    "Published copies",
-                    [
-                        f'<p><a data-copy href="../{text(url)}">{text(filename)}</a></p>'
-                        for url, filename in self.copies[cid]
-                    ],
-                )
-            )
+        copies = [
+            f'<p><a data-copy href="../{text(url)}">{text(filename)}</a></p>' for url, filename in self.copies[cid]
+        ]
+        if copies:
+            sections.append(("Published copies", copies))
         else:
             parts.append('<p class="meta"><a href="../source-copies.html">Plan a source enquiry</a></p>')
         for key, heading in (("abstract", "Abstract"), ("quotation", "Quotation"), ("transcription", "Transcription")):
@@ -1356,7 +1356,10 @@ class Reader:
             uses.append('<p class="meta">No public claim or finding cites this record yet.</p>')
         sections.append(("How the record is used", uses))
         self.indexes.article(path, "records", title, "".join(parts), sections)
-        if row.get("transcription") and path[:-5] + "-2.html" in self.pages:
+        if reading and reading != path:
+            blocks = next(items for title_, items in sections if title_ == "Transcription")
+            guided_reading(self, cid, title, options, copies, blocks, uses)
+        if reading and any(p[:-5] + "-2.html" in self.pages for p in (path, reading)):
             # Give continuation pages identical line numbers even over file://.
             key = "data/readings/" + PurePosixPath(path).stem + ".js"
             self.files[key] = "window.GENEALOGY_TRANSCRIPTION=" + script_data(row["transcription"]) + ";\n"
@@ -1512,7 +1515,7 @@ class Reader:
                 transcripts.append(
                     Entry(
                         title,
-                        url,
+                        self.transcription_paths[cid],
                         short(row["transcription"], 280),
                         {"type": kind, "collection": source.get("repository") or source["title"],
                          "copy": "Published copy" if self.copies[cid] else "Text only"},
@@ -2241,6 +2244,10 @@ class Reader:
     ) -> None:
         self.references = reference_pages
         self.publish_readings = profiles is not None
+        self.transcription_paths = {
+            cid: (path.replace("references/", "readings/", 1) if self.publish_readings else path)
+            for cid, path in reference_pages.items() if self.citations[cid].get("transcription")
+        }
         self.copies = defaultdict(list)
         for target, citation_ids in sorted(published_files.items()):
             for cid in citation_ids:

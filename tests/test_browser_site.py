@@ -232,7 +232,12 @@ class BrowserSiteTests(unittest.TestCase):
         page.goto(urljoin(self.base, "../reading/transcriptions.html"), wait_until="networkidle")
         page.locator('.reader-filters [name="q"]').fill("quayside")
         page.locator(".reader-list h2 a").click()
+        self.assertIn('/readings/r-', page.url)
         page.get_by_role("button", name="Inspect image", exact=False).click()
+        page.get_by_role("button", name="Expand image").click()
+        page.locator("dialog.document-expanded img").wait_for()
+        page.keyboard.press("Escape")
+        page.locator("dialog.document-expanded").wait_for(state="detached")
         page.locator(".manuscript img").wait_for()
         page.get_by_role("button", name="Zoom in").click()
         self.assertEqual("150%", page.locator(".manuscript output").inner_text())
@@ -253,6 +258,15 @@ class BrowserSiteTests(unittest.TestCase):
         with page.expect_download() as result:
             page.get_by_role("button", name="Download reading").click()
         self.assertEqual(self.reading, result.value.path().read_text())
+        page.get_by_role("button", name="Find Arda in the transcription").click()
+        self.assertEqual("Arda", page.locator(".passage mark").inner_text())
+        self.assertIn("No matching words", page.locator(".spelling-review li").last.inner_text())
+        page.get_by_label("Find words in the text").fill("at the quayside")
+        page.get_by_role("button", name="Find next").click()
+        self.assertEqual("At", page.locator(".passage mark").inner_text())
+        page.get_by_role("link", name="Source record").first.click()
+        self.assertIn("/references/r-", page.url)
+        page.locator(".source-workshop[open]").wait_for()
 
     def test_offline_file_navigation_surname_filter_and_family_dossier(self):
         site = self.root / 'nested'

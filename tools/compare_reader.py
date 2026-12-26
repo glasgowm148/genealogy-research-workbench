@@ -54,7 +54,7 @@ TEMPLATES = [
     (r"sources/[^/]+/[^/]+/[^/]+/index\.html", "Source copies", "source-copies.html"),
     (r"sources/[^/]+/index\.html", "Record and source pages", "references/r-*.html"),
     (r"research/queue/[^/]+/index\.html", "Queue items", "queue/q-*.html"),
-    (r"research/transcriptions/[^/]+/index\.html", "Transcription reviews", "references/r-*.html"),
+    (r"research/transcriptions/[^/]+/index\.html", "Transcription reviews", "readings/r-*.html"),
     (r"research/subjects/[^/]+/index\.html", "Research by person", "subjects/s-*.html"),
     (r"free-space/[^/]+/index\.html", "Studies", "studies/s-*.html"),
     (r"latest-findings/page/[^/]+/index\.html", "Finding pages", "findings.html"),

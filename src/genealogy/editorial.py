@@ -266,11 +266,11 @@ def transcription_guide(reader, transcripts):
             continue
         people.update(reader.record_people[cid])
         if not featured:
-            featured = (reader.references[cid], record)
+            featured = (reader.transcription_paths[cid], record)
         image = next((url for url, _ in reader.copies[cid]
                       if url.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif"))), "")
         if image and not cover:
-            cover = (f'<a href="{text(reader.references[cid])}"><img src="{text(image)}" alt="Open the transcription '
+            cover = (f'<a href="{text(reader.transcription_paths[cid])}"><img src="{text(image)}" alt="Open the transcription '
                      'and its published copy"></a>')
     if not cover and featured:
         url, record = featured

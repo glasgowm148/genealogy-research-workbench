@@ -1181,6 +1181,27 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 }
 
 /* Manuscript reading controls */
+.transcription-hero {padding:3px 0 18px;border-bottom:1px solid var(--line)}
+.transcription-hero .reader-links {font-size:12px;margin-bottom:0}
+.reading-spellings {padding:25px;background:linear-gradient(120deg,#f5f7ec,#eeefdf)}
+.reading-handbook {padding:19px 22px;background:linear-gradient(110deg,#eff4e7,#fbfcf5)}
+:is(.reading-handbook,.reading-spellings,.reading-analysis)>summary {font:400 23px/1.25 var(--serif)}
+.spelling-review {padding:22px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px}
+.spelling-review h3,.spelling-review ul {padding:0;margin:0}
+.spelling-review li {display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0}
+.spelling-review :is(button,small) {font-size:12px}
+.spelling-review button {padding:6px 11px}
+.reading-handbook>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:12px}
+.reading-handbook p {margin-bottom:0}
+.document-expanded {color:var(--ink);background:var(--surface);width:97vw;max-width:97vw;max-height:97dvh;padding:14px;border:1px solid var(--line)}
+.document-expanded::backdrop {background:#142822ce}
+.document-expanded .document-viewport {max-height:75dvh}
+@media(max-width:760px){
+  .reading-spellings,.reading-handbook {padding:16px}
+  .reading-handbook>div,.spelling-review {grid-template-columns:1fr;gap:6px}
+  .manuscript-controls label {min-width:0;max-width:100%}
+  .manuscript-controls input[type=search] {min-width:0;width:100%}
+}
 .manuscript {display:grid;gap:20px;align-items:start;margin:20px 0}
 .manuscript>div {min-width:0}
 .manuscript-view:empty,.manuscript-reading:empty {display:none}

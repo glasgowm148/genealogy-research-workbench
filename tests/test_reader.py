@@ -76,6 +76,8 @@ def manuscript_example(root):
     case.add(Source("book", "A fictional register", "accounts", sensitivity=A.PUBLIC))
     body = "An invented entry for Arda.\n" + "Another entry. " * 30 + "At the quayside."
     case.add(Citation("r1", "book", locator="entry 1", transcription=body, sensitivity=A.PUBLIC))
+    case.add(Person("a", names=[Name("Arda"), Name("Ard", kind="alias")], living=L.DECEASED, sensitivity=A.PUBLIC))
+    case.add(Claim("name", "a", "name", "Arda", citation_ids=["r1"], sensitivity=A.PUBLIC))
     case.add(Citation("r2", "book", locator="entry 2", transcription="Withheld reading", sensitivity=A.PRIVATE))
     name = "images/A & B.png"
     paths = build_site(case, ProjectConfig(), root, published_files={name: ("r1",)}, directory_urls=True)
@@ -913,8 +915,22 @@ class ReaderTests(unittest.TestCase):
             self.assertIn("quayside", entry["terms"])
             self.assertNotIn("quayside", entry["detail"])
             self.assertEqual("Published copy", entry["tags"]["copy"])
-            html = paths[entry["url"]].read_text()
+            url = entry["url"]
+            self.assertTrue(url.startswith("readings/r-") and _owned(url))
+            html = paths[url].read_text()
             self.assertIn(body, html)
+            self.assertIn("transcription-hero", html)
+            self.assertIn('data-check-spelling>Arda</span>', html)
+            self.assertIn('data-check-spelling>Ard</span>', html)
+            self.assertIn("data-guided-passage", html)
+            self.assertIn(f'href="{url}"', landing)
+            record = url.replace("readings/", "references/")
+            self.assertIn(f'href="../{record}"', html)
+            source = paths[record].read_text()
+            self.assertIn(f'href="../{url}"', source)
+            self.assertIn('data-annotation-source="r1" data-expanded', source)
+            alias = "research/transcriptions/" + Path(url).stem + "/"
+            self.assertIn("../../../" + url, paths[alias + "index.html"].read_text())
             self.assertIn('data-copy href="../images/A%20%26%20B.png"', html)
             self.assertIn('data-reading="transcription"', html)
             self.assertIn("../assets/manuscript.js", html)
