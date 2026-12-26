@@ -88,6 +88,7 @@ class RenderedTests(unittest.TestCase):
         suite.run(result)
         self.assertTrue(result.wasSuccessful(), result.errors + result.failures)
         context.new_page.assert_called_once()
+        self.assertIs(lease.new_context.call_args.kwargs["preload_axe"], False)
         self.assertEqual(12, page.goto.call_count)
         budgets = [call.kwargs["timeout"] for call in page.goto.call_args_list]
         self.assertEqual([45000, 15000, 45000, 15000], budgets[-4:])

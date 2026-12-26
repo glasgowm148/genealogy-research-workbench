@@ -73,6 +73,14 @@ class BrowserRunnerTests(unittest.TestCase):
         self.owner = BrowserOwner(self.factory, 'fictional axe source')
         self.owner.snapshot = Mock()
 
+    def test_layout_only_context_does_not_preload_axe_in_every_document(self):
+        browser = self.owner.start().chromium.launch()
+        context = browser.new_context(preload_axe=False, reduced_motion="reduce")
+        context.add_init_script.assert_not_called()
+        self.browser.new_context.assert_called_once_with(reduced_motion="reduce")
+        browser.new_context().add_init_script.assert_called_once_with(script='fictional axe source')
+        self.owner.close()
+
     def test_fixture_leases_share_one_browser_and_release_only_their_contexts(self):
         first = self.owner.start().chromium.launch(headless=True)
         second = self.owner.start().chromium.launch(headless=True)

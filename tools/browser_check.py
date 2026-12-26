@@ -95,7 +95,7 @@ class BrowserOwner:
             self.check_pressure()
         return BrowserLease(self)
 
-    def new_page(self, context, new_page):
+    def new_page(self, context, new_page, *, preload_axe=True):
         self.check_pressure()
         # A no-JavaScript check replaces the previous working tab, rather than
         # leaving an idle rendered page behind it.
@@ -126,7 +126,7 @@ class BrowserOwner:
         page.evaluate = evaluate
         original_add_script = page.add_script_tag
         def add_script_tag(**kwargs):
-            if self.axe_source and kwargs.get('content') == self.axe_source:
+            if preload_axe and self.axe_source and kwargs.get('content') == self.axe_source:
                 # Every navigation already runs these exact bytes as an init
                 # script. Do not repeatedly inject a large script and wait for
                 # a script element load event; assert readiness instead.
@@ -177,17 +177,17 @@ class BrowserLease:
     def __init__(self, owner):
         self.owner, self.contexts = owner, []
 
-    def new_context(self, **kwargs):
+    def new_context(self, *, preload_axe=True, **kwargs):
         self.owner.check_pressure()
         context = self.owner.browser.new_context(**kwargs)
         self.contexts.append(context)
         context.on('close', lambda _: self.contexts.remove(context) if context in self.contexts else None)
         context.set_default_timeout(15000)
         context.set_default_navigation_timeout(15000)
-        if self.owner.axe_source:
+        if preload_axe and self.owner.axe_source:
             context.add_init_script(script=self.owner.axe_source)
         original_new_page = context.new_page
-        context.new_page = lambda: self.owner.new_page(context, original_new_page)
+        context.new_page = lambda: self.owner.new_page(context, original_new_page, preload_axe=preload_axe)
         return context
 
     def new_page(self, **kwargs):

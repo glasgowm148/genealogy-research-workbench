@@ -239,7 +239,11 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
 
             browser = owner.start().chromium.launch(headless=True)
             cls.addClassCleanup(browser.close)
-            context = browser.new_context(reduced_motion="reduce", service_workers="block", accept_downloads=False)
+            # This tab measures layout only. Avoid parsing the accessibility
+            # library in every reference page and frame. The functional
+            # browser fixtures still run their normal axe audits.
+            context = browser.new_context(reduced_motion="reduce", service_workers="block", accept_downloads=False,
+                                          preload_axe=False)
             context.route("**/*", serve)
             context.route_web_socket("**/*", lambda socket: socket.close())
             cls.page = context.new_page()
