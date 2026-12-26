@@ -439,6 +439,14 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual("", birth["source_url"])
         self.assertEqual("profile event", birth["source_status"])
 
+    def test_map_families_use_the_same_public_people_as_the_family_browser(self):
+        families = script(self.paths["data/map-families.js"])
+        self.assertIn("assets/map-table.js", self.paths["advanced-map.html"].read_text())
+        self.assertNotIn("assets/map-table.js", self.paths["map.html"].read_text())
+        group_rows = json.loads(self.paths["data/families-index.json"].read_text())
+        self.assertEqual({g["id"]: g["people"] for g in group_rows if len(g["people"]) > 1},
+                         {key: people for key, _, people in families})
+
     def test_only_the_records_map_loads_its_location_panel(self):
         self.assertIn("assets/record-map.js", self.paths)
         self.assertIn("assets/street-map.js", self.paths)

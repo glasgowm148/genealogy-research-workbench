@@ -106,7 +106,7 @@ DATA_FILES = {"data/site.json", "data/site.csv", "data/places.geojson", "data/ro
               "data/public-tree.ged", "sitemap.xml", "findings.xml", "data/redirects.json", "_redirects"}
 DATA_FILES.update(public_index.DISCOVERY)
 DATA_FILES.update({"data/dna-branches.csv", "data/navigation.js", "data/chunks.json", "data/entry-points.json", "data/search-records.js",
-                   "data/record-facets.js", "data/record-places.js", "data/family-places.js", "data/branch-model.js", "data/paternal.js", "ydna/lines.json", "data/compare-index.js", "data/cohorts.js"})
+                   "data/record-facets.js", "data/record-places.js", "data/family-places.js", "data/map-families.js", "data/branch-model.js", "data/paternal.js", "ydna/lines.json", "data/compare-index.js", "data/cohorts.js"})
 DATA_FILES.update(f"data/{route[:-5]}-directory.js" for route in directories.DIRECTORY_ROUTES)
 DATA_FILES.add("data/progress-history.json")  # kept between builds: the progress page appends to it
 # The counts a progress snapshot keeps; a previous build's file is read back only for these.
@@ -138,7 +138,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "references.js")
-ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "record-map.js", "street-map.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "reader.js", "reader.css", "geography.js", "record-map.js", "street-map.js", "map-table.js", "directory.js", "manuscript.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -4033,6 +4033,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         has_cohorts = path in {"statistics.html", "progress.html", "findings.html"} and bool(cohort_rows)
         if view in {"record-map", "advanced-map"} or has_cohorts:
             data_script += '<script defer src="assets/family-graph.js"></script>'
+        if view == "advanced-map":
+            data_script += '<script defer src="data/map-families.js"></script><script defer src="assets/map-table.js"></script>'
         if view == "record-map":
             data_script += '<script defer src="assets/street-map.js"></script><script defer src="assets/record-map.js"></script>'
         if view in {"record-map", "advanced-map"}:

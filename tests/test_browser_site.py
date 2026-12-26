@@ -1099,6 +1099,39 @@ class BrowserSiteTests(unittest.TestCase):
         page.locator('.geo-primary [aria-controls=map-sidebar]').click()
         self.assertTrue(page.locator('.geo-side').is_visible())
 
+    def test_individual_map_groups_and_sort_survive_reload_without_losing_export_rows(self):
+        page = self.page
+        page.goto(self.base + "advanced-map.html?view=table&group=person", wait_until="networkidle")
+        individuals = page.locator(".individual-table-row")
+        n = individuals.count()
+        self.assertGreater(n, 2)
+        self.assertFalse(page.locator("#table-location-level").is_enabled())
+        page.locator("#table-group-locations").check()
+        page.locator("#table-group-clusters").check()
+        for level in ("cluster", "country", "county", "location"):
+            self.assertTrue(page.locator("." + level + "-group-row").count())
+        self.assertEqual(n, individuals.count())
+        page.locator("#table-toggle-location-groups").click()
+        self.assertEqual(0, individuals.count())
+        with page.expect_download() as result:
+            page.get_by_role("button", name="Download table CSV").click()
+        with result.value.path().open(newline="") as handle:
+            self.assertEqual(n, len(list(csv.DictReader(handle))))
+        page.locator("#table-toggle-location-groups").click()
+        page.locator("#table-location-level").select_option("1")
+        self.assertFalse(page.locator(".county-group-row").count())
+        page.locator('th[data-column="person"] button').click()
+        self.assertIn("tableSort=person", page.url)
+        page.reload(wait_until="networkidle")
+        self.assertEqual(n, individuals.count())
+        self.assertEqual("ascending", page.locator('th[data-column="person"]').get_attribute("aria-sort"))
+        self.assertTrue(page.locator("#table-group-clusters").is_checked())
+        self.assertEqual("1", page.locator("#table-location-level").input_value())
+        page.locator(".cluster-group-row button").first.click()
+        self.assertLess(individuals.count(), n)
+        page.locator('.geography-filters button[type="reset"]').click()
+        self.assertFalse(urlsplit(page.url).query)
+
     def test_map_person_filters_share_one_participant_and_export_the_matching_table(self):
 
         page = self.page

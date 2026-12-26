@@ -1849,6 +1849,8 @@ class Reader:
 
     def geography(self) -> None:
         self.place_views()
+        members = [[g["id"], g["title"], g["people"]] for g in self.family_index if len(g["people"]) > 1]
+        self.files["data/map-families.js"] = "window.GENEALOGY_MAP_FAMILIES=" + script_data(members) + ";\n"
         counts = Counter()
         for row in self.events.values():
             if row.get("place_id") in self.places:

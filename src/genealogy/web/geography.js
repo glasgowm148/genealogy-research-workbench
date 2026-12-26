@@ -136,6 +136,13 @@ window.GenealogyGeography = api => {
     ['unknown', 'Place missing'], ['unresolved', 'Named place without coordinates']
   ]), more);
   const precision = control('precision','Location precision',menu(places.map(p=>p.precision)),more);
+  const families=new Map(), familyChoices=[];
+  for (const [id,title,members] of window.GENEALOGY_MAP_FAMILIES||[]) {
+    const group={id,title};
+    for (const pid of members) families.set(pid,group);
+    familyChoices.push([id,title]);
+  }
+  if (families.size<people.length) familyChoices.push(['unconnected','No connected family']);
   const nameInputs = new Map();
   const collectionChoices = new Map();
   const studyNames=new Map((window.GENEALOGY_SITE_DATA.studies||[]).map(s=>[s.id,s.title]));
@@ -445,6 +452,14 @@ window.GenealogyGeography = api => {
     columnPicker.append(node('summary','Columns'),actions,columnList);
     results.append(columnOrder,columnPicker);
   }
+  const hierarchy=advanced && window.GenealogyMapTable({
+    params,results,control,families,personCells,visibleColumns,order,
+    update(next,rebuild) {
+      if (next!==undefined) page=next;
+      if (rebuild) buildTable();else tableRows();
+    }
+  });
+  table.id='research-table';
   results.append(wrap,nav.element);
   if (advanced) {
     const panel = node('section',null,'geo-side'), explorer = node('div',null,'geo-workspace');
@@ -536,7 +551,10 @@ window.GenealogyGeography = api => {
           if (!groups.has(key)) groups.set(key,{key,events:0,cited:0});
           const x = groups.get(key);
           if (individualTable()) (x.records??=[]).push(row);
-          if (row.source === 'record') x.cited++; else x.events++;
+          if (row.source === 'record') {
+            (x.citations??=new Set()).add(row.url);
+            x.cited=x.citations.size;
+          } else x.events++;
           if (row.y) {x.first ??= row.y; x.last = row.y;}
         }
       }
@@ -551,14 +569,16 @@ window.GenealogyGeography = api => {
         tableData.sort(compare[order.value]);
       }
     }
+    if (hierarchy) tableData=hierarchy.arrange(tableData,tr,individualTable());
     page = 0; tableRows();
   }
   function tableRows() {
     const by = grouping.value, size = 50;
     caption.textContent = `${tableData.length.toLocaleString()} ${individualTable()?'individuals':by ? 'groups' : 'records'}`;
     body.replaceChildren();
-    for (const row of tableData.slice(page*size,page*size+size)) {
+    function render(row) {
       const tr = body.insertRow();
+      if (individualTable()) tr.className='individual-table-row';
       const cells = individualTable() ? personCells(row) : by ? [
         by==='study'?studyNames.get(row.key)||'No study':by==='person'?personLink(row.key):
           by==='place'?placeLink(placeBy.get(row.key)):row.key||'Unknown',
@@ -567,7 +587,12 @@ window.GenealogyGeography = api => {
       for (const cell of cells) tr.insertCell().append(cell);
       if (row.group) tr.dataset.line = row.group;
     }
-    nav.update(page, Math.ceil(tableData.length / size));
+    const grouped=hierarchy&&hierarchy.page(body,page,size,head.rows[0].cells.length,render);
+    if (grouped) {page=grouped.current;nav.update(page,grouped.pages);}
+    else {
+      for (const row of tableData.slice(page*size,page*size+size)) render(row);
+      nav.update(page, Math.ceil(tableData.length / size));
+    }
   }
   host.addEventListener('placepicked', e => {
     const p = e.detail, rows = byPlace.get(p.id) || [];
@@ -724,7 +749,7 @@ window.GenealogyGeography = api => {
     buildTable();
     exportButton.disabled=!found.length;
     csvButton.disabled=!tableData.length;
-    if (save) saveQuery({country:'',...Object.fromEntries([...fields].map(([key,f])=>[key,f.type==='checkbox'?(f.checked?'1':''):f.value])),
+    if (save) saveQuery({country:'',...(hierarchy?hierarchy.settings():{}),...Object.fromEntries([...fields].map(([key,f])=>[key,f.type==='checkbox'?(f.checked?'1':''):f.value])),
       columns:advanced&&visibleColumns().length<personColumns.length?visibleColumns().map(([key])=>key).join(','):'',
       regions:regions?JSON.stringify([...regions]):'',groups:groups?JSON.stringify([...groups]):''});
   }
@@ -761,7 +786,7 @@ window.GenealogyGeography = api => {
     e.preventDefault();
     fields.forEach(f=>{if (f.type==='checkbox') f.checked=false;else f.value='';});
     for (const {entries} of collectionChoices.values()) for (const el of entries.values()) el.checked=true;
-    if (advanced) {first.reset(); other.reset(); chooseColumns(null);}
+    if (advanced) {first.reset(); other.reset(); chooseColumns(null); hierarchy.reset();}
     filter();
   };
   filter(false);
