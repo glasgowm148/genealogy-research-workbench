@@ -256,6 +256,7 @@ class AtlasBrowserTests(unittest.TestCase):
             directory.get_by_role('button', name='Export these records').click()
         rows = exported.value.path().read_text().splitlines()
         self.assertEqual(2, len(rows))
+        self.assertIn('"Family anchor ID"', rows[0])
         self.assertIn('"p0001","Ada Fable"', rows[1])
         self.assertNotIn('Bram Fable', rows[1])
         directory.locator('.save-profile').click()

@@ -521,7 +521,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  });
  const csvRows=action('Export these records',()=>{
   const rows=[['Person ID','Name','Birth','Death','Birth place','Death place','Parent IDs','Partner IDs',
-    'Parent link assessments','Layout year','Year estimated','Region','Family','Profile']];
+    'Parent link assessments','Layout year','Year estimated','Region','Family anchor ID','Profile']];
   for(const {id,label,year} of selectedRows){
    const n=nodes.get(id),events=h.pe(n.p);
    const record=k=>events.find(e=>e.kind===k);
@@ -529,7 +529,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    const links=parents.get(id)||[];
    rows.push([id,label,h.eventDate(record('birth'),''),h.eventDate(record('death'),''),place('birth'),place('death'),
     links.map(x=>x.id).join('; '),(partners.get(id)||[]).map(x=>x.id).join('; '),
-    links.map(x=>family(x.r)).join('; '),year,n.est?'Yes':'No',n.country,n.sector?.title,h.links[id]]);
+    links.map(x=>family(x.r)).join('; '),year,n.est?'Yes':'No',n.country,n.sector?.anchor,h.links[id]]);
   }
   download('atlas-'+kind+'.csv',window.GenealogyAtlasResearch.csv(rows),'text/csv;charset=utf-8');
  });
