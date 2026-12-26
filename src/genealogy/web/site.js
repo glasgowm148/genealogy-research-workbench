@@ -324,7 +324,12 @@ function updateNote(p){
 }
 function catalogueRow(p){
  const f=catalogueFacts(p),tr=el('tr'),who=el('td');tr.dataset.personId=p.id;tr.dataset.surname=canonical(surnameOf(p));
- who.append(linkTo(p.id,name(p)),el('span',p.external_id||p.id,'record-id'),...updateNote(p));tr.append(who);
+ const identifier=el('span',p.external_id||p.id,'record-id');
+ if(p.profile_url){
+  const link=el('a',p.external_id);link.href=p.profile_url;link.target='_blank';link.rel='noopener noreferrer';
+  identifier.replaceChildren(link);
+ }
+ who.append(linkTo(p.id,name(p)),identifier,...updateNote(p));tr.append(who);
  for(const v of [f.birth,f.death]){const d=el('td',showDate(v.date)||'—'),shade=dateShade(v.date);if(shade)d.className=shade;tr.append(d,el('td',v.place||'—'));}
  for(const list of [f.spouses,f.fathers,f.mothers]){const td=el('td');if(!list.length)td.textContent='—';else if(list.every(x=>firm(x.r)))td.className='kin-firm';
   for(const x of list){const s=el('span',undefined,'kin');s.append(linkTo(x.id,name(personBy.get(x.id))));if(x.role)s.append(el('span',x.role,'kin-role'));s.append(' ',...kinBadge(x.r));td.append(s);}tr.append(td);}

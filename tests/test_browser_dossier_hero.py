@@ -61,8 +61,10 @@ class BrowserDossierHeroTests(unittest.TestCase):
                     self.assertLess(abs(aside['y'] - main['y']), 40)
                 else:
                     self.assertGreaterEqual(aside['y'], main['y'] + main['height'] - 1)  # stacked below it
-                vitals = page.locator('.vitals dt')
-                self.assertEqual(['Born', 'Died'], vitals.all_text_contents())
+                vitals = page.locator('#overview .dossier-facts dt')
+                self.assertEqual(['Birth', 'Death', 'Locality', 'Last research entry'], vitals.all_text_contents())
+                self.assertTrue(page.locator('#overview .dossier-facts dd a').first.is_visible())
+                self.assertFalse(page.locator('details#archive-tools').evaluate('el => el.open'))
                 # The save control joins the other actions rather than trailing the page.
                 self.assertEqual(1, page.locator('.dossier-actions button[aria-pressed]').count())
                 self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width + 1)

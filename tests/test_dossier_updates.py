@@ -88,6 +88,22 @@ class SignificanceTests(unittest.TestCase):
 
 
 class DossierUpdatesTests(unittest.TestCase):
+    def test_profile_addresses_stay_with_their_published_identifier(self):
+        temp, paths = build(updates_case())
+        self.addCleanup(temp.cleanup)
+        address = 'https://tree.example.invalid/Fable-12'
+        link = f'<a href="{address}" target="_blank" rel="noopener noreferrer">'
+        self.assertIn(link + "FableTree: Fable-12</a>", dossier(paths, "ada"))
+        self.assertIn(link + "Fable-12</a>", paths["catalogue.html"].read_text())
+        case = updates_case()
+        person = next(p for p in case.records("Person") if p.id == "ada")
+        person.external_ids[0].url = None
+        temp, paths = build(case)
+        self.addCleanup(temp.cleanup)
+        catalogue = paths["catalogue.html"].read_text()
+        self.assertIn('<span class="record-id">Fable-12</span>', catalogue)
+        self.assertNotIn("Fable-13</a>", catalogue)
+
     def test_section_lists_each_pending_change_with_its_finding(self):
         temp, paths = build(updates_case())
         self.addCleanup(temp.cleanup)

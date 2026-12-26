@@ -55,6 +55,10 @@ class BrowserDossierUpdatesTests(unittest.TestCase):
         for width in (1280, 390):
             with self.subTest(width=width):
                 page = self.open(width)
+                profile = page.locator('.dossier-hero .external-profile')
+                self.assertEqual("https://tree.example.invalid/Fable-12", profile.get_attribute("href"))
+                self.assertEqual("_blank", profile.get_attribute("target"))
+                self.assertEqual({"noopener", "noreferrer"}, set(profile.get_attribute("rel").split()))
                 page.locator('.dossier-hero p.explore a', has_text='Pending updates').click()
                 page.wait_for_function("location.hash === '#updates'")
                 heading = page.locator('h2#updates')

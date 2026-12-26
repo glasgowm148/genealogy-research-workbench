@@ -133,7 +133,7 @@ BROWSER_FIELDS = {
 }
 # Added per person by the build: the catalogue's recorded sex and external id, and the facets its
 # Evidence and tree menus filter on (studies naming them, cited record types and qualities, pending changes).
-BROWSER_FIELDS["people"] += ("sex", "external_id", "alternate_ids", "study_ids", "record_types", "qualities", "changes", "open_question")
+BROWSER_FIELDS["people"] += ("sex", "external_id", "profile_url", "alternate_ids", "study_ids", "record_types", "qualities", "changes", "open_question")
 BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approximate"}
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
@@ -159,6 +159,11 @@ def _key(value: str) -> str:
 
 def _anchor(value: str) -> str:
     return "r-" + _key(value)
+
+
+def _profile_address(person: dict[str, Any], shown_id: str) -> str | None:
+    return next((url for item in person.get("external_ids", [])
+                 if item.get("value") == shown_id and (url := _url(item.get("url")))), None)
 
 
 def _json(value: Any) -> str:
@@ -211,6 +216,8 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_ur
         ids = list(dict.fromkeys(i["value"] for i in person.get("external_ids", []) if i.get("value")))
         if ids:
             row["external_id"] = ids[0]
+            if address := _profile_address(person, ids[0]):
+                row["profile_url"] = address
         other = list(dict.fromkeys([*ids[1:], *person.get("former_ids", [])]))
         if other:
             row["alternate_ids"] = other
@@ -993,7 +1000,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         person = people[pid]
         shown_id = next((i["value"] for i in person.get("external_ids", []) if i.get("value")), pid)
         kin = catalogue_kin(pid)
-        cells = [f'<td>{ref(pid, prefix)}<span class="record-id">{_text(shown_id)}</span>{update_note(pid, prefix)}</td>']
+        identifier = _text(shown_id)
+        if address := _profile_address(person, shown_id):
+            identifier = f'<a href="{_text(address)}" target="_blank" rel="noopener noreferrer">{identifier}</a>'
+        cells = [f'<td>{ref(pid, prefix)}<span class="record-id">{identifier}</span>{update_note(pid, prefix)}</td>']
         words = [n["value"] for n in person.get("names", []) if n.get("value")] + [pid] + [i["value"] for i in person.get("external_ids", []) if i.get("value")]
         for kind in ("birth", "death"):
             date, place = catalogue_vital(pid, kind)
@@ -2360,7 +2370,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         for identifier in person.get("external_ids", []):
             label = _text(identifier["system"] + ": " + identifier["value"])
             url = _url(identifier.get("url"))
-            external.append("<li>" + (f'<a href="{_text(url)}" rel="noreferrer">{label}</a>' if url else label) + "</li>")
+            external.append("<li>" + (f'<a href="{_text(url)}" target="_blank" rel="noopener noreferrer">{label}</a>' if url else label) + "</li>")
         span = lifespan(pid)
         recorded_sex = sex.get(pid)
         content = f'<p class="eyebrow">Person dossier</p><h1>{_text(person_name(pid))}</h1>' + (f'<p class="lifespan">{_text(span)}</p>' if span else "") + f'<p class="record-id meta">Record ID: {_text(pid)}</p>'
@@ -3889,7 +3899,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         external identifier with a web address, for the person panel's profile button."""
         profile = {}
         for pid, p in people.items():
-            found = next((i for i in p.get("external_ids", []) if str(i.get("url") or "").startswith(("https://", "http://"))), None)
+            found = next((i for i in p.get("external_ids", []) if _url(i.get("url"))), None)
             if found:
                 profile[pid] = [config.tree_name or str(found.get("system") or "Profile"), found["url"]]
         # Each connected group also carries its earliest-born person, whom the atlas names on the rim.

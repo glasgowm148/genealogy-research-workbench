@@ -1286,3 +1286,25 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
 #location-list button {text-align:left;overflow-wrap:anywhere;color:var(--forest);background:none;border:none;padding:9px 4px;width:100%;font-size:13px}
 #location-list button:hover {text-decoration:underline}
 .geo-profile-audit {margin:10px 0 18px;padding-top:9px;border-top:1px solid var(--line)}
+
+.dossier-actions .external-profile {color:#fffaf0;overflow-wrap:anywhere}
+.dossier-actions .external-profile:after,.catalogue-table .record-id a:after {content:" ↗";font-size:.92em}
+.dossier-facts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:6px;background:#eeeede;padding:2px 0;margin:18px 0}
+.dossier-fact {min-width:0;overflow-wrap:anywhere;padding:11px 13px;border-bottom:1px solid #d7dbce}
+.dossier-fact dt {font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.dossier-fact dd {margin:4px 0 0;font:400 16px/1.5 var(--serif)}
+.dossier-fact:nth-last-child(-n+2) {border:0}
+.profile-section.dossier-archive {padding:0;background:#eef2e9;margin:20px 0;border-radius:6px}
+.profile-section .section-details>summary,.dossier-archive>summary {padding:14px 16px;font-weight:650;color:var(--forest);cursor:pointer}
+.profile-section .section-details>summary {padding-inline:0}
+.dossier-archive .archive-body {padding:0 16px 16px}
+#parent-candidates details {padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#parent-candidates summary {cursor:pointer;font-weight:600}
+@media(max-width:640px) {
+ .dossier-facts {grid-template-columns:1fr}
+ .dossier-fact:nth-last-child(2) {border-bottom:1px solid #d7dbce}
+ .dossier-layout nav.page-sections ol {display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:4px 0 7px}
+ .dossier-layout nav.page-sections li {padding:0;margin:0}
+ .dossier-layout nav.page-sections li::before {display:none}
+ .dossier-layout nav.page-sections a {display:block;background:var(--surface);border:1px solid var(--line);font-size:13px;line-height:1.5;padding:6px 9px;border-radius:5px}
+}

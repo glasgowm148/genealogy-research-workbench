@@ -30,7 +30,7 @@ function personPanel(panel,id,h,o){
  const title=el('h3',name(p));title.id=uidp;title.tabIndex=-1;
  const [born,died]=h.shownDates(p);panel.append(head,el('p',p.external_id||id,'record-id'),title,el('p',[born,died].filter(v=>v!=='Unknown').join(' – ')||'Dates not recorded','lifespan'));
  const actions=el('p',undefined,'atlas-actions'),profile=A.profiles?.[id];
- if(profile){const a=linkTo(profile[1],`${profile[0]} ↗`,'button');a.rel='noopener';actions.append(a,' ');}
+ if(profile){const a=linkTo(profile[1],`${profile[0]} ↗`,'button');a.target='_blank';a.rel='noopener noreferrer';actions.append(a,' ');}
  actions.append(linkTo(`${h.prefix}catalogue.html?q=${encodeURIComponent(p.external_id||id)}`,'Catalogue','button button-quiet'));panel.append(actions);
  if(window.GenealogyReader?.savePerson&&h.links[id])actions.append(window.GenealogyReader.savePerson(id));
  const branch=window.GENEALOGY_BRANCHES?.find(b=>b.people.some(([pid])=>pid===id));

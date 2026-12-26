@@ -710,6 +710,17 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(copies.count(target), 1)
         self.assertEqual(copies.count('id="readings"'), 1)
 
+    def test_possible_parents_have_individual_readings_with_the_original_assessment(self):
+        matches = script(self.paths["data/candidate-matches-directory.js"])["rows"]
+        self.assertTrue(matches)
+        profiles = [p.read_text() for name, p in self.paths.items() if name.startswith("people/p-") and name.endswith(".html")]
+        html = "".join(profiles)
+        for match in matches:
+            self.assertEqual(1, html.count(f'id="candidate-{match["key"]}"'))
+        self.assertIn('id="parent-candidates"', html)
+        self.assertIn('>Review the relationship</a>', html)
+        self.assertNotIn("Withheld Example", html)
+
     def test_the_full_transcript_is_searchable_and_copies_use_the_exact_site_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             paths, body = manuscript_example(Path(tmp))

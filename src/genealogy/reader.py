@@ -147,6 +147,7 @@ class Reader:
         pending, audit, matches, staged = [], [], [], []
         documented, promoted = Counter(), set()
         person_links = defaultdict(list)
+        self.parent_candidates = defaultdict(list)
         for rel in self.rels.values():
             person_links[rel["subject_id"]].append(rel)
             if (grades.get(rel.get("grade"), {}).get("confidence") or rel["confidence"]) == "documented":
@@ -264,6 +265,7 @@ class Reader:
                     terms=" ".join(self.label(p) for p in places),
                 )
                 matches.append(entry)
+                self.parent_candidates[pid].append((row["object_id"], assessment, comparison, entry))
                 if grade in ("possible", "probable") or row.get("tree_status") or row.get("estimate"):
                     staged.append(
                         Entry(
@@ -873,6 +875,29 @@ class Reader:
             pos = page.rfind("</div></div>")
         self.pages[url] = page[:pos] + actions + page[pos:]
 
+    def candidate_panel(self, pid: str) -> str:
+        """Keep proposed parents distinct from confirmed relationships and link back to each assessment."""
+        candidates = self.parent_candidates.get(pid)
+        if not candidates:
+            return ""
+        parts = ['<section id="parent-candidates" aria-labelledby="candidate-title">'
+                 '<h2 id="candidate-title">Possible parents</h2>'
+                 '<p>These published leads need checking. An estimate describes the researcher’s assessment.</p>']
+        for parent, assessment, compare, row in candidates[:12]:
+            parts.append(
+                f'<details id="candidate-{row.key}"><summary>'
+                + text(joined(row.tags["role"], self.label(parent), assessment))
+                + "</summary>"
+                + (f"<p>{text(row.detail)}</p>" if row.detail else "")
+                + '<p>' + link("../" + self.urls[parent], "Read the biography")
+                + " · " + link("../" + row.url, "Review the relationship")
+                + " · " + link("../" + compare, "Compare evidence") + '</p></details>'
+            )
+        if len(candidates) > 12:
+            url = "../candidate-matches.html?q=" + quote(self.label(pid), safe="")
+            parts.append('<p>' + link(url, "Search all candidate matches") + '</p>')
+        return "".join(parts) + "</section>"
+
     def profile_records(self, pid: str, groups) -> str:
         """Show a dated source separately from an event inferred from it."""
         def order(cid):
@@ -940,7 +965,7 @@ class Reader:
         for pid, person in self.people.items():
             groups = related[pid]
             person_url = self.urls[pid]
-            records = self.profile_records(pid, groups)
+            records = self.profile_records(pid, groups) + self.candidate_panel(pid)
             if records:
                 page = self.pages[person_url]
                 pos = next((page.index(mark) for mark in ('<h2 id="claims">', '<h2 id="studies">', '<h2 id="research">',

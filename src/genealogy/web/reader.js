@@ -360,12 +360,24 @@
     const profile = document.querySelector('.dossier-body');
     if (!profile) return;
     const title = document.querySelector('main h1').textContent.trim();
+    const hero=document.querySelector('.dossier-hero');
+    const external=profile.querySelector('#external + ul a[href^="http"]');
+    const actions=hero?.querySelector('.explore');
+    if (external&&actions) {
+      const profileLink=external.cloneNode(true);
+      profileLink.classList.add('external-profile');
+      profileLink.title='Open external profile in a new tab';
+      actions.after(profileLink);
+    }
+    for (const a of profile.querySelectorAll('.pending-profile a')) {
+      a.target='_blank';a.rel='noopener noreferrer';
+    }
     const tabs = document.querySelector('.dossier-layout .page-sections ol');
     const active = new Set([...tabs?.querySelectorAll('a')||[]].map(a=>a.hash.slice(1)));
     const groups = new Map();
     let group;
     for (const child of [...profile.children]) {
-      if (child.matches('h2[id],section.family-summary,section#sources')) {
+      if (child.matches('h2[id],section.family-summary,section#sources,section#parent-candidates')) {
         group = child.matches('section.family-summary')?'family-heading':child.id;
         groups.set(group,[]);
       }
@@ -374,8 +386,8 @@
     const outline = [];
     function section(id,keys,label,navTitle,anchorId=id) {
       const entries=keys.filter(k=>groups.has(k));
-      if (id!=='family'&&id!=='overview'&&!entries.some(k=>active.has(k)||k==='sources')&&
-          !entries.includes(location.hash.slice(1))) {
+      if (id!=='family'&&id!=='overview'&&!entries.some(k=>active.has(k)||k==='sources'||k==='parent-candidates')&&
+          id!==location.hash.slice(1)&&!entries.includes(location.hash.slice(1))) {
         for (const k of entries) {
           for (const child of groups.get(k)) child.remove();
           groups.delete(k);
@@ -383,7 +395,7 @@
         return;
       }
       if (!entries.length) return;
-      const wrapper=node('section',null,'profile-section');
+      const wrapper=node(id==='archive-tools'?'details':'section',null,'profile-section');
       // #sources already belongs to the original citation list.
       if (!entries.includes(id)) wrapper.id=id;
       const first=groups.get(entries[0])[0];
@@ -395,7 +407,7 @@
         groups.delete(key);
       }
       profile.append(wrapper);
-      if (keys.some(k=>active.has(k)||k==='sources')) outline.push([anchorId,navTitle]);
+      if (keys.some(k=>active.has(k)||k==='sources'||k==='parent-candidates')) outline.push([anchorId,navTitle]);
       return wrapper;
     }
     const overview=section('overview',['names','biography'],'About '+title,'About');
@@ -405,7 +417,14 @@
     const timeline=section('timeline',['events'],'Life and records','Events','events');
     const sources=section('source-reading',['sources','claims'],'','Sources and evidence');
     section('suggested-update',['updates'],'','Suggested update');
-    const archive=section('archive-tools',['research-log','external'],'','Archive tools')||node('section',null,'profile-section');
+    if (timeline) {
+      const dates=node('details',null,'section-details');
+      dates.append(node('summary','Explore the dated records'));
+      const heading=timeline.querySelector('#events');
+      for (const child of [...timeline.children]) if (child!==heading) dates.append(child);
+      timeline.append(dates);
+    }
+    const archive=section('archive-tools',['parent-candidates','research-log','external'],'','Archive tools')||node('details',null,'profile-section');
     if (!archive.id) {
       archive.id='archive-tools';profile.append(archive);
     }
@@ -431,10 +450,49 @@
       add('Copy listed citations',()=>copy([title,...reading].join('\n'),'Citations'));
     }
     add('Print biography',()=>window.print());
-    const h=node('h2','Archive tools');h.id='profile-tools-title';
-    archive.setAttribute('aria-labelledby',h.id);archive.prepend(h,tools,msg);
+    const h=node('summary','Original notes and downloads');h.id='profile-tools-title';
+    archive.classList.add('dossier-archive');
+    const archiveBody=node('div',null,'archive-body');
+    archiveBody.append(tools,msg,...archive.children);
+    archive.setAttribute('aria-labelledby',h.id);archive.append(h,archiveBody);
+    const openedForPrint=[];
+    window.addEventListener('beforeprint',()=>{
+      for (const el of profile.querySelectorAll('details:not([open])')) {openedForPrint.push(el);el.open=true;}
+    });
+    window.addEventListener('afterprint',()=>{for (const el of openedForPrint.splice(0)) el.open=false;});
     if (!outline.some(([k])=>k==='archive-tools')) outline.push(['archive-tools','Archive tools']);
     if (overview) {
+      const facts=node('dl',null,'dossier-facts');
+      const vital=hero?.querySelector('.vitals');
+      if (vital) {
+        for (const item of vital.children) {
+          const label=item.querySelector('dt'),value=item.querySelector('dd');
+          if (label) label.textContent=({Born:'Birth',Died:'Death'})[label.textContent]||label.textContent;
+          if (value) item.classList.add('dossier-fact');
+        }
+        facts.append(...vital.children);vital.remove();
+      } else {
+        for (const key of ['Birth','Death']) {
+          const cell=node('div',null,'dossier-fact');
+          cell.append(node('dt',key),node('dd','Not recorded'));facts.append(cell);
+        }
+      }
+      const places=new Map();
+      for (const a of [...facts.querySelectorAll('dd a'),...timeline?.querySelectorAll('a[href*="places/"]')||[]])
+        if (!places.has(a.href)) places.set(a.href,a);
+      const locality=node('div',null,'dossier-fact'),area=node('dd');
+      locality.append(node('dt','Locality'),area);
+      if (places.size) {
+        let i=0;
+        for (const a of [...places.values()].slice(0,3)) {if (i++) area.append(', ');area.append(a.cloneNode(true));}
+        if (places.size>3) area.append(' and ',anchor('#events',(places.size-3)+' more'));
+      } else area.textContent='Not recorded';
+      const recorded=hero?.querySelector('.research-date')?.textContent.replace(/^Research last recorded\s*/i,'');
+      const latest=node('div',null,'dossier-fact');
+      latest.append(node('dt','Last research entry'),node('dd',recorded||'Not dated'));
+      facts.append(locality,latest);
+      const lead=hero?.querySelector('.lead.intro');
+      if (lead) overview.querySelector('h2').after(lead,facts);else overview.querySelector('h2').after(facts);
       const stats=node('dl',null,'profile-facts');
       const collect=(label,n,url)=>{
         if (!n) return;
@@ -452,11 +510,20 @@
         const li=node('li');li.append(anchor('#'+id,label));return li;
       }));
     }
-    const aliases={'wikitree-update':'updates',sources:'source-reading',family:'family-heading',about:'overview'};
+    const aliases={'wikitree-update':'updates',sources:'source-reading',family:'family-heading',about:'overview',
+      'review-provenance':'archive-tools','research-tools':'archive-tools','original-notes':'archive-tools'};
     const move=()=>{
       const key=location.hash.slice(1),resolved=document.getElementById(key)||document.getElementById(aliases[key]);
       if (resolved&&profile.contains(resolved)) {
-        if (!document.getElementById(key)) resolved.scrollIntoView();
+        let revealed=false;
+        for (let el=resolved;el&&el!==profile;el=el.parentElement) {
+          if (el.matches('details:not([open])')) {el.open=true;revealed=true;}
+        }
+        if (key==='timeline'||key==='events') {
+          const content=timeline?.querySelector('.section-details');
+          if (content&&!content.open) {content.open=true;revealed=true;}
+        }
+        if (revealed||!document.getElementById(key)) resolved.scrollIntoView({block:'start'});
         const section=resolved.closest('.profile-section');
         for (const a of tabs?.querySelectorAll('a')||[]) {
           if (section?.contains(document.getElementById(a.hash.slice(1)))) a.setAttribute('aria-current','location');
@@ -464,6 +531,7 @@
         }
       }
     };
+    tabs?.addEventListener('click',e=>{if (e.target.closest('a')?.hash===location.hash) move();});
     window.addEventListener('hashchange',move);
     move();
   }
