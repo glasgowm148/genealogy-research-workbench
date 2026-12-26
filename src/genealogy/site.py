@@ -2191,7 +2191,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             guide.append(("</dl>" if current_group else "") + f'<h2>{_text(group)}</h2><dl class="evidence-guide">')
             current_group = group
         guide.append(f'<dt id="{_text(anchor)}">{_text(label)}</dt><dd>{_text(meaning)}</dd>' + guide_more(anchor))
-    guide.append('</dl>' + editorial.evidence_wording(config.grades))
+    guide.append('</dl>' + editorial.evidence_wording(config.grades) + editorial.reading_terms())
     guide.append('<h2 id="privacy">Privacy</h2><p>Living people, people whose status is unknown, and restricted, licensed or private material are withheld from every page, search index, map and download. A missing person or record is therefore not evidence that they did not exist.</p>')
     pages["evidence.html"] = "".join(guide)
 

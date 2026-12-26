@@ -364,6 +364,19 @@ class ReaderTests(unittest.TestCase):
         self.assertIn('<details><summary>Wording and standard labels</summary>', evidence)
         self.assertIn('Unassessed tree link</td><td><a href="#confidence-unknown">Unassessed</a>', evidence)
 
+    def test_record_and_study_terms_keep_their_own_evidence_links(self):
+        page = Targets(self.paths["evidence.html"])
+        self.assertFalse(page.duplicates)
+        for group, terms in {
+            "state": "proved strongly-supported probable possible uncertain disputed contradicted superseded unmarked confident dna-confirmed non-biological",
+            "link": "documented probable profile-lead kin-inferred-profile-lead traditional estimated",
+            "tone": "proved supported hypothesis unresolved",
+        }.items():
+            for term in terms.split():
+                self.assertIn(f"{group}-{term}", page.targets)
+        for key in ("study-scale", "record-links", "quality-unknown", "dates-and-places", "open-questions-guide"):
+            self.assertIn(key, page.targets)
+
     def test_all_glasgow_sections_have_a_local_entry_when_enabled(self):
         # Section names are the contract. Each project supplies its own records.
         sections = (

@@ -4,7 +4,8 @@
   --soft:#e8eddf; --gold:#a4773e; --line:#d6ddce; --radius:8px;
   --rail-width:228px; --inset:36px; --bar-height:66px;
   --serif:Georgia,"Times New Roman",serif;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  font-family:var(--sans);
 }
 body {background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
 [hidden] {display:none!important}
@@ -774,6 +775,11 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .early-guide p {max-width:68ch}
 .reader-list .directory-section>h2 {font-size:28px;margin:0 0 20px}
 .reader-list .directory-section h3 {font:400 22px/1.3 var(--serif);margin:5px 0}
+.reading-terms {display:grid;gap:12px}
+.reading-terms article {padding:14px 16px;min-width:0;border:1px solid #d6ded0;border-radius:6px;background:var(--surface)}
+.reading-terms article:target {border-color:#6d9278;box-shadow:0 0 0 3px #dbe7d4}
+.reading-terms h3 {font:600 16px/1.4 var(--sans);color:var(--forest);margin:0 0 8px}
+.reading-terms p {font-size:16px;line-height:1.55;max-width:74ch;margin:0}
 .evidence-contents {display:flex;gap:8px 15px;flex-wrap:wrap;margin-block:22px;padding:20px 0;border-block:1px solid var(--line)}
 .evidence-contents a {font-size:14px;text-underline-offset:4px}
 .collection-status th[scope=row],.label-wording td:first-child {background:none;text-transform:none;letter-spacing:0;font-size:15px}

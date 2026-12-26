@@ -382,7 +382,68 @@ def evidence_contents(grades):
         '<nav class="evidence-contents" aria-label="Evidence topics">'
         '<a href="#at-a-glance">Labels at a glance</a>'
         + "".join(link(url, label) for label, url in targets.items())
-        + '<a href="#label-wording">Wording on the page</a><a href="#privacy">Privacy</a></nav>'
+        + '<a href="#label-wording">Wording on the page</a>'
+        '<a href="#relationship-language">Family links</a><a href="#record-links">Record links</a>'
+        '<a href="#dates-and-places">Estimated dates and places</a><a href="#study-scale">Study labels</a>'
+        '<a href="#open-questions-guide">Open questions</a><a href="#privacy">Privacy</a></nav>'
+    )
+
+
+def reading_terms() -> str:
+    """Describe published terminology without assigning grades to imported claims."""
+    def definitions(prefix, rows):
+        return '<div class="reading-terms">' + "".join(
+            f'<article id="{prefix}-{key}"><h3>{text(label)}</h3><p>{text(explanation)}</p></article>'
+            for key, label, explanation in rows
+        ) + '</div>'
+
+    return (
+        '<h2 id="relationship-language">How to read a family link</h2>'
+        '<p>A tree can include proposals that researchers are still testing. '
+        'Look for the assessment on each step between two people. '
+        'An imported label records what the contributor thought at the time.</p>'
+        + definitions("state", [
+            ("proved", "Documented", "A checked record identifies the relationship directly. The citation gives the wording."),
+            ("strongly-supported", "Strongly supported", "Independent records agree on this family. No single entry states the whole connection."),
+            ("probable", "Probable", "The records favour this explanation. Another family could still fit."),
+            ("possible", "Possible", "A candidate worth investigating. Look for a record that distinguishes the families."),
+            ("uncertain", "Uncertain", "A contributor flagged a doubt. Check the notes before following this line."),
+            ("disputed", "Disputed", "Evidence or interpretations conflict. Read the case for each alternative."),
+            ("contradicted", "Contradicted", "The known evidence weighs against the proposed link."),
+            ("superseded", "Superseded", "Later work replaced an earlier conclusion. The old account explains why the tree changed."),
+            ("unmarked", "Unassessed tree link", "The imported tree supplies a relationship without a confidence assessment."),
+            ("confident", "Tree-marked confident", "The contributor regards this link as reliable. Check the sources for an independent assessment."),
+            ("dna-confirmed", "Tree-marked DNA confirmed", "The contributor reports genetic support. Check which relationship the cited comparison addresses."),
+            ("non-biological", "Tree-marked non-biological", "This can describe an adoptive, step or other family link. Check the recorded role before tracing biological descent."),
+        ])
+        + '<h2 id="record-links">How a record is linked to a person</h2>'
+        '<p>Source quality and identity answer different questions. An original register can list two people '
+        'with the same name. Compare dates, addresses, occupations and relatives to identify the right one.</p>'
+        + definitions("link", [
+            ("documented", "Documented", "The record and its context identify the person at this event."),
+            ("probable", "Probable", "Several details fit the person, but a competing identification remains possible."),
+            ("profile-lead", "Profile lead", "A profile reports this event. Find and read the underlying record."),
+            ("kin-inferred-profile-lead", "Lead through a relative", "A relative’s profile suggests this connection. Check that both people belong to the same family."),
+            ("traditional", "Traditional", "The account comes from family memory or a later retelling. Look for a contemporary record."),
+            ("estimated", "Estimated", "The date or location has been inferred from other evidence."),
+        ])
+        + '<h3 id="quality-unknown">Unclassified source</h3><p>The citation has no recorded source classification. '
+        'Check the <a href="#record-quality">record quality</a> before deciding how much weight to give it.</p>'
+        '<h2 id="dates-and-places">Estimated dates and places</h2>'
+        '<p>A census age of 30 in 1851 suggests a birth in 1820 or 1821, even if the age is accurate. '
+        'A baptism place tells you where the ceremony happened. The child may have been born elsewhere. '
+        'Check the event type and the wording in the <a href="records.html">cited records</a>.</p>'
+        '<h2 id="study-scale">Labels in family studies</h2>'
+        + definitions("tone", [
+            ("proved", "Documented", "The study cites direct evidence for this particular statement."),
+            ("supported", "Strongly supported", "Several sources support the same interpretation."),
+            ("hypothesis", "Working hypothesis", "The author proposes a connection and identifies ways to test it."),
+            ("unresolved", "Unresolved", "The current evidence leaves the question open."),
+        ])
+        + '<h2 id="open-questions-guide">Open research questions</h2>'
+        '<p>Check the <a href="research.html#research-log">research log</a> for the collections '
+        'and years already searched. An unsuccessful search only covers the records examined. '
+        'The <a href="queue.html">research queue</a> lists work still to do.</p>'
     )
 
 
