@@ -614,6 +614,29 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertEqual(0, bar.count())
         self.assertGreater(page.locator('[data-records] tbody tr').count(), 2)
 
+    def test_member_search_refines_the_family_map_and_restores_a_bookmarked_page(self):
+        page = self.page
+        family = next(p for p in (self.root / 'nested' / 'branches').glob('g-*.html') if 'around Ada Alder' in p.read_text())
+        page.goto(self.base + 'branches/' + family.name)
+        directory = page.locator('[data-family-directory]')
+        self.assertEqual(12, directory.locator('.family-results li').count())
+        directory.get_by_role('button', name='Next →').click()
+        self.assertIn('memberPage=2', page.url)
+        page.reload(wait_until='networkidle')
+        self.assertIn("Page 2 of 2", directory.locator('nav').inner_text())
+        search = directory.get_by_role('searchbox', name='Search this family')
+        search.fill('person:01')
+        self.assertNotIn('memberPage=', page.url)
+        self.assertEqual(1, directory.locator('.family-results li').count())
+        self.assertEqual('Ada Alder', directory.locator('.family-results a').first.inner_text())
+        page.locator('.family-context #map-output svg').wait_for()
+        search.fill('No match in this fictional family')
+        self.assertTrue(page.locator('.family-context #map-output').is_hidden())
+        directory.get_by_role('button', name='Clear search').click()
+        self.assertEqual(12, directory.locator('.family-results li').count())
+        page.set_viewport_size({"width": 390, "height": 844})
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+
     def test_group_links_follow_family_events_and_keep_place_maps_local(self):
         page = self.page
         family = next(p for p in (self.root / 'nested' / 'branches').glob('g-*.html') if 'around Ada Alder' in p.read_text())

@@ -618,6 +618,18 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual({g["id"]: g["people"] for g in group_rows if len(g["people"]) > 1},
                          {key: people for key, _, people in families})
 
+    def test_individual_family_pages_keep_map_members_and_directories_together(self):
+        for key, title, people in script(self.paths["data/map-families.js"]):
+            html = self.paths["branches/g-" + key + ".html"].read_text()
+            self.assertIn(f'data-geography="group" data-family="{key}"', html)
+            self.assertIn(f'href="../map.html?familyGroup={key}"', html)
+            self.assertIn(f"<strong>{len(people):,}</strong> catalogue entries", html)
+            self.assertIn('data-family-directory', html)
+            self.assertIn('aria-label="Birth regions"', html)
+            self.assertIn('../data/map-families.js', html)
+            self.assertLess(html.index('../assets/family.js'), html.index('../assets/site.js'))
+        self.assertNotIn('assets/family.js', self.paths["branches.html"].read_text())
+
     def test_only_the_records_map_loads_its_location_panel(self):
         self.assertIn("assets/record-map.js", self.paths)
         self.assertIn("assets/street-map.js", self.paths)

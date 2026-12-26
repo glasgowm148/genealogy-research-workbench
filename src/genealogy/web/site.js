@@ -1145,7 +1145,7 @@ function map(){
  const recordMap=geography?.dataset.geography==='map';
  let spread;
  const startGeography=draw=>window.GenealogyGeography?.({geography,host,draw,broad:BROAD,people,personBy,places,placeBy,
-  events,relationships,links,name,year,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,surnameFacets,svgEl});
+  events,relationships,links,name,year,pe,lifespan,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,surnameFacets,svgEl});
  if(!located.length){if(geography)startGeography(null);return;}
  const panel=el('div',undefined,'map-panel'),svg=svgEl('svg',{viewBox:'0 0 900 470',role:'group',tabindex:0,'aria-label':'Interactive recorded places on a Natural Earth world overview','aria-describedby':'map-instructions'});const xy=(lon,lat)=>[(lon+180)*2.5,(90-lat)*2.5];
  for(let lon=-180;lon<=180;lon+=30){const [x]=xy(lon,0);svg.append(svgEl('path',{d:`M${x} 0V450`,class:'map-grid'}));}for(let lat=-60;lat<=60;lat+=30){const [,y]=xy(0,lat);svg.append(svgEl('path',{d:`M0 ${y}H900`,class:'map-grid'}));}

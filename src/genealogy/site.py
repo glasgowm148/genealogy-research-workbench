@@ -139,7 +139,7 @@ BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approx
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
 ASSETS += ("reading_room.js", "catalogue-tree.js", "catalogue-filters.js", "catalogue-map.js", "references.js")
-ASSETS += ("atlas.js", "atlas-research.js", "reader.js", "preview.js", "reader.css", "geography.js", "record-map.js", "street-map.js", "map-table.js", "map-navigation.js", "directory.js", "manuscript.js", "annotations.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
+ASSETS += ("atlas.js", "atlas-research.js", "reader.js", "preview.js", "reader.css", "family.js", "geography.js", "record-map.js", "street-map.js", "map-table.js", "map-navigation.js", "directory.js", "manuscript.js", "annotations.js", "branches.js", "paternal.js", "branch-timeline.js", "reported-distances.js", "route.js", "cohorts.js", "statistics.js", "coverage-history.js", "family-graph.js", "search.js")
 ATLAS_LIST_LIMIT = 250  # people the atlas's readable family list writes out; the rest are counted
 ATLAS_GENERATIONS = 3  # on a large site, the generations of each group that list writes out
 MANIFEST = ".genealogy-site-manifest.json"
@@ -3976,7 +3976,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     reader = Reader(project, config, routes, record_routes, readable, place_region_of,
                     directories.Directories(pages, extra_titles, reader_files))
     reader.finding_indexes(finding_groups, newest_finding)
-    reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS)
+    reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS, rejected)
     profiles = PublicProfiles(reader, PARENT_KINDS, PARTNER_KINDS, SIBLING_KINDS, base_url) if directory_urls else None
     reader.build(records_index=records_index, parent_kinds=PARENT_KINDS, download_table=download_table(downloads),
                  dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
@@ -4050,7 +4050,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         # The paged pages of a large site are plain lists and need no data.
         interactive = "/" not in path and view in {"people", "tree", "timeline", "map", "compare", "connections", "sources", "studies", "findings", "record-map", "advanced-map"}
         family_map = path == "branches.html" and "data/family-places.js" in reader_files
-        data_script = f'<script defer src="{prefix}data/site-data.js"></script>' if interactive or family_map else ""
+        family_page = 'data-geography="group"' in content
+        data_script = f'<script defer src="{prefix}data/site-data.js"></script>' if interactive or family_map or family_page else ""
+        if family_page:
+            data_script += (f'<script defer src="{prefix}data/map-families.js"></script>'
+                            f'<script defer src="{prefix}assets/family.js"></script>')
         if family_map:
             data_script += '<script defer src="data/family-places.js"></script><script defer src="assets/geography.js"></script>'
         if path in {"compare.html", "connections.html"}:

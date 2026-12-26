@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from typing import Any, Callable
 from urllib.parse import quote
 
-from . import browse as catalogue_indexes, research_pages
+from . import browse as catalogue_indexes, family_page, research_pages
 from .editorial import correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
 from .transcription import guided_reading
 from .shell import ICONS, latest_date, readable_date, reader_sections
@@ -650,12 +650,14 @@ class Reader:
             + self.pages["studies.html"]
         )
 
-    def families(self, groups, earliest_of, cohorts, events_by_person, studies_by_subject, group_name, parent_kinds) -> None:
+    def families(self, groups, earliest_of, cohorts, events_by_person, studies_by_subject, group_name, parent_kinds, rejected) -> None:
         """Every connected group is readable without canvas or an interactive map."""
         self.family_index = []
+        links_by_person = Counter(r["subject_id"] for r in self.rels.values() if not rejected(r))
+        supported = Counter(c["subject_id"] for c in self.claims.values() if c.get("status") == "supported")
         parent_links = defaultdict(list)
         for rel in self.rels.values():
-            if rel["kind"].lower() in parent_kinds and rel.get("confidence") != "disproved":
+            if rel["kind"].lower() in parent_kinds and not rejected(rel):
                 parent_links[rel["subject_id"]].append(rel)
         years = {p[0]: p[3] for p in cohorts}
         entries = []
@@ -703,18 +705,12 @@ class Reader:
                 )
             )
             self.search_rows.append({"t": title, "k": "page", "u": path, "s": short(detail, 85)})
-            lead = (
-                header(
-                    "Connected families",
-                    title,
-                    "Recorded links connect these people. The earliest dated person gives the group its name. "
-                    "Open each profile to check the evidence and any competing relationships.",
-                )
-                + '<p class="reader-links family-overview">'
-                + link("../" + tree, "Explore this family tree")
-                + ' · <a href="../family-groups.html">All connected families</a></p>'
-            )
             ordered = sorted(members, key=lambda p: (years[p] or 10000, self.label(p).casefold(), p))
+
+            lead = family_page.opening(
+                self, title, opaque(root), ordered, years, tree, sum(links_by_person[p] for p in members),
+                sum(supported[p] for p in members), areas,
+            )
 
             def listing(ids):
                 return [
@@ -773,6 +769,7 @@ class Reader:
                         + '</div>'
                     )
             lead += correction_link(self.routes, path, study=title)
+            directory = '<div data-family-directory hidden></div>'
             self.indexes.article(
                 path,
                 "family-groups",
@@ -780,8 +777,10 @@ class Reader:
                 lead,
                 [
                     ("Linked studies", listing(studies)),
-                    ("Family tree", outline) if outline else ("People in the group", listing(ordered)),
-                    ("Recorded places", listing([p for p, _ in places.most_common()])),
+                    ("Family tree", outline),
+                    ("", [directory]),
+                    ("Group members", [] if outline else listing(ordered)),
+                    ("Places in this group", family_page.recorded_places(self, ordered, [p for p, _ in places.most_common()])),
                 ],
             )
         self.indexes.add(
