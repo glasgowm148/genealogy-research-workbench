@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 from hashlib import sha256
 import json
 import os
@@ -60,6 +61,7 @@ class BrowserOwner:
         self.launches = self.navigations = self.peak_pages = 0
         self.snapshots = []
         self.pressure_stop = False
+        self.services = ExitStack()
 
     def check_pressure(self, *, refresh=False):
         if refresh and memory_pressure() not in (None, 1):
@@ -164,7 +166,10 @@ class BrowserOwner:
                     self.runtime.stop()
             finally:
                 self.browser = self.runtime = self.page = None
-                self.snapshot('after cleanup')
+                try:
+                    self.services.close()
+                finally:
+                    self.snapshot('after cleanup')
 
 
 class BrowserLease:
@@ -450,7 +455,9 @@ def supervise(args):
                     state = json.loads(heartbeat.read_text())
                 except (OSError, ValueError):
                     state = {'stage': 'starting', 'time': time.time()}
-                limit = 20 if state['stage'] == 'cleanup' else 300 if state['stage'].startswith('fixture setup ') else 60
+                limit = 300 if state['stage'].startswith('fixture setup ') else 60
+                if state['stage'] in ('cleanup', 'after cleanup'):
+                    limit = 20
                 if time.time() - state['time'] > limit:
                     print(f"Browser validation stalled during {state['stage']}; stopping owned worker", file=sys.stderr)
                     raise TimeoutError(state['stage'])

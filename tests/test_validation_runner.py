@@ -202,6 +202,16 @@ class BrowserRunnerTests(unittest.TestCase):
         self.runtime.stop.assert_called_once()
         self.assertEqual('after cleanup', self.owner.snapshots[-1]['reason'])
 
+    def test_service_cleanup_runs_even_when_the_browser_is_interrupted(self):
+        service = Mock()
+        self.owner.services.callback(service)
+        self.owner.start().chromium.launch()
+        self.runtime.stop.side_effect = KeyboardInterrupt()
+        with self.assertRaises(KeyboardInterrupt):
+            self.owner.close()
+        service.assert_called_once()
+        self.owner.snapshot.assert_called_with('after cleanup')
+
     def test_runtime_stops_and_final_inventory_runs_even_when_browser_close_fails(self):
         self.owner.start().chromium.launch()
         self.browser.close.side_effect = RuntimeError('fixture failure')

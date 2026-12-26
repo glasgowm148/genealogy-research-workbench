@@ -6,7 +6,7 @@ these public pages are saved separately in a local directory.
 """
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import mimetypes
 import json
@@ -216,7 +216,11 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
 
         @classmethod
         def setUpClass(cls):
-            cls.hosts = [cls.enterClassContext(local_reader(root)) for root in (reference, site)]
+            # unittest skips its class cleanup when interrupted between
+            # navigations. The owner also closes the stack on that path.
+            servers = cls.enterClassContext(ExitStack())
+            owner.services.callback(servers.close)
+            cls.hosts = [servers.enter_context(local_reader(root)) for root in (reference, site)]
 
             def serve(route):
                 target = urlsplit(route.request.url)
@@ -251,6 +255,13 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                 page.wait_for_function("""() => document.readyState === 'complete'
                     && !document.querySelector('meta[http-equiv="refresh" i]')""", timeout=10000)
                 self.assertEqual(urlsplit(page.url).netloc, host, "Reader left its local origin")
+                if side == "reference" and self.section == "onetree/":
+                    # This atlas unpacks its model in a worker after load.
+                    # A blank canvas with placeholder counts is not a view.
+                    page.wait_for_function("""() => {
+                      const total=document.getElementById('branch-total');
+                      return !total || /[0-9]/.test(total.textContent);
+                    }""", timeout=12000)
                 if focus:
                     if parent:
                         selector = f'details[data-r-fragment="/{name}"]'
@@ -286,6 +297,10 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
             pending = output.with_suffix(output.suffix + ".tmp")
             pending.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
             pending.replace(output)
+            # Both widths have used the same tab. Release detached DOMs,
+            # especially the reference's large table and search indexes.
+            if self.size == SIZES[-1]:
+                page.request_gc()
             self.assertLessEqual(result["reader"]["overflow"], 1, "Reader has horizontal page overflow")
 
     return unittest.TestSuite(PagePair(number, section, (left, right), size)

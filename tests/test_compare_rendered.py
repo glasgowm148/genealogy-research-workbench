@@ -1,4 +1,5 @@
 """Local rendered comparisons stay within the browser runner's single working tab."""
+from contextlib import ExitStack
 from http.client import HTTPConnection
 from pathlib import Path
 import json
@@ -96,6 +97,27 @@ class RenderedTests(unittest.TestCase):
             self.assertEqual(b"viewport", (captures / pair[side]["viewport"]).read_bytes())
         self.assertNotEqual(pair["reader"]["viewport"], pair["reference"]["viewport"])
         lease.close.assert_called_once()
+
+    def test_owner_can_close_both_servers_after_an_interrupted_comparison(self):
+        owner = Mock(services=ExitStack())
+        page = owner.start.return_value.chromium.launch.return_value.new_context.return_value.new_page.return_value
+        page.goto.side_effect = KeyboardInterrupt()
+        suite = comparison_suite(owner, [self.old, self.new, self.root / "report.json"])
+        fixture = type(next(iter(suite)))
+        self.addCleanup(fixture.doClassCleanups)
+        try:
+            with self.assertRaises(KeyboardInterrupt):
+                suite.run(unittest.TestResult())
+        finally:
+            owner.services.close()
+        self.assertEqual(2, len(fixture.hosts))
+        for host in fixture.hosts:
+            conn = HTTPConnection(host, timeout=1)
+            try:
+                with self.assertRaises(ConnectionError):
+                    conn.connect()
+            finally:
+                conn.close()
 
     def test_populated_reader_examples_take_priority_over_empty_records(self):
         (self.new / "people/p-B.html").write_text("<h1>Person</h1><h2>Family</h2><h2>Timeline</h2>")
