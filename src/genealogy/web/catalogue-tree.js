@@ -18,6 +18,9 @@
       missingProfile:'no_external',needsUpdate:'needs_update',descendants:'has_children',
       wives:'married_surname',glasgowBirth:'born_surname'
     };
+    // Only numeric ranges belong to the catalogue. Keep referral parameters
+    // such as ?from=elsewhere intact when restoring and clearing filters.
+    for (const key of ['from','to']) if (!/^-?\d+$/.test(params.get(key))) delete names[key];
     for (const [key,canonical] of Object.entries(names)) {
       if (params.has(key)&&!params.has(canonical)) params.set(canonical,params.get(key));
     }
