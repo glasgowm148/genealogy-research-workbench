@@ -19,6 +19,41 @@
   const [left,top,width,height]=svg.getAttribute('viewBox').trim().split(/\s+/).map(Number);
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
   const radii=marks.map(m=>Number(m.getAttribute('r')));
+  // County readings label the most represented places. Work in screen pixels
+  // so labels remain the same size in the enlarged map and at every zoom.
+  const county=!!figure.closest('#county-study');
+  const names=county?marks.map((m,i)=>{
+    const name=document.createElementNS(svg.namespaceURI,'text');
+    name.setAttribute('class','county-map-label');
+    name.setAttribute('aria-hidden','true');
+    name.textContent=label(m).split(',')[0].trim().slice(0,32);
+    svg.append(name);
+    return {m,i,name,count:profiles(m).length};
+  }).sort((a,b)=>b.count-a.count):[];
+  function drawLabels(){
+    if(!names.length)return;
+    const pixel=Math.max(width/(svg.clientWidth||620),height/(svg.clientHeight||400))/z;
+    const occupied=[];
+    for(const {m,i,name} of names){
+      const cx=Number(m.getAttribute('cx')),cy=Number(m.getAttribute('cy'));
+      const gap=5+radii[i]/(z*pixel);
+      const extent=gap+name.textContent.length*7.4;
+      const dx=(cx-x)/pixel,dy=(cy-y)/pixel;
+      const sign=dx>0?-1:1;
+      const a=dx+(sign<0?-extent:gap),b=dx+(sign<0?-gap:extent);
+      if(occupied.length>=20||Math.abs(dy)>height/(2*z*pixel)-8||
+        Math.abs(dx)>width/(2*z*pixel)||occupied.some(([l,r,t])=>a<r&&l<b&&Math.abs(t-dy)<17)){
+        name.setAttribute('display','none');continue;
+      }
+      occupied.push([a,b,dy]);
+      name.removeAttribute('display');
+      name.setAttribute('text-anchor',sign<0?'end':'start');
+      name.setAttribute('x',cx+sign*gap*pixel);
+      name.setAttribute('y',cy+4*pixel);
+      name.setAttribute('font-size',12*pixel);
+      name.setAttribute('stroke-width',3*pixel);
+    }
+  }
   const minus=action('−',()=>zoom(z/1.5)),plus=action('+',()=>zoom(z*1.5));
   minus.setAttribute('aria-label','Zoom study map out');
   plus.setAttribute('aria-label','Zoom study map in');
@@ -32,6 +67,7 @@
     scale.textContent=Math.round(z*100)+'%';
     minus.disabled=z===1;plus.disabled=z===32;
     marks.forEach((m,i)=>m.setAttribute('r',radii[i]/z));
+    drawLabels();
   }
   controls.append(minus,fit,plus,scale);
   let drag;
@@ -124,5 +160,6 @@
     });
     controls.append(enlarge);
   }
+  if(county&&window.ResizeObserver)new ResizeObserver(drawLabels).observe(svg);
   zoom(1);
 })();

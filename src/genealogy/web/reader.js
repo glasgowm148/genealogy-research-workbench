@@ -692,8 +692,7 @@
       const guide=node('p',null,'profile-guide');
       guide.append(anchor(root+'evidence.html','How to read the evidence'),' · ',
         anchor('#archive-tools','Original notes and downloads'));
-      sidebar.prepend(guide);
-      side.append(sidebar);hero.append(side);
+      side.append(guide,sidebar);hero.append(side);
       hero.classList.add('profile-heading');
     }
     const tabs = document.querySelector('.dossier-layout .page-sections ol');
@@ -1097,7 +1096,7 @@
     preview.classList.add('atlas-preview');
   }
   function locators() {
-    for (const svg of document.querySelectorAll('svg.home-priority-map,.place-locator svg.place-map')) {
+    for (const svg of document.querySelectorAll('svg.home-priority-map,.place-locator:not(.study-locator) svg.place-map')) {
       const initial = svg.getAttribute('viewBox').split(/\s+/).map(Number);
       let [x,y,w,h] = initial, dragging;
       const bar = node('div', null, 'locator-tools');

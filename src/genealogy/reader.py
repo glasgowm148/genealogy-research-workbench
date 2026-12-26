@@ -2214,7 +2214,7 @@ class Reader:
             )
         feature = (
             '<section class="family-locations" id="study-map" aria-labelledby="family-map-title">'
-            '<h2 id="family-map-title">Study areas</h2><p>Choose a marker to see the families and studies linked to a place.</p>'
+            '<h2 id="family-map-title">Study areas</h2><p>Choose a numbered place on the map or in the list to explore its families, records and studies.</p>'
             '<div data-geography="families"><div id="map-output"></div></div></section>'
             '<h2>Start with a region</h2><ul class="reader-cards family-regions" role="list">'
             + "".join(cards_by_region) + '</ul><h2>Places A–Z</h2>' + jump

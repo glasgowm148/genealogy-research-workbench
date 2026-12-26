@@ -1483,6 +1483,7 @@ function map(){
  const host=$('#map-output');if(!host)return;
  const located=places.filter(p=>typeof p.latitude==='number'&&typeof p.longitude==='number'&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180);
  const geography=host.closest('[data-geography]');
+ const areaMap=geography?.dataset.geography==='families';
  const familyMap=geography?.dataset.geography==='advanced-map';
  const recordMap=geography?.dataset.geography==='map';
  let spread;
@@ -1519,7 +1520,7 @@ function map(){
   // A marker that merges or is filtered away while focused hands focus back to the map.
   if(inside&&(!active.isConnected||active.closest('.map-marker')?.style.display==='none'))svg.focus();}
  // Screen radius in pixels: a place's own marker, or a cluster's badge growing slowly with its count.
- const markerRadius=g=>g.length>1?9+Math.min(6,Math.log2(g.length)*1.5):g[0].node.classList.contains('broad')?10:5;
+ const markerRadius=g=>g.length>1?9+Math.min(6,Math.log2(g.length)*1.5):areaMap?12:g[0].node.classList.contains('broad')?10:5;
  function mapLayers(group,node,label,rows){
   const early=rows.some(r=>r.overlay==='early'), timeline=rows.some(r=>r.overlay==='timeline');
   const key=early&&timeline?'both':early?'early':timeline?'timeline':'';
@@ -1555,15 +1556,22 @@ function map(){
   status.textContent=`${shown.toLocaleString()} of ${markers.length.toLocaleString()} places shown · ${count.toLocaleString()} event${count===1?'':'s'}`;version++;render();}
  [search,from,to].forEach(n=>n.addEventListener('input',apply));[kind,surname].forEach(n=>n.addEventListener('change',apply));
  let box={x:0,y:0,w:900,h:470};
- const aspect=()=>(recordMap||familyMap)&&svg.clientWidth&&svg.clientHeight?svg.clientHeight/svg.clientWidth:470/900;
+ const aspect=()=>(recordMap||familyMap||areaMap)&&svg.clientWidth&&svg.clientHeight?svg.clientHeight/svg.clientWidth:470/900;
  function render(){
-  if(recordMap||familyMap){
+  if(recordMap||familyMap||areaMap){
    const height=box.w*aspect();box.y+=(box.h-height)/2;box.h=height;
    host.dispatchEvent(new CustomEvent('mapviewport',{detail:{...box}}));
   }
-  svg.setAttribute('viewBox',`${box.x} ${box.y} ${box.w} ${box.h}`);const factor=box.w/(svg.clientWidth||900);markers.forEach(({node,hit})=>{node.setAttribute('r',(node.classList.contains('broad')?10:5)*factor);node.style.strokeWidth=String(1.5*factor);hit.setAttribute('r',12*factor);});cluster(factor);}
+  svg.setAttribute('viewBox',`${box.x} ${box.y} ${box.w} ${box.h}`);const factor=box.w/(svg.clientWidth||900);markers.forEach(({node,hit,rank})=>{
+   node.setAttribute('r',(areaMap?12:node.classList.contains('broad')?10:5)*factor);
+   node.style.strokeWidth=String(1.5*factor);
+   hit.setAttribute('r',12*factor);
+   if(rank)rank.setAttribute('font-size',Math.min(12,34/rank.textContent.length)*factor);
+  });
+  cluster(factor);
+ }
  const point=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=svg.getScreenCTM();return matrix?p.matrixTransform(matrix.inverse()):{x:box.x+box.w/2,y:box.y+box.h/2};};
- function zoom(factor,center={x:box.x+box.w/2,y:box.y+box.h/2}){const w=Math.min(1800,Math.max(familyMap||recordMap ? .0025 : 12.5,box.w*factor)),ratio=w/box.w;box={x:center.x-(center.x-box.x)*ratio,y:center.y-(center.y-box.y)*ratio,w,h:box.h*ratio};render();}
+ function zoom(factor,center={x:box.x+box.w/2,y:box.y+box.h/2}){const w=Math.min(1800,Math.max(familyMap||recordMap ? .0025 : areaMap? .5 : 12.5,box.w*factor)),ratio=w/box.w;box={x:center.x-(center.x-box.x)*ratio,y:center.y-(center.y-box.y)*ratio,w,h:box.h*ratio};render();}
  const controls=el('div',undefined,'tree-controls map-controls'),minus=el('button','−'),plus=el('button','+'),fit=el('button','Fit places'),world=el('button','World');minus.setAttribute('aria-label','Zoom map out');plus.setAttribute('aria-label','Zoom map in');fit.setAttribute('aria-label','Fit map to places shown');world.setAttribute('aria-label','Reset map to world view');world.title='Reset map to world view';fit.dataset.mapFit='';world.dataset.mapWorld='';controls.append(minus,plus,fit,world);minus.addEventListener('click',()=>zoom(1.3));plus.addEventListener('click',()=>zoom(1/1.3));world.addEventListener('click',()=>{box={x:0,y:0,w:900,h:470};render();});
  function fitMarkers(rows){
   if(!rows.length)return;
@@ -1572,7 +1580,7 @@ function map(){
    left=Math.min(left,m.x);right=Math.max(right,m.x);
    top=Math.min(top,m.y);bottom=Math.max(bottom,m.y);
   }
-  const ratio=aspect(),minimum=(familyMap||recordMap) ? .5 : 35;
+  const ratio=aspect(),minimum=(familyMap||recordMap) ? .5 : areaMap ? 8 : 35;
   const w=Math.min(900,Math.max(minimum,(right-left)*1.3,(bottom-top)*1.3/ratio)),h=w*ratio;
   box={x:(left+right-w)/2,y:(top+bottom-h)/2,w,h};render();
  }
@@ -1599,7 +1607,16 @@ function map(){
   const draw=(at,paths,refit)=>{
    for(const m of markers){
     m.matched=at.get(m.p.id)||[];m.on=m.matched.length>0;
-    mapLayers(m.group,m.node,m.label,m.matched);
+    const number=areaMap&&m.matched[0]?.rank;
+    if(number){
+     if(!m.rank){
+      m.rank=svgEl('text',{x:m.x,y:m.y,'text-anchor':'middle','dominant-baseline':'central',
+       'aria-hidden':'true','pointer-events':'none',class:'area-map-rank'});
+      m.group.append(m.rank);
+     }
+     m.rank.textContent=String(number);
+    }
+    mapLayers(m.group,m.node,number?number+'. '+m.label:m.label,m.matched);
     const groups=new Set(m.matched.map(r=>r.group).filter(Boolean));
     m.node.setAttribute('data-line',groups.size>1?'both':[...groups][0]||'');
    }

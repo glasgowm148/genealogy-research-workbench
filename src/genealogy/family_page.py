@@ -118,6 +118,7 @@ def region_guides(reader, places, members, groups, studies, by_place, records):
             + header("Families & places", area, f"{len(ids):,} places · {len(people):,} people with records here · "
                      f"{len(families):,} connected families · {len(papers):,} studies")
             + f'</header><section class="family-locations" id="study-map"><h2>Study areas in {text(area)}</h2>'
+            '<p>Choose a place on the map or in the list to see the families and studies recorded there.</p>'
             f'<div data-geography="families" data-area="{text(area)}"><div id="map-output"></div></div></section>'
             '<nav class="family-overview" aria-label="Explore this region"><p>Explore the wider records</p>'
             '<div class="reader-links"><a href="../branches.html">All families & places</a>'

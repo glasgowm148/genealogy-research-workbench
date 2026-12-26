@@ -42,11 +42,26 @@ window.GenealogyGeography = async api => {
     selectors.append(reset);
     detail.hidden=true;
     list.setAttribute('aria-label','Study areas');
-    host.before(selectors,intro);host.after(detail,list);
-    const summary=row=>`${row.total} people · ${row.groups} family groups · ${row.studies} studies · ${row.records} records`;
+    const directory=node('div',null,'family-map-directory'),columns=node('div',null,'family-map-columns');
+    directory.setAttribute('role','region');
+    directory.setAttribute('aria-label','Study area list');
+    directory.tabIndex=0;
+    host.before(selectors,intro,columns);
+    columns.append(host,directory);
+    directory.append(detail,list);
+    const quantity=(n,one,many=one+'s')=>n.toLocaleString()+' '+(n===1?one:many);
+    const summary=row=>[quantity(row.total,'person','people'),quantity(row.groups,'family group'),
+      quantity(row.studies,'study','studies'),quantity(row.records,'record')].join(' · ');
+    let selected=null;
+    const indicate=row=>{
+      selected=row;
+      for(const button of list.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.place===row?.p.id));
+    };
     function inspect(p,focus) {
       const row=points.get(p.id);
       if (!row) return;
+      indicate(row);
+      if(focus&&located(p))fitPlaces?.(new Set([p.id]));
       const heading=node('h3');heading.tabIndex=-1;
       heading.append(anchor(root+urls[p.id],p.name));
       const entries=node('ul');
@@ -63,11 +78,16 @@ window.GenealogyGeography = async api => {
         more.append(read);
       }
       const close=node('button','Close place');close.type='button';
-      close.onclick=()=>{detail.hidden=true;(host.querySelector('svg')||q).focus();};
+      close.onclick=()=>{
+        const opener=list.querySelector('[aria-pressed=true]');
+        detail.hidden=true;indicate(null);
+        (opener||host.querySelector('svg')||q).focus();
+      };
       detail.replaceChildren(heading,node('p',summary(row)),entries,more,close);
       detail.hidden=false;
       const caption=host.querySelector('.map-caption');
       if (caption) caption.textContent=p.name+' · '+summary(row);
+      directory.scrollTop=0;
       if (focus) heading.focus();
     }
     let limit=12;
@@ -77,14 +97,23 @@ window.GenealogyGeography = async api => {
       const terms=fold(q.value).trim().split(/\s+/).filter(Boolean);
       const chosen=[...points.values()].filter(r=>(!filter.value||area(r.p)===filter.value)&&terms.every(t=>r.text.includes(t)))
         .sort((a,b)=>b.studies-a.studies||b.total-a.total||a.p.name.localeCompare(b.p.name));
+      chosen.forEach((row,i)=>{row.rank=i+1;});
       const markers=new Map(chosen.filter(r=>located(r.p)).map(r=>[r.p.id,[r]]));
       if (draw) draw(markers,[],resetPage);
-      intro.textContent=`${chosen.length} study areas · ${markers.size} with a mapped location`;
-      detail.hidden=true;
+      intro.textContent=quantity(chosen.length,'study area')+' · '+markers.size+' with a mapped location';
+      if(resetPage){detail.hidden=true;selected=null;directory.scrollTop=0;}
       list.replaceChildren(...chosen.slice(0,limit).map(r=>{
         const li=node('li'),button=node('button',r.p.name);
-        button.type='button';button.onclick=()=>inspect(r.p,true);
-        li.append(button,node('span',summary(r),'meta'));return li;
+        button.type='button';button.dataset.place=r.p.id;button.onclick=()=>inspect(r.p,true);
+        button.setAttribute('aria-pressed',String(selected===r));
+        const rank=node('span',String(r.rank),'region-rank');
+        rank.setAttribute('aria-hidden','true');
+        li.append(rank,button,node('span',summary(r),'meta'));
+        const links=node('div',null,'area-links');
+        for(const [path,title] of r.pages.slice(0,4))links.append(anchor(root+path,title));
+        if(links.childElementCount)li.append(links);
+        if(!located(r.p))li.append(node('span','No map coordinates','meta'));
+        return li;
       }));
       more.hidden=chosen.length<=limit;
       if (save) saveQuery({place:q.value.trim(),region:filter.value});
@@ -92,7 +121,7 @@ window.GenealogyGeography = async api => {
     host.addEventListener('placepicked',e=>inspect(e.detail,false));
     q.oninput=filter.onchange=()=>show(true);
     reset.onclick=()=>{q.value=filter.value='';show(true);q.focus();};
-    more.onclick=()=>{limit+=12;show(false,false);list.children[limit-12]?.firstElementChild.focus();};
+    more.onclick=()=>{limit+=12;show(false,false);list.children[limit-12]?.querySelector('button').focus();};
     if (!draw) host.append(node('p','No public coordinates supplied. Choose a place in the list.'));
     show(false);
     return;

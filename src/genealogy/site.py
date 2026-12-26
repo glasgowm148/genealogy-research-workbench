@@ -85,7 +85,7 @@ RECORDS_ABSTRACT = 160  # characters of a citation's abstract shown in a records
 RECORD_YEAR = re.compile(r"(?<![0-9])(1[0-9]{3}|20[0-9]{2})(?![0-9])")
 ROUTES = {
     "index.html": ("overview", "Overview"), "catalogue.html": ("people", "People"),
-    "tree.html": ("tree", "Family tree"), "branches.html": ("branches", "Families & branches"),
+    "tree.html": ("tree", "Family tree"), "branches.html": ("branches", "Families & places"),
     "timeline.html": ("timeline", "Timeline"), "places.html": ("map", "Places"), "sources.html": ("sources", "Sources"),
     "records.html": ("records", "Records"),
     "studies.html": ("studies", "Studies"), "research.html": ("research", "Research"),
@@ -1220,8 +1220,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     pages["places.html"] = (
         '<p class="eyebrow">Families &amp; places</p><h1>Research places</h1>'
         + (f'<p class="lead">Search {total:,} place{"" if total == 1 else "s"} associated with the people and records in this collection.</p>' if total else "")
-        + finder + place_navigation
+        + finder
         + ('<div data-place-cards>' + "".join(place_rows) + '</div>' if place_rows else empty([]))
+        + place_navigation
         + editorial.place_alphabet(places, place_people, place_region, record_routes, compact_places)
         + '<h2 id="place-overview">Coordinate overview</h2>'
         + '<p class="meta">This offline map uses supplied coordinates only. No geocoding or external map service is used. '
@@ -2197,7 +2198,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         years = sorted(y for pid in members for e in events_by_person[pid] if e["kind"] == "birth" and (y := year_of(e.get("date"))))
         earliest = min(members, key=lambda pid: (date_sort_key(next((e.get("date") for e in events_by_person[pid] if e["kind"] == "birth"), None)), person_name(pid)))
         component_rows.append(f'<tr><td><a href="tree.html?person={quote(earliest)}">{_text(group_name(members))}</a>{branch_story(members)}</td><td>{len(members)}</td><td>{_text(", ".join(n for n, _ in names.most_common(3)) or "—")}</td><td>{_text(f"{years[0]}–{years[-1]}" if years else "—")}</td><td>{ref(earliest)}</td></tr>')
-    pages["branches.html"] = ('<h1>Families and branches</h1><p>Surname groups use each person\'s first recorded surname'
+    pages["branches.html"] = ('<p class="reader-links family-browse"><a href="family-groups.html">Browse family groups</a> · '
+                              '<a href="data.html">Download research data</a></p><p class="eyebrow">Families &amp; places</p>'
+                              '<h1>Families and places</h1><p>Surname groups use each person\'s first recorded surname'
                               + ("; spellings this project lists as variants of one surname are grouped under it" if name_variants else "")
                               + '. Connected groups are people joined by recorded relationships; separate groups may still be related through records not yet found.</p>'
                               + family_stories()
@@ -2956,7 +2959,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                           [f'<tr><th scope="row">{assessed_words(k)}</th><td>{by_assessment[k]:,}</td><td>{percent(by_assessment[k], len(parent_links))}</td></tr>'
                            for k in progress_order if by_assessment[k]]) if parent_links else '<p class="empty-state">No public parent links recorded yet.</p>')
         + '<h2 id="connected-groups">Connected groups by grade</h2>'
-        + ('<p>A group holds together only as well as its weakest link. Groups are named, as on <a href="branches.html">Families and branches</a>, after their earliest-born person; '
+        + ('<p>A group holds together only as well as its weakest link. Groups are named, as on <a href="branches.html">Families and places</a>, after their earliest-born person; '
            'disproved links join nothing.</p>'
            + progress_table("Groups by their weakest link", ("Weakest link", "Groups"),
                             [f'<tr><th scope="row">{assessed_words(k)}</th><td>{weakest[k]:,}</td></tr>' for k in progress_order if weakest[k]])
@@ -3316,11 +3319,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 + home_leads())
     pages["index.html"] = home_page()
     pages["branches.html"] = pages["branches.html"].replace("</h1>", '</h1>'
+        '<p class="lead">Choose a place or family to read its history, see the records and find the questions still open.</p>'
         '<form action="family-groups.html" role="search" aria-label="Find a family" class="reader-filters">'
         '<label>Search families<input type="search" name="q" placeholder="A person, family or place"></label>'
         '<button>Find a family</button></form>'
-        '<p class="reader-links"><a href="family-groups.html">Browse connected families</a> · '
-        '<a href="places.html">Places A–Z</a> · <a href="advanced-map.html">Compare families on the map</a></p>' +
+        '<p class="reader-links"><a href="places.html">Places A–Z</a> · <a href="advanced-map.html">Compare families on the map</a></p>' +
         priority_studies, 1)
 
     def way_in() -> str:
