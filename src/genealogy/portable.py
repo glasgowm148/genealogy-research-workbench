@@ -7,6 +7,8 @@ from gzip import GzipFile
 from html import escape
 from io import BytesIO
 
+from .shell import CREST
+
 
 STANDALONE = "assets/unified/atlas-standalone.html"
 
@@ -36,11 +38,24 @@ def publish_atlas(files: dict[str, str], tree: str, title: str, *, standalone: b
               f'<title>Family atlas — {escape(title)}</title><style>')
         for path in ("assets/site.css", "assets/reader.css"):
             write(files[path])
-        write('body[data-portable] #main-content{max-width:1800px;width:96%;margin:auto;padding:16px 0}'
-              '</style></head><body data-view="tree" data-portable><main id="main-content">'
-              f'<p class="eyebrow">{escape(title)} · Offline atlas</p>')
+        write('</style></head><body data-view="tree" data-portable>'
+              '<div class="portable-shell"><aside class="portable-rail" id="atlas-rail" aria-label="Atlas navigation">'
+              f'<div class="portable-brand">{CREST}<strong>{escape(title)}</strong></div>'
+              '<nav aria-label="Tree views"></nav>'
+              '<details class="portable-families" open><summary>Explore the branches</summary>'
+              '<input type="search" aria-label="Filter family branches" placeholder="Filter branches…">'
+              '<div id="portable-groups"></div></details>'
+              '<details class="portable-saved"><summary>Saved profiles <span>0</span></summary>'
+              '<div id="portable-people"></div></details>'
+              '<p>Offline atlas · Saved profiles last for this visit.</p></aside>'
+              '<div class="portable-page"><header class="portable-bar">'
+              '<button type="button" aria-controls="atlas-rail" aria-label="Toggle atlas navigation">☰</button>'
+              '<span class="portable-crumb">Family atlas</span>'
+              '<div class="portable-search"><button type="button">Find a person</button></div>'
+              '<button type="button" aria-label="Export atlas and data" data-portable-export>⇩</button></header>'
+              '<main id="main-content"><p class="eyebrow">Family history · Offline atlas</p>')
         write(content)
-        write('<noscript>Enable JavaScript to explore this atlas.</noscript></main>'
+        write('<noscript>Enable JavaScript to explore this atlas.</noscript></main></div></div>'
               '<script id="site-data" type="application/json">{"site":{"root":""}}</script>')
         for path in scripts:
             script = files[path]

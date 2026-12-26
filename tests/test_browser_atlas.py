@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import tempfile
 import threading
-import time
 import unittest
 
 from genealogy.config import ProjectConfig
@@ -89,6 +88,8 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertEqual('7 people shown of 7 · 1 family group around the edge, and those with no recorded relatives',
                          page.locator('.atlas-count').inner_text())
         # Filters & tools starts folded, as on the Glasgow site, and opens over the drawing.
+        self.assertTrue(page.locator('.atlas-quick-time #atlas-from').is_visible())
+        self.assertTrue(page.locator('.atlas-quick-time #atlas-born').is_visible())
         tools = page.get_by_role('button', name='Filters & tools')
         self.assertEqual('false', tools.get_attribute('aria-expanded'))
         self.assertTrue(page.locator('.atlas-tools').is_hidden())
@@ -161,7 +162,52 @@ class AtlasBrowserTests(unittest.TestCase):
         page.locator('.atlas-result').first.click()
         self.assertIn('Bram Fable', page.locator('.atlas-panel').first.inner_text())
         self.assertNotIn(SECRET, page.content())
+        self.assertTrue(page.locator('.portable-search #atlas-search').is_visible())
+        page.get_by_label('Filter family branches').fill('Unknown branch fixture')
+        self.assertEqual(0, page.locator('[data-atlas-family]').count())
+        page.get_by_label('Filter family branches').fill('')
+        first = page.locator('[data-atlas-family]').first
+        first.click()
+        self.assertEqual('true', first.get_attribute('aria-pressed'))
+        self.assertIn('6 people shown of 7', page.locator('.atlas-count').inner_text())
+        page.locator('.atlas-regions button').nth(1).click()
+        self.assertEqual('true', page.locator('.atlas-regions button').nth(1).get_attribute('aria-pressed'))
+        page.get_by_role('button', name='People directory', exact=True).click()
+        page.locator('.atlas-directory-list .save-profile').first.click()
+        saved = page.locator('.portable-saved')
+        self.assertIn('1', saved.locator('summary').inner_text())
+        page.set_viewport_size({'width': 390, 'height': 844})
+        rail = page.locator('#atlas-rail')
+        rail.wait_for(state='hidden')
+        toggle = page.get_by_role('button', name='Toggle atlas navigation')
+        toggle.click()
+        self.assertTrue(rail.is_visible())
+        page.keyboard.press('Escape')
+        self.assertEqual('false', toggle.get_attribute('aria-expanded'))
+        toggle.click()
+        saved.locator('summary').click()
+        saved.locator('button').first.click()
+        self.assertTrue(rail.is_hidden())
+        self.assertTrue(page.locator('[data-atlas-panel]').is_visible())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
         self.assertEqual([download.as_uri()], requested)
+
+    def test_readable_phone_entry_and_primary_atlas_views(self):
+        page = self.open('atlas/tree.html', 390)
+        directory = page.locator('.atlas-directory')
+        self.assertTrue(directory.is_visible())
+        page.get_by_role('button', name='Show visual atlas').click()
+        self.assertTrue(directory.is_hidden())
+        self.assertTrue(page.locator('[data-atlas-canvas]').is_visible())
+        page.get_by_role('button', name='More tree views and tools').click()
+        page.locator('.atlas-bar + .atlas-extra [data-tree-view=hourglass]').click()
+        page.locator('[data-tree-view=atlas]').click()
+        self.assertEqual(1, page.locator('.tree-toolbar').count())
+        self.assertEqual(1, page.locator('.atlas-bar [data-tree-view=atlas]').count())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+        page.set_viewport_size({'width': 1440, 'height': 960})
+        self.assertLess(page.locator('[data-atlas-canvas]').bounding_box()['y'], 255)
+        self.assertLess(page.locator('.atlas-bar').bounding_box()['height'], 60)
 
     def test_atlas_birth_range_and_surname_include_the_endpoints_and_restore_after_focus(self):
         page = self.open("atlas/tree.html#view=atlas&person=p0003&bornFrom=1825&born=1826")
@@ -420,9 +466,13 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertTrue(page.evaluate("document.activeElement.matches('[data-atlas-panel] h3')"))
         search.fill('nobody here')
         self.assertIn('No public person in the tree matches', page.locator('.atlas-results').inner_text())
-        # The readable family list is the page's text without scripts only; with them it is not on the page.
+        # The static fallback is replaced by the same interactive family
+        # directory that opens by default on small screens.
         self.assertEqual(0, page.locator('[data-atlas-families]').count())
-        self.assertEqual(0, page.get_by_role('button', name='Readable family list').count())
+        page.get_by_role('button', name='Readable family list').click()
+        self.assertTrue(page.locator('.atlas-directory.family-index').is_visible())
+        page.get_by_role('button', name='Show visual atlas').click()
+        self.assertTrue(page.locator('.atlas-directory').is_hidden())
 
     def test_without_javascript_the_family_list_is_the_tree(self):
         page = self.open('atlas/tree.html', javascript=False)
@@ -446,11 +496,26 @@ class AtlasBrowserTests(unittest.TestCase):
             self.assertIn('400 people shown of 400', page.locator('.atlas-count').inner_text())
             self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width, width)
             # A redraw of 400 people stays quick: ten zoom steps, each painted.
-            started = time.monotonic()
-            for _ in range(10):
-                page.get_by_role('button', name='Zoom in').click()
-                page.evaluate('new Promise(r => requestAnimationFrame(() => r()))')
-            self.assertLess(time.monotonic() - started, 5, width)
+            if width == 390:
+                page.get_by_role('button', name='Show visual atlas').click()
+            # Check the actual pointer target before timing. Drive ten separate
+            # frames inside the page so the repaint budget excludes driver IPC.
+            zoom = page.get_by_role('button', name='Zoom in', exact=True)
+            zoom.click()
+            page.get_by_role('button', name='Zoom level 140%: return to 100%').click()
+            elapsed, levels = zoom.evaluate("""async button => {
+                const frame = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
+                await frame();
+                const levels = [], start = performance.now();
+                for (let i = 0; i < 10; i++) {
+                    button.click();
+                    await frame();
+                    levels.push(document.querySelector('[aria-label^="Zoom level "]').textContent);
+                }
+                return [performance.now() - start, levels];
+            }""")
+            self.assertEqual([f'{round(100 * 1.4 ** n)}%' for n in range(1, 11)], levels)
+            self.assertLess(elapsed, 5000, width)
             search = page.get_by_role('searchbox', name='Search within the family tree')
             search.fill('person 0123')
             page.keyboard.press('Enter')

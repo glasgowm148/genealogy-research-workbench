@@ -610,6 +610,88 @@ const VIEW_ICONS={timeline:'M2 10h16M5 5v10m5-8v6m5-8v10',dna:'M5 2c0 9 10 7 10 
  branches:'M10 17.5V11m0 0L5 7m5 4 5-4M5 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',hourglass:'M5 2.5h10M5 17.5h10M6 2.5c0 4 4 5 4 7.5s-4 3.5-4 7.5m8-15c0 4-4 5-4 7.5s4 3.5 4 7.5',
  sun:'M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0-4.5v2m0 11v2M2.5 10h2m11 0h2M4.7 4.7l1.4 1.4m7.8 7.8 1.4 1.4m0-10.6-1.4 1.4m-7.8 7.8-1.4 1.4',lanes:'M3 5.5h9m-9 4.5h13M3 14.5h7'};
 const viewIcon=key=>{const svg=svgEl('svg',{class:'view-icon',viewBox:'0 0 20 20','aria-hidden':'true'});svg.append(svgEl('path',{d:VIEW_ICONS[key]||''}));return svg;};
+// A detached copy keeps its own navigation. Each branch opens the same
+// atlas and uses its existing scope filters, history and selection.
+function offlineAtlas(menu,activate,current){
+ const shell=$('.portable-shell'),rail=$('#atlas-rail'),toggle=$('[aria-controls="atlas-rail"]');
+ if(!shell||!rail||!toggle)return;
+ const heading=$('.tree-intro h1');
+ if(heading){
+  const title=el('div',undefined,'portable-title');
+  heading.replaceWith(title);
+  heading.textContent='Families and their branches';
+  title.append(heading,el('p','Follow the people, places and years in this tree.'));
+ }
+ const compact=matchMedia('(max-width:780px)');
+ const close=el('button','Close navigation','portable-close');close.type='button';rail.prepend(close);
+ function expand(on){
+  toggle.setAttribute('aria-expanded',String(on));
+  rail.hidden=!on;shell.classList.toggle('rail-open',on);
+  $('.portable-page',shell).inert=compact.matches&&on;
+  close.hidden=!compact.matches;
+ }
+ expand(!compact.matches);
+ compact.addEventListener?.('change',()=>expand(!compact.matches));
+ toggle.onclick=()=>{
+  expand(rail.hidden);
+  if(!rail.hidden&&compact.matches)rail.querySelector('button')?.focus();
+ };
+ function dismiss(){
+  if(!compact.matches||rail.hidden)return;
+  expand(false);toggle.focus({preventScroll:true});
+ }
+ close.onclick=dismiss;
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!rail.hidden&&compact.matches)dismiss();});
+ document.addEventListener('click',e=>{if(!rail.contains(e.target)&&!toggle.contains(e.target))dismiss();});
+ function command(holder,label,fn){
+  const b=el('button',label);b.type='button';
+  b.onclick=()=>{dismiss();fn();};holder.append(b);return b;
+ }
+ const nav=$('nav',rail);
+ for(const key of ['atlas','branches','timeline','dna']){
+  const mode=menu.get(key);if(!mode)continue;
+  const b=command(nav,key==='atlas'?'Family atlas':mode.textContent,()=>mode.click());
+  b.dataset.atlasView=key;b.prepend(viewIcon(key));
+ }
+ const atlas=()=>{
+  if(!current()?.family)menu.get('atlas').click();
+  return current();
+ };
+ $('.portable-search button').onclick=()=>{atlas();$('#atlas-search')?.focus();};
+ $('[data-portable-export]').onclick=()=>{
+  atlas();
+  const box=$('.atlas-export');
+  if(box){box.open=!box.open;$('summary',box).focus();}
+ };
+ const filter=$('input',rail),holder=$('#portable-groups');
+ const groups=(data.site.atlas?.groups||[]).filter(g=>g[3]&&personBy.has(g[3]));
+ const show=(limit=60)=>{
+  const words=fold(filter.value).split(/\s+/).filter(Boolean);
+  const matches=groups.filter(([title,,,id])=>words.every(w=>fold(title+' '+name(personBy.get(id))).includes(w)));
+  holder.replaceChildren();
+  for(const [title,,size,id] of matches.slice(0,limit)){
+   const b=command(holder,title,()=>atlas()?.family?.(id));
+   b.dataset.atlasFamily=id;
+   b.append(el('small',size.toLocaleString()),el('span',name(personBy.get(id))));
+  }
+  if(matches.length>limit){
+   const next=el('button','Show more branches');next.type='button';
+   next.onclick=()=>{show(limit+60);holder.children[limit]?.focus();};holder.append(next);
+  }
+  if(!matches.length)holder.append(el('p',groups.length?'No matching branches.':'No linked branches.'));
+  current()?.markFamily?.();
+ };
+ filter.oninput=()=>show();show();
+ const saved=$('#portable-people');
+ function savedProfiles(){
+  saved.replaceChildren();
+  const marked=people.filter(p=>window.GenealogyReader.hasSavedPerson?.(p.id));
+  $('.portable-saved summary span').textContent=marked.length.toLocaleString();
+  for(const p of marked)command(saved,name(p),()=>activate('atlas',p.id));
+  if(!marked.length)saved.append(el('p','Save people from the directory to find them here.'));
+ }
+ window.addEventListener('genealogy:notebookchange',savedProfiles);savedProfiles();
+}
 function tree(){
  const output=$('#tree-output'),root=$('#tree-root');if(!output||!root)return;
  fillPeople(root);
@@ -624,7 +706,12 @@ function tree(){
  const toolbar=$('.tree-toolbar'),workspace=$('.tree-workspace');
  const controls=el('div',undefined,'tree-controls'),out=el('button','−'),inn=el('button','+'),reset=el('button','Fit tree'),help=el('span','Drag to pan · wheel or buttons to zoom','hint');out.setAttribute('aria-label','Zoom out');inn.setAttribute('aria-label','Zoom in');controls.append(out,inn,reset,help);
  let tx=0,ty=0,scale=1,group,svg,initial,mode=personId(new URLSearchParams(location.search).get('person'))?'family':'atlas',wholeController;
- const modes=el('div',undefined,'tree-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Tree view');const modeButtons=new Map;for(const [value,label] of [['atlas','Whole tree'],['branches','Branch cards'],['timeline','Timeline'],...(TREE_VIEWS.dna?[['dna','Y-DNA']]:[]),['whole','Network'],['family','Focus family'],['hourglass','Hourglass'],['sun','Family sun'],['lanes','Lanes']]){const button=el('button');button.append(viewIcon(value),label);button.dataset.treeView=value;button.setAttribute('aria-pressed',String(mode===value));button.addEventListener('click',()=>{mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));if(value!=='atlas'&&location.hash)history.replaceState(history.state,'',location.pathname+location.search);draw();});modes.append(button);modeButtons.set(value,button);}if(toolbar)toolbar.append(modes,controls);else{output.before(controls);controls.before(modes);}
+ function clearTreeBookmark(){
+  if(!location.hash)return;
+  try{history.replaceState(history.state,'',location.pathname+location.search);}
+  catch(_){/* A local file may disallow changes to its address. */}
+ }
+ const modes=el('div',undefined,'tree-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Tree view');const modeButtons=new Map;for(const [value,label] of [['atlas','Whole tree'],['branches','Branch cards'],['timeline','Timeline'],...(TREE_VIEWS.dna?[['dna','Y-DNA']]:[]),['whole','Network'],['family','Focus family'],['hourglass','Hourglass'],['sun','Family sun'],['lanes','Lanes']]){const button=el('button');button.append(viewIcon(value),label);button.dataset.treeView=value;button.setAttribute('aria-pressed',String(mode===value));button.addEventListener('click',()=>{mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));if(value!=='atlas')clearTreeBookmark();draw();});modes.append(button);modeButtons.set(value,button);}if(toolbar)toolbar.append(modes,controls);else{output.before(controls);controls.before(modes);}
  // The selected person: a band above the title links to their other pages, and a drawer beside the drawing
  // holds their profile (atlas.js draws it). The atlas keeps its own panel, so neither shows there.
  const drawer=el('aside',undefined,'atlas-panel tree-drawer');drawer.hidden=true;drawer.setAttribute('aria-labelledby','tree-person');workspace?.append(drawer);
@@ -652,7 +739,8 @@ function tree(){
  // ?view=hourglass, sun or lanes opens that view (with ?person=, around that person).
  {const view=modeFromAddress();if(modeButtons.has(view)){mode=view;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));}}
  // The atlas's "Explore this family" opens another view on its person.
- openTreeView=(value,id)=>{selectPerson(root,id);mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));history.replaceState(history.state,'',location.pathname+location.search);draw();modes.scrollIntoView?.({block:'nearest'});};
+ openTreeView=(value,id)=>{selectPerson(root,id);mode=value;modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));clearTreeBookmark();draw();modes.scrollIntoView?.({block:'nearest'});};
+ if(portable)offlineAtlas(modeButtons,openTreeView,()=>wholeController);
  function transform(){group?.setAttribute('transform',`translate(${tx} ${ty}) scale(${scale})`);}
  for(const link of $$('.site-sidebar [data-jump-view]'))link.addEventListener('click',e=>{
   if(e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button!==0)return;
@@ -670,6 +758,7 @@ function tree(){
   modeButtons.get(next).click();
  });
  function draw(){drawView();selection();
+  if(portable)for(const b of $$('[data-atlas-view]'))b.setAttribute('aria-pressed',String(mode===b.dataset.atlasView));
   for(const a of $$('.site-sidebar [data-jump-view]')){
    if(mode===a.dataset.jumpView)a.setAttribute('aria-current','page');
    else a.removeAttribute('aria-current');
