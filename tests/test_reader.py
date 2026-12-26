@@ -315,6 +315,45 @@ class ReaderTests(unittest.TestCase):
             self.assertIn("data/compare-index.js", self.paths[page].read_text())
         self.assertNotIn("data/compare-index.js", self.paths["index.html"].read_text())
 
+    def test_search_map_and_ancestry_exports_match_the_publication(self):
+        def read(name):
+            return json.loads(self.paths[f"data/{name}.json"].read_text())
+
+        rows = read("catalogue-search-index")
+        self.assertEqual([p["id"] for p in read("people-index")], [r["id"] for r in rows])
+        self.assertEqual(rows, script(self.paths["data/people-index.js"]))
+        fast = read("catalogue-search-fast")
+        self.assertEqual([[r[k] for k in fast["fields"]] for r in rows],
+                         [[json.loads(fast["strings"][index]) for index in r] for r in fast["rows"]])
+        for name in ("catalogue-map-people", "catalogue-areas", "catalogue-search-advanced"):
+            self.assertEqual([p["id"] for p in rows], [r["id"] for r in read(name)])
+        self.assertEqual(len(rows), read("catalogue-statistics")["people"])
+        self.assertEqual([r["record_id"] for r in read("research-queue")],
+                         read("research-queue-rows")["record_ids"])
+        directory = {r["id"]: r for r in rows}
+        for row in rows:
+            self.assertIn(row["url"], self.paths)
+            for key in ("mother", "father", "other_parents"):
+                for parent in row[key]:
+                    self.assertEqual(parent["name"], directory[parent["id"]]["name"])
+        with self.paths["map/data/records.csv"].open(newline="") as handle:
+            places = list(csv.DictReader(handle))
+        self.assertEqual({r["id"] for r in read("records-index")},
+                         {r["record_id"] for r in places if r["association"] == "citation"})
+        self.assertTrue(all(r["url"].split("#")[0] in self.paths for r in places))
+        self.assertTrue(all(not r["person_id"] or r["person_id"] in directory for r in places))
+        current = read("ancestry-connectivity")
+        self.assertEqual(len(rows), current["cohorts"]["all"][0])
+        self.assertTrue(all(r["child"] in directory and r["parent"] in directory for r in current["links"]))
+        baseline = read("ancestry-connectivity-baseline")
+        series = read("ancestry-progress-dashboard")["series"]
+        if series:
+            self.assertEqual(series[min(series)], baseline["cohorts"])
+            self.assertEqual(series[max(series)], current["cohorts"])
+        bulk = {r["url"] for r in read("manifest")["bulk_exports"]}
+        self.assertTrue({"data/catalogue-areas.json", "data/ancestry-connectivity.json",
+                         "map/data/records.csv", "map/data/records.csv.txt"} <= bulk)
+
     def test_public_review_and_map_downloads_follow_the_reader(self):
         page = self.paths["data.html"].read_text()
         for name in ("people", "records", "source-review", "source-gaps"):

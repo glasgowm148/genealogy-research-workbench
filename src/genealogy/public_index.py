@@ -10,12 +10,14 @@ import json
 import re
 from typing import TYPE_CHECKING
 
+from . import research_exports
 from .dates import year_of
 
 if TYPE_CHECKING:
     from .reader import Reader
 
 INDEX_FILES = {
+    **research_exports.FILES,
     "data/schema/person.schema.json": "Validation schema for a public profile",
     "data/resolve/index.json": "Names with candidate counts and lookup URLs",
     "data/people.json": "People with family and location associations",
@@ -244,8 +246,6 @@ def indexes(
     review_records(reader, records, outputs)
     map_indexes(reader, outputs)
     outputs["data/research-queue-match-audit.json"] = encode({"schema_version": "1.0", "rows": reader.match_audit})
-    for path in TEXT_FILES:
-        outputs[path] = outputs[path.removesuffix(".txt")]
     return {"people": people, "records": records, "families": reader.family_index}
 
 
@@ -256,11 +256,18 @@ def discover(
     finding_subjects: dict,
     base: str | None,
     generated: str | None,
+    *,
+    edges: list[list],
+    descendants,
 ) -> None:
     """Describe the exact UTF-8 bytes in this build. Never read a previous publication."""
     if not generated or not re.fullmatch(r"\d{4}(?:-\d{2}(?:-\d{2})?)?", generated):
         generated = None
     groups = indexes(reader, cohorts, finding_subjects, outputs)
+    research_exports.build(reader, outputs, groups, cohorts, edges, descendants, generated, encode, csv_table)
+
+    for path in TEXT_FILES:
+        outputs[path] = outputs[path.removesuffix(".txt")]
 
     def describe(path):
         body = outputs[path].encode("utf-8")

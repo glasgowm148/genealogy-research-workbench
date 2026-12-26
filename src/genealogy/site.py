@@ -4083,7 +4083,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             raise FileNotFoundError(f"website asset missing: {asset}")
     if directory_urls:
         web_routes.directory_routes(outputs, {**routes, **extra_titles}, base_url, source_sections, reader)
-        public_index.discover(outputs, reader, cohort_rows, finding_subjects, base_url, build_date)
+        public_index.discover(outputs, reader, cohort_rows, finding_subjects, base_url, build_date,
+                              edges=cohort_edges, descendants=descendants)
     # Validate every destination before writing anything, including symlink escapes.
     destinations = {name: exports.safe_output_path(directory, name) for name in outputs}
     manifest_path = exports.safe_output_path(directory, MANIFEST)
