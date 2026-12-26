@@ -3,7 +3,7 @@
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from hashlib import sha256
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from .directories import header, link, short, text
 
@@ -21,15 +21,51 @@ class Collection:
         return "collections/t-" + sha256(self.key.encode()).hexdigest() + ".html"
 
 
+def library(collections, rows):
+    counts = Counter(row.collection for row in rows)
+    guides = "".join(
+        f'<li><a href="{group.path}">{text(group.title)}<span>{counts[group.key]:,}</span></a></li>'
+        for group in collections
+    )
+    return (
+        '<header class="collection-hero">'
+        + header("The source library", "Sources",
+                 "Search references by record type, collection, country, repository or date. "
+                 "Follow each entry to its source and the people it mentions.")
+        + f'<a class="collection-total" href="#source-list">{len(rows):,} collected references</a></header>'
+        '<p class="library-intro"><a href="records.html">Search records and references together</a> '
+        'by name, place or year, or browse the guides below.</p>'
+        '<nav aria-label="Record-type guides" class="library-guides"><h2 class="eyebrow">Record-type guides</h2>'
+        f'<ul>{guides}</ul></nav>'
+    )
+
+
 def _browse(rows, tag, heading):
     counts = Counter(r.tags.get(tag) for r in rows if r.tags.get(tag))
     if not counts:
         return ""
     links = []
     for name, n in counts.most_common(24):
-        links.append('<li>' + link(f"?ref_{tag}=" + quote(name, safe="") + "#collected", name)
+        if tag == "area":
+            filters = urlencode({"cat": rows[0].collection, "country": name})
+            url = "../sources.html?" + filters + "#source-list"
+        else:
+            url = f"?ref_{tag}=" + quote(name, safe="") + "#collected"
+        links.append('<li>' + link(url, name)
                      + f'<span>{n:,} {"reference" if n == 1 else "references"}</span></li>')
     return f'<section><h2>{heading}</h2><ul class="collection-locations">' + "".join(links) + '</ul></section>'
+
+
+def _titles(rows):
+    counts = Counter(r.source for r in rows if r.source)
+    items = []
+    for (sid, title), count in counts.most_common(24):
+        url = "../sources.html?" + urlencode({"coll": sid}) + "#source-list"
+        items.append("<li>" + link(url, short(title, 90)) + f"<span>{count:,} " +
+                     ("reference" if count == 1 else "references") + "</span></li>")
+    if not items:
+        return ""
+    return '<section><h2>Collections</h2><ul class="collection-locations">' + "".join(items) + '</ul></section>'
 
 
 def _entries(rows):
@@ -59,20 +95,22 @@ def publish(reader, references, collections):
         path = collection.path
         dated = [r.year for r in rows if r.year]
         span = " · ".join(filter(None, [
-            f"{len(rows):,} collected references",
-            f"{len(collection.sources):,} sources",
+            f"{len(collection.sources):,} " + ("source" if len(collection.sources) == 1 else "sources"),
             "–".join(dict.fromkeys(map(str, (dated[0], dated[-1])))) if dated else "",
         ]))
         lead = (
             '<header class="collection-hero">'
-            + header("Source collections", collection.title, span)
+            + header("The source library", collection.title, span)
+            + collection.note
+            + f'<a class="collection-total" href="#collected">{len(rows):,} collected references</a>'
             + '<nav class="reader-links" aria-label="Source library">'
             '<a href="../sources.html">All source types</a>'
             + link("../" + collection.catalogue, "See source descriptions")
             + link("../records.html?type=" + quote(collection.key, safe=""), "Search records")
-            + '</nav>' + collection.note + '</header>'
-            + _browse(rows, "area", "By country and location")
+            + '</nav></header>'
+            + _browse(rows, "area", "By country &amp; location")
             + _browse(rows, "repository", "By repository")
+            + _titles(rows)
             + f'<section class="collected" data-references="collection" data-collection="{text(collection.key)}" '
             'id="collected" aria-labelledby="all-refs"><h2 id="all-refs">Collected references '
             f'<span>{len(rows):,}</span></h2>'

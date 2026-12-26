@@ -10,7 +10,7 @@ from genealogy.case import ResearchCase, validate_case
 from genealogy.config import ProjectConfig
 from genealogy.models import (AccessLevel as A, Citation, Claim, ClaimStatus, Event, Evidence, Finding, LivingStatus as L, Name,
                               Person, Relationship, Source)
-from genealogy.site import CITED_FOR_LIMIT, _anchor, build_site
+from genealogy.site import CITED_FOR_LIMIT, _anchor, _key, build_site
 from genealogy.sitecheck import check_site
 
 TYPES_TOML = '''
@@ -95,7 +95,9 @@ class SourceSupportTests(unittest.TestCase):
         self.assertEqual(["Ada Fable", "Dan Fable"], re.findall(r'<li><a href="people/[^"]+">([^<]+)</a> <span class="meta">— date</span>', banns))
         self.assertIn(f'<dt>Findings</dt><dd><ul><li><a href="research.html#{_anchor("banns-finding")}">The banns name Ada and Dan.</a></li>', banns)
         letters = card(self.sources, "letters")
-        self.assertIn(f'<dt>Family links</dt><dd><ul><li><a href="tree.html#{_anchor("ada-parent")}">Bram Fable is a parent of Ada Fable</a></li>', letters)
+        dossier = f"people/p-{_key('ada')}.html"
+        self.assertIn(f'id="{_anchor("ada-parent")}"', (self.out / dossier).read_text())
+        self.assertIn(f'<dt>Family links</dt><dd><ul><li><a href="{dossier}#{_anchor("ada-parent")}">Bram Fable is a parent of Ada Fable</a></li>', letters)
         self.assertNotIn("Cited for", card(self.sources, "uncited"))
         self.assertEqual([], check_site(self.out)["broken"])
 

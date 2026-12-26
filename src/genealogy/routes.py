@@ -8,7 +8,7 @@ import json
 import posixpath
 import re
 import unicodedata
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from . import browse
 
@@ -86,6 +86,7 @@ def owned(alias: str) -> bool:
     return (
         alias in ENTRY_FILES
         or bool(ITEM_ALIAS.fullmatch(alias))
+        or bool(SOURCE_ALIAS.fullmatch(alias))
         or alias == "latest-findings/feed.xml"
         or bool(re.fullmatch(r"(?:dna|sources)/[a-z0-9-]+/index\.html", alias))
     )
@@ -106,9 +107,16 @@ ITEM_ALIAS = re.compile(
 )
 
 
-def _names(values):
+SOURCE_ALIAS = re.compile(
+    r"sources/[a-z0-9-]+/[a-z0-9-]+/(?:"
+    r"(?:before-1800|1800-1849|1850-1899|1900-1949|1950-onwards|undated|[0-9]{1,4}|c-[0-9a-f]{64})/"
+    r")?index\.html"
+)
+
+
+def _names(values, reserved=()):
     """Readable ASCII shortcuts with disambiguation for folded and non-Latin names."""
-    used = set()
+    used = set(reserved)
     for value in sorted(values):
         ascii_name = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode()
         name = re.sub("[^a-z0-9]+", "-", ascii_name.lower()).strip("-")[:72]
@@ -116,6 +124,34 @@ def _names(values):
             name = (name or "other") + "-" + sha256(value.encode()).hexdigest()
         used.add(name)
         yield name, value
+
+
+def _source_filters(groups):
+    """Create bookmarks only for combinations present in the public index."""
+    regions = {area: slug for slug, area in _names({area for _, area, _, _ in groups if area},
+                                                  {"unresolved", "supplied-clippings", "published"})}
+    regions[""] = "unresolved"
+    for kind, area, year, source in sorted(groups, key=lambda g: (g[0], g[1], g[2] or 0, g[3])):
+        if not re.fullmatch(r"[a-z0-9-]+", kind):
+            continue
+        prefix = f"sources/{kind}/{regions[area]}/"
+        filters = {"cat": kind, "country": area or "unresolved"}
+        if area == "unresolved":
+            filters["ref_area"] = area
+
+        def target(**extra):
+            return "sources.html?" + urlencode({**filters, **extra}) + "#source-list"
+
+        yield prefix, target()
+        key = sha256(source.encode()).hexdigest()
+        yield f"{prefix}c-{key}/", target(coll=source)
+        if not year:
+            yield prefix + "undated/", target(year="undated")
+        else:
+            yield f"{prefix}{year}/", target(year=year)
+            period = ("before-1800" if year < 1800 else "1800-1849" if year < 1850 else
+                      "1850-1899" if year < 1900 else "1900-1949" if year < 1950 else "1950-onwards")
+            yield f"{prefix}{period}/", target(period=period)
 
 
 def item_routes(reader, outputs):
@@ -174,6 +210,8 @@ def directory_routes(
 ) -> None:
     """Add redirects only to documents produced in this build, never to upstream sites."""
     aliases = {**item_routes(reader, outputs), **ENTRY_POINTS}
+    for alias, target in _source_filters(reader.source_groups):
+        aliases.setdefault(alias, target)
     for slug, target in source_types.items():
         if re.fullmatch(r"[a-z0-9-]+", slug):
             aliases.setdefault(f"sources/{slug}/", target)

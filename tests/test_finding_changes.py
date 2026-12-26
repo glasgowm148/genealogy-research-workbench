@@ -16,7 +16,7 @@ from genealogy.cli import main
 from genealogy.config import ProjectConfig
 from genealogy.models import (AccessLevel as A, Claim, ClaimStatus, Confidence as C, Finding, LivingStatus as L, Name,
                               Person, Relationship, record_from_dict)
-from genealogy.site import _anchor, build_site
+from genealogy.site import _anchor, _key, build_site
 
 GRADES = {"strongly_supported": {"label": "Strongly supported", "meaning": "Several records agree.", "confidence": "probable"}}
 
@@ -161,7 +161,7 @@ class RenderingTests(unittest.TestCase):
                           '<span class="badge-glyph" aria-hidden="true">~</span>Possible → Strongly supported</a>', text)
             self.assertIn('<a class="badge evidence-badge badge-probable change" href="evidence.html#confidence-probable" data-after="probable">'
                           '<span class="badge-glyph" aria-hidden="true">~</span>Recorded as Probable</a>', text)
-            self.assertIn(f'<a href="tree.html#{_anchor("ada-parent")}">Bram Fable is a parent of Ada Fable</a> {chip} <span class="meta">Baptism entry found.</span>', text)
+            self.assertIn(f'<a href="people/p-{_key("ada")}.html#{_anchor("ada-parent")}">Bram Fable is a parent of Ada Fable</a> {chip} <span class="meta">Baptism entry found.</span>', text)
         feed = (out / "findings.xml").read_text()
         self.assertIn("Changed: Bram Fable is a parent of Ada Fable: Possible → Documented; Ada Fable and Cara Fable are spouses: "
                       "Possible → Strongly supported; Ada Fable is a parent of Dora Fable: Recorded as Probable;", feed)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+from html import escape
 from html.parser import HTMLParser
 import json
 import re
@@ -380,7 +381,7 @@ class ReaderTests(unittest.TestCase):
             script_path = posixpath.relpath("assets/route.js", posixpath.dirname(entry_path(path)))
             self.assertIn(f'src="{script_path}"', html, path)
             self.assertIn('content="noindex"', html, path)
-            self.assertIn('href="https://example.invalid/family/' + target.split("#")[0], html, path)
+            self.assertIn('href="https://example.invalid/family/' + escape(target.split("#")[0]), html, path)
         self.assertEqual(self.paths["findings.xml"].read_bytes(), self.paths["latest-findings/feed.xml"].read_bytes())
         check = check_site(self.root)
         self.assertEqual([], check["broken"])
@@ -1101,6 +1102,15 @@ class ReaderTests(unittest.TestCase):
             self.assertNotIn("restricted", str(rows).casefold())
             aliases = json.loads(paths["data/entry-points.json"].read_text())
             self.assertNotIn("sources/ledger/", aliases)
+            self.assertFalse(any(path.startswith("sources/ledger/") for path in aliases))
+            group = "sources/accounts/unresolved/"
+            self.assertEqual(aliases[group], "sources.html?cat=accounts&country=unresolved#source-list")
+            self.assertEqual(aliases[group + "1810/"], "sources.html?cat=accounts&country=unresolved&year=1810#source-list")
+            self.assertIn("period=1800-1849", aliases[group + "1800-1849/"])
+            self.assertIn("year=undated", aliases["sources/handbook/unresolved/undated/"])
+            self.assertNotIn(group + "undated/", aliases)
+            self.assertIn('aria-label="Record-type guides"', paths["sources.html"].read_text())
+            self.assertNotIn(group + "1812/", aliases)
             self.assertEqual(["accounts", "accounts", "handbook"], [r['collection'] for r in rows])
             guide = paths[aliases["sources/accounts/"]].read_text()
             self.assertIn('data-collection="accounts"', guide)

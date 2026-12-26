@@ -243,6 +243,48 @@ class RecordsBrowserTests(unittest.TestCase):
         self.assertEqual(0, references.count())
         self.assertGreater(page.locator('.records-table tbody tr').count(), 0)
 
+    def test_source_shortcuts_timeline_scales_and_undated_records(self):
+        from genealogy.models import AccessLevel, Citation, Source
+        from test_records_page import CONFIG, case
+        sample = case()
+        sample.add(Source("s3", "Invented household returns", "survey", sensitivity=AccessLevel.PUBLIC))
+        for year in (1658, 1803, 1807, 1907):
+            sample.add(Citation(f"early-{year}", "s2", locator=f"early folio {year}",
+                                record_date=str(year), sensitivity=AccessLevel.PUBLIC))
+        build_site(sample, CONFIG, self.root / "source-catalogue", directory_urls=True)
+        page = self.page
+        home = self.base + "source-catalogue/"
+        page.goto(home + "sources/census/unresolved/before-1800/")
+        rows = page.locator(".reference-table tbody tr")
+        rows.first.wait_for()
+        self.assertEqual(1, rows.count())
+        self.assertIn("1658", rows.first.inner_text())
+        self.assertEqual("Not recorded", page.locator("[name=ref_area]").input_value())
+        chart = page.locator(".reference-periods")
+        chart.get_by_role("button", name="Log", exact=True).click()
+        page.reload()
+        self.assertEqual("true", chart.get_by_role("button", name="Log", exact=True).get_attribute("aria-pressed"))
+        chart.locator(".reference-bars button[aria-label^='1800s']").first.click()
+        self.assertEqual("1800", page.locator("[name=ref_from]").input_value())
+        self.assertEqual("1899", page.locator("[name=ref_to]").input_value())
+        chart.locator(".reference-bars").last.locator("button").first.click()
+        self.assertEqual("1809", page.locator("[name=ref_to]").input_value())
+        chart.locator(".reference-bars").last.locator("button[aria-label^='1807 ']").click()
+        self.assertEqual(1, rows.count())
+        chart.get_by_role("button", name="Undated", exact=False).click()
+        self.assertEqual(2, rows.count())
+        for name in ("folio 9", "folio 12"):
+            self.assertEqual(1, rows.filter(has_text=name).count())
+        page.goto(home + "sources/census/unresolved/1803/")
+        self.assertIn("1803", rows.first.inner_text())
+        self.assertEqual(1, rows.count())
+        page.goto(home + "sources.html")
+        page.locator('.library-guides a', has_text='Census').click()
+        self.assertEqual(1, page.locator('[data-collection=census]').count())
+        page.locator('.collection-locations a[href*="?coll=s2"]').click()
+        self.assertEqual(7, rows.count())
+        self.assertIn("s2", page.locator('[name=ref_source]').input_value())
+
     def test_published_collection_filters_open_citations_and_can_be_removed_separately(self):
         page = self.page
         page.goto(self.base + 'small/sources.html?cat=parish-register&ev=r&linked=yes&period=1800-1849')

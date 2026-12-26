@@ -50,8 +50,12 @@ TEMPLATES = [
     (r"catalogue/browse/page-\d+\.html", "People index pages", "person-index.html"),
     (r"sources/browse/page-\d+\.html", "Source index pages", "references.html"),
     (r"sources/[^/]+/supplied-clippings/index\.html", "Collected clippings", "collections/copies.html"),
-    (r"sources/[^/]+/[^/]+/index\.html", "Source collections", "collections/t-*.html"),
-    (r"sources/[^/]+/[^/]+/[^/]+/index\.html", "Source copies", "references/r-*.html"),
+    (r"sources/[^/]+/[^/]+/index\.html", "Sources by region", "sources/*/*/index.html"),
+    (r"sources/[^/]+/[^/]+/(?:before-1800|1800-1849|1850-1899|1900-1949|1950-onwards)/index\.html",
+     "Sources by period", "sources/*/*/*/index.html#period"),
+    (r"sources/[^/]+/[^/]+/\d{1,4}/index\.html", "Sources by year", "sources/*/*/*/index.html#year"),
+    (r"sources/[^/]+/[^/]+/undated/index\.html", "Undated sources", "sources/*/*/undated/index.html"),
+    (r"sources/[^/]+/[^/]+/[^/]+/index\.html", "Named collections", "sources/*/*/c-*/index.html"),
     (r"sources/s-[0-9a-f]+/index\.html", "Record and source pages", "references/r-*.html"),
     (r"sources/[^/]+/index\.html", "Source types", "collections/t-*.html"),
     (r"research/queue/[^/]+/index\.html", "Queue items", "queue/q-*.html"),
@@ -187,6 +191,17 @@ def counterparts(site: Path, target: str):
         if path.name == "index.html" and target.endswith("*.html"):
             continue
         if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root):
+            if target.startswith("sources/*/"):
+                if not all(contains(path, m) for m in (b"sources.html?cat=", b"country=", b"#source-list")):
+                    continue
+                if target.endswith("#year") and (not path.parent.name.isdigit() or not contains(path, b"year=")):
+                    continue
+                if target.endswith("#period") and not contains(path, b"period="):
+                    continue
+                if "/undated/" in target and not contains(path, b"year=undated"):
+                    continue
+                if "/c-*/" in target and not contains(path, b"coll="):
+                    continue
             marker = PROFILE_MARKERS.get(target) or STUDY_MARKERS.get(target)
             if target == "findings.html#research-progress" and not contains(path, b'id="research-progress"'):
                 continue

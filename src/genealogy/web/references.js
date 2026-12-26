@@ -10,6 +10,14 @@
   const group=box.dataset.collection;
   const rows=data.rows.filter(r=>(!other||r.tags.use!=='Linked to people')&&(!group||r.collection===group));
   const params=new URLSearchParams(location.search);
+  // A title can describe more than one public source. Keep a bookmark on its own source.
+  const sourceNames=new Map(), duplicates=new Set();
+  for(const {source} of rows){
+    if(!source)continue;
+    if(sourceNames.has(source[1])&&sourceNames.get(source[1])!==source[0])duplicates.add(source[1]);
+    sourceNames.set(source[1],source[0]);
+  }
+  const sourceLabel=source=>source?(duplicates.has(source[1])?source[1]+' · '+source[0]:source[1]):'';
   // Older collection links use unprefixed filters, including named date intervals.
   const aliases=['q','sort','from','to','cat','coll','country','provider','century','decade','year','period','linked','level','ev','id'];
   const normalized=value=>fold(value).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -23,7 +31,7 @@
     if(sort)translate('sort',['name','-name'].includes(sort)?sort.replace('name','people'):sort);
     const choice=(key, value)=>{
       if(!value)return;
-      const match=rows.find(r=>normalized(r.tags[key])===normalized(value));
+      const match=rows.find(r=>r.tags[key]===value)||rows.find(r=>normalized(r.tags[key])===normalized(value));
       translate(key,match?.tags[key]||value);
     };
     choice('area',params.get('country')==='unresolved'?'Not recorded':params.get('country'));
@@ -33,8 +41,9 @@
     choice('type',rows.find(r=>r.collection===slug)?.tags.type||slug);
     const collection=params.get('coll');
     if(collection){
-      const entry=rows.find(r=>r.source?.[0]===collection||normalized(r.source?.[1])===normalized(collection));
-      if(entry)translate('source',entry.source[1]);
+      const entry=rows.find(r=>r.source?.[0]===collection)||
+        rows.find(r=>r.source&&normalized(r.source[1])===normalized(collection));
+      if(entry)translate('source',sourceLabel(entry.source));
       else if(rows.some(r=>r.collection===collection))choice('type',rows.find(r=>r.collection===collection).tags.type);
       else translate('source',collection);
     }
@@ -56,7 +65,7 @@
     if(range){translate('from',range[0]);translate('to',range[1]);}
   }
   function facet(row,key) {
-    if(key==='source')return row.source?.[1]||'';
+    if(key==='source')return sourceLabel(row.source);
     if(key==='dated')return row.year==null?'Undated':'Dated';
     if(key==='repository'||key==='area')return row.tags[key]||'Not recorded';
     if(key==='quality')return row.tags[key]||'Not assessed';
@@ -201,45 +210,105 @@
   const cross=node('nav',null,'reader-links cross-search');
   cross.setAttribute('aria-label','Search across collections');
   cross.append(records,all);
-  const periods=[];
   const chart=node('div',null,'reference-periods');
-  function timeline(){
-    const dates=rows.map(r=>r.year).filter(Number.isFinite);
-    if(!dates.length)return;
-    let first=Infinity,last=-Infinity;
-    for(const year of dates){first=Math.min(first,year);last=Math.max(last,year);}
-    if(first===last)return;
-    const step=[1,2,5,10,25,50,100,250,500,1000].find(n=>(last-first)/n<24)||1000;
-    const bars=node('div',null,'reference-bars');
+  const scales=new Map([['sqrt','√ Square root'],['log','Log'],['linear','Linear']]);
+  let scale=scales.has(params.get('ref_scale'))?params.get('ref_scale'):'sqrt';
+  const dateFilter=filters.get('dated');
+  const periods=[], palette=[], zoom=node('div'), note=node('p'), noDate=node('button');
+  let zoomKey='', overview=0;
+  function bars(first,last,step) {
+    const strip=node('div',null,'reference-bars');
     for(let start=Math.floor(first/step)*step;start<=last;start+=step){
-      const from=Math.max(first,start),to=Math.min(last,start+step-1);
-      const label=from===to?String(from):from+'–'+to;
+      const from=Math.max(1,start),to=start+step-1;
+      const label=step===1?String(from):step===10||step===100?start+'s':from+'–'+to;
       const button=node('button');button.type='button';
       const bar=node('span');bar.setAttribute('aria-hidden','true');
       button.append(bar,node('small',label));
       button.onclick=()=>{
         const reset=button.getAttribute('aria-pressed')==='true';
+        if(dateFilter?.value==='Undated')dateFilter.value='';
         low.value=reset?'':from;high.value=reset?'':to;
         refresh();
       };
-      periods.push({from,to,label,button,bar});
-      bars.append(button);
+      periods.push({from,to,label,button,bar,strip});
+      strip.append(button);
     }
-    chart.append(node('p','Dated references · Select a period to narrow the list.','meta'),bars);
+    return strip;
   }
-  function updateChart(eligible){
+  function timeline(){
+    let first=Infinity,last=-Infinity;
+    for(const {year} of rows)if(Number.isFinite(year)){
+      first=Math.min(first,year);
+      last=Math.max(last,year);
+    }
+    if(!Number.isFinite(first))return;
+    const head=node('div',null,'reference-scale');
+    head.append(node('p','Timeline','eyebrow'));
+    for(const [key,text] of scales){
+      const button=node('button',text);
+      button.type='button';
+      button.onclick=()=>{scale=key;refresh();};
+      head.append(button);
+      palette.push([key,button]);
+    }
+    const reset=node('button','All years');
+    reset.type='button';
+    reset.onclick=()=>{
+      if(dateFilter)dateFilter.value='';
+      low.value=high.value='';
+      refresh();
+    };
+    head.append(reset);
+    const years=last-first+1;
+    const step=years>160?100:years>24?10:1;
+    chart.append(head,bars(first,last,step),zoom);
+    overview=periods.length;
+    const foot=node('div',null,'reference-chart-footer');
+    foot.append(note);
+    if(dateFilter&&rows.some(r=>r.year==null)){
+      noDate.type='button';
+      noDate.onclick=()=>{
+        dateFilter.value=dateFilter.value==='Undated'?'':'Undated';
+        low.value=high.value='';
+        refresh();
+      };
+      foot.append(noDate);
+    }
+    chart.append(foot);
+  }
+  function updateChart(eligible,undated){
     if(!periods.length)return;
-    const totals=periods.map(({from,to})=>eligible.reduce((n,r)=>n+(r.year>=from&&r.year<=to?1:0),0));
-    const max=Math.max(1,...totals);
-    periods.forEach(({from,to,label,button,bar},i)=>{
-      const pressed=low.value===String(from)&&high.value===String(to);
-      button.disabled=!totals[i]&&!pressed;
+    const first=+low.value,last=+high.value;
+    // Keep the overview in place while drilling down into a selected century or decade.
+    const key=first&&last>first&&last-first<100?first+'-'+last:'';
+    if(key!==zoomKey){
+      zoomKey=key;
+      periods.length=overview;
+      zoom.replaceChildren();
+      if(key)zoom.append(bars(first,last,last-first<25?1:10));
+    }
+    const height=scale==='linear'?n=>n:scale==='log'?Math.log1p:Math.sqrt;
+    for(const [s,b] of palette)b.setAttribute('aria-pressed',String(s===scale));
+    note.textContent='Select a period to filter the list. Bars use a '+scales.get(scale).replace('√ ','').toLowerCase()+' scale.';
+    noDate.textContent='Undated · '+undated.toLocaleString();
+    noDate.setAttribute('aria-pressed',String(dateFilter?.value==='Undated'));
+    const counts=new Map();
+    for(const {year} of eligible)if(Number.isFinite(year))counts.set(year,(counts.get(year)||0)+1);
+    const max=new Map();
+    for(const item of periods){
+      item.total=0;
+      for(let y=item.from;y<=item.to;y++)item.total+=counts.get(y)||0;
+      max.set(item.strip,Math.max(1,max.get(item.strip)||0,item.total));
+    }
+    for(const {from,to,label,button,bar,total,strip} of periods){
+      const pressed=first===from&&last===to;
+      button.disabled=!total&&!pressed;
       button.setAttribute('aria-pressed',String(pressed));
-      button.title=label+' · '+totals[i]+' references';
+      button.title=label+' · '+total.toLocaleString()+(total===1?' reference':' references');
       button.setAttribute('aria-label',button.title);
-      bar.style.height=(60*totals[i]/max)+'px';
-      bar.textContent=totals[i]||'';
-    });
+      bar.style.height=(60*height(total)/height(max.get(strip)))+'px';
+      bar.textContent=total?total.toLocaleString():'';
+    }
   }
   function refresh(persist=true) {
     const tokens=fold(q.value).trim().split(/\s+/).filter(Boolean);
@@ -268,7 +337,7 @@
     }
     showFilters();
     if(!other){
-      updateChart(eligible);
+      updateChart(eligible,tallies.get('dated')?.get('Undated')||0);
       for(const [a,path,prefix] of [[records,'records.html',''],[all,'sources.html','ref_']]){
         const query=new URLSearchParams();
         const common=prefix?filters:[['q',q],['from',low],['to',high]];
@@ -276,7 +345,8 @@
         a.setAttribute('href',root+path+(query.size?'?'+query:''));
       }
     }
-    found=eligible.filter(r=>(!low.value||r.year>=+low.value)&&(!high.value||r.year<=+high.value));
+    found=eligible.filter(r=>(!low.value&&!high.value)||(Number.isFinite(r.year)&&
+      (!low.value||r.year>=+low.value)&&(!high.value||r.year<=+high.value)));
     const word=r=>key==='name'?r.title:key==='people'?r.links?.[0]?.[1]||'':
       key==='place'?r.record_place?.[1]||r.tags.area||'':r.source?.[1]||r.tags.type||'';
     if (order.value) found.sort((a,b)=>{
@@ -290,13 +360,16 @@
     }
     if (persist) {
       const state=Object.fromEntries([...filters.values()].map(n=>[n.name,n.value]));
-      if (!other) for (const key of aliases) state[key]='';
+      if (!other) {
+        for (const key of aliases) state[key]='';
+        state.ref_scale=scale==='sqrt'?'':scale;
+      }
       saveQuery(state);
     }
     limit=size;draw();
   }
   controls.onsubmit=e=>e.preventDefault();
-  controls.onreset=e=>{e.preventDefault();for (const input of filters.values()) input.value='';refresh();q.focus();};
+  controls.onreset=e=>{e.preventDefault();scale='sqrt';for (const input of filters.values()) input.value='';refresh();q.focus();};
   more.onclick=()=>{
     const start=limit;limit+=other?20:size;draw(start);
     const target=other?compact.children[start]:body.rows[start];

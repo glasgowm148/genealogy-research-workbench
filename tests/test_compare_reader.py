@@ -81,8 +81,21 @@ class CompareReaderTests(unittest.TestCase):
                 _, target = classify("assets/research/fragments/example.html", {}, path)
                 self.assertEqual(f"people/p-*.html#{fragment}", target)
 
+    def test_source_redirect_groups_only_match_their_specific_filters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            for sub, query in [("1800-1849", "period=1800-1849"), ("1801", "year=1801"),
+                               ("undated", "year=undated"), ("c-abc", "coll=book"), ("1810", "id=abc")]:
+                name = f"sources/register/islands/{sub}/index.html"
+                path = site / name
+                path.parent.mkdir(parents=True)
+                path.write_text(f'<a href="../../../../sources.html?cat=register&amp;country=Islands&amp;{query}#source-list">')
+            for sub in ("1800-1849", "1801", "undated", "c-abc"):
+                name = f"sources/register/islands/{sub}/index.html"
+                self.assertEqual(list(counterparts(site, classify(name, {})[1])), [site / name])
+
     def test_unknown_groups_do_not_get_credit_for_an_unrelated_page(self):
         self.assertEqual(("Unclassified documents", None), classify("uncatalogued/example.html", {}))
-        self.assertEqual("Source collections", classify("sources/example/sub/index.html", {})[0])
-        self.assertEqual("Source copies", classify("sources/example/sub/copy/index.html", {})[0])
+        self.assertEqual("Sources by region", classify("sources/example/sub/index.html", {})[0])
+        self.assertEqual("Named collections", classify("sources/example/sub/copy/index.html", {})[0])
         self.assertEqual("Research by person", classify("research/subjects/example/index.html", {})[0])

@@ -70,6 +70,7 @@ class Reader:
     area_members: dict[str, tuple[str, list[str]]] = field(default_factory=dict)
 
     def __post_init__(self):
+        self.source_groups = set()
         self.pages = self.indexes.pages
         self.files = self.indexes.files
         self.people = {r["id"]: r for r in self.project["people"]}
@@ -1797,6 +1798,8 @@ class Reader:
         transcripts.sort(key=lambda r: (r.tags["collection"].casefold(), r.tags["stage"] != "Transcribed", r.year or 10000, r.title.casefold()))
         references.sort(key=lambda e: (e.year is None, e.year or 0, e.title.casefold(), e.url))
         if self.collections:
+            self.source_groups = {(row.collection, row.tags.get("area") or "", row.year, row.source[0])
+                                  for row in references}
             source_collections.publish(self, references, self.collections)
         add(
             "references", "Records & sources", "Browse source references",
@@ -1870,14 +1873,19 @@ class Reader:
             '<a href="transcriptions.html">Transcriptions</a> · <a href="events.html">All mentions</a> · '
             '<a href="map.html">Records on the map</a></p>'
         )
-        for path in ("sources.html", "timeline.html"):
-            self.pages[path] = tools + self.pages[path]
+        self.pages["timeline.html"] = tools + self.pages["timeline.html"]
+        self.pages["sources.html"] = self.pages["sources.html"].replace("</h1>", "</h1>" + tools, 1)
         if references:
             other = sum(row.tags["use"] != "Linked to people" for row in references)
+            library = (source_collections.library(self.collections, references) if self.collections
+                       else "<h1>Sources and citations</h1>")
             self.pages["sources.html"] = self.pages["sources.html"].replace(
-                "</h1>", '</h1><section class="collected" data-references="all" aria-labelledby="all-refs" id="source-list">'
+                "<h1>Sources and citations</h1>",
+                library + '<section class="collected" data-references="all" aria-labelledby="all-refs" id="source-list">'
                 f'<h2 id="all-refs">All collected references <span>{len(references):,}</span></h2>'
-                '<p><a href="references.html">Browse every citation and uncited source in date order →</a></p></section>', 1)
+                '<p>These counts cover references in this project. Several entries can describe the same record. '
+                'Open a reference to see the evidence or <a href="references.html">browse the complete index by date</a>.</p>'
+                '</section>', 1)
             if other:
                 group = (
                     '<section class="collected" data-references="other" aria-labelledby="other-refs">'
@@ -2070,7 +2078,8 @@ class Reader:
             + (' · ' + gallery if gallery else "") + '</p>'
         )
         for route in ("sources.html", "records.html", "data.html", "transcriptions.html", "source-copies.html"):
-            self.pages[route] = self.pages[route].replace("</h1>", "</h1>" + browse, 1)
+            marker = "</section>" if route == "sources.html" and 'id="source-list"' in self.pages[route] else "</h1>"
+            self.pages[route] = self.pages[route].replace(marker, marker + browse, 1)
 
     def place_sources(self, pid: str, refs: list[str]) -> str:
         """Separate the record's own place and date from inferred links to life events."""
