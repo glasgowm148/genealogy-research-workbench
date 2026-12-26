@@ -166,6 +166,32 @@
   exportRows.type = 'button';
   if (!data.review || view === 'queue') controls.append(exportRows);
   const nav = pager('Result pages', next => {page = next; render(true); summary.focus();});
+  const browse=results.classList.contains('browse-list');
+  const numbers=box.querySelector('.browse-pages');
+  function numberLinks(count) {
+    if (!numbers) return;
+    numbers.hidden=count<2;
+    numbers.replaceChildren();
+    let previous=-1;
+    for(let i=0;i<count;i++) {
+      if(count>100 && i!==0 && i!==count-1 && Math.abs(i-page)>4)continue;
+      if(i>previous+1)numbers.append('…');
+      if(i===page){
+        const current=node('strong',String(i+1));
+        current.setAttribute('aria-current','page');numbers.append(current);
+      }else{
+        const url=new URL(location.href);
+        if (i) url.searchParams.set('page',i+1);else url.searchParams.delete('page');
+        const a=anchor(url.href,String(i+1));
+        a.onclick=e=>{
+          if(e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button)return;
+          e.preventDefault();page=i;render(true);summary.focus();
+        };
+        numbers.append(a);
+      }
+      previous=i;
+    }
+  }
   summary.tabIndex = -1;
   let selected = data.review ? params.get('item') || '' : '';
   const focusBar = node('div',null,'reader-links');
@@ -703,6 +729,10 @@
       ...(view === 'candidate-matches' ? {malesOnly:'',males_only:'',leadPage:overflow.open?offset+2:''} : {}),
       ...(data.review ? {item:selected} : {}), ...(view === 'queue' ? {review:''} : {}), ...query, ...(view==='library'?{topic:'',category:'',view:'',display:'list'}:{}),
       ...(['library','notables'].includes(view)?{sort:''}:{}), page: page ? page + 1 : ''});
+    if (browse) {
+      if (found.length) summary.append(' · Page '+(page+1)+' of '+count);
+      numberLinks(count);
+    }
   }
   controls.addEventListener('submit', e => e.preventDefault());
   fields.forEach(input => input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {
@@ -720,7 +750,13 @@
     page = 0; render(true); search.focus();
   });
   box.querySelector(':scope > .reader-pager')?.remove();
-  box.prepend(controls, summary);
+  if (browse) {
+    const options=node('details',null,'browse-options');
+    options.append(node('summary','Search and filter this list'),controls);
+    options.open=[...fields.keys()].some(k=>params.has(k));
+    document.querySelector('.browse-summary')?.remove();
+    box.prepend(options,summary);
+  } else box.prepend(controls, summary);
   box.append(nav.element);
   if(fragmentPrefix)window.addEventListener('hashchange',revealCollection);
   if(!revealCollection())render(false);

@@ -18,7 +18,7 @@ from urllib.parse import unquote, urlsplit
 
 from genealogy.case import CaseStore, ResearchCase
 from genealogy.config import ProjectConfig
-from genealogy.directories import PAGE_SIZE
+from genealogy.directories import BROWSE_SIZE, PAGE_SIZE, browse_navigation
 from genealogy.models import (
     AccessLevel as A,
     Citation,
@@ -217,7 +217,11 @@ class ReaderTests(unittest.TestCase):
             person = next(r for r in index["rows"] if r["title"] == title)
             self.assertIn("person-index.html?initial=" + title[0], html)
             self.assertIn(person["url"], self.paths)
-        self.assertIn("browse/person-index-2.html", self.paths["person-index.html"].read_text())
+        self.assertEqual(100, index["size"])
+        browse = self.paths["person-index.html"].read_text()
+        self.assertIn("42 entries. Page 1 of 1.", browse)
+        self.assertNotIn("browse/person-index-2.html", browse)
+        self.assertIn('class="reader-list browse-list"', browse)
         self.assertIn("catalogue.html?region=", html)
 
     def test_notables_group_public_biographies_and_label_partner_connections(self):
@@ -1007,12 +1011,22 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(len(script(self.paths["data/cohorts.js"])["people"]), 42)
         self.assertEqual(len(list(self.root.glob("references/*.html"))), len(projected["citations"]))
 
+    def test_numbered_browse_links_stay_bounded_for_very_large_indexes(self):
+        nav = browse_navigation("../", lambda i: f"browse/item-{i}.html", 502, 10000)
+        for page in (1, 501, 503, 10000):
+            self.assertIn(f'href="../browse/item-{page}.html"', nav)
+        self.assertIn('aria-current="page">502', nav)
+        self.assertLessEqual(nav.count("href="), 10)
+
     def test_paged_collections_remove_only_owned_content_on_rebuild(self):
+        # Cross the long browse page and several sheets of detailed results.
+        page_count = BROWSE_SIZE // PAGE_SIZE + 1
+        total = PAGE_SIZE * page_count + 1
         case = ResearchCase("fictional", "Fictional")
         case.add_many(
             [
                 Person(f"row:{i}", names=[Name(f"Example {i}")], living=L.DECEASED, sensitivity=A.PUBLIC)
-                for i in range(PAGE_SIZE + 1)
+                for i in range(total)
             ]
         )
         with tempfile.TemporaryDirectory() as temp:
@@ -1024,14 +1038,23 @@ class ReaderTests(unittest.TestCase):
             self.assertTrue(second.is_file())
             page_two = root / "catalogue/browse/page-2.html"
             self.assertIn("../../browse/person-index-2.html", page_two.read_text())
+            self.assertIn('href="browse/person-index-2.html"', (root / "person-index.html").read_text())
+            second_list = (root / "browse/person-index-2.html").read_text()
+            self.assertIn('href="../person-index.html"', second_list)
+            self.assertIn('aria-current="page">2', second_list)
+            self.assertIn("Page 2 of 2.", second_list)
+            items = second_list.split('class="reader-list browse-list">')[1].split("</ul>")[0]
+            self.assertEqual(total - BROWSE_SIZE, items.count("<li>"))
             self.assertTrue((root / "people/by-name/e.html").is_file())
             sheet = root / json.loads((root / "data/entry-points.json").read_text())["people/by-name/e.html"]
             more = sheet.with_name(sheet.stem + "-2.html")
             self.assertIn(more.name, sheet.read_text())
             self.assertEqual(PAGE_SIZE, sheet.read_text().count('data-label="Person"'))
-            self.assertEqual(1, more.read_text().count('data-label="Person"'))
+            self.assertEqual(PAGE_SIZE, more.read_text().count('data-label="Person"'))
+            last = sheet.with_name(f"{sheet.stem}-{page_count + 1}.html")
+            self.assertEqual(1, last.read_text().count('data-label="Person"'))
             self.assertIn("../people/", second.read_text())
-            self.assertEqual(len(script(root / "data/profile-matches-directory.js")["rows"]), PAGE_SIZE + 1)
+            self.assertEqual(len(script(root / "data/profile-matches-directory.js")["rows"]), total)
             self.assertEqual("timeline.html", json.loads((root / "data/entry-points.json").read_text())["timeline/"])
             build_site(ResearchCase("empty", "Empty"), ProjectConfig(), root)
             self.assertFalse(second.exists())

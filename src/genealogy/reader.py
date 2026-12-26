@@ -840,7 +840,7 @@ class Reader:
         self.indexes.add(
             "family-groups",
             "Families & places",
-            "Connected families",
+            "Browse family groups",
             "Search all members, places and external profile identifiers. Families with the most people appear first.",
             entries,
             {"area": "Most recorded region", "period": "Earliest birth"},

@@ -495,6 +495,38 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertNotIn('treeAncestors', page.url)
         self.assertIn('first=Elara', page.url)
 
+    def test_numbered_person_index_restores_page_and_filters_and_works_without_scripts(self):
+        base = self.base.replace('/nested/', '/large/')
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 850})
+        page.goto(base + 'person-index.html')
+        navigation = page.get_by_role('navigation', name='Browse pages')
+        second = navigation.get_by_role('link', name='2', exact=True)
+        self.assertEqual(100, page.locator('.browse-list > li').count())
+        second.click()
+        self.assertIn('page=2', page.url)
+        page.reload()
+        self.assertEqual('2', navigation.locator('[aria-current]').inner_text())
+        self.assertIn('Person 0100 Fable', page.locator('.browse-list > li').first.inner_text())
+        page.locator('.browse-options summary').click()
+        page.locator('.browse-options input[type=search]').fill('Person 0005')
+        self.assertTrue(navigation.is_hidden())
+        self.assertNotIn('page=2', page.url)
+        page.reload()
+        self.assertTrue(page.locator('.browse-options').evaluate('d=>d.open'))
+        self.assertEqual(1, page.locator('.browse-list > li').count())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+        # The directly linked document must also have a complete static list
+        # and a way back to the first page.
+        self.context.close()
+        self.context = self.browser.new_context(java_script_enabled=False)
+        self.page = self.context.new_page()
+        self.page.goto(base + 'person-index.html')
+        self.page.locator('.browse-pages').get_by_role('link', name='2', exact=True).click()
+        self.page.wait_for_url('**/browse/person-index-2.html')
+        self.assertIn('Person 0100 Fable', self.page.locator('.browse-list > li').first.inner_text())
+        self.assertEqual('../person-index.html', self.page.locator('.browse-pages a').first.get_attribute('href'))
+
     def test_large_site_catalogue_and_timeline_search_everyone_from_the_data(self):
         large = self.base.replace('/nested/', '/large/')
         people = self.large_people

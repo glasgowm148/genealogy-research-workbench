@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 PAGE_SIZE = 36
+BROWSE_SIZE = 100
 
 # The view key also identifies its entry in the reader's navigation.
 ROUTES = {
@@ -199,6 +200,22 @@ def notable_pages(entries: list[Entry]) -> list[list[Entry]]:
     return pages
 
 
+def browse_navigation(prefix: str, path, page: int, last: int) -> str:
+    """Keep direct links on short indexes and bound output on very large builds."""
+    if last < 2:
+        return ""
+    numbers = (range(1, last + 1) if last <= 100 else
+               sorted({1, last, *range(max(1, page - 4), min(page + 5, last + 1))}))
+    links = []
+    previous = 0
+    for n in numbers:
+        if n > previous + 1:
+            links.append("…")
+        links.append(f'<strong aria-current="page">{n}</strong>' if n == page else link(prefix + path(n), str(n)))
+        previous = n
+    return '<nav class="browse-pages" aria-label="Browse pages">' + " ".join(links) + "</nav>"
+
+
 @dataclass
 class Directories:
     pages: dict[str, str]
@@ -278,6 +295,8 @@ class Directories:
         after: str = "",
     ) -> None:
         route = view + ".html"
+        compact = view in {"person-index", "family-groups"}
+        size = BROWSE_SIZE if compact else PAGE_SIZE
         intro = (opening or header(section, heading, lead)) + before
         if not entries:
             self.pages[route] = intro + f'<p class="empty-state">{text(empty)}</p>' + after
@@ -293,7 +312,7 @@ class Directories:
                     "years": years,
                     "review": review,
                     **({"closed": [e.public() for e in closed]} if closed else {}),
-                    "size": PAGE_SIZE,
+                    "size": size,
                     "rows": [e.public() for e in entries],
                 }
             )
@@ -309,7 +328,7 @@ class Directories:
             return
         total = len(entries)
         biographies = notable_pages(entries) if view == "notables" else []
-        last = len(biographies) or (total + PAGE_SIZE - 1) // PAGE_SIZE
+        last = len(biographies) or (total + size - 1) // size
 
         def path(n: int) -> str:
             return route if n == 1 else f"browse/{view}-{n}.html"
@@ -317,8 +336,21 @@ class Directories:
         for i in range(last):
             n = i + 1
             prefix = "../" if i else ""
-            start = i * PAGE_SIZE
-            batch = biographies[i] if biographies else entries[start : start + PAGE_SIZE]
+            start = i * size
+            batch = biographies[i] if biographies else entries[start : start + size]
+            if compact:
+                # Each numbered page is a complete document. All filtering
+                # remains available from the first page of the collection.
+                self.titles[path(n)] = (view, f"{heading}, page {n}" if i else heading)
+                actions = f'<p>{link(prefix + route, "Search the full collection")}</p>' if i else before
+                body = (f'<h1>{text(heading)}</h1><p class="browse-summary">{total:,} entries. '
+                        f'Page {n} of {last}.</p>' + actions)
+                pages = browse_navigation(prefix, path, n, last)
+                listing = '<ul class="reader-list browse-list">' + "".join(e.render(prefix) for e in batch) + "</ul>"
+                self.pages[path(n)] = body + (pages + listing if i else
+                    f'<section class="reader-directory" data-directory="{view}" aria-label="{text(heading)}">'
+                    + pages + listing + "</section>" + after)
+                continue
             summary = f"Page {n} of {last}" if biographies else f"{start + 1:,}–{start + len(batch):,} of {total:,}"
             prev = link(prefix + path(n - 1), "← Previous") if i else ""
             more = link(prefix + path(n + 1), "Next →") if n < last else ""

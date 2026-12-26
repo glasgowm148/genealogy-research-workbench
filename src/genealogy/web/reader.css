@@ -380,6 +380,25 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
 .reader-list h2 a:hover {text-decoration:underline}
 .reader-list p {max-width:74ch;margin:5px 0 0}
 .reader-list .eyebrow {color:#715827;font-size:11px;letter-spacing:.09em}
+.browse-summary,.browse-options,.browse-pages {margin:12px 0;font-size:14px}
+.browse-options summary {cursor:pointer;color:var(--forest);text-decoration:underline;text-underline-offset:3px}
+.browse-options:not([open]) {display:inline-block;margin:0}
+.browse-pages {display:flex;flex-wrap:wrap;gap:2px 9px;align-items:baseline}
+.browse-pages :is(a,strong) {min-width:1.3em;line-height:1.8;text-align:center}
+.browse-pages strong {background:var(--soft);border-radius:3px}
+ul.browse-list {list-style:disc;padding-left:38px;margin:14px 0 30px}
+ul.browse-list>li,ul.browse-list>li:last-child {border:0;padding:0;margin:0;line-height:1.65}
+ul.browse-list li>:is(h2,p) {display:inline;font:inherit;margin:0;color:inherit}
+ul.browse-list li>.eyebrow {display:none}
+ul.browse-list li>h2 a {text-decoration:underline}
+ul.browse-list li>p:not(.eyebrow):before {content:" · "}
+ul.browse-list button {font-size:11px}
+@media(max-width:640px){
+ .browse-pages {gap:6px}
+ .browse-pages :is(a,strong) {padding:5px;min-width:34px}
+ ul.browse-list {padding-left:22px}
+ ul.browse-list>li {margin-bottom:5px}
+}
 .reader-pager {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:16px 0;font-size:14px}
 .review-actions {align-items:center;justify-content:space-between;background:var(--soft);padding:14px;border-radius:6px}
 .review-actions button,.review-editor button:first-of-type,.correction-outline button {background:var(--forest);color:white}
