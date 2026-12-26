@@ -1040,13 +1040,13 @@ function personForms(){
   if(swap){swap.hidden=false;swap.addEventListener('click',()=>{const x=a.value;selectPerson(a,b.value);selectPerson(b,x);a.dispatchEvent(new Event('change',{bubbles:true}));});}
   form.addEventListener('submit',e=>{e.preventDefault();a.dispatchEvent(new Event('change',{bubbles:true}));if(!a.value||!b.value)box(a.value?b:a).focus();});}
 }
-function timeline(){
+async function timeline(){
  const host=$('[data-timeline]');if(!host)return;const rows=$$('[data-event-id]',host);
  // A large site lists its decades here; the search covers every event in the shared data.
  const compact=!rows.length&&Number(host.dataset.total||0)>0&&events.length>0;if(!rows.length&&!compact)return;
  const search=el('input');search.type='search';search.placeholder='Person, date, event or place';const kinds=[...new Set(events.map(e=>e.kind))].sort();const kind=select([['','All event types'],...kinds.map(k=>[k,k])]);const from=el('input');from.type='number';from.placeholder='e.g. 1750';const to=el('input');to.type='number';to.placeholder='e.g. 1850';const clear=el('button','Clear filters');clear.type='button';clear.className='timeline-clear';clear.setAttribute('aria-label','Clear timeline filters');const bar=el('div',undefined,'toolbar');bar.append(field('Search timeline',search),field('Event type',kind),field('From year',from),field('To year',to),clear);host.before(bar);const status=el('p',undefined,'result-count');status.id='timeline-filter-status';status.setAttribute('role','status');host.before(status);
  const params=new URLSearchParams(location.search);for(const [control,key] of [[search,'q'],[kind,'kind'],[from,'from'],[to,'to']]){const value=params.get(key);if(value!==null)control.value=value;}
- const selection=window.GenealogyReader.selection(data);
+ const selection=await window.GenealogyReader.readSelection(data);
  const area=p=>p&&regionOfPlace(p,'Places without a broader jurisdiction');
  const country=select([['','All countries or regions'],...[...new Set(places.map(area))].sort().map(k=>[k,k])]);
  country.value=params.get('country')||'';
@@ -1570,7 +1570,7 @@ function records(){
   }
   const placeID=el('input');placeID.type='hidden';controls.push(['place_id',placeID]);
   const placeNote=el('strong','Showing records linked to the selected place.','active-person');
-  if(new URLSearchParams(location.search).has('place_id'))form.prepend(placeNote);
+  if(!selection?.place && new URLSearchParams(location.search).has('place_id'))form.prepend(placeNote);
   const c=Object.fromEntries(controls),count=$('[data-records-count]',bar),clear=$('[data-records-clear]',form);
   const link=(label,url)=>{const a=el('a',label);a.href=root+url;return a;};
   const cell=(label,...nodes)=>{const td=el('td');td.dataset.label=label;td.append(...nodes);return td;};
@@ -1591,7 +1591,7 @@ function records(){
     const f=facets[r.u]||[];
     if(loc.length&&!(f[7]||[r.l?.[0]]).some(p=>loc.every(t=>fold(p).includes(t))))return false;
     if(citation.value&&!(citation.value==='unattached'?f[2]==='Unattached':f[6]?.includes(citation.value)))return false;
-    return (!placeID.value||facets[r.u]?.[5]?.includes(placeID.value))&&(!selection||selection.matches(f[3]))&&extra.every(([menu,i])=>!menu.value||facets[r.u]?.[i]===menu.value)&&words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi))&&(!e||(e==='assessed')===!!r.e);});
+    return (!placeID.value||facets[r.u]?.[5]?.includes(placeID.value))&&(!selection||selection.matches(f[3],f[5]||[]))&&extra.every(([menu,i])=>!menu.value||facets[r.u]?.[i]===menu.value)&&words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi))&&(!e||(e==='assessed')===!!r.e);});
    const order=by[c.sort.value]||by.year;found.sort((a,b)=>order(a,b)||a.i-b.i);
    const pages=Math.max(1,Math.ceil(found.length/size));page=Math.min(page,pages-1);const first=page*size,current=found.slice(first,first+size);
    tbody.replaceChildren(...current.map(rowFor));host.hidden=!found.length;
@@ -1600,6 +1600,7 @@ function records(){
   const defaults=new Map(controls.map(([,n])=>[n,n.value]));
   const put=(n,v)=>{if(n.tagName!=='SELECT'||[...n.options].some(o=>o.value===v))n.value=v;};
   const params=new URLSearchParams(location.search);
+  if(selection?.alias)params.delete(selection.alias);
   const aliases={category:'type',from:'year_from',to:'year_to',country:'region',location:'place'};
   for(const [k,key] of Object.entries(aliases))if(params.has(k)&&!params.has(key))params.set(key,params.get(k));
   for(const [key,n] of controls){
@@ -1615,6 +1616,7 @@ function records(){
   const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);
    for(const k of [...Object.keys(aliases),'page'])u.searchParams.delete(k);
    controls.forEach(([key])=>u.searchParams.delete(key));
+   if(selection?.alias)u.searchParams.set('placeGroup',selection.place);
    for(const [key,n] of controls){if(n.value.trim()!==''&&n.value!==defaults.get(n))u.searchParams.append(key,n.value);}
    if(page>0)u.searchParams.set('page',String(page+1));if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* file:// pages may refuse a new address; the filters still work */}};
   const changed=()=>{page=0;render();keep();};

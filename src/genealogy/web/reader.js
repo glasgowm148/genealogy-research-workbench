@@ -324,14 +324,14 @@
 
   // The same links appear on a biography and every view that can honour
   // the selection. Keep global search and the sidebar collection-wide.
-  function selection(source, profile) {
+  function selection(source, profile, group) {
     const query = new URLSearchParams(location.search);
     const people = source?.people || [];
-    const byID = new Map(people.map(p => [p.id,p]));
+    let byID;
     const params = {};
     const band = node('div', null, 'selected-person');
     const label = node('p', null, 'eyebrow');
-    const all = anchor(profile ? root+'catalogue.html' : root+current, 'Show everyone', 'button');
+    const all = anchor(root + (profile ? 'catalogue.html' : group?.overview ? group.place ? 'place-index.html' : 'family-groups.html' : current), 'Show everyone', 'button');
     const tabs = node('nav');
     const scope = select([['','Just this person'],['family','Immediate family']]);
     scope.setAttribute('aria-label','People to include');
@@ -341,26 +341,31 @@
     band.append(label, actions, tabs);
     let person, index, members = null;
     function links() {
-      if (!person) return;
-      const id = encodeURIComponent(person.id);
-      const url = profile ? '' : source.site.people_urls[person.id];
-      const terms = new URLSearchParams({person:person.id});
-      if (scope.value) terms.set('scope',scope.value);
+      if (!person && !group?.title) return;
+      const terms = group ? new URLSearchParams({[group.key]:group.id}) : new URLSearchParams({person:person.id});
+      if (!group && scope.value) terms.set('scope',scope.value);
       for (const [k,v] of Object.entries(params)) if (v) terms.set(k,v);
       if (profile) terms.set('fromPerson',profile.origin);
-      const article = profile ? '' : url + (scope.value ? '?scope=family' : '');
+      const article = group ? group.url : profile ? '' : source.site.people_urls[person.id] + (scope.value ? '?scope=family' : '');
       const tree = 'tree.html' + (profile ? '?fromPerson=' + profile.origin : '');
-      const entries = [
-        [article+'#main-content','Overview'],[article+'#family-heading','Family'],
+      const entries = [[article+'#main-content','Overview']];
+      if (!group) entries.push([article+'#family-heading','Family']);
+      else if (group.tree) entries.push([group.tree,'Family']);
+      else if (group.place) entries.push(['catalogue.html?place='+encodeURIComponent(group.title),'People']);
+      entries.push(
         ['map.html?'+terms,'Map'],['events.html?'+terms,'Life events'],
         ['records.html?'+terms,'Records'],['advanced-map.html?'+terms,'Advanced map'],
-        ['timeline.html?'+terms,'Timeline'],[tree+'#view=hourglass&person='+id,'Family tree']
-      ];
-      if (!profile || profile.dna) entries.push([tree+'#view=dna&person='+id,'DNA connections']);
+        ['timeline.html?'+terms,'Timeline']
+      );
+      if (!group) {
+        const id = encodeURIComponent(person.id);
+        entries.push([tree+'#view=hourglass&person='+id,'Family tree']);
+        if (!profile || profile.dna) entries.push([tree+'#view=dna&person='+id,'DNA connections']);
+      }
       tabs.replaceChildren();
       for (const [path,title] of entries) {
         const link = anchor(path.startsWith('#') ? path : root + path, title);
-        if (profile ? path==='#main-content' : path.split('?')[0]===current) link.setAttribute('aria-current','page');
+        if (profile ? path==='#main-content' : path.split(/[?#]/)[0]===current) link.setAttribute('aria-current','page');
         tabs.append(link);
       }
     }
@@ -372,12 +377,17 @@
       for (const ids of Object.values(index.relatives(person.id))) for (const id of ids) members.add(id);
     }
     function pick(id) {
+      if (group) {
+        saveQuery({[group.key]:'',...(group.alias?{[group.alias]:''}:{})});
+        group = null;
+      }
       if (!id) {
         person = members = null;
         scope.value = '';
         band.remove();
         return;
       }
+      if (!profile) byID ||= new Map(people.map(p => [p.id,p]));
       person = profile || byID.get(id);
       if (!person) {
         const matches = people.filter(p => p.external_id===id || p.alternate_ids?.includes(id));
@@ -398,7 +408,10 @@
     const api = {
       get id() {return person?.id || '';},
       get members() {return members;},
-      matches(ids) {
+      get place() {return group?.place;},
+      get alias() {return group?.alias;},
+      matches(ids,locations) {
+        if (group?.place && locations) return locations.includes(group.place);
         if (!members) return true;
         for (const id of ids || []) if (members.has(id)) return true;
         return false;
@@ -422,24 +435,89 @@
       api.onchange?.();
     };
     all.onclick = e => {
-      if (profile || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if (profile || group?.overview || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       api.clear();
       api.onchange?.();
     };
-    pick(profile?.id || query.get('person'));
+    if (group) {
+      members = group.members;
+      scope.hidden = true;
+      label.textContent = group.title ? 'Selected group ' : 'Group unavailable in this edition';
+      if (group.title) label.append(node('strong',group.title));
+      tabs.setAttribute('aria-label','Explore this group');
+      links();
+      document.querySelector('.site-header').after(band);
+    } else pick(profile?.id || query.get('person'));
     return api;
   }
 
-  // Unscoped indexes stay lightweight. Scoped views request the public
-  // relationships only when needed and never fall back to a name search.
-  async function readSelection() {
-    if (!new URLSearchParams(location.search).get('person')) return null;
-    let source;
-    try {
-      source = await loadScript('data/site-data','GENEALOGY_SITE_DATA',s => Array.isArray(s?.people));
-    } catch { /* Keep the filter closed until Show everyone is chosen. */ }
-    return selection(source);
+  // Look up a branch by the same key as its family page. Resolve places
+  // by ID or page slug so two settlements with the same name stay distinct.
+  async function selectedGroup(key, id, source) {
+    const group = {key,id,members:new Set()};
+    if (!source) return group;
+    if (key==='familyGroup') {
+      let rows;
+      try {rows=await loadScript('data/map-families','GENEALOGY_MAP_FAMILIES');}
+      catch {return group;}
+      const family = rows.find(r => r[0]===id);
+      if (!family) return group;
+      group.title = family[1];
+      group.url = 'branches/g-'+id+'.html';
+      group.members = new Set(family[2]);
+      const head = family[2].find(pid=>source.site.people_urls[pid]==='people/p-'+id+'.html');
+      if (head) group.tree='tree.html#view=branches&person='+encodeURIComponent(head);
+      return group;
+    }
+    const routes = {...source.site.place_urls,...source.site.place_routes};
+    const place = source.places.find(p=>p.id===id) || source.places.find(p=>routes[p.id]==='places/'+id+'.html');
+    if (!place) return group;
+    group.title = place.name;
+    group.place = place.id;
+    group.url = routes[place.id];
+    const events = new Set();
+    for (const event of source.events) if (event.place_id===place.id) {
+      events.add(event.id);
+      for (const pid of event.participant_ids || []) group.members.add(pid);
+    }
+    for (const p of source.people) if (p.event_ids?.some(e=>events.has(e))) group.members.add(p.id);
+    return group;
+  }
+  async function readSelection(source) {
+    const query=new URLSearchParams(location.search);
+    const family = query.get('familyGroup') || (view!=='advanced-map' && query.get('branch'));
+    const legacy = query.get('place');
+    // Records also accepts a free-text place search. Only a place ID
+    // or its public page slug can select a place from that address.
+    const place = query.get('placeGroup') || (view==='records'
+      ? query.get('place_id') || (/^(?:pl-[0-9a-f]{64}$|place:)/.test(legacy) && legacy) : legacy);
+    const person = query.get('person');
+    if (!person && !family && !place) return source ? selection(source) : null;
+    if (!source) {
+      try {
+        source = await loadScript('data/site-data','GENEALOGY_SITE_DATA',s => Array.isArray(s?.people));
+      } catch { /* Leave an unavailable selection empty until cleared. */ }
+    }
+    let group;
+    if (!person) {
+      group = family ? await selectedGroup('familyGroup',family,source) : await selectedGroup('placeGroup',place,source);
+      if (!group.title && place && !query.has('placeGroup') && !family) return source ? selection(source) : null;
+      if (family && !query.has('familyGroup')) group.alias='branch';
+      if (!family && !query.has('placeGroup')) group.alias=view==='records'&&query.has('place_id')?'place_id':'place';
+    }
+    return selection(source,null,group);
+  }
+
+  function groupOverview() {
+    const family = current.match(/^branches\/g-([0-9a-f]{64})\.html$/);
+    const place = current.match(/^places\/(pl-[0-9a-f]{64})\.html$/);
+    if (!family && !place) return;
+    const title=document.querySelector('main h1').textContent;
+    const tree = document.querySelector('main .reader-links a[href*="tree.html#view=branches"]');
+    const group = {key:family?'familyGroup':'placeGroup', id:(family||place)[1], title,
+      url:current, overview:true, place:!!place, tree:tree?.getAttribute('href').replace(/^\.\.\//,'')};
+    selection(null,null,group);
   }
 
   function selectedPerson() {
@@ -925,6 +1003,7 @@
   locators();
   rail();
   selectedPerson();
+  groupOverview();
   biography();
   corrections();
   siteMap();

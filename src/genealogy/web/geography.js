@@ -1,5 +1,5 @@
 /* The places map supplies the projection, pan, zoom, keyboard controls and clustering. */
-window.GenealogyGeography = api => {
+window.GenealogyGeography = async api => {
   'use strict';
   const {geography, host, draw, broad, people, personBy, places, placeBy, events, relationships, links,
     name, year, regionOfPlace, assess, PARENT_KINDS, relativeIndex, givenPart, surnamePart, surnameFacets} = api;
@@ -99,7 +99,7 @@ window.GenealogyGeography = api => {
   records.sort(chronological);
   const params = new URLSearchParams(location.search);
   const replaced=advanced?window.GenealogyMapParameters(params,people):{};
-  const selection = window.GenealogyReader.selection(window.GENEALOGY_SITE_DATA);
+  const selection = await window.GenealogyReader.readSelection(window.GENEALOGY_SITE_DATA);
   const country = params.get('country');
   if (country && !params.has('region')) {
     const match = places.map(area).find(label=>fold(label)===fold(country));
@@ -699,14 +699,14 @@ window.GenealogyGeography = api => {
     if (advanced && first.picker.value !== selection.id) selection.pick(first.picker.value);
     selection.update({from:from.value,to:to.value,country:region.value});
     const a = advanced ? family(first.picker.value) : new Set();
-    for (const id of selection.members || []) a.add(id);
+    if (!selection.place) for (const id of selection.members || []) a.add(id);
     const b = advanced ? family(other.picker.value) : new Set();
     const traces=connect?.checked?family(familyPath.picker.value,true):new Set();
     if (connect?.checked && individualPath.picker.value) traces.add(individualPath.picker.value);
     const branch = dna && dna.value && new Set(branches.find(r=>r.id===dna.value).people.map(p=>p[0]));
     const regions=checked('regions'),groups=checked('groups');
     const clusters=checked('clusters'), evidence=checked('evidence'), precisions=checked('precisions');
-    const selected = selection.members?.size===0 ? new Set() : peopleMatching(a,b,branch,groups,clusters);
+    const selected = !selection.place && selection.members?.size===0 ? new Set() : peopleMatching(a,b,branch,groups,clusters);
     const placeTerms=fold(exactPlace?.value||'').trim().split(/\s+/).filter(Boolean);
     const activeCount = extraInputs.filter(engaged).length+[regions,groups,clusters,evidence,precisions].filter(Boolean).length;
     summaryFilters.textContent = (advanced ? 'People, relatives and locations' : 'Dates and locations') +
@@ -721,6 +721,7 @@ window.GenealogyGeography = api => {
     for (const row of early) delete row.overlay;
     let citations=0, mapped=0;
     found = records.filter(r => {
+      if (selection.place && r.place?.id!==selection.place) return false;
       if ((mode.value && mode.value !== r.source) || (kind.value && r.type !== kind.value) ||
           (region.value && r.region !== region.value) || (precision.value && r.place?.precision!==precision.value) ||
           !terms.every(t=>r.search.includes(t))) return false;
@@ -788,7 +789,9 @@ window.GenealogyGeography = api => {
         paths.push([b.has(c)?'#824783':'#20684d',[start,end],status,assessment.words]);
       }
     }
-    summary.textContent = `${found.length-citations} events · ${sourceUrls.size} citations · ${persons.size} people · ${byPlace.size} mapped places · ${found.length-mapped} without coordinates`;
+    const count = (n,label,many=label+'s') => n+' '+(n===1?label:many);
+    summary.textContent = [count(found.length-citations,'event'),count(sourceUrls.size,'citation'),
+      count(persons.size,'person','people'),count(byPlace.size,'mapped place'),(found.length-mapped)+' without coordinates'].join(' · ');
     if (advanced && lines.value==='family') summary.textContent += ' · Lines join the earliest dated places shown for each parent and child.';
     if (!onlyUndated && from.value && to.value && +from.value > +to.value) summary.textContent = 'The start year is later than the end year.';
     detail.hidden = true;

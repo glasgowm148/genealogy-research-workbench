@@ -538,6 +538,26 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertEqual(0, bar.count())
         self.assertGreater(page.locator('[data-records] tbody tr').count(), 2)
 
+    def test_group_links_follow_family_events_and_keep_place_maps_local(self):
+        page = self.page
+        family = next(p for p in (self.root / 'nested' / 'branches').glob('g-*.html') if 'around Ada Alder' in p.read_text())
+        bar = page.locator('.selected-person')
+        page.goto(self.base + 'branches/' + family.name)
+        bar.get_by_role('link', name='Life events').click()
+        self.assertIn('78 of', page.locator('[data-directory] > .reader-count').inner_text())
+        page.locator('[data-directory] input[name=from]').fill('1800')
+        self.assertIn('from=1800', bar.get_by_role('link', name='Records').get_attribute('href'))
+        bar.get_by_role('link', name='Overview').click()
+        self.assertIn(family.name, page.url)
+        place = next(p for p in (self.root / 'nested' / 'places').glob('pl-*.html') if 'Lanternford' in p.read_text().split('</title>')[0])
+        page.goto(self.base + 'places/' + place.name)
+        bar.get_by_role('link', name='Map', exact=True).click()
+        summary = page.locator('[data-geography] .reader-count').first
+        self.assertIn('· 1 mapped place ·', summary.inner_text())
+        bar.get_by_role('link', name='Show everyone').click()
+        self.assertNotIn('placeGroup=', page.url)
+        self.assertNotIn('· 1 mapped place ·', summary.inner_text())
+
     def test_dossier_menu_and_explore_links_prefill_the_tools(self):
         dossier = next(p for p in (self.root / 'nested' / 'people').glob('*.html') if 'data-person-id="person:01"' in p.read_text())
         self.page.goto(self.base + 'people/' + dossier.name)
