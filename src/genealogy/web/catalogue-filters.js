@@ -124,36 +124,89 @@
       regionChoices.append(b);
     }
     regionChoices.hidden=region.options.length<3;
-    const years=el('div',undefined,'catalogue-years'), dateSync=[];
-    const dates=records.flatMap(r=>r.years).filter(Number.isFinite);
-    if (dates.length) {
-      const low=dates.reduce((a,b)=>Math.min(a,b)), high=dates.reduce((a,b)=>Math.max(a,b));
-      for (const [label,key,bound] of [['From','year_from',low],['To','year_to',high]]) {
-        const input=F(key),grip=el('div',undefined,'catalogue-year-grip');
-        const edit=el('input'),slider=el('input');
-        edit.type='number';edit.placeholder=String(bound);slider.type='range';
-        slider.min=low;slider.max=high;slider.disabled=low===high;
-        const title=label==='From'?'Start year':'End year';
-        edit.setAttribute('aria-label',title);slider.setAttribute('aria-label',title+' slider');
-        for (const mirror of [slider,edit]) mirror.oninput=()=>{
-          input.value=mirror.value;input.dispatchEvent(new Event('input',{bubbles:true}));
-        };
-        dateSync.push(()=>{
-          if (document.activeElement!==edit) edit.value=input.value;
-          slider.value=input.value||String(bound);
-        });
-        grip.append(el('span',label),slider,edit);years.append(grip);
+    // Both entry points edit the same date fields, including when the map is closed.
+    const years=el('div',undefined,'catalogue-years'),track=el('div',undefined,'catalogue-year-track');
+    years.setAttribute('role','group');years.setAttribute('aria-label','Year range');
+    const scope=select([['birth','Birth years'],['death','Death years'],['','Any date']]);
+    scope.setAttribute('aria-label','Year range applies to');
+    const resetYears=el('button','Reset');resetYears.type='button';
+    resetYears.setAttribute('aria-label','Reset year range');
+    const dates=[F('year_from'),F('year_to')],type=F('date_type'),mirrors=[];
+    const applyYears=()=>{
+      type.value=scope.value;
+      dates.forEach((input,i)=>{input.value=mirrors[i].edit.value;});
+      type.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    const rail=el('div',undefined,'catalogue-year-rail');
+    rail.setAttribute('aria-hidden','true');track.append(rail);
+    for (const [i,label] of ['From','To'].entries()) {
+      const grip=el('div',undefined,'catalogue-year-grip');
+      const edit=el('input'),slider=el('input');
+      edit.type='number';edit.inputMode='numeric';edit.placeholder='Any';
+      edit.min=dates[i].min;edit.max=dates[i].max;
+      slider.type='range';
+      edit.setAttribute('aria-label',i?'End year':'Start year');
+      slider.setAttribute('aria-label',i?'Latest year':'Earliest year');
+      slider.oninput=()=>{
+        const v=mirrors[1-i].edit.valueAsNumber;
+        edit.value=Number.isFinite(v)?String((i?Math.max:Math.min)(v,slider.valueAsNumber)):slider.value;
+        applyYears();
+      };
+      edit.oninput=()=>{if (edit.validity.valid) applyYears();};
+      edit.onchange=()=>{if (!edit.validity.valid) syncYears();};
+      edit.onkeydown=e=>{if(e.key==='Enter') edit.blur();};
+      // Keep the native range for assistive technology and keyboard input.
+      // The two visible handles share a scale, so neither can cross the other.
+      let drag;
+      grip.onpointerdown=e=>{
+        if (e.target===edit||e.button!==0||drag) return;
+        const width=rail.getBoundingClientRect().width;
+        if (!width) return;
+        e.preventDefault();
+        grip.setPointerCapture(e.pointerId);slider.focus({preventScroll:true});
+        drag={id:e.pointerId,left:e.clientX,start:slider.valueAsNumber,scale:(slider.max-slider.min)/width};
+        grip.classList.add('dragging');
+      };
+      grip.onpointermove=e=>{
+        if (!drag||e.pointerId!==drag.id) return;
+        const v=Math.round(drag.start+(e.clientX-drag.left)*drag.scale);
+        if (v!==slider.valueAsNumber) {slider.value=v;slider.oninput();}
+      };
+      grip.onlostpointercapture=()=>{drag=null;grip.classList.remove('dragging');};
+      mirrors.push({slider,edit});
+      grip.append(slider,el('span',label),edit);track.append(grip);
+    }
+    scope.onchange=applyYears;
+    resetYears.onclick=()=>{
+      scope.value='';mirrors.forEach(m=>{m.edit.value='';});applyYears();scope.focus();
+    };
+    function syncYears(){
+      let [a,b]=dates.map(n=>n.valueAsNumber);
+      if (a>b) [a,b]=[b,a];
+      const empty=!Number.isFinite(a)&&!Number.isFinite(b);
+      scope.value=type.value||(empty&&document.activeElement!==scope?'birth':'');
+      resetYears.disabled=empty&&!type.value;
+      for (const [i,{slider,edit}] of mirrors.entries()) {
+        const v=i?b:a;
+        slider.min=Math.min(1200,a||1200,b||1200);
+        slider.max=Math.max(2050,a||2050,b||2050);
+        const bounded=Number.isFinite(v);
+        slider.value=bounded?String(v):i?slider.max:slider.min;
+        const fraction=(slider.valueAsNumber-slider.min)/(slider.max-slider.min);
+        track.style.setProperty(i?'--end':'--start',100*fraction+'%');
+        slider.setAttribute('aria-valuetext',bounded?String(v):i?'No end year':'No start year');
+        if (document.activeElement!==edit) edit.value=bounded?String(v):'';
       }
     }
+    years.append(scope,track,resetYears);
     const mapNote=el('p',undefined,'meta');
     function syncMap() {
-      dateSync.forEach(sync=>sync());
       for (const button of regionChoices.children) button.setAttribute('aria-pressed',String(button.dataset.region===region.value));
       const type=F('date_type').value;
       mapNote.textContent=(type==='birth'?'Birth years':type==='death'?'Death years':'Years of any recorded event')+
         ' filter the catalogue. The map shows the matching people’s recorded birth places.';
     }
-    mapControls.append(field('Group markers by',split),field('Map region',region),only,regionChoices,years,mapNote);
+    mapControls.append(field('Group markers by',split),field('Map region',region),only,regionChoices,mapNote);
     const locationField=field('Order locations',locationSort),familyField=field('Order families',familySort);
     const pageField=field('People per page',perPage);
     const readerState=[perPage,locationSort,familySort,split,region,mapOnly].map(n=>[n.name,n]);
@@ -201,14 +254,13 @@
       place:'Any location',exclude_place:'Exclude location',exact:'Exact name spelling',year_from:'From year',
       year_to:'To year',birthSurname:'Surname at birth',marriageSurname:'Surname after marriage',
       spouse:'Spouse',father:'Father',mother:'Mother',sibling:'Sibling',child:'Child'};
-    function updateChips(state,keep,value,defaults,clear) {
+    function updateChips(state,keep,value,defaults,clear,reopen) {
       const buttons=[],selected=new Map(state);
       const get=k=>selected.has(k)?value(selected.get(k)).trim():'';
       const collected=new Set();
-      const locations=['place','county','parish','exclude_place','radius'].filter(get);
-      const singleLocation=locations.length===1&&get('place_type');
+      const singleLocation=get('place')&&get('place_type');
       for (const [key,n] of state) {
-        if (key==='place_type'&&singleLocation) continue;
+        if (key==='q'||(key==='place_type'&&singleLocation)) continue;
         if (keep.has(key)||collected.has(key)||!get(key)||value(n)===defaults.get(n)) continue;
         const label=n.labels?.[0];
         let name=titles[key]||label?.querySelector('span')?.textContent||label?.firstChild?.textContent?.trim()||
@@ -224,33 +276,36 @@
         if (key==='last'&&get('last_scope')) {
           name=selected.get('last_scope').selectedOptions[0].textContent;combine('last_scope');
         }
-        if (key==='q'&&get('exact')) {
-          name+=' (exact)';combine('exact');
-        }
         if (['date_type','year_from','year_to'].includes(key)&&(get('year_from')||get('year_to'))) {
-          const a=get('year_from'),b=get('year_to');
+          let a=get('year_from'),b=get('year_to');
+          if (a&&b&&Number(a)>Number(b)) [a,b]=[b,a];
           name=({birth:'Birth',death:'Death'})[get('date_type')]||'Any date';
           description=a&&b?(a===b?a:a+'–'+b):a?a+' or later':b+' or earlier';
           combine('date_type','year_from','year_to');
         }
-        if (singleLocation&&key===locations[0]) {
-          const type=selected.get('place_type').selectedOptions[0].textContent;
-          name=key==='place'?type+' location':name+' ('+type+')';
-          combine('place_type');
+        if (singleLocation&&key==='place') {
+          name=selected.get('place_type').selectedOptions[0].textContent+' location';
+          if (!get('exclude_place')) combine('place_type');
         }
+        if (key==='place'&&get('radius')) controls.push(selected.get('radius'));
         const text=n.type==='checkbox'?name:name+' · '+description;
-        const button=el('button',text+' ×');button.type='button';
+        const chip=el('span',undefined,'catalogue-chip');
+        const edit=el('button',text,'catalogue-chip-text'),remove=el('button','×','catalogue-chip-remove');
+        edit.type=remove.type='button';
+        edit.title='Edit this filter';
+        edit.onclick=event=>{event.stopPropagation();reopen(n);};
+        remove.setAttribute('aria-label','Remove filter '+text);
         const index=buttons.length;
-        button.setAttribute('aria-label','Remove filter '+text);
-        button.onclick=()=>{
+        remove.onclick=()=>{
           clear(...controls);
-          (chips.children[index]||chips.lastElementChild||F('q')).focus();
+          const next=chips.children[index]||chips.lastElementChild;
+          (next?.querySelector('.catalogue-chip-remove')||F('q')).focus();
         };
-        buttons.push(button);
+        chip.append(edit,remove);buttons.push(chip);
       }
       chips.replaceChildren(...buttons);chips.hidden=!buttons.length;
     }
-    return {readerState,locationField,familyField,pageField,perPage,ordering,predicate,marker,mapControls,mapOnly,syncMap,restore,
+    return {readerState,locationField,familyField,pageField,perPage,ordering,predicate,marker,mapControls,mapOnly,syncMap,years,syncYears,restore,
             chips,updateChips};
   }
   if (typeof module!=='undefined'&&module.exports) module.exports={areas,km,centre};

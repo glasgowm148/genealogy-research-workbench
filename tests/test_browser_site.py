@@ -314,9 +314,9 @@ class BrowserSiteTests(unittest.TestCase):
         page.get_by_label('Location', exact=True).fill('Reedhaven')
         self.assertGreaterEqual(page.locator('tr[data-person-id]:visible').count(), 14)
         page.get_by_role('button', name='Done', exact=True).click()
-        page.locator('.catalogue-chips button').first.click()
-        self.assertEqual(1, page.locator('.catalogue-chips button').count())
-        page.locator('.catalogue-chips button').click()
+        page.locator('.catalogue-chip-remove').first.click()
+        self.assertEqual(1, page.locator('.catalogue-chip-remove').count())
+        page.locator('.catalogue-chip-remove').click()
         self.assertEqual(43, page.locator('tr[data-person-id]:visible').count())
 
     def test_catalogue_one_tree_restores_filters_and_exports_expanded_matches(self):

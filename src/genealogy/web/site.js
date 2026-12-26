@@ -490,7 +490,7 @@ function catalogue(){
   mapResults.replaceChildren(panel,focus,note,spots.length?items:empty('No matching person has a birth place with supplied coordinates.'));}
  const count=el('p',undefined,'result-count');count.setAttribute('role','status');
  const clear=el('button','Clear');clear.type='button';clear.className='filter-clear';clear.setAttribute('aria-label','Clear search and filters');pillRow.append(clear);
- host.before(filters.chips,count,tools,mapBox);
+ host.before(filters.chips,count,filters.years,tools,mapBox);
  const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');buttons.append(prev,next);pager.append(info,buttons);host.after(treeBox,pager);
  const words=v=>fold(v||'').trim().split(/\s+/).filter(Boolean),val=k=>F(k)?.value||'',on=k=>!!F(k)?.checked;
  const num=k=>{const v=val(k).trim();return v&&Number.isFinite(Number(v))?Number(v):null;};
@@ -544,7 +544,16 @@ function catalogue(){
   info.textContent=`Page ${page+1} of ${pages}`;prev.disabled=page===0;next.disabled=page===pages-1;
   pills.forEach(g=>{const n=state.filter(([key,c])=>!KEEP.has(key)&&key!=='q'&&inside(c,g.d)&&value(c).trim()!==defaults.get(c)).length;g.badge.textContent=n?String(n):'';g.sr.textContent=n?` (${n} on)`:'';g.d.classList.toggle('active',n>0);});
   showName();detailLabel.hidden=!byLocation.checked;
-  filters.updateChips(state,KEEP,value,defaults,(...controls)=>{for(const n of controls)put(n,defaults.get(n));sync(true);changed();});
+  filters.years.classList.toggle('map-open',map);
+  filters.syncYears();
+  filters.updateChips(state,KEEP,value,defaults,(...controls)=>{
+   for(const n of controls)put(n,defaults.get(n));sync(true);changed();
+  },n=>{
+   const panel=pills.find(g=>inside(n,g.d))?.d;
+   pills.forEach(g=>g.d.open=g.d===panel);
+   const target=n===surnameLink?dropName:n===gender?radios.find(r=>r.checked):n;
+   (target||panel?.querySelector('summary')||search).focus();
+  });
   host.hidden=standalone||tree;pager.hidden=standalone||tree;mapBox.hidden=!map;treeBox.hidden=!tree;
   if(toggle.isConnected)host.setAttribute('role',map&&!standalone?'region':'tabpanel');
   grouping.hidden=map;detailLabel.hidden||=map||tree;

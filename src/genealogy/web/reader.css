@@ -564,7 +564,10 @@ html {scroll-padding-top:calc(var(--bar-height) + 14px)}
 .catalogue-finder .catalogue-query input[type=search] {background:transparent;padding:8px 10px}
 .catalogue-finder .filter-pills {gap:8px;margin:10px 0 0}
 .catalogue-chips,.catalogue-map-filters {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
-.catalogue-chips button {background:#e4eddd;color:#21483a;border:1px solid #bac9b3;border-radius:20px;padding:6px 12px;text-align:left;max-width:100%;overflow-wrap:anywhere;font-size:13px}
+.catalogue-chip {display:inline-flex;max-width:100%;background:#e4eddd;border:1px solid #bac9b3;border-radius:20px}
+.catalogue-chips button {margin:0;border:0;border-radius:18px;background:transparent;color:#21483a;padding:5px 10px;font-size:14px;line-height:1.3}
+.catalogue-chip-text {overflow-wrap:anywhere;text-align:left;min-width:0}
+.catalogue-chips .catalogue-chip-remove {flex:none;font-size:18px;padding:4px 10px}
 .catalogue-chips button:hover {color:var(--surface);background:var(--forest)}
 :is(.catalogue-map-filters,.catalogue-result-options) label:has(select) {display:grid;gap:3px;min-width:0;font-size:13px}
 :is(.catalogue-map-filters,.catalogue-result-options) select {max-width:100%;min-width:0}
@@ -1310,9 +1313,37 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
 }
 
 /* The catalogue keeps the matching rows beneath the map unless the reader opts out. */
-.catalogue-years {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;flex:1 1 100%}
-.catalogue-year-grip {display:grid;grid-template-columns:auto minmax(45px,1fr) 78px;align-items:center;gap:8px;min-width:0}
-.catalogue-year-grip input {width:100%;min-width:0;accent-color:var(--forest)}
+.catalogue-years {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:#fff;
+  border:1px solid var(--line);border-radius:10px;color:#174e41;margin-bottom:8px;padding:5px 10px}
+.catalogue-years.map-open {position:sticky;top:var(--bar-height);z-index:5;box-shadow:0 3px 10px #123b3012}
+.catalogue-years :is(select,button) {min-width:0;padding:6px 10px;font-size:14px}
+.catalogue-year-track {position:relative;height:36px;margin:0 90px 0 110px}
+.catalogue-year-rail {position:absolute;inset:16px 0;border-radius:4px;
+  background:linear-gradient(90deg,#dce7e1 var(--start),#186651 var(--start) var(--end),#dce7e1 var(--end))}
+.catalogue-year-grip {position:absolute;top:1px;left:var(--start);transform:translateX(calc(-100% - 3px));
+  display:flex;gap:4px;align-items:center;height:34px;padding:0 5px;color:#155747;background:#edf5ef;
+  border:1px solid #adcbbd;border-right:4px solid #186651;border-radius:7px;cursor:grab;touch-action:none;
+  user-select:none;font:600 13px system-ui}
+.catalogue-year-grip:last-child {left:var(--end);transform:translateX(3px);border-right:1px solid #adcbbd;border-left:4px solid #186651}
+.catalogue-year-grip::before {content:'';width:7px;height:16px;background:radial-gradient(circle,#31715d 1px,transparent 1.4px) 0 0/4px 4px}
+.catalogue-year-grip:not(:last-child)::before {order:1}
+.catalogue-year-grip:focus-within {outline:2px solid var(--gold);outline-offset:2px}
+.catalogue-year-grip.dragging {cursor:grabbing;box-shadow:0 0 0 4px #80bfa866}
+.catalogue-year-grip input[type=range] {position:absolute;clip-path:inset(50%);width:1px;height:1px;padding:0;margin:0;pointer-events:none}
+.catalogue-year-grip input[type=number] {appearance:textfield;min-width:0;min-height:0;width:44px;height:24px;padding:0;
+  user-select:text;border:none;background:transparent;color:inherit;text-align:center;font:600 14px system-ui;font-variant-numeric:tabular-nums}
+.catalogue-year-grip input[type=number]::-webkit-inner-spin-button {appearance:none}
+.catalogue-year-grip input::placeholder {color:#48645a;opacity:1}
+@media(max-width:800px) {
+  .catalogue-years {grid-template-columns:minmax(0,1fr) auto;gap:3px;padding:4px 7px}
+  .catalogue-year-track {grid-column:1/-1;grid-row:2;margin:0 86px 0 101px}
+  .catalogue-year-grip {padding:0 3px;gap:3px}
+  .catalogue-year-grip input[type=number] {font-size:16px}
+}
+@media(max-width:360px) {
+  .catalogue-year-track {margin:0 70px}
+  .catalogue-year-grip span {position:absolute;clip-path:inset(50%)}
+}
 .catalogue-map-regions:not([hidden]) {display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
 .catalogue-map-regions button {padding:5px 11px;font-size:14px;border-radius:18px}
 .catalogue-map-regions button[aria-pressed=true] {background:var(--forest);color:var(--surface);border-color:var(--forest)}
@@ -1324,6 +1355,5 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
 .catalogue-pin li {break-inside:avoid}
 .catalogue-pin button {margin:0 8px 4px 0}
 @media(max-width:640px) {
-  .catalogue-years {grid-template-columns:minmax(0,1fr)}
   .catalogue-map-filters label {max-width:100%}
 }
