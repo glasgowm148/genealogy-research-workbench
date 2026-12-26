@@ -208,6 +208,8 @@ def archive(reader: Reader, pid, groups, originals, downloads: str) -> str:
             sections.append((title, blocks))
     parents = []
     for parent, assessment, compare, row in reader.parent_candidates.get(pid, []):
+        if row.score is not None:  # An automatic search result is not an archived research note.
+            continue
         parents.append("<p>" + link("../" + reader.urls[parent], reader.label(parent)) + " · " + text(assessment)
                        + " · " + link("../" + compare, "Compare evidence") + "</p>")
         parents.extend(paragraphs(row.detail))

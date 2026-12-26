@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import PurePosixPath
 from typing import Any, Callable
 from urllib.parse import quote
 
-from . import browse as catalogue_indexes, candidates, family_page, research_pages, source_collections
+from . import browse as catalogue_indexes, candidates, duplicates, family_page, research_pages, source_collections
 from .editorial import collection_status, correction_link, explore, maintainer, record_groups, research_tools, study_library, transcription_guide
 from .transcription import family_guide, guided_reading
 from .shell import ICONS, latest_date, readable_date, reader_sections
@@ -66,6 +66,7 @@ class Reader:
     label: Callable[[str], str]
     region: Callable[[Row], str]
     indexes: Directories
+    similar: dict[str, list[tuple[str, duplicates.Comparison]]] = field(default_factory=dict)
 
     def __post_init__(self):
         self.pages = self.indexes.pages
@@ -1043,6 +1044,26 @@ class Reader:
             parts.append('<p>' + link(url, "Search all candidate matches") + '</p>')
         return "".join(parts) + "</section>"
 
+    def similar_profiles(self, pid: str) -> str:
+        pairs = self.similar.get(pid, [])
+        if not pairs:
+            return ""
+        body = []
+        for other, pair in pairs[:8]:
+            url = "../compare.html?a=" + quote(pid, safe="") + "&b=" + quote(other, safe="")
+            body.append(
+                f'<tr><td>{link("../" + self.urls[other], self.label(other))}</td>'
+                f'<td>{pair.score}/100<br>{text(pair.label)}</td>'
+                f'<td>{text(pair.reasons[0])}<br>{text(" ".join(pair.cautions))}</td>'
+                f'<td>{link(url, "Compare evidence")}</td></tr>'
+            )
+        return ('<section id="similar-people"><h2 id="similar-title">Similar people</h2>'
+                '<p>These scores rank names to investigate. Verify each identity in the original records.</p>'
+                '<div class="table-wrap"><table><thead><tr><th scope="col">Profile</th><th scope="col">Score</th>'
+                '<th scope="col">Clue and caution</th><th scope="col">Check</th></tr></thead><tbody>'
+                + "".join(body) + '</tbody></table></div>'
+                '<a href="../candidate-matches.html#duplicate-matches">All ranked duplicate comparisons →</a></section>')
+
     def profile_records(self, pid: str, groups) -> str:
         """Show a dated source separately from an event inferred from it."""
         def order(cid):
@@ -1112,7 +1133,7 @@ class Reader:
         for pid, person in self.people.items():
             groups = related[pid]
             person_url = self.urls[pid]
-            records = self.profile_records(pid, groups) + self.candidate_panel(pid)
+            records = self.profile_records(pid, groups) + self.candidate_panel(pid) + self.similar_profiles(pid)
             if records:
                 page = self.pages[person_url]
                 pos = next((page.index(mark) for mark in ('<h2 id="claims">', '<h2 id="studies">', '<h2 id="research">',

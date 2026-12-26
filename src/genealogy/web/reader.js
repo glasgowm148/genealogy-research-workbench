@@ -585,7 +585,7 @@
     const groups = new Map();
     let group;
     for (const child of [...profile.children]) {
-      if (child.matches('h2[id],section.family-summary,section#sources,section#parent-candidates')) {
+      if (child.matches('h2[id],section.family-summary,section#sources,section#parent-candidates,section#similar-people')) {
         group = child.matches('section.family-summary')?'family-heading':child.id;
         groups.set(group,[]);
       }
@@ -594,7 +594,7 @@
     const outline = [];
     function section(id,keys,label,navTitle,anchorId=id) {
       const entries=keys.filter(k=>groups.has(k));
-      if (id!=='family'&&id!=='overview'&&!entries.some(k=>active.has(k)||k==='sources'||k==='parent-candidates')&&
+      if (id!=='family'&&id!=='overview'&&!entries.some(k=>active.has(k)||k==='sources'||k==='parent-candidates'||k==='similar-people')&&
           id!==location.hash.slice(1)&&!entries.includes(location.hash.slice(1))) {
         for (const k of entries) {
           for (const child of groups.get(k)) child.remove();
@@ -615,7 +615,7 @@
         groups.delete(key);
       }
       profile.append(wrapper);
-      if (keys.some(k=>active.has(k)||k==='sources'||k==='parent-candidates')) outline.push([anchorId,navTitle]);
+      if (keys.some(k=>active.has(k)||k==='sources'||k==='parent-candidates'||k==='similar-people')) outline.push([anchorId,navTitle]);
       return wrapper;
     }
     const overview=section('overview',['names','biography'],'About '+title,'About');
@@ -632,7 +632,7 @@
       for (const child of [...timeline.children]) if (child!==heading) dates.append(child);
       timeline.append(dates);
     }
-    const archive=section('archive-tools',['parent-candidates','research-log','external'],'','Archive tools')||node('details',null,'profile-section');
+    const archive=section('archive-tools',['parent-candidates','similar-people','research-log','external'],'','Archive tools')||node('details',null,'profile-section');
     if (!archive.id) {
       archive.id='archive-tools';profile.append(archive);
     }

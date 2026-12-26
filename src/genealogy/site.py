@@ -2850,6 +2850,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                                dated[0]["recorded_on"] if dated else None, loaded.get("cohorts"))
     progress_history = json.dumps({"snapshots": history, "cohorts": networks},
                                   separators=(",", ":"), sort_keys=True) + "\n" if history else None
+    similar = defaultdict(list)
+
     def duplicate_pages() -> str:
         """Possible duplicates: pairs listed as leads to check, never as a merge suggestion."""
         born: dict[str, int | None] = {}
@@ -2907,7 +2909,55 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             if n > 1:
                 extra_titles[page_url(n)] = ("duplicates", f"Possible duplicates, page {n}")
 
-        return ('<section id="duplicate-matches"><h2>Possible duplicates</h2>' + caution + table(shown[:5], "")
+        deaths = {pid: next((year_of(e.get("date")) for e in events_by_person[pid]
+                             if e["kind"] == "death" and year_of(e.get("date"))), None) for pid in people}
+        ranked = duplicate_leads.rank(shown, born, deaths, places_of, project["relationships"],
+                                      config.grades, PARENT_KINDS, PARTNER_KINDS)
+        for match in ranked:
+            similar[match.left].append((match.right, match))
+            similar[match.right].append((match.left, match))
+
+        def ranked_table(batch, start, prefix):
+            if not batch:
+                return table([], prefix)
+            rows = []
+            for position, match in enumerate(batch, start):
+                a, b = match.left, match.right
+                compare = f'{prefix}compare.html?a={quote(a, safe="")}&b={quote(b, safe="")}'
+                reasons = "".join(f"<li>{_text(reason)}</li>" for reason in match.reasons)
+                rows.append(
+                    f'<tr><td>{position:,}</td>{cell(a, prefix)}{cell(b, prefix)}'
+                    f'<td>{match.score}/100<br><span class="meta">{match.label}</span></td>'
+                    f'<td><ul>{reasons}</ul></td><td>{_text(" ".join(match.cautions))} '
+                    f'<a href="{_text(compare)}" aria-label="Compare {_text(person_name(a))} and {_text(person_name(b))}">Compare</a></td></tr>'
+                )
+            headings = ("Rank", "First profile", "Possible duplicate", "Score", "Strongest clues", "Main caution")
+            return ('<div class="table-wrap"><table class="ranked-duplicates"><thead><tr>'
+                    + "".join(f'<th scope="col">{name}</th>' for name in headings)
+                    + "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>")
+
+        def rank_nav(index, prefix):
+            if len(ranked) <= 60:
+                return ""
+            links = []
+            for i in range(0, len(ranked), 60):
+                path = f"duplicates/ranked-{i // 60 + 1}.html" if i else "candidate-matches.html#duplicate-matches"
+                current = ' aria-current="page"' if i == index else ""
+                links.append(f'<a href="{prefix}{path}"{current}>{i + 1}–{min(i + 60, len(ranked))}</a>')
+            return '<nav class="reader-links" aria-label="Duplicate ranks">' + " · ".join(links) + "</nav>"
+
+        method = ('<details><summary>How the comparisons are ranked</summary>'
+                  '<p>The score adds clues shared by the two profiles and subtracts conflicts, up to a maximum of 100. '
+                  'A possible duplicate needs at least 70 points, two strong clues and a shared place or family link '
+                  'without a decisive conflict. Lower ranked similarities can still be worth checking.</p></details>')
+        for i in range(60, len(ranked), 60):
+            path = f"duplicates/ranked-{i // 60 + 1}.html"
+            title = f"Possible duplicates by score, page {i // 60 + 1}"
+            extra_titles[path] = ("duplicates", title)
+            pages[path] = (f"<h1>{title}</h1>" + caution + method
+                           + ranked_table(ranked[i:i + 60], i + 1, "../") + rank_nav(i, "../"))
+        return ('<section id="duplicate-matches"><h2>Possible duplicates</h2>' + caution
+                + (method if ranked else "") + ranked_table(ranked[:60], 1, "") + rank_nav(0, "")
                 + f'<p><a href="duplicates.html">See all {len(shown):,} published pairs →</a></p></section>')
 
     duplicate_preview = duplicate_pages() if "duplicates.html" in routes else ""
@@ -4042,7 +4092,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, cohort_edges, dated, record_routes, history, networks)
         pages["findings.html"] = "".join([log[0], '<div id="research-progress" data-cohorts="findings"></div>', *log[1:]])
     reader = Reader(project, config, routes, record_routes, readable, place_region_of,
-                    directories.Directories(pages, extra_titles, reader_files))
+                    directories.Directories(pages, extra_titles, reader_files), similar=similar)
     reader.finding_indexes(finding_groups, newest_finding, subject_paths)
     reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS, rejected)
     profiles = PublicProfiles(reader, PARENT_KINDS, PARTNER_KINDS, SIBLING_KINDS, base_url) if directory_urls else None

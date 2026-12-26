@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 from genealogy.case import ResearchCase, validate_case
+from genealogy.duplicates import rank
 from genealogy.config import ProjectConfig
 from genealogy.models import AccessLevel as A, Event, LivingStatus as L, Name, Person, Relationship
 from genealogy.site import build_site
@@ -76,6 +77,34 @@ def pairs(html: str) -> list[tuple[str, str]]:
     return [(a, b) for a, b in re.findall(r'href="(?:\.\./)?compare\.html\?a=([^&"]+)&amp;b=([^"]+)"', html)]
 
 
+class DuplicateScoringTests(unittest.TestCase):
+    def score(self, links=(), second_death=1862):
+        return rank([("a", "b")], {"a": 1801, "b": 1802}, {"a": 1862, "b": second_death},
+                    {"a": {"town"}, "b": {"town"}}, links, {}, {"father", "mother"}, {"spouse"})[0]
+
+    def test_independent_signals_are_ranked_but_conflicts_prevent_a_duplicate_label(self):
+        pair = self.score()
+        self.assertEqual((78, "Possible duplicate"), (pair.score, pair.label))
+        self.assertIn("Birth years within two years", pair.reasons[0])
+        conflict = self.score(second_death=1884)
+        self.assertEqual((45, "Similar profile"), (conflict.score, conflict.label))
+        self.assertIn("22 years", conflict.cautions[0])
+        parents = [{"subject_id": pid, "object_id": pid + "f", "kind": "father", "confidence": "documented"}
+                   for pid in ("a", "b")]
+        conflict = self.score(parents)
+        self.assertEqual((43, "Similar profile"), (conflict.score, conflict.label))
+        self.assertIn("fathers differ", conflict.cautions[0])
+        parents[1]["confidence"] = "disproved"
+        self.assertEqual(pair, self.score(parents))
+
+    def test_shared_partner_and_child_points_are_bounded(self):
+        links = [{"subject_id": "partner", "object_id": pid, "kind": "spouse"} for pid in ("a", "b")]
+        links += [{"subject_id": "child", "object_id": pid, "kind": "father"} for pid in ("a", "b")]
+        pair = self.score(links)
+        self.assertEqual(100, pair.score)
+        self.assertEqual(("Same recorded child (+35)", "Same recorded partner (+30)"), pair.reasons[:2])
+
+
 class DuplicatesPageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -98,6 +127,13 @@ class DuplicatesPageTests(unittest.TestCase):
         self.assertIn('href="duplicates.html"', section)
         self.assertIn("compare.html?a=", section)
         self.assertLessEqual(section.count("<tr>"), 6)
+        self.assertIn('class="ranked-duplicates"', section)
+        self.assertIn('Birth years within two years (+25)', section)
+        self.assertIn('At least one birth year is missing.', section)
+        first = re.search(r'href="(people/p-[^"]+)"', section)[1]
+        profile = (self.out / first).read_text()
+        self.assertIn('<section id="similar-people">', profile)
+        self.assertIn('href="../candidate-matches.html#duplicate-matches"', profile)
 
     def test_finds_the_planted_pairs_and_no_pair_with_different_given_names(self):
         self.assertEqual({frozenset(p) for p in EXPECTED}, {frozenset(p) for p in pairs(self.page)})
@@ -181,6 +217,11 @@ class LongListTests(unittest.TestCase):
                 self.assertIn(CAUTION, page)
                 listed += pairs(page)
             self.assertFalse((out / "duplicates/page-6.html").exists())
+            ranks = [(out / "candidate-matches.html").read_text()]
+            ranks.extend(path.read_text() for path in sorted((out / "duplicates").glob("ranked-*.html")))
+            self.assertEqual(9, len(ranks))
+            self.assertEqual(500, sum(len(pairs(page)) for page in ranks))
+            self.assertIn('href="../candidate-matches.html#duplicate-matches"', ranks[-1])
             self.assertEqual(500, len(listed))
             self.assertEqual(500, len(set(listed)))
             self.assertEqual(sorted(listed), listed)  # one name throughout, so name order is record-ID order
