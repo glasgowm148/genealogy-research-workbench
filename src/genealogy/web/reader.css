@@ -1240,6 +1240,23 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
   .line-dark :is(a, a:visited) {color:var(--forest)}
   .line-reader.line-dark .line-nav a:is(:hover,[aria-current]),.line-dark button:not(:disabled):hover {background:var(--forest);color:#10201e}
 }
+.line-clades {margin:38px 0 10px;scroll-margin-top:96px}
+.line-clades h2 {margin:0 0 10px}
+.clade-track {display:grid;gap:12px;padding:20px;background:var(--soft);border:1px solid var(--line);border-radius:8px}
+.clade-track>div {display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.clade-track button {font-weight:600}
+.clade-track span {color:var(--muted);font-size:13px}
+.clade-track button[aria-current] {background:var(--forest);color:var(--surface);border-color:var(--forest)}
+.clade-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin:20px 0}
+.clade-summary>div {padding:22px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.clade-summary .clade-date {font:400 24px/1.35 var(--serif);color:var(--forest)}
+.clade-summary summary {cursor:pointer}
+@media(max-width:760px){
+ .clade-summary {grid-template-columns:minmax(0,1fr);gap:12px}
+ .clade-summary>div,.clade-track {padding:16px}
+ .line-clades .reader-filters label {flex:1 0 100%;min-width:0}
+ .line-clades .reader-filters select {width:100%;max-width:100%}
+}
 .line-mast>.eyebrow {padding-bottom:28px;border-bottom:1px solid var(--line);margin-bottom:34px}
 .line-hero {display:grid;grid-template-columns:minmax(0,1.13fr) minmax(330px,.87fr);gap:clamp(30px,4vw,64px);align-items:center;padding:6px 0 36px}
 .line-hero h1 {font:400 clamp(45px,4.2vw,66px)/1.045 var(--serif);letter-spacing:-.048em;margin:0 0 26px}

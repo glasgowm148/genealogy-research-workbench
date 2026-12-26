@@ -3848,6 +3848,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             pages[url] = (
                 f'<p class="back-link"><a href="../dna.html">← {_text(heading)}</a></p><p class="eyebrow">{_text(heading)} branch</p><h1>{_text(row["name"])}</h1>'
                 + (f'<p class="lead">Reported date: {_text(row["date"])}</p>' if row.get("date") else "")
+                + f'<p class="reader-links"><a href="../ydna.html?clade={quote(bid, safe="")}#branch-evidence">Explore this branch and its evidence →</a></p>'
                 + (f'<p class="dna-note">{_text(row["note"])}</p>' if row.get("note") else "")
                 + glance([(placed[bid], "person on this branch", "people on this branch"), (elsewhere, "person on the branches below", "people on the branches below"),
                           (len(below.get(bid, [])), "branch below", "branches below")], f"{row['name']} at a glance")

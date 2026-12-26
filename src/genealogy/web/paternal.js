@@ -88,6 +88,92 @@
       branches, studies, parents,
     }, null, 2));
   }
+  function branchEvidence() {
+    const box=get('clades');
+    const key=query.get('clade')||'';
+    const alias=key&&branches.filter(b=>fold(b.name)===fold(key)||
+      b.url.split('/').at(-1).replace(/\.html$/,'')===key.toLowerCase());
+    const initial=branchById.get(key)||(alias?.length===1&&alias[0]);
+    const menu=select([['','Choose a branch'],...branches.map(b=>[b.id,b.name])]);
+    const controls=node('div',null,'reader-filters');
+    const back=node('button','Parent branch'),next=node('button','First child');
+    const track=node('nav',null,'clade-track'),body=node('div',null,'clade-summary');
+    track.setAttribute('aria-label','Parent branches and immediate children');
+    const current=node('p',null,'reader-count');current.setAttribute('role','status');
+    controls.append(field('Select a reported branch',menu),back,next);
+    box.append(controls,current,track,body);box.hidden=false;
+    function jump(row,active){
+      const button=node('button',row.name);
+      button.type='button';
+      if(row===active)button.setAttribute('aria-current','step');
+      button.onclick=()=>{show(row,true);track.querySelector('[aria-current]')?.focus();};
+      return button;
+    }
+    function show(row,save){
+      menu.value=row?.id||'';
+      if(save)saveQuery({clade:menu.value});
+      track.replaceChildren();body.replaceChildren();
+      const parent=branchById.get(row?.parent),lower=children.get(row?.id)||[];
+      back.disabled=!parent;next.disabled=!lower.length;
+      back.onclick=()=>{if(parent)show(parent,true);};
+      next.onclick=()=>{if(lower.length)show(lower[0],true);};
+      if(!row){
+        current.textContent=key&&!save?'The requested branch is missing or ambiguous in this publication.':'Choose a branch to read the evidence.';
+        return;
+      }
+      const n=beneath.get(row.id);
+      current.textContent=row.name+' · '+row.people.length+' direct placements · '+n+' including branches below';
+      const path=node('div'),fork=node('div');
+      for(const b of chain(row.id).reverse()){
+        if(path.childNodes.length)path.append(node('span','→'));
+        path.append(jump(b,row));
+      }
+      track.append(path);
+      if(lower.length){
+        fork.append(node('span','Branches below'));
+        for(const b of lower)fork.append(jump(b,row));
+        track.append(fork);
+      }
+      const left=node('div'),right=node('div');
+      const heading=node('h3');heading.append(anchor(row.url,row.name));
+      left.append(heading);
+      if(row.date)left.append(node('p',row.date,'clade-date'));
+      if(row.note)left.append(node('p',row.note));
+      left.append(links([
+        ['paternal-timeline.html?branch='+encodeURIComponent(row.id),'Trace the timeline'],
+        ['ydna.html?focus='+encodeURIComponent(row.id)+'#mutation-tree','See the tree'],
+        ['ydna.html?branch='+encodeURIComponent(row.id)+'#roots','Explore placements'],
+      ]));
+      if(parent||lower.length)left.append(linkToPair(row.id,(parent||lower[0]).id));
+      right.append(node('h3','Family evidence'));
+      if(!row.people.length)right.append(node('p','No person is placed directly on this branch.','meta'));
+      for(const [,label,url,reason,,places] of row.people.slice(0,8)){
+        const card=node('details'),title=node('summary',label);
+        card.append(title,anchor(url,'Read the profile'));
+        if(reason)card.append(node('p',reason));
+        if(places)card.append(node('p',places,'meta'));
+        right.append(card);
+      }
+      if(row.people.length>8)right.append(anchor(row.url+'#people','All '+row.people.length+' placements'));
+      const seen=new Set();
+      for(const point of row.anchors||[]){
+        const item=node('p','Place study · ');
+        item.append(anchor(point.url,point.place));
+        seen.add(point.url);
+        if(point.summary)item.append(' · '+point.summary);
+        right.append(item);
+      }
+      const targets=new Set([row.url,...row.people.map(p=>p[2])]);
+      for(const paper of studies.filter(s=>s.references.some(r=>targets.has(r.url))&&!seen.has(s.url)).slice(0,6)){
+        const item=node('p');item.append(anchor(paper.url,paper.title));
+        if(paper.status)item.append(' · '+paper.status);
+        right.append(item);
+      }
+      body.append(left,right);
+    }
+    menu.onchange=()=>show(branchById.get(menu.value),true);
+    show(key?initial:branches[0],false);
+  }
   function story() {
     const area = get('overview');
     for (const b of branches.filter(b=>!branchById.has(b.parent)).slice(0,10)) {
@@ -669,7 +755,7 @@
     box.append(exportData);
   }
 
-  const init = {overview:story, origins, 'mutation-tree':tree, 'str-network':matrix,
+  const init = {'dna-overview':branchEvidence,overview:story, origins, 'mutation-tree':tree, 'str-network':matrix,
     roots:()=>panelSection('matches','Reference matches',matches),
     compare:()=>panelSection('reported','Reported comparison',reportedPair),
     'snp-splits':forks, 'sapp-model':models, 'next-steps':goals, sources};
@@ -678,7 +764,11 @@
   const nav = [...root.querySelectorAll('.line-nav a')];
   function show(move) {
     const linked = !location.hash && ['person','familyGroup','placeGroup'].some(k=>query.has(k));
-    const active = chapters.find(c=>linked?c.id==='roots':'#'+c.id===location.hash) || chapters[0];
+    const aliases=new Map([['story-reading','overview'],['pedigree-subtree','mutation-tree'],
+      ['basal-pool','roots'],['marker-placement','roots'],['match-neighbourhood','roots'],
+      ['str-evidence','str-network'],['yfull-check','origins'],['method','sources']]);
+    const hash=location.hash.slice(1);
+    const active=chapters.find(c=>c.id===(linked?'roots':aliases.get(hash)||hash))||chapters[0];
     if (!visited.has(active.id)) {
       init[active.id]?.();
       if (active.id!=='dna-overview') readings(active.id);
@@ -702,6 +792,12 @@
       root.querySelector('.line-nav').scrollIntoView({block:'start'});
     }
   }
-  show(false);
-  window.addEventListener('hashchange',()=>show(true));
+  function follow(move){
+    show(move);
+    if(['#branch-evidence','#v3-dna-board','#dna-branch-pages'].includes(location.hash)) {
+      get('clades')?.scrollIntoView({block:'start'});
+    }
+  }
+  follow(false);
+  window.addEventListener('hashchange',()=>follow(true));
 })();

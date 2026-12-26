@@ -107,7 +107,9 @@ def build(reader: Reader, parent_links, sex, rejected):
         ) + '</aside></div><ul class="line-totals" role="list">'
         + "".join(f'<li><strong>{count:,}</strong> {label}</li>' for count, label in (
             (len(branches), "Branches"), (placed, "Placements"), (dated, "Reported dates"), (len(studies), "Studies"),
-        )) + '</ul></header>'
+        )) + '</ul><section class="line-clades" id="branch-evidence" data-line-clades hidden>'
+        '<h2>Branch evidence</h2><p>Follow the reported line to see where family records enter the model.</p>'
+        '</section></header>'
     )
     nav = (
         '<nav class="line-nav" aria-label="Paternal line chapters"><a href="#dna-overview">Overview</a>'

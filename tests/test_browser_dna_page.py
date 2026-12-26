@@ -92,6 +92,27 @@ class BrowserDnaPageTests(unittest.TestCase):
         self.page.wait_for_url(f'**/people/p-{_key("ada")}.html')
         self.assertIn('Y-DNA: R-FABLE3 · reported root', self.page.locator('.dna-line').inner_text())
 
+    def test_clade_links_open_the_reported_branch_and_retain_the_selection(self):
+        page = self.page
+        page.goto(self.base + "ydna.html?clade=R-FABLE2#branch-evidence")
+        board = page.locator(".line-clades")
+        self.assertEqual("h-mid", board.get_by_role("combobox").input_value())
+        self.assertEqual("c. 1300 CE", board.locator(".clade-date").inner_text())
+        self.assertIn("Cora Fable", board.locator("summary").first.inner_text())
+        board.get_by_role("button", name="Parent branch").click()
+        self.assertIn("clade=h-root", page.url)
+        page.reload()
+        self.assertEqual("R-FABLE1", board.locator('[aria-current="step"]').inner_text())
+        board.get_by_role("button", name="R-FABLE2").click()
+        board.get_by_role("combobox").select_option('h-tip')
+        self.assertEqual(0, board.locator('.clade-date').count())
+        board.locator("h3 a").click()
+        page.get_by_role('link', name='Explore this branch and its evidence').click()
+        self.assertEqual('h-tip', board.get_by_role("combobox").input_value())
+        page.goto(self.base + "ydna.html?clade=absent#v3-dna-board")
+        self.assertIn("missing or ambiguous", board.locator('[role=status]').inner_text())
+        self.assertEqual(0, board.locator('.clade-summary a').count())
+
     def test_branch_diagram_and_hypothetical_split_restore_from_the_address(self):
         page = self.page
         page.goto(self.base + 'ydna.html?focus=h-root#mutation-tree')

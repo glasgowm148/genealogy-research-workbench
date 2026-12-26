@@ -225,6 +225,8 @@ class DnaPageTests(unittest.TestCase):
                     "snp-splits", "sapp-model", "roots", "next-steps", "sources"):
             self.assertIn(f'id="{key}"', page)
             self.assertIn(f'href="#{key}"', page)
+        self.assertIn('id="branch-evidence" data-line-clades', page)
+        self.assertIn('../ydna.html?clade=h-mid#branch-evidence', self.text("dna/r-fable2.html"))
         payload = self.text("ydna/lines.json")
         self.assertNotIn("SECRET", payload)
         model = json.loads(payload)
