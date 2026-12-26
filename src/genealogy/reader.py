@@ -1819,8 +1819,6 @@ class Reader:
         )
         if not index:
             return
-        self.pages["places.html"] += '<h2 id="places-az">All places A–Z</h2>' + jump + '<p>' + link(
-            "place-index.html", "Browse all places with their families and studies") + "</p>"
         self.files["data/family-places.js"] = "window.GENEALOGY_FAMILY_PLACES=" + script_data(points) + ";\n"
         cards_by_region = []
         for area, n in regions.most_common(36):
@@ -1882,9 +1880,6 @@ class Reader:
                 + "<h2>Source associations</h2><p>Locations come from a record itself or the life events it supports. Several places can refer to the same record. "
                 '<a href="records.html">Search all cited records</a>, including those without locations.</p>'
             )
-        self.pages["places.html"] += (
-            '<p class="reader-links"><a href="map.html">Map record associations</a> · <a href="advanced-map.html">Compare journeys</a></p>'
-        )
         self.pages["branches.html"] += (
             summary + '<p class="reader-links"><a href="catalogue.html">People catalogue</a> · '
             '<a href="places.html">All places A–Z</a> · <a href="map.html">Records on the map</a> · '

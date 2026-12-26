@@ -108,10 +108,33 @@ class BrowserPlaceCardTests(unittest.TestCase):
         self.page.wait_for_url('**/places/pl-*.html')
         self.assertEqual('Reedhaven (fictional)', self.page.locator('h1').inner_text())
 
+    def test_the_alphabet_and_year_filters_work_together_on_a_phone(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(self.base + "demo/places.html?from=1790&to=1790", wait_until="networkidle")
+        self.assertIn("overlap", self.status())
+        self.assertIn("Willowmere (fictional)", self.shown())
+        page.get_by_label("Years to include").select_option("event")
+        self.assertIn("dateMode=event", page.url)
+        self.assertIn("at least one event", self.status())
+        page.locator("#place-from").fill("1800")
+        self.assertIn("later than", self.status())
+        self.assertFalse(self.shown())
+        page.locator(".place-filters button").click()
+        self.assertEqual("3 places", self.status())
+        self.assertEqual(3, page.locator(".places-a-z-list li").count())
+        page.locator('.place-letters a[href="#places-w"]').click()
+        self.assertTrue(page.url.endswith("#places-w"))
+        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        page.locator("#places-w li a").click()
+        page.wait_for_url("**/places/pl-*.html")
+        self.assertEqual("Willowmere (fictional)", page.locator("h1").inner_text())
+
     def test_large_site_region_menu_counts_and_caps_the_cards(self):
         self.page.goto(self.base + 'large/places.html', wait_until='networkidle')
         self.assertEqual(f'{self.places:,} places · the {PLACE_CARDS} with the most people shown', self.status())
         self.assertEqual(PLACE_CARDS, len(self.shown()))
+        self.assertEqual(self.places, self.page.locator('.places-a-z-list li').count())
         region = self.page.get_by_label('Region')
         self.assertIn(f'Inventia ({self.inventia})', region.locator('option').all_inner_texts())
         self.assertEqual('Places without a broader jurisdiction (8)', region.locator('option').all_inner_texts()[-1])

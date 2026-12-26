@@ -1399,6 +1399,33 @@ function siteSearch(){
 // The places map opens framed on its places, through the map's own Fit places button; World zooms back out.
 function mapFit(){$('#map-output [data-map-fit]')?.click();}
 // Places page: a region menu and a place-or-surname search over every place, drawn as the same cards; the first LIMIT matches are shown.
+// Regional pages remain available without JavaScript when the collection is too big for a single HTML page.
+function placeAlphabet(records,routeFor){
+ const target=$('[data-place-alphabet]');if(!target)return;
+ const nav=el('nav',undefined,'place-letters');
+ nav.setAttribute('aria-label','Browse places by letter');
+ const groups=new Map();
+ for(const s of records){
+  const letter=Array.from(s.p.name)[0]?.toUpperCase()||'#';
+  if(!groups.has(letter))groups.set(letter,[]);
+  groups.get(letter).push(s);
+ }
+ const body=document.createDocumentFragment();body.append(nav);
+ for(const [letter,group] of [...groups].sort((a,b)=>a[0].localeCompare(b[0]))){
+  const section=el('section',undefined,'places-letter');
+  section.id='places-'+(/^[A-Z]+$/.test(letter)?letter.toLowerCase():'group-'+nav.children.length);
+  const jump=el('a',letter);jump.href='#'+section.id;nav.append(jump);
+  const list=el('ul',undefined,'places-a-z-list');
+  for(const s of group.sort((a,b)=>a.p.name.localeCompare(b.p.name))){
+   const row=el('li'),url=routeFor(s.p.id),n=s.people.size;
+   const title=el(url?'a':'span',s.p.name);if(url)title.href=url;
+   row.append(title,el('small',s.region+' · '+n.toLocaleString()+(n===1?' person':' people')));list.append(row);
+  }
+  section.append(el('h3',letter),list);body.append(section);
+ }
+ target.replaceChildren(body);
+ if(location.hash.startsWith('#places-'))document.getElementById(location.hash.slice(1))?.scrollIntoView?.();
+}
 function placeCards(){
  const host=$('[data-place-filter]'),listing=$('[data-place-cards]'),status=$('#place-count');if(!host||!listing||!status||!places.length)return;
  const LIMIT=100,unplaced=host.dataset.unplaced||'',initial=status.textContent,routes={...(data.site?.place_urls||{}),...(data.site?.place_routes||{})};
@@ -1409,22 +1436,28 @@ function placeCards(){
  for(const [pid,evs] of eventsByPerson){if(!personBy.has(pid))continue;for(const e of evs.values())at.get(e.place_id)?.people.add(pid);}
  for(const e of events){const s=at.get(e.place_id);if(!s)continue;s.events++;const y=year(e.date);if(y!==null)s.years.push(y);}
  const records=[...at.values()].map(s=>{const counts=new Map;for(const pid of s.people){const c=canonical(surnameOf(personBy.get(pid)));if(c)counts.set(c,(counts.get(c)||0)+1);}
-  s.surnames=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([n])=>n);s.text=fold([s.p.name,...s.surnames].join(' '));return s;})
+  s.surnames=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([n])=>n);s.first=s.years.reduce((m,y)=>Math.min(m,y),Infinity);s.last=s.years.reduce((m,y)=>Math.max(m,y),-Infinity);
+  s.text=fold([s.p.name,s.region,...s.surnames].join(' '));return s;})
   .sort((a,b)=>b.people.size-a.people.size||b.events-a.events||String(a.p.name).localeCompare(String(b.p.name))||a.p.id.localeCompare(b.p.id));
+ const routeFor=id=>routes[id]&&(window.GENEALOGY_SITE_DATA?root+routes[id]:routes[id]);
+ placeAlphabet(records,routeFor);
  const counts=new Map;records.forEach(s=>counts.set(s.region,(counts.get(s.region)||0)+1));
  const order=[...counts].sort((a,b)=>(a[0]===unplaced)-(b[0]===unplaced)||b[1]-a[1]||a[0].localeCompare(b[0]));
  const search=el('input'),region=select([['','Any region'],...order.map(([r,n])=>[r,`${r} (${n.toLocaleString()})`])]);search.type='search';search.placeholder='Place name or surname';
+ search.id='place-query';region.id='place-region';
  const bar=el('div',undefined,'toolbar place-filters'),query=field('Find a place',search);query.className='grow';bar.append(query);if(order.length>1)bar.append(field('Region',region));host.append(bar);
  const earliest=el('input'),latest=el('input'),sort=select([['','Most people'],['az','Places A–Z'],['early','Earliest event'],['events','Most events']]);
+ earliest.id='place-from';latest.id='place-to';
+ const dateMode=select([['','Overlapping period'],['event','Event in range']]);
  for(const n of [earliest,latest]){n.type='number';n.min='1';n.max='9999';}
  const reset=el('button','Clear filters'),more=el('button','Show more places');
  reset.type=more.type='button';more.hidden=true;
- bar.append(field('From year',earliest),field('To year',latest),field('Place order',sort),reset);
- const results=el('ul',undefined,'place-cards');results.setAttribute('aria-label','Matching places');results.hidden=true;listing.before(results);
+ bar.append(field('From year',earliest),field('To year',latest),field('Years to include',dateMode),field('Place order',sort),reset);
+ const results=el('ul',undefined,'place-cards');results.id='place-results';results.setAttribute('aria-label','Matching places');results.hidden=true;listing.before(results);
  results.after(more);
  const pill=n=>{const a=el('a',n,'pill');a.href=`${root}catalogue.html?surname=${encodeURIComponent(n)}`;return a;};
- function card(s){const li=el('li',undefined,'place-card'),h=el('h3'),url=routes[s.p.id];if(url){const a=el('a',s.p.name);a.href=window.GENEALOGY_SITE_DATA?root+url:url;h.append(a);}else h.append(s.p.name);
-  const facts=s.region!==unplaced?[s.region]:[],n=s.people.size,lo=s.years.reduce((m,y)=>Math.min(m,y),Infinity),hi=s.years.reduce((m,y)=>Math.max(m,y),-Infinity);
+ function card(s){const li=el('li',undefined,'place-card'),h=el('h3'),url=routeFor(s.p.id);if(url){const a=el('a',s.p.name);a.href=url;h.append(a);}else h.append(s.p.name);
+  const facts=s.region!==unplaced?[s.region]:[],n=s.people.size,lo=s.first,hi=s.last;
   if(s.events)facts.push(`${n.toLocaleString()} ${n===1?'person':'people'}`,`${s.events.toLocaleString()} event${s.events===1?'':'s'}`,...(s.years.length?[lo===hi?`${lo}`:`${lo}–${hi}`]:[]));else facts.push('No public events recorded');
   li.append(h,el('p',facts.join(' · '),'place-facts'));
   if(s.surnames.length){const p=el('p',undefined,'place-surnames');p.append(el('span','Surnames: ','sr-only'),...s.surnames.slice(0,5).map(pill));if(s.surnames.length>5)p.append(el('span',`and ${(s.surnames.length-5).toLocaleString()} more`,'meta'));li.append(p);}
@@ -1437,20 +1470,18 @@ function placeCards(){
   const dated=Boolean(earliest.value||latest.value);
   more.hidden=true;
   if(!words.length&&!r&&!dated&&!sort.value){results.hidden=true;results.replaceChildren();listing.hidden=false;status.textContent=initial;return;}
-  const found=records.filter(s=>(!r||s.region===r)&&words.every(w=>s.text.includes(w))&&(!dated||s.years.some(y=>y>=lo&&y<=hi)));
+  const dateMatch=s=>dateMode.value==='event'?s.years.some(y=>y>=lo&&y<=hi):s.first<=hi&&s.last>=lo;
+  const found=lo>hi?[]:records.filter(s=>(!r||s.region===r)&&words.every(w=>s.text.includes(w))&&(!dated||dateMatch(s)));
   if(sort.value==='az')found.sort((a,b)=>a.p.name.localeCompare(b.p.name));
   if(sort.value==='events')found.sort((a,b)=>b.events-a.events);
-  if(sort.value==='early'){
-   const first=s=>s.years.reduce((x,y)=>Math.min(x,y),Infinity);
-   found.sort((a,b)=>first(a)-first(b));
-  }
+  if(sort.value==='early')found.sort((a,b)=>a.first-b.first);
   results.replaceChildren(...found.slice(0,shown).map(card));results.hidden=!found.length;listing.hidden=true;
   more.hidden=found.length<=shown;
   status.textContent=lo>hi?'The start year is later than the end year.':`${found.length.toLocaleString()} of ${records.length.toLocaleString()} places${found.length>shown?` · first ${shown} shown`:''}`+
-   (dated?' · at least one event in range · totals cover all years':'');
+   (dated?(dateMode.value==='event'?' · at least one event in range':' · recorded periods overlap the range')+' · totals cover all years':'');
  }
  const params=new URLSearchParams(location.search);
- const controls=[['q',search],['region',region],['from',earliest],['to',latest],['placeOrder',sort]];
+ const controls=[['q',search],['region',region],['from',earliest],['to',latest],['dateMode',dateMode],['placeOrder',sort]];
  const update=()=>{shown=LIMIT;render();keepAddress(controls.map(([k,el])=>[k,el.value.trim()]));};
  for(const [k,el] of controls){
   if(params.has(k))el.value=params.get(k);

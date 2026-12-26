@@ -1152,3 +1152,28 @@ body[data-view=data] main :is(td,code) {overflow-wrap:anywhere}
   .reading-people ul {columns:auto}
   .reading-counts dt {font-size:12px;overflow-wrap:anywhere}
 }
+
+/* The place search and its reading order match the place directory, independently of the map. */
+.place-search-panel {margin:20px 0 14px;padding:20px;border:1px solid var(--line);background:var(--surface)}
+.place-search-panel .place-filter {margin:0;padding:0;border:0;background:transparent}
+.place-search-panel .result-count {margin:12px 0 0}
+.place-search-panel .place-filters {display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(118px,1fr));gap:10px;margin:0}
+.place-search-panel .place-filters :is(input,select,label,button) {min-width:0;max-width:100%;width:100%;align-self:end}
+.place-search-panel .place-filters button {justify-self:start;width:auto}
+#places-a-z,.places-letter,#place-overview {scroll-margin-top:90px}
+#places-a-z {margin:30px 0 26px}
+.places-letter {display:grid;grid-template-columns:3.5em minmax(0,1fr);gap:20px;border-top:1px solid var(--line);padding:16px 0}
+.places-letter h3 {font:600 26px/1.15 var(--serif,Georgia,serif);color:var(--forest);margin:0}
+.places-a-z-list {margin:0;padding:0;list-style:none;columns:17rem;column-gap:20px}
+.places-a-z-list li {margin:0 0 12px;break-inside:avoid;overflow-wrap:anywhere}
+.places-a-z-list small {display:block;color:var(--muted);font-size:12px}
+@media(max-width:1150px) {
+ .place-search-panel .place-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .place-search-panel .grow {grid-column:1/-1}
+}
+@media(max-width:640px) {
+ .place-search-panel {padding:14px}
+ .place-search-panel .place-filters {grid-template-columns:minmax(0,1fr)}
+ .places-letter {grid-template-columns:1.4em minmax(0,1fr);gap:12px}
+ .places-letter h3 {font-size:21px}
+}

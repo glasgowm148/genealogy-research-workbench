@@ -257,3 +257,37 @@ def transcription_guide(reader, transcripts):
             + '</details>'
         )
     return guide + record_groups(transcripts, "collection", "transcriptions.html", "Explore the collections")
+
+
+def _place_letters(places, people, areas, urls):
+    groups = {}
+    for pid, place in sorted(places.items(), key=lambda pair: (pair[1]["name"].casefold(), pair[0])):
+        name = place["name"]
+        initial = name[:1].upper() or "#"
+        rows = groups.setdefault(initial, [])
+        n = len(people[pid])
+        row = link(urls[pid], name)
+        rows.append(f'<li>{row}<small>{text(areas[pid])} · {n:,} {"person" if n == 1 else "people"}</small></li>')
+    buttons, sections = [], []
+    for index, (initial, rows) in enumerate(groups.items()):
+        suffix = initial.lower() if initial.isascii() and initial.isalpha() else f"group-{index}"
+        anchor = "places-" + suffix
+        buttons.append(link("#" + anchor, initial))
+        sections.append(
+            f'<section class="places-letter" id="{anchor}"><h3>{text(initial)}</h3>'
+            + '<ul class="places-a-z-list">' + "".join(rows) + "</ul></section>"
+        )
+    return ('<nav class="place-letters" aria-label="Browse places by letter">' + "".join(buttons)
+            + "</nav>" + "".join(sections))
+
+
+def place_alphabet(places, people, areas, urls, compact):
+    """Use the shared data for long lists, keeping the regional pages for offline browsing."""
+    if not places:
+        return ""
+    body = '<div data-place-alphabet></div>' if compact else _place_letters(places, people, areas, urls)
+    return (
+        '<section id="places-a-z" aria-labelledby="places-az"><h2 id="places-az">All places A–Z</h2>'
+        + '<p><a href="place-index.html">Browse all places with their families and studies</a></p>'
+        + body + '</section>'
+    )

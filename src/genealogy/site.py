@@ -1204,10 +1204,24 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     shown = f" · the {len(featured):,} with the most people shown" if compact_places and len(featured) < total else ""
     finder = (f'<div class="place-filter" data-place-filter data-unplaced="{_text(UNPLACED_REGION)}"></div>'
               f'<p class="result-count" id="place-count" role="status">{total:,} place{"" if total == 1 else "s"}{shown}</p>') if total else ""
-    pages["places.html"] = ('<p class="eyebrow">Towns, parishes and mapped places</p><h1>Places</h1>'
-                            + (f'<p>{total:,} place{"" if total == 1 else "s"} recorded with the people and events in this collection. ' if total else "<p>")
-                            + 'This offline coordinate overview uses supplied coordinates only. No geocoding or external map service is used. Basemap: <a href="https://www.naturalearthdata.com/">Natural Earth</a> (public domain).</p>'
-                            + map_block + summary_table + finder + ('<div data-place-cards>' + "".join(place_rows) + '</div>' if place_rows else empty([])))
+    finder = f'<section class="place-search-panel" aria-label="Search places">{finder}</section>' if finder else ""
+    place_navigation = (
+        '<nav class="reader-links" aria-label="Browse places">'
+        + ('<a href="#places-a-z">All places A–Z</a> · ' if total else "")
+        + '<a href="#place-overview">Coordinate overview</a> · <a href="map.html">Map record associations</a> · '
+        '<a href="advanced-map.html">Compare journeys</a></nav>'
+    )
+    pages["places.html"] = (
+        '<p class="eyebrow">Families &amp; places</p><h1>Research places</h1>'
+        + (f'<p class="lead">Search {total:,} place{"" if total == 1 else "s"} associated with the people and records in this collection.</p>' if total else "")
+        + finder + place_navigation
+        + ('<div data-place-cards>' + "".join(place_rows) + '</div>' if place_rows else empty([]))
+        + editorial.place_alphabet(places, place_people, place_region, record_routes, compact_places)
+        + '<h2 id="place-overview">Coordinate overview</h2>'
+        + '<p class="meta">This offline map uses supplied coordinates only. No geocoding or external map service is used. '
+        '<a href="https://www.naturalearthdata.com/">Natural Earth</a> supplies the public domain basemap.</p>'
+        + map_block + summary_table
+    )
     def cited_for(sid: str) -> tuple[dict[str, list[str]], list[dict[str, Any]], list[dict[str, Any]]]:
         """The public people (with claim predicates), findings and family links resting on a source's citations."""
         claimed: dict[str, dict[str, Any]] = {}

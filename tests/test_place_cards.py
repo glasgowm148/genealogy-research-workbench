@@ -98,7 +98,14 @@ class PlaceCardTests(unittest.TestCase):
         self.assertLess(fableland.index("Mill End"), fableland.index("Ford Green"))
         self.assertIn(f'<div class="place-filter" data-place-filter data-unplaced="{UNPLACED_REGION}"></div>', self.places)
         self.assertIn('<p class="result-count" id="place-count" role="status">4 places</p>', self.places)
-        self.assertIn('<p class="eyebrow">Towns, parishes and mapped places</p><h1>Places</h1><p>4 places recorded', self.places)
+        self.assertIn('<h1>Research places</h1><p class="lead">Search 4 places', self.places)
+        self.assertLess(self.places.index("data-place-cards"), self.places.index('id="places-a-z"'))
+        self.assertLess(self.places.index('id="places-a-z"'), self.places.index('id="map-output"'))
+        alphabet = self.places.split('id="places-a-z"', 1)[1].split('id="place-overview"', 1)[0]
+        self.assertIn('href="#places-f"', alphabet)
+        self.assertIn('id="places-f"', alphabet)
+        self.assertIn(f'href="{page("ford")}"', alphabet)
+        self.assertEqual(alphabet.count("<small>"), 4)
         self.assertLess(self.places.index("data-place-filter"), self.places.index("data-place-cards"))
         # The script can link every place: the located ones for the map, the others for the filter.
         data = json.loads((self.out / "data/site-data.js").read_text().split("=", 1)[1].rstrip().rstrip(";"))
