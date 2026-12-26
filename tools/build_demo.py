@@ -25,12 +25,55 @@ The sum collected by her father, Otis Harrow, of Thimble Cross.
 """
 
 
+NOTICE_IMAGE = DEMO / "input/fennwick-gazette.png"
+NOTICE_SHA256 = "df06c9d31d576a358c4aa1fa27b5427333f75a05a230489ded020e7fd63503e5"
+NOTICE = """THE FENNWICK GAZETTE.
+No. 18. SATURDAY, 18 MAY 1822. Page 2.
+
+New Views of the East Quay.
+JUST PUBLISHED.
+Two plates of the harbour, engraved by
+Iona Harrow, may be seen at the bookseller’s
+opposite the steps of the East Quay.
+
+FICTIONAL TEACHING EXAMPLE · ALDERWICK FAMILY STUDY"""
+
+
+def add_notice(project, research, tx, path, prepared):
+    """Attach an original illustration through the same file approvals used by a project."""
+    if prepared[1] != NOTICE_SHA256:
+        raise ValueError("The newspaper image has changed. Review it before approving a new digest.")
+    image = register_asset(project, tx, path, kind="image", prepared=prepared, asset_id="asset:gazette")
+    research.add_approval(
+        tx, id="approval:gazette", target="images/Fennwick-Gazette-1822-05-18.png", kind="exact_file",
+        sha256=NOTICE_SHA256, authority="Author of this fictional example",
+    )
+    source = research.register_source(
+        tx, id="src:gazette", title="The Fennwick Gazette (fictional)", kind="newspaper", access="public",
+    )
+    record = research.add_record(
+        tx, id="record:notice", title="New Views of the East Quay", source_id=source,
+        summary="A fictional advertisement names the engraver. It gives no information about her family.",
+        date_original="18 May 1822", date_start="1822-05-18", date_kind="exact", place_id="place:quay", access="public",
+    )
+    copy = research.add_copy(
+        tx, id="copy:notice", source_id=source, form="image", inspected=True, asset_id=image["id"], access="public",
+    )
+    research.add_transcription(tx, id="reading:notice", record_id=record, text=NOTICE, access="public")
+    return research.add_citation(
+        tx, id="cite:notice", source_id=source, record_id=record, copy_id=copy, locator="No. 18, p. 2", access="public",
+    )
+
+
 def add_example(project):
     """A short example of a record, a reading, and two different uses of it."""
     research = Research(project.store)
     path = project.directory / "invented-harbour-book.txt"
     path.write_text(READING, encoding="utf-8")
     prepared = prepare_managed(project, path)
+    image = project.directory / NOTICE_IMAGE.name
+    shutil.copyfile(NOTICE_IMAGE, image)
+    illustrated = prepare_managed(project, image)
     with project.store.write(actor="Alderwick demo", tool="build_demo") as tx:
         asset = register_asset(project, tx, path, kind="prose", prepared=prepared, asset_id="asset:book")
         research.add_approval(
@@ -107,6 +150,7 @@ def add_example(project):
             kind="accounts",
             access="public",
         )
+        notice = add_notice(project, research, tx, image, illustrated)
         unassigned = research.add_record(
             tx, id="record:quay-repairs", title="Repairs to the East Quay",
             source_id=source, summary="The account gives the cost of lime for the quay wall. It names no worker.",
@@ -211,9 +255,11 @@ def add_example(project):
             rationale="Who made the plates, and what does the payment tell us about her family?",
             body="## Reading the entry\n\nThe clerk names [[person:iona]] as the engraver and [[person:otis]] as "
             "the collector.[^payment] The same entry describes their relationship.\n\n"
+            "Six days later, [[cite:notice|an advertisement for the prints]] named Iona. "
+            "The notice gives no information about who collected the fee.\n\n"
             "[^payment]: See [[cite:plates|the payment for the East Quay plates]].",
             limitations="The payment gives no address for Iona. The quay is the subject of the plates.",
-            links=["person:iona", "place:quay", citation],
+            links=["person:iona", "place:quay", citation, notice],
         )
         research.add_finding(
             tx,
@@ -223,7 +269,8 @@ def add_example(project):
             status="reviewed",
             recorded_on="2026-10-30",
             access="public",
-            links=["person:iona", "place:quay", (citation, "citation")],
+            links=["person:iona", "place:quay", (citation, "citation"), (notice, "citation")],
+            limitations="The advertisement supports the attribution. Only the payment book records the fee.",
         )
         research.add_finding(
             tx,
@@ -329,6 +376,13 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "output/alderwick-parity")
     args = parser.parse_args()
     out = args.output.resolve()
+    report, result = build_demo(out)
+    print(f"{report['people']} people, {result['pages']} HTML pages, {result['internal_references']} local links checked")
+    print(out / "index.html")
+
+
+def build_demo(out: Path):
+    """Publish the extended fictional project and check the resulting local links."""
     with tempfile.TemporaryDirectory(prefix="alderwick-reader-") as temp:
         root = Path(temp)
         shutil.copyfile(DEMO / "genealogy.toml", root / "genealogy.toml")
@@ -358,10 +412,7 @@ def main():
         issues = result["broken"] + result["missing_anchors"]
         if issues:
             raise SystemExit(f"Broken links in the fictional build: {issues[:3]}")
-        print(
-            f"{report['people']} people, {result['pages']} HTML pages, {result['internal_references']} local links checked"
-        )
-        print(out / "index.html")
+        return report, result
 
 
 if __name__ == "__main__":

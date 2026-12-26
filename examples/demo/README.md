@@ -9,7 +9,7 @@ From a checkout with Python 3.11 or later, run `make demo`. On systems without M
 Open `output/alderwick-parity/index.html`. To choose a different destination, pass `--output PATH` to the script. The build works in a temporary project and checks the generated links before returning. It leaves these source fixtures untouched.
 
 1. Search for `Harrow-1798`. Follow Iona Harrow’s father link to Otis. The 78% estimate and reasoning were entered by a fictional researcher. On Otis’s profile, compare the earlier text with the **Suggested biography** and download the proposed revision.
-2. Open **Records & sources** and look up `engraved plates`. Read the fictional payment, the interpretation and its limitation. Compare the record's place with Iona's birthplace. Open **Source notebook** on her profile, expand the payment and use **Reading guide** to highlight the lines about Otis.
+2. Open **Records & sources** and look up `engraved plates`. Read the fictional payment, the interpretation and its limitation. Compare the record's place with Iona's birthplace. On her profile, open the **Source notebook** and compare the illustrated newspaper notice with its transcription. Expand the payment and use **Reading guide** to highlight the lines about Otis.
 3. Open **Compare places and journeys**. Choose Iona and Otis, group the table by region and move the date range. For a direct link use `advanced-map.html?person=person%3Aiona&compare=person%3Aotis`.
 4. In **Candidate matches**, set the minimum estimate to 78, then 79. Iona’s proposed link drops out. People with no estimate are excluded when this filter is set.
 5. Reset the filters and search for `Ren`. Inspect the reasons for the calculated parentage leads. Search priorities rank the comparisons, while the 78% on Iona’s link records a researcher’s judgment. Compare the two Ren entries under **Possible duplicates**.
@@ -17,7 +17,9 @@ Open `output/alderwick-parity/index.html`. To choose a different destination, pa
 7. Explore the invented branches, then use **Research progress** to see how a stricter evidence threshold changes connectivity.
 8. Open **About the data** and follow the entries outside the tree into the catalogue. Under **Which records have been checked?**, compare the East Quay payment search with the incomplete Thimble Cross index. Open each search to read its limits.
 
-The extended version adds four invented people, a public source copy and a few studies to the original 42-person case. It uses reserved `example.invalid` addresses for the example contact, feed and canonical URLs. No message is sent.
+The extended version adds four invented people, two public source copies and a few studies to the original 42-person case. It uses reserved `example.invalid` addresses for the example contact, feed and canonical URLs. No message is sent.
+
+The newspaper illustration is a fictional teaching example. Its editable [vector artwork](input/fennwick-gazette.svg) and the [published image](input/fennwick-gazette.png) are included in this checkout. The demo registers the PNG as a source copy and approves its exact bytes. The SVG stays outside the public site.
 
 ## Original upgrade and import fixtures
 

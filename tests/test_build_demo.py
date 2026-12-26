@@ -1,0 +1,43 @@
+"""The extended fictional example publishes only the reviewed newspaper image."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from tools.build_demo import DEMO, NOTICE, build_demo
+
+
+class DemoTests(unittest.TestCase):
+    def test_changed_image_cannot_be_approved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            substitute = root / "fennwick-gazette.png"
+            substitute.write_bytes(b"unreviewed")
+            with patch("tools.build_demo.NOTICE_IMAGE", substitute):
+                with self.assertRaisesRegex(ValueError, "image has changed"):
+                    build_demo(root / "site")
+            self.assertFalse((root / "site").exists())
+
+    def test_public_copy_connects_reading_catalogue_and_profile(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "site"
+            build_demo(root)
+            image = "images/Fennwick-Gazette-1822-05-18.png"
+            self.assertEqual((root / image).read_bytes(), (DEMO / "input/fennwick-gazette.png").read_bytes())
+            self.assertFalse(list(root.rglob("fennwick-gazette.svg")))
+            profiles = []
+            for script in (root / "data/notebooks").glob("p-*.js"):
+                rows = json.loads(script.read_text(encoding="utf-8").split("=", 1)[1].strip().removesuffix(";"))
+                if any(path == image for row in rows for path, _ in row.get("copies", [])):
+                    profiles.append(rows)
+            self.assertEqual(len(profiles), 1)
+            notice, payment = profiles[0]
+            reading = root / "data/readings" / f"{notice['passage']}.json"
+            self.assertEqual(json.loads(reading.read_text(encoding="utf-8"))["citation"]["transcription"], NOTICE)
+            self.assertIn("engraved plates", payment["title"])
+            for path in (notice["reading"], notice["url"], "collections/copies.html", "transcriptions.html"):
+                with self.subTest(page=path):
+                    self.assertIn(image, (root / path).read_text(encoding="utf-8"))

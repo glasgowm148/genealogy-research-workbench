@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="1080" viewBox="0 0 960 1080">
+  <title>Fictional teaching example. The Fennwick Gazette, page 2, 18 May 1822</title>
+  <desc>An invented newspaper advert for two engravings by Iona Harrow. A sailing boat passes the buildings of East Quay.</desc>
+  <defs>
+    <pattern id="shade" width="7" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 5h7" stroke="#473928" stroke-width="1.5"/>
+    </pattern>
+    <pattern id="lines" width="7" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-39)">
+      <path d="M0 4h7" stroke="#473928" stroke-width="2"/>
+    </pattern>
+    <g id="house" stroke="#352d22" stroke-width="2">
+      <path d="M0 0v-54l25-28 26 28V0Z" fill="#f5ead1"/>
+      <path d="M51 0v-54L25-82h56l27 28V0Z" fill="url(#shade)"/>
+      <path d="M51-54h57L81-82H25Z" fill="#352d22"/>
+      <path d="M12-45v10m27-10v10m-13-17v-11M24-3v-20m52-21v15m15-15v15M64-21v15m28-15v15" stroke-width="6"/>
+    </g>
+    <g id="flower" fill="#352d22">
+      <path d="M0 0C-50-17-44 14 0 0-14-36 14-36 0 0 50 17 44-14 0 0 14 36-14 36 0 0Z"/>
+      <circle r="5"/>
+    </g>
+    <g id="bird" fill="none" stroke="#352d22" stroke-width="2.6">
+      <path d="M0 3Q13-4 21 7Q30-6 43 0"/>
+    </g>
+  </defs>
+  <rect width="960" height="1080" fill="#f5ead1"/>
+  <g text-anchor="middle" fill="#2f281f" font-family="Baskerville, Georgia, serif">
+    <path d="M52 47h856M52 170h856M52 225h856M52 987h856" stroke="#352d22" stroke-width="5"/>
+    <path d="M52 56h856M52 234h856M52 978h856" stroke="#352d22" stroke-width="2"/>
+    <text x="480" y="93" font-size="25" letter-spacing="8">THE</text>
+    <text x="480" y="150" font-size="64" font-weight="bold" letter-spacing="2">FENNWICK GAZETTE.</text>
+    <g font-size="24">
+      <text x="55" y="206" text-anchor="start">No. 18.</text>
+      <text x="480" y="206" letter-spacing="2">SATURDAY, 18 MAY 1822.</text>
+      <text x="905" y="206" text-anchor="end">Page 2.</text>
+    </g>
+    <!-- All buildings, the vessel and the notice are original illustrations. -->
+    <g transform="translate(480 528)" stroke="#352d22" stroke-linejoin="round" stroke-linecap="round" fill="none">
+      <path d="M-338 0H338M-228 9H290M-103 16H166M-257 22H35M-200 29H224M-148 36H76M102 36H141M-73 42H35" stroke-width="2"/>
+      <path d="M-327-8Q-250-72-170-60T-3-39Q102-52 176-77T320-7Z" fill="url(#shade)"/>
+      <g transform="translate(84 -12) scale(.81)">
+        <use xlink:href="#house" x="112" y="0"/>
+        <path d="M92-3l5-106h33l6 106Z" fill="#f5ead1" stroke-width="3"/>
+        <path d="M92-108l21-80 21 80Z" fill="url(#lines)" stroke-width="3"/>
+        <path d="M106-88v17m13-17v17m-7-124v20" stroke-width="5"/>
+        <use xlink:href="#house" x="18" y="0"/>
+        <use xlink:href="#house" x="176" y="2" transform="scale(.75)"/>
+      </g>
+      <path d="M70 0v-13h218v13M-300 0v-10h103v10" fill="#352d22"/>
+      <path d="M97-23v12m80-12v12m67-12v12m-513-12v12" stroke-width="6"/>
+      <g transform="translate(-60 -6)">
+        <path d="M-125-24L93-17 71 3H-96Z" fill="#352d22"/>
+        <path d="M-100-16L73-10" stroke="#f5ead1" stroke-width="2"/>
+        <path d="M-100-18v-195M-8-10v-229M-163-44l68 27M-24-178l91-27M-25-21L-158-41" stroke-width="4"/>
+        <path d="M-100-208L-160-43M-98-193L-9-228 87-19M-10-226L-104-20M-9-151L81-20" stroke-width="2"/>
+        <path d="M-12-223Q-54-214-76-127Q-54-135-13-127ZM-14-121Q-84-119-103-34Q-43-53-14-39Z" fill="#f5ead1" stroke-width="3"/>
+        <path d="M-9-179L54-202Q20-132 41-68L-9-36ZM-105-164Q-146-92-159-52L-108-43Z" fill="url(#lines)" stroke-width="3"/>
+        <path d="M-14-111Q-62-104-85-51M-14-103Q-59-93-75-54M-17-202Q-44-190-62-144" stroke-width="2"/>
+        <path d="M-7-240q47-10 71 13-42-6-71 10Zm-93 28q24-4 45 9l-45 4Z" fill="#352d22"/>
+      </g>
+      <use xlink:href="#bird" x="136" y="-229"/>
+      <use xlink:href="#bird" x="191" y="-204" transform="scale(.83)"/>
+      <use xlink:href="#bird" x="-305" y="-135"/>
+    </g>
+    <text x="480" y="639" font-size="53">New Views of the East Quay.</text>
+    <text x="480" y="707" font-size="27" letter-spacing="5">JUST PUBLISHED.</text>
+    <g font-size="34">
+      <text x="480" y="777">Two plates of the harbour, engraved by</text>
+      <text x="480" y="827"><tspan font-style="italic">Iona Harrow</tspan>, may be seen at the bookseller’s</text>
+      <text x="480" y="877">opposite the steps of the East Quay.</text>
+    </g>
+    <use xlink:href="#flower" x="480" y="931"/>
+    <text x="480" y="1032" fill="#823b2c" font-family="Georgia, serif" font-size="20" letter-spacing="2">FICTIONAL TEACHING EXAMPLE  ·  ALDERWICK FAMILY STUDY</text>
+  </g>
+</svg>
