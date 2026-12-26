@@ -61,6 +61,8 @@ class RenderedTests(unittest.TestCase):
         self.assertTrue(result.wasSuccessful(), result.errors + result.failures)
         context.new_page.assert_called_once()
         self.assertEqual(12, page.goto.call_count)
+        self.assertEqual(12, page.wait_for_function.call_count)
+        self.assertIn('http-equiv="refresh"', page.wait_for_function.call_args.args[0])
         self.assertEqual({"390", "1440"}, set(json.loads(output.read_text())["People"]))
         self.assertNotIn("Invented", output.read_text())
         self.assertEqual(12, len(list(captures.glob("*.jpg"))))

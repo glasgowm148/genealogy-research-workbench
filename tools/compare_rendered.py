@@ -198,6 +198,11 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                     url += "#" + focus
                 response = page.goto(url, wait_until="load")
                 self.assertTrue(response and response.ok, "Local page did not load")
+                # A legacy entry can finish loading before its meta refresh
+                # replaces the document. Wait on the destination, in the same
+                # tab, before measuring fonts or collecting a screenshot.
+                page.wait_for_function("""() => document.readyState === 'complete'
+                    && !document.querySelector('meta[http-equiv="refresh" i]')""", timeout=10000)
                 self.assertEqual(urlsplit(page.url).netloc, host, "Reader left its local origin")
                 side = host.split(".")[0]
                 if focus:
