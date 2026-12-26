@@ -771,6 +771,61 @@
   const visited = new Set();
   const chapters = [...root.querySelectorAll('.line-chapter')];
   const nav = [...root.querySelectorAll('.line-nav a')];
+  // Keep every chapter addressable in the long edition. One set of controls
+  // opens all evidence or restores the shorter reading route.
+  const disclosures=new Map();
+  function evidenceFolds(active) {
+    if (!continuous) return;
+    if (disclosures.size) {
+      const fold=disclosures.get(active);
+      if (fold) fold.open=true;
+      return;
+    }
+    const overview=new Set(['overview','mutation-tree','roots','str-network']);
+    const bar=node('div',null,'line-folds');
+    bar.setAttribute('role','group');bar.setAttribute('aria-label','Evidence detail');
+    const brief=node('button','Overview'),all=node('button','Full evidence');
+    brief.type=all.type='button';
+    bar.append(brief,all);
+    root.querySelector('.line-mast').after(bar);
+    function update() {
+      const entries=[...disclosures];
+      all.setAttribute('aria-pressed',String(entries.every(([,d])=>d.open)));
+      brief.setAttribute('aria-pressed',String(entries.every(([c,d])=>d.open===overview.has(c.id))));
+    }
+    for (const chapter of chapters) {
+      const title=chapter.querySelector(':scope > h2');
+      if (!title) continue;
+      const block=node('details',null,'line-disclosure'),summary=node('summary');
+      summary.append(title);
+      block.append(summary,...chapter.childNodes);
+      chapter.append(block);
+      disclosures.set(chapter,block);
+      block.open=query.get('detail')==='full'||overview.has(chapter.id)||chapter===active;
+      block.addEventListener('toggle',update);
+    }
+    function chooseDepth(full) {
+      for (const [chapter,block] of disclosures) block.open=full||overview.has(chapter.id);
+      const selected=root.querySelector('.line-nav [aria-current]');
+      const clear=!full&&selected&&![...overview,'dna-overview'].includes(selected.hash.slice(1));
+      saveQuery({detail:full?'full':''},clear);
+      update();
+      if (clear) show(false);
+    }
+    brief.onclick=()=>chooseDepth(false);
+    all.onclick=()=>chooseDepth(true);
+    root.querySelector('.line-nav').addEventListener('click',event=>{
+      const link=event.target.closest('a');
+      if (link?.hash&&link.hash===location.hash) follow(true);
+    });
+    let closed=[];
+    window.addEventListener('beforeprint',()=>{
+      closed=[...disclosures.values()].filter(d=>!d.open);
+      for(const d of closed)d.open=true;
+    });
+    window.addEventListener('afterprint',()=>{for(const d of closed)d.open=false;closed=[];});
+    update();
+  }
   function show(move) {
     const linked = !location.hash && ['person','familyGroup','placeGroup'].some(k=>query.has(k));
     const aliases=new Map([['story-reading','overview'],['pedigree-subtree','mutation-tree'],
@@ -787,6 +842,7 @@
       if (chapter.id!=='dna-overview') readings(chapter.id);
       visited.add(chapter.id);
     }
+    evidenceFolds(active);
     preserve();
     const diagram=active.querySelector('.line-chart-scroll');
     if (diagram) diagram.scrollLeft=Math.max(0,diagram.querySelector('[aria-current]').offsetLeft-12);

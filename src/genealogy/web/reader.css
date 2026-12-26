@@ -1414,7 +1414,15 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .line-bar [data-line-switch] {display:inline-block;flex:none;font-weight:600}
 .line-continuous .line-chapter {padding:clamp(22px,4vw,56px) clamp(14px,3.6vw,52px);border-bottom:1px solid var(--line);scroll-margin-top:118px}
 .line-continuous .line-mast h1 {font:500 clamp(2.7rem,7vw,5.7rem)/.94 var(--serif);letter-spacing:-.045em;max-width:900px;margin:22px 0}
-.line-continuous .line-chapter>h2 {font:500 clamp(1.7rem,4vw,2.55rem)/1.04 var(--serif);letter-spacing:-.018em}
+.line-folds {display:flex;gap:8px;flex-wrap:wrap;padding:20px clamp(14px,3.6vw,52px) 0}
+.line-reader .line-folds [aria-pressed=true] {color:var(--paper);background:var(--forest);border-color:var(--forest)}
+.line-continuous .line-chapter:has(>.line-disclosure) {padding-block:0}
+.line-disclosure {background:transparent;border:0;padding:0;margin:0}
+.line-disclosure>summary {padding:24px 0;cursor:pointer;overflow-wrap:anywhere}
+.line-disclosure>summary h2 {display:inline;vertical-align:middle}
+.line-disclosure[open] {padding-bottom:32px}
+@media print {.line-folds {display:none}}
+.line-continuous .line-disclosure>summary h2,.line-continuous .line-chapter>h2 {font:500 clamp(1.7rem,4vw,2.55rem)/1.04 var(--serif);letter-spacing:-.018em}
 .line-continuous .line-mast .lead {max-width:52ch;font-size:1.2rem}
 @media screen {
   .line-continuous.line-dark {--paper:#050807;--surface:#0d1513;--soft:#111d1a;--ink:#f1f6f4;--line:#2a3a35;

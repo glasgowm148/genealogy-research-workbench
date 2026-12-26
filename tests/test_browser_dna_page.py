@@ -174,6 +174,22 @@ class BrowserDnaPageTests(unittest.TestCase):
                 self.assertEqual(['#' + target], self.page.locator('.line-nav [aria-current]').evaluate_all(
                     'links => links.map(link => link.hash)'))
 
+    def test_continuous_chapters_switch_depth_and_reveal_the_requested_section(self):
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.goto(self.base + "paternal-evidence.html#roots")
+        controls = page.get_by_role("group", name="Evidence detail")
+        self.assertEqual(4, page.locator(".line-disclosure[open]").count())
+        controls.get_by_role("button", name="Full evidence").click()
+        self.assertEqual(10, page.locator(".line-disclosure[open]").count())
+        page.reload()
+        self.assertEqual(10, page.locator(".line-disclosure[open]").count())
+        controls.get_by_role("button", name="Overview").click()
+        self.assertFalse(page.locator('[data-line-sources]').is_visible())
+        page.locator('.line-nav a[href="#sources"]').click()
+        page.locator('[data-line-sources]').wait_for()
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+
     def test_continuous_evidence_filters_public_identifiers_and_preserves_the_selected_chapter(self):
         page = self.page
         page.goto(self.base + "summary/ydna.html#roots")
