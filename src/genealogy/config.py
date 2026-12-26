@@ -22,7 +22,7 @@ CATALOGUE_PARAMETERS = frozenset((
     "q", "first", "last", "last_scope", "name", "sex", "exact", "spouse", "father", "mother", "child", "sibling",
     "date_type", "year_from", "year_to", "place_type", "place", "region", "exclude_place", "study", "record_type",
     "quality", "evidence", "born_surname", "married_surname", "suffix", "missing_father", "missing_mother",
-    "has_children", "no_spouse", "no_external", "needs_update", "change_relationship", "change_action",
+    "has_children", "no_spouse", "unlinked", "no_external", "needs_update", "change_relationship", "change_action",
     "change_confidence", "sort", "group_location", "group_branch", "group_surname", "location_detail", "view", "surname"))
 
 

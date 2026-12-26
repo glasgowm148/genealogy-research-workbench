@@ -3432,6 +3432,16 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 '<p class="lead">What this site counts, why its pages count differently, what its labels and lines mean, and what it leaves out.</p>'
                 + counts + '<h2 id="totals">Why the page totals differ</h2><p>Each view counts the people it can show, so the totals differ. '
                 'None of them is the size of the family: people withheld for privacy are counted nowhere.</p>' + table
+                + '<h2 id="reviewed-research">Imported details and reviewed research</h2>'
+                '<p>Biographies show both recorded links and their current assessments. '
+                'Compare the <a href="relationship-audit.html">relationship audit</a> with the '
+                '<a href="data.html">published claims and evidence</a> before relying on a link.</p>'
+                '<h2 id="dates-and-places">Dates and map locations</h2>'
+                '<p>Approximate dates retain their qualifiers. A place can have records without coordinates. '
+                'The <a href="advanced-map.html">advanced map</a> can show several events for one person. '
+                'The birthplace total above counts that person once.</p>'
+                + editorial.coverage_people(people.keys() - in_tree, people, person_name, lifespan, ref)
+                + editorial.coverage_places(places, searches_by_subject, ref)
                 + '<h2 id="legend">Labels and lines</h2><p>Every badge on the site links to its entry in <a href="evidence.html">Reading the evidence</a>; '
                 'evidence is always stated in words and line styles, never by colour alone.</p>' + legend + lines
                 + '<h2 id="method">Method</h2><p>Every page and download is built from one privacy-filtered copy of the research. '
@@ -3861,7 +3871,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                           + tick("catalogue-married-surname", "married_surname", f"Women who married a {catalogue_surname}")
                           + tick("catalogue-has-suffix", "suffix", "Has suffix")) if catalogue_surname else "") + (
             "<h4>Family</h4>" + tick("catalogue-missing-father", "missing_father", "Missing father") + tick("catalogue-missing-mother", "missing_mother", "Missing mother")
-            + tick("catalogue-has-descendants", "has_children", "Has descendants") + tick("catalogue-no-spouse", "no_spouse", "No recorded spouse or partner"))
+            + tick("catalogue-has-descendants", "has_children", "Has descendants") + tick("catalogue-no-spouse", "no_spouse", "No recorded spouse or partner")
+            + tick("catalogue-unlinked", "unlinked", "Outside the family tree"))
         tree = tree_name or "the tree"
         confidences = [(key, str(grade["label"])) for key, grade in config.grades.items()] + [
             (key, confidence_label(key)) for key in ("documented", "probable", "possible", "disproved") if key not in config.grades]

@@ -23,11 +23,13 @@ class BrowserAboutDataTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from playwright.sync_api import sync_playwright
+        from test_about_data import build
         from test_scale import large_case
         cls.temp = tempfile.TemporaryDirectory()
         cls.root = Path(cls.temp.name)
         config = ProjectConfig.load(ROOT / 'examples/demo/genealogy.toml')
         build_site(CaseStore(ROOT / 'examples/demo/cases').load(config.default_case), config, cls.root / 'demo')
+        build(cls.root / 'coverage')
         build_site(large_case(), ProjectConfig(name='Fictional large tree'), cls.root / 'large')
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(cls.root)))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
@@ -73,6 +75,20 @@ class BrowserAboutDataTests(unittest.TestCase):
             self.assertGreaterEqual(page.locator('table.downloads tbody tr').count(), 5)
         finally:
             context.close()
+
+    def test_outside_tree_list_and_bookmarked_catalogue_filter_agree(self):
+        page = self.page
+        page.goto(self.base + 'coverage/about-data.html#outside-tree')
+        page.locator('a[href="catalogue.html?unlinked=1"]').click()
+        result = page.locator('tr[data-person-id]:visible')
+        for attempt in range(2):
+            if attempt:
+                page.reload()
+            self.assertTrue(page.locator('[name=unlinked]').is_checked())
+            self.assertEqual(['cara', 'dora', 'eli'], sorted(result.evaluate_all('rows => rows.map(r => r.dataset.personId)')))
+        page.locator('[name=unlinked]').evaluate('box => box.click()')
+        self.assertEqual(5, result.count())
+        self.assertNotIn('unlinked=', page.url)
 
     def test_change_cards_sit_three_to_a_row_on_a_wide_screen(self):
         self.page.goto(self.base + 'demo/changes.html')

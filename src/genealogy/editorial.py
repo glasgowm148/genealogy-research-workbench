@@ -4,8 +4,59 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
-from .directories import Entry, link, text
+from .directories import Entry, link, short, text
 from .shell import icon
+
+
+def coverage_people(outside, people, person_name, lifespan, ref) -> str:
+    """Preview unlinked public entries without duplicating a large catalogue."""
+    heading = '<h2 id="outside-tree">Catalogue entries outside the family tree</h2>'
+    if not outside:
+        return heading + '<p>No public entries are outside the family tree.</p>'
+
+    def row(pid):
+        external = next((i["value"] for i in people[pid].get("external_ids", []) if i.get("value")), "")
+        return (f'<tr><th scope="row">{ref(pid, label=person_name(pid))}</th>'
+                f'<td>{text(external) or "Local entry"}</td><td>{text(lifespan(pid)) or "Not recorded"}</td></tr>')
+
+    preview = sorted(outside, key=lambda pid: (person_name(pid).casefold(), pid))[:20]
+    return (heading + '<p>These entries have no current link to another public person. The records may mention '
+            'relatives who are not in this edition. A disproved relationship does not connect two entries.</p>'
+            '<div class="table-wrap"><table class="coverage-people">'
+            f'<caption>Showing {len(preview):,} of {len(outside):,} entries</caption>'
+            '<thead><tr><th scope="col">Name</th><th scope="col">Primary ID</th><th scope="col">Dates</th></tr></thead>'
+            '<tbody>' + "".join(map(row, preview)) + '</tbody></table></div>'
+            '<p><a href="catalogue.html?unlinked=1">Show all these entries in the catalogue →</a></p>')
+
+
+def coverage_places(places, searches_by_subject, ref) -> str:
+    """A place's search history comes only from searches explicitly linked to it."""
+    checked = [(pid, searches_by_subject[pid]) for pid in places if searches_by_subject.get(pid)]
+    checked.sort(key=lambda item: (places[item[0]]["name"].casefold(), item[0]))
+    checked.sort(key=lambda item: item[1][0].get("searched_on") or "", reverse=True)
+    cards = []
+    for pid, searches in checked[:8]:
+        latest = searches[0]
+        scope = short(latest["search"], 200)
+        limit = short(latest.get("limitation"), 180)
+        cards.append(
+            f'<article><h3>{ref(pid, label=places[pid]["name"])}</h3>'
+            f'<p class="meta">{len(searches):,} {"search" if len(searches) == 1 else "searches"} · '
+            f'{text(latest.get("searched_on")) or "Undated"}</p>'
+            f'<p>{ref(latest["id"], label=scope)}</p>'
+            f'<p>{text(short(latest["result"], 180))}</p>'
+            + (f'<p><strong>Limits</strong> {text(limit)}</p>' if limit else '')
+            + '</article>'
+        )
+    extent = (f'the {len(cards)} most recently checked places out of {len(checked):,}'
+              if len(checked) > len(cards) else 'each place with a public search')
+    overview = (f'<p>Showing the latest search for {extent}. '
+                'An unsuccessful search can reflect gaps in the records or in the index.</p>'
+                '<div class="coverage-searches">' + "".join(cards) + '</div>'
+                if cards else '<p>No public searches have been linked directly to a place.</p>')
+    return ('<h2 id="coverage-by-place">Which records have been checked?</h2>' + overview
+            + '<p><a href="research.html#research-log">All logged searches</a> · '
+              '<a href="sources.html">Browse the sources</a> · <a href="status.html">Source coverage</a></p>')
 
 
 def resources(items: list[dict[str, str]], contact: str) -> str:

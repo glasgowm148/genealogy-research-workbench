@@ -305,7 +305,7 @@ function catalogueFacts(p){
  const ev=pe(p).sort(byDate),vital=kind=>{const f=ev.filter(e=>e.kind===kind),at=f.find(e=>placeBy.has(e.place_id));return{date:f.find(e=>e.date)?.date||'',place:at?placeBy.get(at.place_id).name||'':'',placeId:at?.place_id};};
  const kind=r=>String(r.kind||'').toLowerCase();
  // In name order, each relative once.
- const links=(test,other)=>{const seen=new Set;return (relationsByPerson.get(p.id)||[]).filter(r=>r.confidence!=='disproved'&&test(r)).map(r=>({r,id:other(r)})).filter(x=>x.id!==p.id&&personBy.has(x.id))
+ const links=(test,other)=>{const seen=new Set;return (relationsByPerson.get(p.id)||[]).filter(r=>inPublicTree(r)&&test(r)).map(r=>({r,id:other(r)})).filter(x=>x.id!==p.id&&personBy.has(x.id))
   .sort((a,b)=>codeOrder(name(personBy.get(a.id)),name(personBy.get(b.id)))||codeOrder(a.r.id,b.r.id)).filter(x=>!seen.has(x.id)&&seen.add(x.id));};
  const spouses=links(r=>PARTNER_KINDS.includes(kind(r)),r=>r.subject_id===p.id?r.object_id:r.subject_id),fathers=[],mothers=[];
  for(const x of links(r=>PARENT_KINDS.includes(kind(r))&&r.subject_id===p.id,r=>r.object_id)){const role=parentRole(x.r,personBy.get(x.id).sex),mother=role.toLowerCase().endsWith('mother');(mother?mothers:fathers).push({...x,role:role===(mother?'Mother':'Father')?'':role});}
@@ -345,6 +345,8 @@ function catalogue(){
  if(compact)$('[data-catalogue-pages]')?.setAttribute('hidden','');
  const search=$('[data-search]',form),F=n=>form.elements.namedItem(n);
  const tbody=rows[0].parentElement;let page=0;
+ const linked=new Set();
+ for(const r of relationships)if(inPublicTree(r)){linked.add(r.subject_id);linked.add(r.object_id);}
  const imported=new Set(list('imports').concat(list('import_provenance')).flatMap(i=>i.entity_ids||[]));
  const summary=p=>pe(p).sort(byDate).map(e=>`${e.kind}: ${eventDate(e,'date unknown')}`).join('; ');
  // A record filters and groups under its canonical surname; the row keeps the spelling as recorded. The search text is kept
@@ -489,8 +491,8 @@ function catalogue(){
    exclude:val('exclude_place').split(/[,;]+/).map(t=>norm(t).trim()).filter(Boolean),region:val('region'),study:val('study'),kind:val('record_type'),quality:val('quality'),evidence:val('evidence'),
    change:[val('change_relationship'),val('change_action'),val('change_confidence')]};
   let lo=num('year_from'),hi=num('year_to');if(lo!==null&&hi!==null&&lo>hi)[lo,hi]=[hi,lo];
-  const exact=on('exact'),flags=['born_surname','married_surname','suffix','missing_father','missing_mother','has_children','no_spouse','no_external','needs_update'].filter(on);
-  const FLAG={born_surname:r=>r.bornSurname,married_surname:r=>r.marriedSurname,suffix:r=>r.suffix,missing_father:r=>r.missingFather,missing_mother:r=>r.missingMother,has_children:r=>r.children,no_spouse:r=>!r.partner,no_external:r=>!r.external,needs_update:r=>r.changes.length>0};
+  const exact=on('exact'),flags=['born_surname','married_surname','suffix','missing_father','missing_mother','has_children','no_spouse','unlinked','no_external','needs_update'].filter(on);
+  const FLAG={born_surname:r=>r.bornSurname,married_surname:r=>r.marriedSurname,suffix:r=>r.suffix,missing_father:r=>r.missingFather,missing_mother:r=>r.missingMother,has_children:r=>r.children,no_spouse:r=>!r.partner,unlinked:r=>!linked.has(r.p.id),no_external:r=>!r.external,needs_update:r=>r.changes.length>0};
   const [cr,ca,cc]=c.change,area=filters.predicate(c.at);
   if(val('radius'))c.place=[];
   return r=>{if(!(exact?q.every(v=>r.raw.includes(v)):q.every(v=>r.norm.includes(v))))return false;
@@ -570,7 +572,7 @@ function catalogue(){
  }
  // Every control lives in the page address under its form name (?q=&first=&sex=&year_from=…), so a filtered view can be shared; other parameters are kept.
  const named=['q','first','last','birthSurname','marriageSurname','county','parish','radius','last_scope','name','exact',...RELATIONS,'date_type','year_from','year_to','place_type','place','region','exclude_place','study','record_type','quality','evidence',
-  'born_surname','married_surname','suffix','missing_father','missing_mother','has_children','no_spouse','no_external','needs_update','change_relationship','change_action','change_confidence'];
+  'born_surname','married_surname','suffix','missing_father','missing_mother','has_children','no_spouse','unlinked','no_external','needs_update','change_relationship','change_action','change_confidence'];
  const state=[...named.filter(F).map(k=>[k,F(k)]),['sex',gender],['surname',surnameLink],['sort',sort],['group_location',byLocation],['group_branch',byBranch],['group_surname',bySurname],['groupTree',byTree],['location_detail',detail],['view',view],...filters.readerState];
  // How the people are shown, not which: kept by Clear. Older addresses' keys are read once and rewritten.
  const KEEP=new Set(['sort','group_location','group_branch','group_surname','groupTree','location_detail','view',...filters.readerState.map(([k])=>k)]),LEGACY=['page','birth_from','birth_to','death_from','death_to','no_parent'];
@@ -679,7 +681,7 @@ function tree(){
   }
  }
  function drawView(){wholeController?.dispose();wholeController=null;output.replaceChildren();controls.hidden=['atlas','dna','timeline'].includes(mode);if(mode==='whole'){wholeController=wholeTree(output,root,()=>{mode='family';modeButtons.forEach((b,v)=>b.setAttribute('aria-pressed',String(v===mode)));draw();});return;}if(TREE_VIEWS[mode]){wholeController=TREE_VIEWS[mode](output,root,id=>{selectPerson(root,id);draw();});return;}const id=root.value||people[0]?.id;if(!personBy.has(id)){output.append(empty('No public people available to draw.'));return;}
- const nodes=new Map([[id,{id,depth:0}]]),edges=[];let frontier=[id];for(let depth=0;depth<3;depth++){const next=[];for(const n of frontier){for(const r of relationships){const sibling=SIBLING_KINDS.includes(r.kind);if(r.confidence==='disproved'||!(sibling||['parent','father','mother','parent_child','child','biological_parent','adoptive_parent'].includes(r.kind)))continue;if(r.subject_id!==n&&r.object_id!==n)continue;const other=r.subject_id===n?r.object_id:r.subject_id;if(!personBy.has(other))continue;const d=nodes.get(n).depth+(sibling?0:r.subject_id===n?-1:1);if(!nodes.has(other)&&nodes.size<70){nodes.set(other,{id:other,depth:d});next.push(other);}if(nodes.has(other)&&!edges.some(e=>e.id===r.id))edges.push(r);}}frontier=next;}
+ const nodes=new Map([[id,{id,depth:0}]]),edges=[];let frontier=[id];for(let depth=0;depth<3;depth++){const next=[];for(const n of frontier){for(const r of relationships){const sibling=SIBLING_KINDS.includes(r.kind);if(!inPublicTree(r)||!(sibling||['parent','father','mother','parent_child','child','biological_parent','adoptive_parent'].includes(r.kind)))continue;if(r.subject_id!==n&&r.object_id!==n)continue;const other=r.subject_id===n?r.object_id:r.subject_id;if(!personBy.has(other))continue;const d=nodes.get(n).depth+(sibling?0:r.subject_id===n?-1:1);if(!nodes.has(other)&&nodes.size<70){nodes.set(other,{id:other,depth:d});next.push(other);}if(nodes.has(other)&&!edges.some(e=>e.id===r.id))edges.push(r);}}frontier=next;}
  const columns=new Map;nodes.forEach(n=>{if(!columns.has(n.depth))columns.set(n.depth,[]);columns.get(n.depth).push(n);});let minD=Math.min(...columns.keys());columns.forEach((col,depth)=>col.forEach((n,i)=>{n.x=(depth-minD)*235+25;n.y=i*82+30;}));const width=(Math.max(...columns.keys())-minD+1)*235+25,height=Math.max(1,...[...columns.values()].map(c=>c.length))*82+30;
  const viewport=el('div',undefined,'tree-viewport');svg=svgEl('svg',{viewBox:`0 0 ${width} ${Math.max(height,270)}`,role:'img','aria-label':`Family connections around ${name(personBy.get(id))}`});group=svgEl('g');svg.append(group);edges.forEach(r=>{const a=nodes.get(r.subject_id),b=nodes.get(r.object_id);if(!a||!b)return;const side=a.x===b.x;group.append(svgEl('path',{d:side?`M${a.x+200},${a.y+27} C${a.x+228},${a.y+27} ${b.x+228},${b.y+27} ${b.x+200},${b.y+27}`:`M${a.x+100},${a.y+25} C${(a.x+b.x)/2+100},${a.y+25} ${(a.x+b.x)/2+100},${b.y+25} ${b.x+100},${b.y+25}`,class:`tree-edge ${SIBLING_KINDS.includes(r.kind)?'sibling':''} ${['documented','probable'].includes(r.confidence)?'':'uncertain'}`}));});nodes.forEach(n=>{const p=personBy.get(n.id),g=svgEl('g',{class:`tree-node ${n.id===id?'focus':''}`,transform:`translate(${n.x} ${n.y})`,tabindex:0,role:'button','aria-label':`Focus on ${name(p)}`});g.append(svgEl('rect',{width:200,height:55,rx:6}));const t=svgEl('text',{x:12,y:23});t.textContent=name(p).length>25?name(p).slice(0,24)+'…':name(p);const m=svgEl('text',{x:12,y:42,class:'node-meta'});m.textContent=dates(p).join(' – ');g.append(t,m);const focus=()=>{selectPerson(root,p.id);draw();};g.addEventListener('click',focus);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focus();}});group.append(g);});viewport.append(svg);output.append(viewport);const note=el('p',`Showing ${nodes.size} people within three connection steps. Dashed lines mark uncertain relationships. Recorded connections are not proof.`,'hint');output.append(note);
  const branches=el('div',undefined,'branch-grid');relativeIds(id).forEach(rid=>{const p=personBy.get(rid);if(!p)return;const r=relationships.find(r=>(r.subject_id===id&&r.object_id===rid)||(r.object_id===id&&r.subject_id===rid));const c=el('div',undefined,'card');const m=el('p',`${relKind(r)} `,'meta');m.append(...relBadges(r));c.append(personLink(p),m);branches.append(c);});output.append(branches);if(mode==='branches'){viewport.hidden=true;note.textContent=`${branches.childElementCount} recorded relatives of ${name(personBy.get(id))}. Follow a dossier to inspect its sources and relationships.`;if(!branches.childElementCount)branches.append(empty('No public relatives are recorded for this person.'));}
@@ -691,7 +693,7 @@ function wholeTree(output,root,focusFamily){
  if(!people.length){output.append(empty('No public people available to draw.'));return {dispose(){},zoom(){},fit(){}};}
  const nodes=people.map(p=>({p,id:p.id,birth:year(dates(p)[0]),x:0,y:0})),byId=new Map(nodes.map(n=>[n.id,n])),parents=new Map(nodes.map(n=>[n.id,n.id]));
  const find=id=>{let r=id;while(parents.get(r)!==r)r=parents.get(r);while(parents.get(id)!==id){const next=parents.get(id);parents.set(id,r);id=next;}return r;};
- const edges=relationships.filter(r=>r.confidence!=='disproved'&&byId.has(r.subject_id)&&byId.has(r.object_id));for(const r of edges){const a=find(r.subject_id),b=find(r.object_id);if(a!==b)parents.set(b,a);}
+ const edges=relationships.filter(inPublicTree);for(const r of edges){const a=find(r.subject_id),b=find(r.object_id);if(a!==b)parents.set(b,a);}
  const components=new Map;for(const n of nodes){const id=find(n.id);if(!components.has(id))components.set(id,[]);components.get(id).push(n);}const ordered=[...components.values()].sort((a,b)=>b.length-a.length||a[0].id.localeCompare(b[0].id));
  const target=Math.max(300,Math.sqrt(nodes.length)*24);let shelfX=25,shelfY=25,shelfH=0,maxX=0,maxY=0;
  for(const component of ordered){component.sort((a,b)=>(a.birth??Infinity)-(b.birth??Infinity)||name(a.p).localeCompare(name(b.p))||a.id.localeCompare(b.id));const radius=Math.max(18,Math.sqrt(component.length)*11),size=radius*2+40;if(shelfX>25&&shelfX+size>target){shelfX=25;shelfY+=shelfH;shelfH=0;}component.forEach((n,i)=>{const angle=i*2.3999632297,r=10*Math.sqrt(i);n.x=shelfX+radius+20+Math.cos(angle)*r;n.y=shelfY+radius+20+Math.sin(angle)*r;});shelfX+=size;shelfH=Math.max(shelfH,size);maxX=Math.max(maxX,shelfX);maxY=Math.max(maxY,shelfY+size);}
@@ -717,6 +719,12 @@ function wholeTree(output,root,focusFamily){
 // Hourglass, family sun and lanes read parent, child and partner links as the dossier does; disproved links are left out.
 // The tree views share the catalogue's kind lists above.
 const effectiveConfidence=r=>data.site?.grade_confidence?.[r?.grade]||r?.confidence;
+// Same population as the coverage page. Either the explicit assessment
+// or the project's grade can rule out a connection.
+function inPublicTree(r){
+ return r.subject_id!==r.object_id&&personBy.has(r.subject_id)&&personBy.has(r.object_id)&&
+  r.confidence!=='disproved'&&effectiveConfidence(r)!=='disproved';
+}
 const firm=r=>['documented','probable'].includes(effectiveConfidence(r));
 const bornIn=id=>year(dates(personBy.get(id))[0])??Infinity;
 const byBirth=(a,b)=>bornIn(a)-bornIn(b)||name(personBy.get(a)).localeCompare(name(personBy.get(b)))||a.localeCompare(b);
@@ -725,7 +733,7 @@ function kin(){
  if(KIN)return KIN;const parents=new Map,children=new Map,partners=new Map;
  // A pair recorded twice is one link, shown at its firmer assessment.
  const add=(m,a,b,r)=>{if(!m.has(a))m.set(a,[]);const row=m.get(a),old=row.find(x=>x.id===b);if(!old)row.push({id:b,r});else if(!firm(old.r)&&firm(r))old.r=r;};
- for(const r of relationships){const k=String(r.kind||'').toLowerCase();if(effectiveConfidence(r)==='disproved'||r.subject_id===r.object_id||!personBy.has(r.subject_id)||!personBy.has(r.object_id))continue;if(PARENT_KINDS.includes(k)){add(parents,r.subject_id,r.object_id,r);add(children,r.object_id,r.subject_id,r);}else if(PARTNER_KINDS.includes(k)){add(partners,r.subject_id,r.object_id,r);add(partners,r.object_id,r.subject_id,r);}}
+ for(const r of relationships){const k=String(r.kind||'').toLowerCase();if(!inPublicTree(r))continue;if(PARENT_KINDS.includes(k)){add(parents,r.subject_id,r.object_id,r);add(children,r.object_id,r.subject_id,r);}else if(PARTNER_KINDS.includes(k)){add(partners,r.subject_id,r.object_id,r);add(partners,r.object_id,r.subject_id,r);}}
  for(const m of [parents,children,partners])m.forEach(row=>row.sort((a,b)=>byBirth(a.id,b.id)));
  // A second proposed mother competes with the first, even if no
  // father is known. Other kinds of parentage do not compete for that role.
@@ -795,7 +803,7 @@ function treeSiblings(id,parents,children,partners){
   }
  }
  for(const r of relationsByPerson.get(id)||[]){
-  if(!SIBLING_KINDS.includes(String(r.kind).toLowerCase())||effectiveConfidence(r)==='disproved')continue;
+  if(!SIBLING_KINDS.includes(String(r.kind).toLowerCase())||!inPublicTree(r))continue;
   const other=r.subject_id===id?r.object_id:r.subject_id;
   if(other!==id&&personBy.has(other)){
    if(!found.has(other))found.set(other,{id:other,via:[]});
@@ -1071,7 +1079,7 @@ function familyLanes(output,root,refocus){
  const id=root.value||people[0]?.id;if(!personBy.has(id)){output.append(empty('No public people available to draw.'));return NO_VIEW;}
  const {parents,children,partners}=kin(),ids=(m,pid)=>(m.get(pid)||[]).map(x=>x.id),who=pid=>name(personBy.get(pid)),lanes=[];
  const parentIds=ids(parents,id),siblings=new Set(parentIds.flatMap(p=>ids(children,p)));
- for(const r of relationsByPerson.get(id)||[])if(SIBLING_KINDS.includes(r.kind)&&r.confidence!=='disproved'){const o=r.subject_id===id?r.object_id:r.subject_id;if(personBy.has(o)&&o!==id)siblings.add(o);}
+ for(const r of relationsByPerson.get(id)||[])if(SIBLING_KINDS.includes(r.kind)&&inPublicTree(r)){const o=r.subject_id===id?r.object_id:r.subject_id;if(personBy.has(o)&&o!==id)siblings.add(o);}
  if(parentIds.length||siblings.size){siblings.add(id);lanes.push({title:`Parents' family${parentIds.length?`: ${parentIds.map(who).join(' & ')}`:''}`,rows:[...parentIds.map(p=>[p,'parent']),...[...siblings].sort(byBirth).map(s=>[s,s===id?'focus person':'sibling'])]});}
  const family=(pid,role,title)=>({title,rows:[[pid,role],...ids(partners,pid).map(s=>[s,'spouse or partner']),...ids(children,pid).map(c=>[c,role==='focus person'?'child':'grandchild'])]});
  lanes.push(family(id,'focus person',`Own family: ${who(id)}`));

@@ -242,7 +242,14 @@ def add_example(project):
             result="One payment in May.",
             searched_on="2026-10-29",
             access="public",
-            links=["person:iona", citation],
+            limitation="A payment identifies the collector. Household membership needs a separate source.",
+            links=["person:iona", "place:quay", citation],
+        )
+        research.log_search(
+            tx, id="search:cross", scope="Thimble Cross household index for 1821",
+            result="No entry under Harrow in the surviving index.", outcome="negative",
+            limitation="The index omits two streets. The 1822 register remains to be checked.",
+            searched_on="2026-10-28", access="public", links=["place:cross"],
         )
         comparison = research.add_study(
             tx, id="study:distances", title="Three teaching groups in the Alderwick model",

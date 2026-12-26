@@ -1106,6 +1106,12 @@ body[data-view=sources] main .collection-hero h1 {font:400 clamp(33px,3.4vw,48px
  .reference-table td::before {content:attr(data-label);display:block;font-size:12px;font-weight:650;color:var(--muted);margin-bottom:3px}
 }
 
+.coverage-people tbody th {font-size:15px;font-weight:500;letter-spacing:0;text-transform:none}
+.coverage-searches {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:18px}
+.coverage-searches article {padding:22px;background:var(--soft);border:1px solid var(--line);overflow-wrap:anywhere}
+.coverage-searches h3 {margin:0;font:500 24px/1.2 var(--serif)}
+.coverage-searches p {margin:9px 0 0;font-size:15px}
+
 /* Project resources and the public reading guides. */
 @media screen {
  body[data-view=resources] #main-content {max-width:1240px;padding:48px 42px 64px}

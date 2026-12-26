@@ -15,6 +15,7 @@ Open `output/alderwick-parity/index.html`. To choose a different destination, pa
 5. Reset the filters and search for `Ren`. Inspect the reasons for the calculated parentage leads. Search priorities rank the comparisons, while the 78% on Iona’s link records a researcher’s judgment. Compare the two Ren entries under **Possible duplicates**.
 6. Open **Review decisions**. Record a fictional conclusion, source and assessment. Export the staged decision and remove it from this browser. The public site cannot write to a research database.
 7. Explore the invented branches, then use **Research progress** to see how a stricter evidence threshold changes connectivity.
+8. Open **About the data** and follow the entries outside the tree into the catalogue. Under **Which records have been checked?**, compare the East Quay payment search with the incomplete Thimble Cross index. Open each search to read its limits.
 
 The extended version adds four invented people, a public source copy and a few studies to the original 42-person case. It uses reserved `example.invalid` addresses for the example contact, feed and canonical URLs. No message is sent.
 

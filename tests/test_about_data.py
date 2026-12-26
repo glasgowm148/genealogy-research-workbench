@@ -10,7 +10,7 @@ from genealogy.case import ResearchCase, validate_case
 from genealogy.config import ProjectConfig
 from genealogy.labels import guide_entries
 from genealogy.models import (AccessLevel as A, Citation, Confidence as C, Event, Finding, LivingStatus as L, Name, Person, Place,
-                              Relationship, Source, Study)
+                              Relationship, Search, Source, Study)
 from genealogy.site import ROUTES, build_site
 
 GRADES = {"strongly_supported": {"label": "Strongly supported", "meaning": "Several records agree.", "confidence": "probable"}}
@@ -120,6 +120,54 @@ class AboutDataTests(unittest.TestCase):
         self.assertIn("a disproved link is not drawn", totals)
         self.assertIn("No pin is made from a place name alone", totals)
         self.assertIn("<td>40%</td>", totals)
+
+    def test_coverage_lists_public_people_with_no_current_connection(self):
+        listing = section(self.about, "outside-tree")
+        self.assertIn('Showing 3 of 3 entries', listing)
+        self.assertIn('href="catalogue.html?unlinked=1"', listing)
+        self.assertEqual(["Cara Cairn", "Dora Cairn", "Eli Lone"],
+                         re.findall(r'<th scope="row"><a href="people/[^"]+">([^<]+)</a>', listing))
+        self.assertNotIn("SECRET-", listing)
+        self.assertIn('No public searches', section(self.about, "coverage-by-place"))
+
+    def test_only_searches_explicitly_linked_to_a_place_describe_its_coverage(self):
+        searches = [
+            Search("new", "Register <A>", "No entry found.", related_ids=["town", "ada"], searched_on="2021",
+                   limitation="First volume missing.", sensitivity=A.PUBLIC),
+            Search("old", "Previous check", "One result", related_ids=["town"], searched_on="2019", sensitivity=A.PUBLIC),
+            Search("person", "Unlocated search", "No entry", related_ids=["ada"], sensitivity=A.PUBLIC),
+            Search("private", "SECRET-SEARCH", "SECRET-RESULT", related_ids=["town"], searched_on="2026", sensitivity=A.PRIVATE),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = build(tmp, case(searches))
+            coverage = section((root / "about-data.html").read_text(), "coverage-by-place")
+            self.assertIn("Invented Town", coverage)
+            self.assertIn("2 searches · 2021", coverage)
+            self.assertIn("No entry found.", coverage)
+            self.assertIn("First volume missing.", coverage)
+            path, fragment = re.search(r'href="(people/[^"]+)#([^"]+)">Register &lt;A&gt;', coverage).groups()
+            self.assertIn(f'id="{fragment}"', (root / path).read_text())
+            for hidden in ("SECRET-", "Previous check", "Unlocated search", "Invented Parish"):
+                self.assertNotIn(hidden, coverage)
+
+    def test_large_coverage_previews_are_bounded_and_keep_the_filter_and_log_links(self):
+        rows = [person(f"entry-{i}", f"Reader {i:02d}") for i in range(22)]
+        for i in range(9):
+            place = f"area-{i}"
+            rows.append(Place(place, f"Fictional Parish {i}", sensitivity=A.PUBLIC))
+            rows.append(Search(f"log-{i}", "Index", "Nothing found", related_ids=[place],
+                               searched_on=str(2000 + i), sensitivity=A.PUBLIC))
+        with tempfile.TemporaryDirectory() as tmp:
+            html = (build(tmp, case(rows)) / "about-data.html").read_text()
+            listing = section(html, "outside-tree")
+            self.assertEqual(20, listing.count('<th scope="row">'))
+            self.assertIn("Showing 20 of 25 entries", listing)
+            self.assertIn("catalogue.html?unlinked=1", listing)
+            coverage = section(html, "coverage-by-place")
+            self.assertEqual(8, coverage.count("<article>"))
+            self.assertIn("Fictional Parish 8", coverage)
+            self.assertNotIn("Fictional Parish 0", coverage)
+            self.assertIn('href="research.html#research-log"', coverage)
 
     def test_the_legend_draws_every_badge_and_links_every_guide_entry(self):
         legend = section(self.about, "legend")
