@@ -1,7 +1,7 @@
 // Check the compact algorithms against plain graph traversal. No browser required.
 'use strict';
 const assert = require('node:assert/strict');
-const {descendants, network} = require('../src/genealogy/web/family-graph.js');
+const {descendants, network, dependentPairs} = require('../src/genealogy/web/family-graph.js');
 
 function reachable(links, start, threshold, oneWay) {
   const seen = new Set([start]);
@@ -18,6 +18,12 @@ function reachable(links, start, threshold, oneWay) {
 function check(people, links) {
   const count = descendants(links);
   for (const {i} of people) assert.equal(count(i), reachable(links, i, 0, true).size - 1);
+  const pairs = dependentPairs(links);
+  for (const [i, [a,b]] of links.entries()) {
+    const remaining = links.filter((_,j)=>j!==i);
+    const side = reachable(remaining,a,0,false);
+    assert.equal(pairs[i],side.has(b) ? 0 : side.size * reachable(remaining,b,0,false).size);
+  }
   for (const threshold of [0, 1, 2, 3]) {
     const result = network(people, links, threshold);
     const groups = people.map(p => reachable(links, p.i, threshold, false));
@@ -49,3 +55,6 @@ for (let sample = 0; sample < 325; sample++) {
 // The common linear case should not exhaust the call stack.
 const chain = Array.from({length: 12000}, (_, i) => [String(i + 1), String(i)]);
 assert.equal(descendants(chain)('0'), 12000);
+const pairs = dependentPairs(chain);
+assert.equal(pairs[0], 12000);
+assert.equal(pairs[6000], 6000 * 6001);
