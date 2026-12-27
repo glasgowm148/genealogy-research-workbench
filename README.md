@@ -6,13 +6,13 @@
 
 [![CI](https://github.com/glasgowm148/genealogy-research-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/glasgowm148/genealogy-research-workbench/actions/workflows/ci.yml) · [Releases](https://github.com/glasgowm148/genealogy-research-workbench/releases) · [MIT](LICENSE)
 
-[Get started](#get-started) · [Your first site](docs/first-site.md) · [Take a look](#what-you-can-build) · [Import formats](docs/imports.md) · [Privacy](docs/privacy.md) · [Developer guide](docs/development.md)
+**[Explore the fictional Alderwick family](https://glasgowm148.github.io/genealogy-research-workbench/)** · [Get started](#get-started) · [Your first site](docs/first-site.md) · [Take a look](#what-you-can-build) · [Import formats](docs/imports.md) · [Privacy](docs/privacy.md) · [Developer guide](docs/development.md)
 
 </div>
 
 Genealogy Research Workbench turns a GEDCOM or WikiTree OneTree export into a searchable family-history website, with a workspace for developing the research behind the tree. It grew out of the [Glasgow One Name Study](https://glasgow.phenotype.dev/) and is reusable for your own family, surname or historical research project.
 
-- **Explore your tree:** searchable people, family dossiers, interactive trees, branches, timelines and places.
+- **Explore your tree:** searchable people, linked households, family dossiers, interactive trees, branches, timelines and places.
 - **Show your reasoning:** connect sources and citations to claims, competing hypotheses, open questions, written studies and dated findings. Keep imported assertions distinct from assessed conclusions.
 - **Keep control:** work locally, review what becomes public, and host the generated static site wherever you choose.
 
@@ -64,7 +64,7 @@ The screenshots show the earlier layout of the [fully fictional Alderwick demo](
 | DNA | Public branch model, documentary placements, comparison, paternal timeline and priorities, when supplied |
 | Records & sources | Record search, source collections, citations, transcriptions, evidence assessments, approved copies and archive enquiries |
 | Research | Studies, subjects, questions, hypotheses, review drafts and relationship changes |
-| Latest findings | Dated findings, feed, progress by birth date and evidence threshold |
+| Latest findings | Dated discoveries, a feed and progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles and feed. |
 | About | Coverage, data downloads, a public manifest with checksums, project status, changes, resources, privacy and optional corrections |
 
 ## Get started
@@ -124,18 +124,11 @@ Everything the importer does not interpret is counted in the import report and k
 
 ### Try it before importing your family
 
-From the toolkit checkout, `make demo` builds the extended fictional example in a disposable project, then checks the site’s internal links. It leaves the supplied inputs untouched. See the [guided tour](examples/demo/README.md).
+[Open the research notebook](https://glasgowm148.github.io/genealogy-research-workbench/research.html). A register and a letter point to different households. Follow the links to the [findings](https://glasgowm148.github.io/genealogy-research-workbench/findings.html) and [sources](https://glasgowm148.github.io/genealogy-research-workbench/sources.html) to see why the question is still open.
 
-To try upgrading the original 42-person fixture yourself, use a fresh copy.
+From a checkout, run `make demo` for the extended **46-person** study. On a phone, open **Family tree**, search for Iona Harrow and choose **Read the household**. Follow a relative’s profile or choose **Trace a connection**. Select a family heading to open the group without a canvas.
 
-```sh
-cp -R examples/demo /tmp/alderwick
-genealogy --project /tmp/alderwick upgrade
-genealogy --project /tmp/alderwick build
-python -m http.server 8000 --bind 127.0.0.1 --directory /tmp/alderwick/dist
-```
-
-The demo has 42 invented people, four generations, sources, uncertainty (including one person with two candidate fathers and a reassessment still to make on the tree), three invented DNA branches, and research questions. The [matching GEDCOM and OneTree files](examples/demo/input/) let you exercise the complete import workflow.
+The [sample project instructions](examples/demo/README.md) also walk through the original **42-person** case, its four generations and three fictional DNA branches. Try the [matching GEDCOM and OneTree files](examples/demo/input/) to see what an import brings in. Both builds work on temporary copies.
 
 ## What comes from your export—and what you add
 
@@ -207,7 +200,7 @@ All generated site links are relative, so the site works under a subdirectory an
 | [Backup, restore and upgrades](docs/backup.md) | Backups, native exports, schema upgrades and moving JSON cases into the database |
 | [GEDCOM](docs/gedcom.md) | GEDCOM 7 / 5.5.1 import and export mappings, the extension and the loss report |
 | [Research recipes](docs/research.md) | Citations, confidence, studies, place precision and public review |
-| [Glasgow feature parity](docs/parity.md) | Shared features, recent ports and project-specific research |
+| [Glasgow reader comparison](docs/parity.md) | Page-by-page feature map, examples and project-specific research |
 | [Build and deployment](docs/deployment.md) | Branding, generated routes, static hosting, and rebuilds |
 | [Developer guide](docs/development.md) | Tests, package builds, adapters, and release checklist |
 | [Changelog](CHANGELOG.md) | Changes in the reusable package |
@@ -220,6 +213,8 @@ make check
 python -m build
 ```
 
-Browser checks are optional: install `.[browser]`, run `python -m playwright install chromium`, then `make browser-check`. The same extras let `python tools/readme_screenshots.py` refresh the screenshots above from the demo. Tests and demos use fictional records only.
+To run the interactive tests skipped by `make check`, install `.[browser]`, run `python -m playwright install chromium`, then `make browser-check`. The [developer guide](docs/development.md) explains how to compare a local public site with the fictional demo at desktop and phone widths and review the screenshots side by side. Keep comparison files outside the public site.
+
+Use `python tools/readme_screenshots.py` with the same extras to refresh the fictional demo images above.
 
 Licensed under [MIT](LICENSE). The software license does not grant rights to records, photographs, or other material you import.

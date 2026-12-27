@@ -20,10 +20,10 @@ description = "A wholly fictional genealogy research workbench demonstration."
 featured_question = "question:household"
 
 [[home.resources]]
-label = "Name study"
-title = "The Alderwick name study (fictional)"
-description = "An invented one-name study page, standing in for a project's own discussion group or wiki."
-url = "https://example.org/alderwick-name-study"
+label = "Research notebook"
+title = "Which household fits the evidence?"
+description = "Compare the register with the letter and see why the question remains open."
+url = "research.html"
 
 [[home.resources]]
 label = "On this site"

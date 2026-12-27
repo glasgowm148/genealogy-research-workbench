@@ -1,8 +1,11 @@
 # Alderwick, a fictional family study
 
+[Explore the site](https://glasgowm148.github.io/genealogy-research-workbench/) · [Read the findings](https://glasgowm148.github.io/genealogy-research-workbench/findings.html) · [Check the sources](https://glasgowm148.github.io/genealogy-research-workbench/sources.html)
+
 All people, records, research and branch labels in this example are invented. Coordinates illustrate how the maps work. The example includes no real family data, raw tests, licensed records or live provider connections.
 
 ## Explore the extended reader
+
 
 From a checkout with Python 3.11 or later, run `make demo`. On systems without Make, use `PYTHONPATH=src python tools/build_demo.py` in a POSIX shell, or `python tools/build_demo.py` with the workbench installed.
 
@@ -17,6 +20,7 @@ Open `output/alderwick-parity/index.html`. To choose a different destination, pa
 7. Open **Review decisions**. Record a fictional conclusion, source and assessment. Export the staged decision and remove it from this browser. The public site cannot write to a research database.
 8. Explore the invented branches. Open **Documentary findings**, search for `Jonas` and follow the household finding back to its evidence. Use **Research progress** to see how a stricter evidence threshold changes connectivity.
 9. Open **About the data** and follow the entries outside the tree into the catalogue. Under **Which records have been checked?**, compare the East Quay payment search with the incomplete Thimble Cross index. Open each search to read its limits.
+10. On a phone, open **Family tree**. Find Iona Harrow and choose **Read the household**. Follow a name, inspect a parent link or start **Trace a connection**. Clear the search and choose a family heading to open its full page.
 
 The extended version adds four invented people, two public source copies and a few studies to the original 42-person case. It uses reserved `example.invalid` addresses for the example contact, feed and canonical URLs. No message is sent.
 
@@ -28,14 +32,26 @@ The newspaper illustration is a fictional teaching example. Its editable [vector
 
 The original case has 42 people, four generations, three place labels and competing parent hypotheses. The [GEDCOM and OneTree inputs](input/) reproduce the people and family outline. Importing them leaves relationship confidence unassessed. The curated case carries separate assessments and evidence.
 
-To try the original upgrade in a fresh directory with the package installed, run the following in a POSIX shell.
+From the repository root, use Python 3.11 or later. The example ships as a JSON case. Make a working copy and run `upgrade` once to create its SQLite database.
 
 ```sh
-demo=$(mktemp -d)
-cp -R examples/demo/cases examples/demo/genealogy.toml "$demo/"
-genealogy --project "$demo" upgrade
-genealogy --project "$demo" validate
-genealogy --project "$demo" build
+demo_dir="$(mktemp -d)"
+cp -R examples/demo "$demo_dir/project"
+PYTHONPATH=src python3 -m genealogy --project "$demo_dir/project" upgrade
+PYTHONPATH=src python3 -m genealogy --project "$demo_dir/project" validate
+PYTHONPATH=src python3 -m genealogy --project "$demo_dir/project" report --format markdown
+PYTHONPATH=src python3 -m genealogy --project "$demo_dir/project" build --output "$demo_dir/site"
+printf 'Open %s/site/index.html\n' "$demo_dir"
 ```
 
-The original site starts at `$demo/dist/index.html`. See the [reader feature map](../../docs/parity.md) for optional features and their data requirements.
+Open the printed file in your browser. The `site` directory contains the public views. Keep the separate `project` directory private.
+
+## Regenerate the fixtures
+
+The example files are already included. To recreate the JSON case and equivalent GEDCOM and OneTree inputs, run the generator before copying the project.
+
+```sh
+python3 examples/demo/create_demo.py
+```
+
+See the [reader feature map](../../docs/parity.md) for optional features and their data requirements.
