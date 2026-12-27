@@ -117,11 +117,13 @@ PROGRESS_COUNTS = ("people", "with_assessed_parent", "parent_links", "assessed_p
                    "open_questions", "draft_findings")
 DATA_FILES |= {"data/search-index.json", "data/search-index.js"}  # the sidebar search: titles and one short line per record
 DATA_FILES.update({"data/portable-atlas.js", portable.STANDALONE, "assets/crest.svg"})
+DATA_FILES.add("data/source-index.js")  # searchable bibliography on a paginated sources page
 DATA_FILES.add("data/records-index.js")  # the records table: one compact row per public citation
 DATA_FILES.add("data/findings-index.js")  # a long findings log's filters search every finding, not only the newest
 # The fields the browser script reads. ``data/site.json`` keeps every public
 # field; the shared script carries only these, so it stays small to download
 # and parse on a large site.
+SOURCE_INDEX_FIELDS = ("id", "title", "author", "publication", "source_type", "repository")
 BROWSER_FIELDS = {
     "people": ("id", "names", "event_ids", "notes"),
     "events": ("id", "kind", "date", "date_precision", "place_id", "participant_ids", "non_principal_ids", "description"),
@@ -131,7 +133,6 @@ BROWSER_FIELDS = {
     # find people whose supported claims rest on an original record.
     "claims": ("id", "subject_id", "predicate", "value", "status", "citation_ids"),
     "citations": ("id", "source_id", "quality", "information"),
-    "sources": ("id", "title", "author", "publication", "source_type", "repository"),
     # Never a study's body or reasoning: long prose, read on the study's own page.
     "studies": ("id", "title", "summary", "status", "updated_on", "related_ids"),
 }
@@ -175,7 +176,7 @@ def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
-def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_urls: dict[str, str] | None = None,
+def browser_data(project: dict[str, Any], people_urls: dict[str, str], *,
                  grades: dict[str, dict[str, str]] | None = None, study_urls: dict[str, str] | None = None,
                  name_variants: dict[str, str] | None = None) -> dict[str, Any]:
     """The public records the interactive pages need, without empty values."""
@@ -195,8 +196,6 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], source_ur
             row.pop("date_precision", None)
     data["project"] = project["project"]
     data["site"] = {"people_urls": people_urls}
-    if source_urls:
-        data["site"]["source_urls"] = source_urls
     if study_urls:
         data["site"]["study_urls"] = study_urls
     if grades:
@@ -4370,8 +4369,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     reader.navigation(shortcuts)
     pages["sitemap.html"] = pages["sitemap.html"].replace("<!--site-index-->",
         editorial.site_index(routes, shortcuts, extra_titles, downloads))
-    shared = browser_data(project, people_urls, {sid: route for sid, route in record_routes.items() if sid in sources} if compact_sources else None,
-                          config.grades, study_urls if compact_studies else None, name_variants)
+    shared = browser_data(project, people_urls, grades=config.grades, study_urls=study_urls if compact_studies else None,
+                          name_variants=name_variants)
     catalogue_facets(shared)
     reader.catalogue(cohort_rows, shared["people"], published=directory_urls)
     pages["statistics.html"] = pages["statistics.html"].replace(
@@ -4396,6 +4395,13 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     searchable = search_index()
     outputs["data/search-index.json"] = json.dumps(searchable, ensure_ascii=False, separators=(",", ":")) + "\n"
     outputs["data/search-index.js"] = "window.GENEALOGY_SEARCH_INDEX=" + outputs["data/search-index.json"].rstrip() + ";\n"
+    if compact_sources:
+        # Only the first bibliography page searches beyond the entries in its HTML.
+        source_index = [
+            {**{key: row[key] for key in SOURCE_INDEX_FIELDS if row.get(key)}, "url": record_routes[row["id"]]}
+            for row in project["sources"]
+        ]
+        outputs["data/source-index.js"] = "window.GENEALOGY_SOURCE_INDEX=" + _json(source_index) + ";\n"
     outputs["data/records-index.js"] = "window.GENEALOGY_RECORDS_INDEX=" + json.dumps(records_index, ensure_ascii=False, separators=(",", ":")) + ";\n"
     outputs["data/routes.json"] = json.dumps(sorted(pages), indent=2) + "\n"
     if archive:
@@ -4439,6 +4445,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         family_map = 'data-geography="families"' in content and "data/family-places.js" in reader_files
         family_page = 'data-geography="group"' in content
         data_script = f'<script defer src="{prefix}data/site-data.js"></script>' if interactive or family_map or family_page else ""
+        if compact_sources and path == "sources.html":
+            data_script += '<script defer src="data/source-index.js"></script>'
         if family_page:
             data_script += (f'<script defer src="{prefix}data/map-families.js"></script>'
                             f'<script defer src="{prefix}assets/family.js"></script>')

@@ -187,7 +187,8 @@ Start at `data/manifest.json` for the public index. Read URLs relative to the si
 | `evidence.html` | Reader's guide to every confidence, status and relationship label, with what each grade usually rests on and one public example from the site. It opens with **The labels at a glance**: each badge drawn once, as it appears around the site, with the first sentence of its meaning, linked to its full entry (evidence labels from strongest to weakest, then conflicts; claim and research statuses; record quality and finding types), then a line linking the entries that are not badges |
 | `corrections.html` | How to send a correction and what to include (only when `site.contact_email` or `site.contact_url` is set) |
 | `sitemap.xml` | Search-engine sitemap (only when `site.base_url` is set) |
-| `data/site-data.js` | The fields of the public records that the interactive pages read, shared by every interactive page; `data/site.json` has every public field |
+| `data/site-data.js` | Public fields shared by interactive pages. The full public records are in `data/site.json`. |
+| `data/source-index.js` | Only a paginated bibliography needs this search index. `sources.html` loads the title, author, publication, type, repository and direct link for each public source. |
 | `data/` | Public JSON, CSV, GeoJSON, GEDCOM 5.5.1 (`public-tree.ged`) and route index |
 | `data/redirects.json` | Each moved person address and the address it now leads to (only when a public person has former IDs) |
 | `_redirects` | The same moves as permanent (301) redirects, one `/people/p-<old>.html /people/p-<new>.html 301` line each, prefixed with the path of `site.base_url` (only when `site.base_url` is set and a public person has former IDs) |

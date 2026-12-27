@@ -173,10 +173,16 @@ class LargeSiteTests(unittest.TestCase):
         self.assertIsNotNone(page)
         self.assertIn(f'id="{_anchor("p0390-src")}"', self.text(page[1]))
         self.assertIn(f'id="{_anchor("p0390-cit")}"', self.text(page[1]))
-        script = self.text("data/site-data.js")
-        sources = json.loads(script.split("=", 1)[1].strip().removesuffix(";"))["sources"]
+        script = self.text("data/source-index.js")
+        sources = json.loads(script.split("=", 1)[1].strip().removesuffix(";"))
+        self.assertEqual(PEOPLE + 1, len(sources))
         self.assertEqual(["Invented register volume 0390"], [r["title"] for r in sources if r["id"] == "p0390-src"])
-        self.assertIn("sources/page-", script)
+        self.assertEqual(page[1] + "#" + _anchor("p0390-src"), next(s["url"] for s in sources if s["id"] == "p0390-src"))
+        self.assertTrue(all(set(s) <= {"id", "title", "author", "publication", "source_type", "repository", "url"} for s in sources))
+        self.assertIn('src="data/source-index.js"', self.text("sources.html"))
+        self.assertNotIn("source-index.js", self.text("catalogue.html"))
+        self.assertNotIn("source-index.js", self.text("sources/page-2.html"))
+        self.assertNotIn("Invented register volume 0390", self.text("data/site-data.js"))
 
     def test_each_record_type_has_pages_of_its_own(self):
         sources = self.text("sources.html")
@@ -263,6 +269,8 @@ class LargeSiteTests(unittest.TestCase):
             build_site(large_case(), config, out)
             self.assertTrue((out / "sources/type-register--3.html").is_file())
             build_site(large_case(20), config, out)
+            self.assertFalse((out / "data/source-index.js").exists())
+            self.assertNotIn("source-index.js", (out / "sources.html").read_text())
             for folder in ("catalogue", "timeline", "places", "sources"):
                 pages = list((out / folder).glob("*.html")) if (out / folder).exists() else []
                 self.assertEqual([], [p for p in pages if not p.name.startswith("pl-")], folder)
