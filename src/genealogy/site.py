@@ -1833,20 +1833,21 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                          key=lambda p: (str(p["name"]).casefold(), p["id"]))
         if not located:
             return ""
-        xy = [((p["longitude"] + 180) * 960 / 360, (90 - p["latitude"]) * 480 / 180) for p in located]
-        xs, ys = [x for x, _ in xy], [y for _, y in xy]
-        # Padded around the markers, at least 7.5 degrees across, and the 2:1 shape of the basemap.
-        w = min(max((max(xs) - min(xs)) * 1.3, (max(ys) - min(ys)) * 2.6, 20), 960)
-        h = w / 2
-        left = min(max((max(xs) + min(xs)) / 2 - w / 2, 0), 960 - w)
-        top = min(max((max(ys) + min(ys)) / 2 - h / 2, 0), 480 - h)
+        xy = [study_page.map_xy(p["longitude"], p["latitude"]) for p in located]
         # These indexes address only the public people already listed below the map.
         local = defaultdict(list)
         for i, pid in enumerate(who):
             for place in dict.fromkeys(e.get("place_id") for e in events_by_person[pid]):
                 if place in places:
                     local[place].append(i)
-        marks = "".join(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="{w * (0.022 if p.get("precision") in BROAD_PRECISIONS else 0.011):.2f}"'
+        areas, key, points = ("", "", []) if notebook else study_page.study_boundaries(located[:STUDY_MAP_DRAWN], local)
+        # Fit the supplied outlines as well as the pins. Point-only maps retain the regional context.
+        xs, ys = zip(*(xy + points))
+        w = min(max((max(xs) - min(xs)) * 1.3, (max(ys) - min(ys)) * 2.6, 0.03 if areas else 20), 960)
+        h = w / 2
+        left = min(max((max(xs) + min(xs)) / 2 - w / 2, 0), 960 - w)
+        top = min(max((max(ys) + min(ys)) / 2 - h / 2, 0), 480 - h)
+        marks = "".join(f'<circle cx="{x:.6f}" cy="{y:.6f}" r="{w * (0.022 if p.get("precision") in BROAD_PRECISIONS else 0.011):.6f}"'
                         + f' data-members="{",".join(map(str, local[p["id"]]))}"'
                         + f' data-place="{_text(prefix + record_routes[p["id"]])}"'
                         + (' class="broad"' if p.get("precision") in BROAD_PRECISIONS else "") + f'><title>{_text(p["name"])}</title></circle>'
@@ -1860,8 +1861,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                        if notebook else "Each dot marks an event location for someone in the study or a place the study links.")
         return (f'<section class="study-places" aria-labelledby="{context}-places">'
                 f'<{heading} id="{context}-places">Places in this {context}</{heading}>'
-                f'<figure class="place-locator study-locator"><svg class="place-map" viewBox="{left:.1f} {top:.1f} {w:.1f} {h:.1f}" role="img" aria-label="{_text(label)}">'
-                f'<rect width="960" height="480" fill="#e8efec"/><image href="{prefix}assets/world.svg" width="960" height="480"/>{marks}</svg>'
+                f'<figure class="place-locator study-locator"><svg class="place-map" viewBox="{left:.6f} {top:.6f} {w:.6f} {h:.6f}" role="img" aria-label="{_text(label)}">'
+                f'<rect width="960" height="480" fill="#e8efec"/><image href="{prefix}assets/world.svg" width="960" height="480"/>{areas}{marks}</svg>{key}'
                 f'<figcaption>{explanation} The map uses supplied coordinates on a Natural Earth overview. '
                 'Rings mark approximate locations. Shared places do not prove kinship. '
                 + (f"The first {STUDY_MAP_DRAWN} by name are drawn. " if len(located) > STUDY_MAP_DRAWN else "")

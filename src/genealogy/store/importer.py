@@ -147,7 +147,8 @@ class RecordLoader:
         self.research.create_place(self.tx, id=self.id_for(record.id), name=record.name,
                                    parent_id=self.id_for(record.parent_id) if record.parent_id else None,
                                    latitude=record.latitude, longitude=record.longitude, precision=record.precision,
-                                   region=record.region, access=self._access(record))
+                                   region=record.region, access=self._access(record),
+                                   public_boundary=record.public_boundary if self.origin == 'research' and not self.private_details else None)
         for ident in record.external_ids:
             self.research.map_external(self.tx, self.id_for(record.id), ident.system, ident.value, url=ident.url,
                                        status="alias")

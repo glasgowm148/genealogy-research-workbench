@@ -31,6 +31,7 @@ import re
 from typing import Any
 
 from ..case import ResearchCase
+from ..maps import boundary_error
 from ..models import (
     Citation, Claim, ClaimStatus, Confidence, Event, Evidence, ExternalIdentifier, Finding, Haplogroup, Hypothesis,
     LivingStatus, Name, Person, Place, Relationship, ResearchQuestion, Search, Sensitivity, Source, Study,
@@ -192,8 +193,11 @@ def public_case(project: Project, *, build_year: int | None = None,
         if not pub(row):
             withhold(row, "place", f"access {row['access']}")
             continue
+        boundary = _extra(row).get("public_map_boundary_v1")
+        if boundary is not None and (row["latitude"] is None or boundary_error(boundary)):
+            boundary = None
         places[row["id"]] = Place(id=row["id"], name=row["name"], parent_id=row["parent_id"], latitude=row["latitude"],
-                                  longitude=row["longitude"], precision=row["precision"], region=row["region"],
+                                  longitude=row["longitude"], precision=row["precision"], region=row["region"], public_boundary=boundary,
                                   sensitivity=sens(row))
     for place in list(places.values()):
         if place.parent_id and place.parent_id not in places:

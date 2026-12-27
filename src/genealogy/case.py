@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+from .maps import boundary_error
 from .markup import references as prose_references
 from .models import (
     CASE_SCHEMA_VERSION, CITATION_INFORMATION, CITATION_QUALITIES, MODEL_TYPES, Citation, Claim, ClaimStatus,
@@ -421,6 +422,11 @@ def _validate_record_fields(record: Record) -> list[str]:
     estimate = getattr(record, "estimate", None)
     if estimate is not None and not (type(estimate) is int and 1 <= estimate <= 99):
         errors.append(f"{record.id}.estimate must be a whole percentage from 1 to 99")
+    if isinstance(record, Place) and record.public_boundary is not None:
+        if error := boundary_error(record.public_boundary):
+            errors.append(f"{record.id} {error}")
+        if record.latitude is None or record.longitude is None:
+            errors.append(f"{record.id} needs a marker for its public boundary")
     if isinstance(record, Place) and record.precision is not None and record.precision not in PLACE_PRECISIONS:
         errors.append(f"{record.id}.precision must be one of: {', '.join(PLACE_PRECISIONS)}")
     if isinstance(record, Place) and record.region is not None and (not isinstance(record.region, str) or not record.region.strip()):

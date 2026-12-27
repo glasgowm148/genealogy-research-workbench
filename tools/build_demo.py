@@ -108,6 +108,13 @@ def add_example(project):
             longitude=-5.6,
             region="Fableland",
             precision="district",
+            public_boundary={
+                "type": "Polygon",
+                "coordinates": [[[-6.07, 55.13], [-5.87, 54.87], [-5.42, 54.82], [-5.18, 54.99],
+                                 [-5.29, 55.17], [-5.13, 55.38], [-5.55, 55.56], [-5.67, 55.35],
+                                 [-5.94, 55.39], [-6.07, 55.13]]],
+                "credit": "Fictional district drawn for the Alderwick example.",
+            },
         )
         research.create_place(
             tx,

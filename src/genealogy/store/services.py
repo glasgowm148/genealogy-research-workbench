@@ -28,6 +28,7 @@ import hashlib
 import json
 from typing import Any
 
+from ..maps import boundary_error
 from ..models import contains_raw_dna_material
 from .core import Store, Tx, new_id
 from .errors import ConstraintError, NotFoundError, StaleRevisionError
@@ -162,15 +163,42 @@ class Research:
     def create_place(self, tx: Tx, *, name: str, id: str | None = None, parent_id: str | None = None,
                      latitude: float | None = None, longitude: float | None = None, precision: str | None = None,
                      region: str | None = None, coordinate_basis: str | None = None, access: str = "public",
-                     extra: Mapping[str, Any] | None = None) -> str:
+                     extra: Mapping[str, Any] | None = None, public_boundary: dict | None = None) -> str:
         place_id = id or new_id("plc")
         if self.store.get("place", place_id):
             return place_id
+        metadata = dict(extra or {})
+        if "public_map_boundary_v1" in metadata:
+            raise ConstraintError("supply the public_boundary argument for an approved map outline")
+        if public_boundary is not None:
+            self._check_boundary(public_boundary, latitude, longitude)
+            metadata["public_map_boundary_v1"] = public_boundary
         tx.insert("place", {"id": place_id, "name": name, "parent_id": parent_id, "latitude": latitude,
                             "longitude": longitude, "precision": precision, "region": region,
                             "coordinate_basis": coordinate_basis, "access": _access(access),
-                            "extra_json": _json(dict(extra)) if extra else None})
+                            "extra_json": _json(metadata) if metadata else None})
         return place_id
+
+    @staticmethod
+    def _check_boundary(boundary: dict, latitude: float | None, longitude: float | None) -> None:
+        if error := boundary_error(boundary):
+            raise ConstraintError(error)
+        if latitude is None or longitude is None:
+            raise ConstraintError("a public boundary needs a place marker")
+
+    def set_place_boundary(self, tx: Tx, place_id: str, *, expected_revision: int, public_boundary: dict | None) -> int:
+        """Attach a cleared outline and credit, or withdraw both with None."""
+        place = self.store.get("place", place_id)
+        if place is None:
+            raise NotFoundError(f"no place with id {place_id!r}")
+        metadata = _loads(place["extra_json"]) or {}
+        if public_boundary is None:
+            metadata.pop("public_map_boundary_v1", None)
+        else:
+            self._check_boundary(public_boundary, place["latitude"], place["longitude"])
+            metadata["public_map_boundary_v1"] = public_boundary
+        change = {"extra_json": _json(metadata) if metadata else None}
+        return tx.update("place", place_id, change, expected_revision=expected_revision)["revision"]
 
     # ================================================================= sources
     def add_repository(self, tx: Tx, *, name: str, id: str | None = None, location: str | None = None,

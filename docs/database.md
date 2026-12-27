@@ -141,6 +141,22 @@ staged site for every withheld id, external id, name, file name and file hash,
 and refuses to replace the previous site if any appears. The omissions are
 written to the private build report (`private/exports/last-build-report.json`).
 
+A place with a marker can also carry a credited outline cleared for publication.
+Use `Research.create_place(..., public_boundary=outline)` or
+`Research.set_place_boundary(tx, place_id, expected_revision=revision, public_boundary=outline)`
+in `Store.write`. Passing `None` to the latter withdraws the outline and its credit.
+The object uses GeoJSON `Polygon` or `MultiPolygon` coordinates in longitude,
+latitude order and a plain-text `credit` of up to 300 characters. Close each
+ring, split at the antimeridian and simplify to at most 4,000 positions per place.
+Only use geometry and credits cleared for public release.
+
+The service keeps this optional metadata in the existing `place.extra_json`
+under `public_map_boundary_v1`. The projection reads only that validated field
+from a publishable place. Other metadata stays private. Project case upgrades
+keep explicit public boundaries. Provider imports do not publish outlines.
+Study maps shade areas by the number of public study members with events there.
+When a map would exceed 16,000 positions, additional areas retain their markers.
+
 On public event records, `participant_ids` includes everyone named. The optional
 `non_principal_ids` list distinguishes people mentioned in someone else’s record.
 For example, the witness to a death remains linked to that event. The witness’s

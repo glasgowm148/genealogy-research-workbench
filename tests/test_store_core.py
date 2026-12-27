@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from genealogy.models import Place
+from genealogy.store.importer import RecordLoader
 from genealogy.store import (
     ConstraintError, IncompatibleSchemaError, LockedError, NameInput, Research, StaleRevisionError, create_store,
     open_store,
@@ -29,6 +31,44 @@ class SchemaAndReferences(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.fx.close()
+
+    def test_place_outlines_need_public_access_and_can_be_withdrawn(self):
+        ring = [[-5, 55], [-4, 55], [-4, 56], [-5, 55]]
+        outline = {"type": "MultiPolygon", "coordinates": [[ring]], "credit": "Invented map"}
+        self.assertNotIn("public_boundary", Place("a", "Quay").to_dict())
+        with self.fx.write() as tx:
+            site = self.r.create_place(tx, name="The quay", latitude=55.1, longitude=-4.5, extra={"draft": "private"})
+            self.r.create_place(tx, name="Hidden", latitude=55.1, longitude=-4.5, access="restricted", public_boundary=outline)
+            for origin in ("research", "imported"):
+                loader = RecordLoader(self.r, tx, batch_id=None, input_path="example", origin=origin)
+                # Exercise the place adapter without importing a file or its batch history.
+                loader._Place(Place(origin, "Harbour", latitude=55.1, longitude=-4.5, public_boundary=outline))
+            revision = self.r.set_place_boundary(tx, site, expected_revision=1, public_boundary=outline)
+        places = {p.id: p for p in public_case(self.fx.project)[0].records("Place")}
+        self.assertEqual({site, "research", "imported"}, places.keys())
+        self.assertEqual(outline, places[site].public_boundary)
+        self.assertNotIn("draft", places[site].to_dict())
+        self.assertEqual(outline, places["research"].public_boundary)
+        self.assertIsNone(places["imported"].public_boundary)
+        with self.assertRaises(StaleRevisionError), self.fx.write() as tx:
+            self.r.set_place_boundary(tx, site, expected_revision=1, public_boundary=None)
+        with self.fx.write() as tx:
+            self.r.set_place_boundary(tx, site, expected_revision=revision, public_boundary=None)
+        place = next(p for p in public_case(self.fx.project)[0].records("Place") if p.id == site)
+        self.assertIsNone(place.public_boundary)
+        self.assertIn("draft", self.r.store.get("place", site)["extra_json"])
+
+    def test_only_credited_bounded_outlines_can_be_attached(self):
+        ring = [[0, 0], [1, 0], [1, 1], [0, 0]]
+        example = {"type": "Polygon", "coordinates": [ring], "credit": "Invented"}
+        for change in ({"credit": ""}, {"type": "Unknown"}, {"coordinates": []}, {"notes": "do not publish"},
+                       {"coordinates": [ring[:-1]]}, {"coordinates": [ring * 1001]},
+                       *({"coordinates": [[ring[0], bad, *ring[2:]]]} for bad in
+                         ([True, 1], [0, 120], [190, 12], ["private", 55], [0, 1, 2], [0, float("nan")]))):
+            with self.subTest(keys=list(change)), self.assertRaises(ConstraintError), self.fx.write() as tx:
+                self.r.create_place(tx, name="Quay", latitude=0.1, longitude=0.5, public_boundary=example | change)
+        with self.assertRaises(ConstraintError), self.fx.write() as tx:
+            self.r.create_place(tx, name="No marker", public_boundary=example)
 
     def test_foreign_keys_are_enforced_on_every_connection(self) -> None:
         conn = store_core.connect(self.fx.project.database_path)

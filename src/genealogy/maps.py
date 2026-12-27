@@ -7,6 +7,42 @@ import json
 from typing import Any, Mapping
 
 
+def boundary_error(boundary: object) -> str | None:
+    """Accept only credited, simplified geographic outlines intended for publication."""
+    if not isinstance(boundary, dict) or set(boundary) != {"type", "coordinates", "credit"}:
+        return "a public boundary needs only type, coordinates and credit"
+    credit = boundary["credit"]
+    if not isinstance(credit, str) or not credit.strip() or len(credit) > 300:
+        return "a public boundary needs a credit of at most 300 characters"
+    if boundary["type"] not in ("Polygon", "MultiPolygon"):
+        return "a public boundary must be a Polygon or MultiPolygon"
+    polygons = boundary["coordinates"]
+    if boundary["type"] == "Polygon":
+        polygons = [polygons]
+    if not isinstance(polygons, list) or not polygons:
+        return "a public boundary needs at least one polygon"
+    count = 0
+    for polygon in polygons:
+        if not isinstance(polygon, list) or not polygon:
+            return "each polygon needs at least one ring"
+        for ring in polygon:
+            if not isinstance(ring, list) or len(ring) < 4 or ring[0] != ring[-1]:
+                return "a boundary ring must be closed and have at least four positions"
+            count += len(ring)
+            if count > 4000:
+                return "simplify a public boundary to at most 4,000 positions"
+            for point in ring:
+                if (not isinstance(point, list) or len(point) != 2 or
+                        any(type(v) not in (float, int) for v in point) or
+                        not (-180 <= point[0] <= 180 and -90 <= point[1] <= 90)):
+                    return "boundary positions must be longitude and latitude in degrees"
+            if any(abs(a[0] - b[0]) > 180 for a, b in zip(ring, ring[1:])):
+                return "split a boundary at the antimeridian"
+            if len({tuple(p) for p in ring}) < 3:
+                return "a boundary ring needs at least three distinct points"
+    return None
+
+
 def geojson(project: Mapping[str, Any]) -> dict[str, Any]:
     features = []
     for place in project.get("places", []):

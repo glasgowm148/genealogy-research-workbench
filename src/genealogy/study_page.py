@@ -51,6 +51,48 @@ def layout(row: dict) -> str:
     return "document"
 
 
+def map_xy(longitude: float, latitude: float) -> tuple[float, float]:
+    """Use the same equirectangular coordinates for outlines and markers."""
+    return (longitude + 180) * 960 / 360, (90 - latitude) * 480 / 180
+
+
+def study_boundaries(places, members) -> tuple[str, str, list[tuple[float, float]]]:
+    """Draw only supplied rings, with the index of the matching focusable marker."""
+    paths, points, credits = [], [], {}
+    bands = [(0, "0"), (1, "1–9"), (10, "10–19"), (20, "20–39"), (40, "40+")]
+    omitted = 0
+    for index, place in enumerate(places):
+        boundary = place.get("public_boundary")
+        if not boundary:
+            continue
+        polygons = boundary["coordinates"]
+        if boundary["type"] == "Polygon":
+            polygons = [polygons]
+        if len(points) + sum(len(ring) for polygon in polygons for ring in polygon) > 16_000:
+            omitted += 1
+            continue
+        count = len(members[place["id"]])
+        band = max(n for n, _ in bands if n <= count)
+        title = text(place["name"]) + f' · {count:,} ' + ("profile" if count == 1 else "profiles")
+        credits[boundary["credit"]] = None
+        for polygon in polygons:
+            commands = []
+            for ring in polygon:
+                xy = [map_xy(*p) for p in ring]
+                points.extend(xy)
+                commands.append("M" + "L".join(f"{x:.6f},{y:.6f}" for x, y in xy[:-1]) + "Z")
+            paths.append(f'<path data-boundary="{index}" data-band="{band}" aria-hidden="true" fill-rule="evenodd" '
+                         f'd="{"".join(commands)}"><title>{title}</title></path>')
+    if not paths:
+        return "", "", []
+    legend = "".join(f'<span data-band="{n}">{label}</span>' for n, label in bands)
+    notes = "".join(f'<small>{text(credit)}</small>' for credit in credits)
+    if omitted:
+        notes += f"<small>{omitted:,} additional areas are shown as points only.</small>"
+    key = f'<div class="boundary-key">Profiles in this study {legend}{notes}</div>'
+    return "".join(paths), key, points
+
+
 def opening(row: dict, *, meta: str, stats: str, rationale: str, locator: str,
             has_timeline: bool, has_evidence: bool) -> str:
     """Keep the stats at the boundary between the introduction and the reading."""

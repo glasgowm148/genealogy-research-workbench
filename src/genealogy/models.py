@@ -135,6 +135,14 @@ class Place(Record):
     # words it ("Ireland", "At Sea"). None means the last part of the name
     # as written ("Town, County, Country" -> "Country") stands in.
     region: str | None = None
+    # An explicitly published GeoJSON Polygon or MultiPolygon with its credit.
+    public_boundary: dict[str, Any] | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        data = Record.to_dict(self)
+        if self.public_boundary is None:  # Keep existing import fingerprints.
+            del data["public_boundary"]
+        return data
 
 
 @dataclass(slots=True)

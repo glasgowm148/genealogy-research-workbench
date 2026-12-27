@@ -5,6 +5,8 @@
   if(!svg)return;
   const {node,anchor,field,select,fold}=window.GenealogyReader;
   const marks=[...svg.querySelectorAll('circle[data-place]')];
+  const areas=[...svg.querySelectorAll('path[data-boundary]')];
+  const legend=figure.querySelector('.boundary-key');
   const people=[...document.querySelectorAll('.study-links>.study-links-group:first-child>.record-list>li')];
   const label=m=>m.querySelector('title').textContent;
   const profiles=m=>m.dataset.members?m.dataset.members.split(',').map(n=>people[Number(n)]).filter(Boolean):[];
@@ -76,13 +78,17 @@
     if(e.button!==0||e.target.closest('circle'))return;
     const box=svg.getBoundingClientRect();
     drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x,y,scale:width/(box.width*z)};
-    svg.setPointerCapture(e.pointerId);
+    if(!e.target.closest('[data-boundary]'))svg.setPointerCapture(e.pointerId);
   });
   svg.addEventListener('pointermove',e=>{
     if(!drag||drag.id!==e.pointerId)return;
+    if(!svg.hasPointerCapture(e.pointerId)){
+      if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;
+      svg.setPointerCapture(e.pointerId);
+    }
     zoom(z,drag.x-(e.clientX-drag.startX)*drag.scale,drag.y-(e.clientY-drag.startY)*drag.scale);
   });
-  svg.addEventListener('lostpointercapture',()=>{drag=null;});
+  for(const event of ['lostpointercapture','pointerup','pointercancel'])svg.addEventListener(event,()=>{drag=null;});
   svg.setAttribute('role','group');svg.setAttribute('tabindex','0');
   svg.setAttribute('aria-description','Arrow keys pan the map, plus and minus zoom. Home fits the study.');
   svg.addEventListener('keydown',e=>{
@@ -100,6 +106,7 @@
     inspect.replaceChildren();
     choice.value=mark?String(marks.indexOf(mark)):'';
     for(const m of marks)m.setAttribute('aria-pressed',String(m===mark));
+    for(const area of areas)area.classList.toggle('selected',marks[Number(area.dataset.boundary)]===mark);
     if(!mark)return;
     zoom(z,Number(mark.getAttribute('cx')),Number(mark.getAttribute('cy')));
     const link=anchor(mark.dataset.place,label(mark));
@@ -149,9 +156,15 @@
       if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}
     });
   }
+  for(const area of areas)area.addEventListener('click',()=>{
+    const mark=marks[Number(area.dataset.boundary)];
+    show(mark.getAttribute('aria-pressed')==='true'?null:mark);
+  });
   choice.onchange=()=>show(marks[choice.value]);
   svg.before(frame);
-  frame.append(controls,svg,field(notebook?'Notebook location':'Study location',choice),inspect);
+  frame.append(controls,svg);
+  if(legend)frame.append(legend);
+  frame.append(field(notebook?'Notebook location':'Study location',choice),inspect);
   if(window.HTMLDialogElement?.prototype.showModal){
     const enlarge=action('Enlarge map',()=>{
       const dialog=node('dialog',null,'study-map-dialog');

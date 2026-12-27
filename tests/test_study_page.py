@@ -20,7 +20,9 @@ def study_case():
     case = ResearchCase("fictional-study-page", "Fictional study page")
     for record in [
         Place("mill", "Millbrook (invented)", latitude=55.0, longitude=-4.0, precision="exact", sensitivity=A.PUBLIC),
-        Place("quay", "Quayside (invented)", latitude=55.5, longitude=-3.0, precision="parish", sensitivity=A.PUBLIC),
+        Place("quay", "Quayside (invented)", latitude=55.5, longitude=-3.0, precision="parish", sensitivity=A.PUBLIC,
+              public_boundary={"type": "Polygon", "credit": "Quayside & district <example>",
+                               "coordinates": [[[-3.5, 55.15], [-2.5, 55.15], [-2.5, 55.85], [-3.5, 55.85], [-3.5, 55.15]]]}),
         Place("far", "Farfield (invented)", latitude=54.0, longitude=-2.0, sensitivity=A.PUBLIC),
         Place("nowhere", "Unlocated Hamlet (invented)", sensitivity=A.PUBLIC),
         Place("hidden-place", "SECRET-PLACE", latitude=10.0, longitude=10.0, sensitivity=A.PRIVATE),
@@ -124,6 +126,19 @@ class StudyPageTests(unittest.TestCase):
         # No located place: no map and a one-column header.
         self.assertNotIn('<svg class="place-map"', self.plain.split("<h2>Current conclusion</h2>")[0])
         self.assertNotIn("with-map", self.plain)
+
+    def test_study_areas_are_supplied_and_credited_with_public_profile_counts(self):
+        self.assertEqual(1, self.county.count('<path data-boundary='))
+        self.assertIn('<title>Quayside (invented) · 2 profiles</title>', self.county)
+        self.assertIn('class="boundary-key"', self.county)
+        self.assertIn('Quayside &amp; district &lt;example&gt;', self.county)
+        self.assertNotIn("Quayside & district <example>", self.county)
+        self.assertNotIn("public_boundary", self.paths["data/site-data.js"].read_text())
+        self.assertNotIn('data-boundary=', self.plain)
+        case = study_case()
+        place = next(p for p in case.records("Place") if p.id == "quay")
+        place.public_boundary["coordinates"] = []
+        self.assertTrue(any("polygon" in msg.lower() for msg in validate_case(case)))
 
     def test_area_layouts_use_the_public_members_and_one_map(self):
         self.assertIn('id="place-study"', self.page)
