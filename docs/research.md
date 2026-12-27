@@ -397,6 +397,8 @@ Place a person on a branch with `Person.haplogroup_id`, and say how they are att
 
 Only names, reported dates and notes are modelled. Kits, test results, STR values, SNP calls and raw DNA stay out of the case (see the DNA adapter), and a tester who is living stays private: place the documented ancestor on the branch, not the tester. A branch is `private` until you mark it public; a branch whose parent is withheld is withheld with it, so publish a tree from its root down. A public person placed on a withheld branch keeps their page without the branch, and a withheld person's placement is withheld with them. A study about the branches with `kind = "dna"` is the page's interpretation; a study can name a branch in `related_ids` or in its prose as `[[hg:fable3]]`, and is then withheld if the branch is.
 
+In a paternal study, link a public finding to the study through `related_ids` on either record. The chapter reader and the full evidence reader include the finding once in **Documentary findings**. The date belongs to the finding. The table separates the finding’s limitations from the study author’s cautions. Links on names, studies and conclusions open the corresponding public pages. Sharing a person with a study alone does not place a finding in this register.
+
 The site gains a **DNA** page (`dna.html`; title from `[site] dna_heading`) and a page per branch. See [Build and deployment](deployment.md#build-and-inspect).
 
 ## Python API

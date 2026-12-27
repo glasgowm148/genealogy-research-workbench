@@ -184,7 +184,55 @@
     menu.onchange=()=>show(branchById.get(menu.value),true);
     show(key?initial:branches[0],false);
   }
+  function documentaryRegister() {
+    const box=get('register');
+    if(!box)return;
+    const entries=window.GENEALOGY_PATERNAL.findings;
+    const pageSize=12;
+    const search=node('input'), count=node('p',null,'reader-count'), area=node('div');
+    search.type='search';
+    search.value=query.get('findingSearch')||'';
+    count.setAttribute('role','status');
+    const nav=pager('Documentary findings',render);
+    const controls=node('div',null,'reader-filters');
+    controls.append(field('Find a person, study or finding',search),count);
+    box.append(controls,area,nav.element);
+    let selected;
+    function render(n){
+      const page=selected.slice(n*pageSize,(n+1)*pageSize);
+      area.replaceChildren();
+      if(page.length)area.append(table('Findings linked to paternal studies',
+        ['Recorded','People and studies','Finding','Limits'],page.map(row=>{
+          const date=node('div',row.date||'Undated');
+          date.append(node('small',row.status));
+          const limits=node('div',row.limits||'');
+          for(const [url,note] of row.study_limits){
+            const line=node('p');
+            line.append(anchor(url,'Study'), ' · '+note);
+            limits.append(line);
+          }
+          if(!limits.textContent)limits.textContent='No limits stated.';
+          return [date,links([...row.people,...row.studies]),anchor(row.url,row.finding),limits];
+        })));
+      nav.update(n,Math.ceil(selected.length/pageSize));
+    }
+    function filter(save){
+      const terms=fold(search.value).trim().split(/\s+/).filter(Boolean);
+      selected=terms.length?entries.filter(row=>{
+        const key=fold([row.date,row.status,row.finding,row.limits,
+          ...[...row.people,...row.studies,...row.study_limits].map(([,label])=>label)].join(' '));
+        return terms.every(term=>key.includes(term));
+      }):entries;
+      count.textContent=selected.length+' of '+entries.length+(entries.length===1?' finding':' findings');
+      if(save)saveQuery({findingSearch:search.value});
+      render(0);
+    }
+    search.oninput=()=>filter(true);
+    filter(false);
+    if(search.value)box.closest('details').open=true;
+  }
   function story() {
+    documentaryRegister();
     const area = get('overview');
     for (const b of branches.filter(b=>!branchById.has(b.parent)).slice(0,10)) {
       const article = node('article',null,'line-root');
@@ -895,6 +943,13 @@
   }
   function follow(move){
     show(move);
+    if(['#story-reading','#story-surname'].includes(location.hash)){
+      const guide=document.getElementById(location.hash.slice(1));
+      if(guide){
+        guide.open=true;
+        guide.scrollIntoView({block:'start'});
+      }
+    }
     if(['#branch-evidence','#v3-dna-board','#dna-branch-pages'].includes(location.hash)) {
       get('clades')?.scrollIntoView({block:'start'});
     }

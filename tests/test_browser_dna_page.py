@@ -12,7 +12,7 @@ import unittest
 from urllib.parse import urlsplit
 
 from genealogy.config import ProjectConfig
-from genealogy.models import AccessLevel, ExternalIdentifier, Person, Study
+from genealogy.models import AccessLevel, ExternalIdentifier, Finding, Person, Study
 from genealogy.site import _key, build_site
 from test_browser_site import QuietHandler  # tests/ is on the path under unittest discovery
 from test_dna_page import dna_case
@@ -37,6 +37,10 @@ class BrowserDnaPageTests(unittest.TestCase):
             links=[{'from': a, 'to': b, 'status': 'possible', 'reported_distance': n, 'compared_markers': 37}
                    for a, b, n in [('one', 'two', 0), ('two', 'three', 2), ('three', 'one', 4)]],
         ))
+        for i in range(13):
+            comparison.add(Finding(f'finding:{i}', f'Register item {i}.', related_ids=['s-dna', 'ada'],
+                                   recorded_on=str(1900+i), limitations='Identity remains open.',
+                                   sensitivity=AccessLevel.PUBLIC))
         build_site(comparison, ProjectConfig(name='Reported comparisons'), cls.root / 'summary')
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(cls.root)))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
@@ -289,6 +293,35 @@ class BrowserDnaPageTests(unittest.TestCase):
                 self.page.locator('#' + target).wait_for()
                 self.assertEqual(['#' + target], self.page.locator('.line-nav [aria-current]').evaluate_all(
                     'links => links.map(link => link.hash)'))
+
+    def test_story_links_open_the_terms_and_searchable_finding_register(self):
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.goto(self.base + 'summary/ydna.html')
+        page.locator('.line-mast a[href="#story-reading"]').click()
+        page.locator('#story-reading[open] dt').first.wait_for()
+        self.assertEqual(4, page.locator('#story-reading dt').count())
+        page.goto(self.base + 'summary/ydna.html#story-surname')
+        register = page.locator('#story-surname[open]')
+        rows = register.locator('tbody tr')
+        rows.first.wait_for()
+        self.assertEqual(12, rows.count())
+        register.get_by_role('button', name='Next →').click()
+        self.assertEqual(1, rows.count())
+        self.assertIn('Register item 0.', rows.first.inner_text())
+        search = register.get_by_role('searchbox')
+        search.fill('no such finding')
+        self.assertEqual(0, rows.count())
+        search.fill('ada 1912')
+        self.assertEqual(1, rows.count())
+        self.assertIn('Identity remains open.', rows.first.inner_text())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+        page.locator('[data-line-switch]').click()
+        register.locator('table').wait_for()
+        self.assertEqual('ada 1912', search.input_value())
+        self.assertEqual(1, rows.count())
+        rows.get_by_role('link', name='Register item 12.').click()
+        self.assertTrue(page.locator(':target').is_visible())
 
     def test_continuous_chapters_switch_depth_and_reveal_the_requested_section(self):
         page = self.page

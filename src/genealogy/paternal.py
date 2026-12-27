@@ -104,11 +104,62 @@ def reading(reader: Reader, study: dict) -> dict:
     }
 
 
+def documentary_rows(reader: Reader) -> list[dict]:
+    """Only explicit links to published studies count. A shared surname or subject is insufficient."""
+    studies = {sid: study for sid, study in reader.studies.items() if chapter(study)}
+    if not studies:
+        return []
+    findings = {row["id"] for row in reader.project["findings"]}
+    linked = defaultdict(list)
+    for sid, study in studies.items():
+        for rid in study.get("related_ids", []):
+            if rid in findings:
+                linked[rid].append(sid)
+    rows = []
+    for finding in reader.project["findings"]:
+        fid = finding["id"]
+        related = finding.get("related_ids", [])
+        contexts = dict.fromkeys([*linked.get(fid, []), *(rid for rid in related if rid in studies)])
+        if not contexts:
+            continue
+        rows.append({
+            "date": finding.get("recorded_on"), "status": finding["status"],
+            "finding": short(finding["conclusion"], 380), "url": reader.urls[fid],
+            "limits": short(finding.get("limitations"), 300),
+            "study_limits": [[reader.urls[sid], short(studies[sid]["limitations"], 240)]
+                             for sid in contexts if studies[sid].get("limitations")],
+            "people": reader.links([rid for rid in related if rid in reader.people], len(related)),
+            "studies": reader.links(contexts, len(contexts)),
+        })
+    return sorted(rows, key=lambda row: row["date"] or "", reverse=True)
+
+
+TERMS = (
+    '<details class="line-guide" id="story-reading"><summary>Four terms used in this guide</summary>'
+    '<dl><dt>Haplogroup</dt><dd>A named branch on the paternal tree. Several surnames can share a branch.</dd>'
+    '<dt>TMRCA</dt><dd>Time to the most recent common ancestor. An estimate for a group of lines '
+    'can span many generations.</dd>'
+    '<dt>STR distance</dt><dd>A reported measure of difference between two lines. '
+    'Check how many markers the study compared before reading the distance.</dd>'
+    '<dt>Kit</dt><dd>A test sample identified by its provider. A family record must still connect '
+    'the person who tested to the ancestor named in a study.</dd></dl></details>'
+)
+
+
 def build(reader: Reader, parent_links, sex, rejected):
     branches = reader.branch_model
     studies = [reading(reader, s) for s in reader.studies.values() if chapter(s)]
     studies.sort(key=lambda s: s["updated_on"] or "", reverse=True)
-    lines = {"studies": studies, "parents": fathers(reader, parent_links, sex, rejected)}
+    register = documentary_rows(reader)
+    lines = {"studies": studies, "parents": fathers(reader, parent_links, sex, rejected), "findings": register}
+    ledger = (
+        '<details class="line-guide" id="story-surname"><summary>Documentary findings and open questions '
+        f'({len(register):,})</summary>'
+        '<p>These findings are linked directly to the published studies. Open a finding for the full wording '
+        'and evidence. Dates show when researchers recorded their conclusions.</p>'
+        '<div data-line-register></div><noscript><a href="findings-by-study.html">Browse findings by study</a></noscript>'
+        '</details>'
+    ) if register else ""
     reader.files["data/paternal.js"] = "window.GENEALOGY_PATERNAL=" + script_data(lines) + ";\n"
     reader.files["ydna/lines.json"] = script_data({"schema_version": "1.0", "branches": branches, **lines}) + "\n"
     placed = sum(len(row["people"]) for row in branches)
@@ -118,6 +169,9 @@ def build(reader: Reader, parent_links, sex, rejected):
     totals = ('<ul class="line-totals" role="list">' + "".join(
         f'<li><a href="{url}"><strong>{count:,}</strong> {label}</a></li>' for count, label, url in counts
     ) + "</ul>")
+    guide = '<a href="#story-reading">Four terms</a>'
+    if register:
+        guide += '<a href="#story-surname">Documentary findings</a>'
     intro = (
         '<header class="line-chapter line-mast" id="dna-overview">'
         '<h1>Three ways to read a paternal line</h1>'
@@ -126,7 +180,8 @@ def build(reader: Reader, parent_links, sex, rejected):
         '<p>Follow a branch back through its reported dates. Then check the evidence connecting each person to that branch.</p>'
         '<p>Family records help explain which person belongs on each branch. '
         'A shared label alone leaves the identity of a common ancestor open.</p>'
-        '<div class="reader-links"><a href="dna.html">Full branch list</a><a href="paternal-timeline.html">Timeline</a><a href="tree.html#view=dna">Family atlas</a></div>'
+        '<div class="reader-links"><a href="dna.html">Full branch list</a><a href="paternal-timeline.html">Timeline</a>'
+        f'<a href="tree.html#view=dna">Family atlas</a>{guide}</div>'
         '</div><aside class="line-journey" aria-label="Steps through the evidence"><h2>Follow the evidence</h2>'
         + "".join(
             f'<a href="#{key}"><span>{n:02}</span><strong>{label}</strong><span aria-hidden="true">→</span></a>'
@@ -156,7 +211,7 @@ def build(reader: Reader, parent_links, sex, rejected):
                 ("#roots", "Find a person", "Search names, places and explanations for a placement."),
                 ("#compare", "Where do they meet?", "Trace two paths back to their nearest shared branch."),
             ])
-            + '<div data-line-overview></div>'
+            + TERMS + ledger + '<div data-line-overview></div>'
         ),
         "origins": (
             '<p>Dates are reproduced as reported. A branch date can cover many generations. '
@@ -237,7 +292,7 @@ def build(reader: Reader, parent_links, sex, rejected):
         'A reported paternal ancestor may have no published test. A shared branch tells us about a line of descent. '
         'Each proposed father and son still needs evidence from the family records.</aside>'
         '<p class="reader-links"><a href="paternal-timeline.html">Timeline</a>'
-        '<a href="paternal-lineage.html">Lineage presentation</a></p></header>'
+        f'<a href="paternal-lineage.html">Lineage presentation</a>{guide}</p></header>'
         + fallback + evidence + '</div>'
     )
 

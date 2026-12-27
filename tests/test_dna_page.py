@@ -10,7 +10,7 @@ import unittest
 from genealogy.case import ResearchCase, validate_case
 from genealogy.config import ProjectConfig
 from genealogy.exports import project_for_public_export
-from genealogy.models import (AccessLevel as A, Event, Haplogroup, LivingStatus as L, Name, Person, Relationship, Study, record_from_dict)
+from genealogy.models import (AccessLevel as A, Event, Finding, Haplogroup, LivingStatus as L, Name, Person, Relationship, Study, record_from_dict)
 from genealogy.shell import NAV_GROUPS
 from genealogy.site import ROUTES, _key, build_site
 from genealogy.sitecheck import check_site
@@ -269,6 +269,37 @@ class DnaPageTests(unittest.TestCase):
         for study in model["studies"]:
             for ref in study["references"]:
                 self.assertIn(ref["url"].split("#")[0], self.routes)
+
+    def test_documentary_register_requires_a_public_link_in_either_direction(self):
+        case = dna_case()
+        study = next(s for s in case.records(Study) if s.id == "s-dna")
+        study.related_ids += ["f1", "f2"]
+        study.limitations = "One return survives."
+        case.add_many([
+            Finding("f1", "A proposed identification.", related_ids=["ada", "s-dna"], sensitivity=A.PUBLIC,
+                    recorded_on="2024", limitations="Two namesakes remain."),
+            Finding("f2", "The earlier return.", related_ids=["bram"], sensitivity=A.PUBLIC),
+            Finding("f3", "A later entry.", related_ids=["s-dna"], recorded_on="2025-05", sensitivity=A.PUBLIC),
+            Finding("f4", "SECRET finding", related_ids=["s-dna"], sensitivity=A.PRIVATE),
+            Finding("f5", "Same person only", related_ids=["ada"], sensitivity=A.PUBLIC),
+            Finding("f6", "Unrelated study", related_ids=["s-place"], sensitivity=A.PUBLIC),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
+            rows = json.loads(paths["ydna/lines.json"].read_text())["findings"]
+            self.assertEqual(["A later entry.", "A proposed identification.", "The earlier return."],
+                             [row["finding"] for row in rows])
+            self.assertEqual("Ada Fable", rows[1]["people"][0][1])
+            self.assertEqual("Two namesakes remain.", rows[1]["limits"])
+            self.assertEqual([[rows[1]["studies"][0][0], "One return survives."]], rows[1]["study_limits"])
+            self.assertNotIn("SECRET", paths["data/paternal.js"].read_text())
+            for row in rows:
+                self.assertEqual(1, len(row["studies"]))
+                self.assertIn(row["url"].split("#")[0], paths)
+            for key in ("ydna.html", "paternal-evidence.html"):
+                self.assertIn('id="story-surname"', paths[key].read_text())
+                self.assertIn('id="story-reading"', paths[key].read_text())
+        self.assertNotIn('id="story-surname"', self.text("ydna.html"))
 
     def test_distances_in_public_studies_retain_their_panel_and_source(self):
         case = dna_case()
