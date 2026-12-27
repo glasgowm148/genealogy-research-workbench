@@ -1,6 +1,6 @@
 # Glasgow reader and workbench feature map
 
-The [Glasgow Surname Project](https://glasgow.phenotype.dev/) is the reference for the workbench reader. This comparison uses the Glasgow site and its builders through revision `6b2743e6323e` on 27 December 2026. Glasgow’s people, research, site credentials and record copies stay in that project.
+The [Glasgow Surname Project](https://glasgow.phenotype.dev/) is the reference for the workbench reader. This comparison uses the Glasgow site and its builders through revision `4fd6262cc01a` on 27 December 2026. Glasgow’s people, research, site credentials and record copies stay in that project.
 
 Run `make demo` from a checkout to build and check a [fictional example](../examples/demo/README.md). Open `output/alderwick-parity/index.html` to explore it. No account or remote service is needed.
 

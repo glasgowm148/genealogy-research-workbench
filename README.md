@@ -64,7 +64,7 @@ The screenshots show the earlier layout of the [fully fictional Alderwick demo](
 | DNA | Public branch model, documentary placements, comparison, paternal timeline and priorities, when supplied |
 | Records & sources | Record search, source collections, citations, transcriptions, evidence assessments, approved copies and archive enquiries |
 | Research | Studies, subjects, questions, hypotheses, review drafts and relationship changes |
-| Latest findings | Dated discoveries, a feed and progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles and feed. |
+| Latest findings | Dated discoveries, a feed and progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles, feed and DNA documentary register. |
 | About | Coverage, data downloads, a public manifest with checksums, project status, changes, resources, privacy and optional corrections |
 
 ## Get started
@@ -126,7 +126,7 @@ Everything the importer does not interpret is counted in the import report and k
 
 [Open the research notebook](https://glasgowm148.github.io/genealogy-research-workbench/research.html). A register and a letter point to different households. Follow the links to the [findings](https://glasgowm148.github.io/genealogy-research-workbench/findings.html) and [sources](https://glasgowm148.github.io/genealogy-research-workbench/sources.html) to see why the question is still open.
 
-From a checkout, run `make demo` for the extended **46-person** study. On a phone, open **Family tree**, search for Iona Harrow and choose **Read the household**. Follow a relative’s profile or choose **Trace a connection**. Select a family heading to open the group without a canvas.
+From a checkout, run `make demo` for the extended **46-person** study. On a phone, open **Family tree**, search for Iona Harrow and choose **Read the household**. Follow a relative’s profile or choose **Trace a connection**. Select a family heading to open its full page. **Sort & download** changes the order or saves the current selection as JSON.
 
 The [sample project instructions](examples/demo/README.md) also walk through the original **42-person** case, its four generations and three fictional DNA branches. Try the [matching GEDCOM and OneTree files](examples/demo/input/) to see what an import brings in. Both builds work on temporary copies.
 

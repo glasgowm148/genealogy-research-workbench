@@ -728,9 +728,14 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const returnToMap=action('Return to atlas',()=>{closeDirectory(false);canvas.focus();});
  const filters=el('div',undefined,'reader-filters');
  const searchField=field('Search this list',directorySearch);
- filters.append(searchField,sorting,countryField,savedField,saveRows,csvRows,returnToMap);
+ const familyTools=action('Sort & download',()=>{
+  familyTools.setAttribute('aria-expanded',String(familyTools.getAttribute('aria-expanded')!=='true'));
+ });
+ familyTools.classList.add('atlas-family-tools');
+ familyOrder.id=uid+'-family-order';saveRows.id=uid+'-download-selection';
+ familyTools.setAttribute('aria-controls',familyOrder.id+' '+saveRows.id);
  directoryTitle.tabIndex=-1;
- directory.append(directoryKicker,directoryTitle,familyOrder,filters,summary,list,nav.element);
+ directory.append(directoryKicker,directoryTitle,filters,summary,list,nav.element);
  const undo=[];
  function remember(){
   undo.push({selected:state.selected,region:state.region,show:state.show,born:state.born,
@@ -932,6 +937,10 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    const families=kind==='families';
    directoryLabel(families);
    directoryKicker.hidden=!families;
+   if(families){
+    familyTools.setAttribute('aria-expanded','false');
+    filters.replaceChildren(returnToMap,familyTools,familyOrder,sorting,saveRows,searchField);
+   }else filters.replaceChildren(searchField,sorting,countryField,savedField,saveRows,csvRows,returnToMap);
    searchField.firstChild.textContent=families?'Find a family or person':'Search this list';
    returnToMap.textContent=families?'Return to the canvas':'Return to atlas';
    directory.classList.toggle('family-index',families);
