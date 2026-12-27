@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from .directories import link, short, text
 from .editorial import correction_link
+from .maps import boundary_paths
 from .labels import CONFIDENCE, OUTSTANDING, assessment_anchor, assessment_label, status_label
 
 
@@ -58,11 +59,6 @@ def layout(row: dict) -> str:
     return "document"
 
 
-def map_xy(longitude: float, latitude: float) -> tuple[float, float]:
-    """Use the same equirectangular coordinates for outlines and markers."""
-    return (longitude + 180) * 960 / 360, (90 - latitude) * 480 / 180
-
-
 def study_boundaries(places, members) -> tuple[str, str, list[tuple[float, float]]]:
     """Draw only supplied rings, with the index of the matching focusable marker."""
     paths, points, credits = [], [], {}
@@ -72,24 +68,18 @@ def study_boundaries(places, members) -> tuple[str, str, list[tuple[float, float
         boundary = place.get("public_boundary")
         if not boundary:
             continue
-        polygons = boundary["coordinates"]
-        if boundary["type"] == "Polygon":
-            polygons = [polygons]
-        if len(points) + sum(len(ring) for polygon in polygons for ring in polygon) > 16_000:
+        shapes, vertices = boundary_paths(boundary)
+        if len(points) + len(vertices) > 16_000:
             omitted += 1
             continue
         count = len(members[place["id"]])
         band = max(n for n, _ in bands if n <= count)
         title = text(place["name"]) + f' · {count:,} ' + ("profile" if count == 1 else "profiles")
         credits[boundary["credit"]] = None
-        for polygon in polygons:
-            commands = []
-            for ring in polygon:
-                xy = [map_xy(*p) for p in ring]
-                points.extend(xy)
-                commands.append("M" + "L".join(f"{x:.6f},{y:.6f}" for x, y in xy[:-1]) + "Z")
+        points.extend(vertices)
+        for shape in shapes:
             paths.append(f'<path data-boundary="{index}" data-band="{band}" aria-hidden="true" fill-rule="evenodd" '
-                         f'd="{"".join(commands)}"><title>{title}</title></path>')
+                         f'd="{shape}"><title>{title}</title></path>')
     if not paths:
         return "", "", []
     legend = "".join(f'<span data-band="{n}">{label}</span>' for n, label in bands)

@@ -27,11 +27,11 @@ window.GenealogyGeography = async api => {
     const intro=node('p',null,'reader-count');intro.setAttribute('role','status');
     const q=node('input');q.type='search';q.placeholder='Place, family or study';q.value=params.get('place')||'';
     const points=new Map();
-    for (const [id,total,groups,studies,records,pages] of window.GENEALOGY_FAMILY_PLACES||[]) {
+    for (const [id,total,groups,studies,records,pages,boundary] of window.GENEALOGY_FAMILY_PLACES||[]) {
       const p=placeBy.get(id);
       if (!p||(region && area(p)!==region)) continue;
       const text=fold([p.name,area(p),...pages.map(entry=>entry[1])].join(' '));
-      points.set(id,{p,total,groups,studies,records,pages,text});
+      points.set(id,{p,total,groups,studies,records,pages,text,boundary});
     }
     const areas=[...new Set([...points.values()].map(row=>area(row.p)))].sort();
     const filter=select([['','All regions'],...areas.map(name=>[name,name])]);
@@ -52,9 +52,39 @@ window.GenealogyGeography = async api => {
     const quantity=(n,one,many=one+'s')=>n.toLocaleString()+' '+(n===1?one:many);
     const summary=row=>[quantity(row.total,'person','people'),quantity(row.groups,'family group'),
       quantity(row.studies,'study','studies'),quantity(row.records,'record')].join(' · ');
+    // Numbered pins and the adjacent list are the keyboard equivalents of
+    // the supplied shapes. A search removes a place from all three together.
+    const firstMarker=host.querySelector('svg .map-marker');
+    const outlines=api.svgEl('g',{class:'family-outlines','aria-hidden':'true'});
+    const credits=node('p',null,'boundary-credit');
+    if(firstMarker&&[...points.values()].some(row=>row.boundary)){
+      firstMarker.before(outlines);
+      host.querySelector('.map-panel').after(credits);
+    }
+    function drawAreas(chosen) {
+      if(!outlines.isConnected)return;
+      const shown=[], labels=new Set();
+      for(const row of chosen){
+        if(!row.boundary)continue;
+        labels.add(row.boundary.credit);
+        if(!row.outline){
+          const shape=api.svgEl('g',{class:'family-boundary'});
+          const label=api.svgEl('title');label.textContent=row.p.name+' · '+summary(row);shape.append(label);
+          for(const d of row.boundary.paths)shape.append(api.svgEl('path',{d,'fill-rule':'evenodd'}));
+          shape.addEventListener('click',()=>inspect(row.p,true));
+          row.outline=shape;
+        }
+        row.outline.classList.toggle('selected',selected===row);
+        shown.push(row.outline);
+      }
+      outlines.replaceChildren(...shown);
+      credits.textContent=[...labels].join(' · ');credits.hidden=!labels.size;
+    }
     let selected=null;
     const indicate=row=>{
+      selected?.outline?.classList.remove('selected');
       selected=row;
+      row?.outline?.classList.add('selected');
       for(const button of list.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.place===row?.p.id));
     };
     function inspect(p,focus) {
@@ -99,9 +129,10 @@ window.GenealogyGeography = async api => {
         .sort((a,b)=>b.studies-a.studies||b.total-a.total||a.p.name.localeCompare(b.p.name));
       chosen.forEach((row,i)=>{row.rank=i+1;});
       const markers=new Map(chosen.filter(r=>located(r.p)).map(r=>[r.p.id,[r]]));
+      if(resetPage){detail.hidden=true;selected=null;directory.scrollTop=0;}
+      drawAreas(chosen);
       if (draw) draw(markers,[],resetPage);
       intro.textContent=quantity(chosen.length,'study area')+' · '+markers.size+' with a mapped location';
-      if(resetPage){detail.hidden=true;selected=null;directory.scrollTop=0;}
       list.replaceChildren(...chosen.slice(0,limit).map(r=>{
         const li=node('li'),button=node('button',r.p.name);
         button.type='button';button.dataset.place=r.p.id;button.onclick=()=>inspect(r.p,true);

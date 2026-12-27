@@ -1273,6 +1273,9 @@
     for (const svg of document.querySelectorAll('svg.home-priority-map,.place-locator:not(.study-locator) svg.place-map')) {
       const initial = svg.getAttribute('viewBox').split(/\s+/).map(Number);
       let [x,y,w,h] = initial, dragging;
+      const marker=svg.querySelector('.place-boundary')&&svg.querySelector('circle');
+      const relativeRadius=marker?Number(marker.getAttribute('r'))/w:0;
+      const minimum=marker?Math.min(1,w/32):1;
       const bar = node('div', null, 'locator-tools');
       bar.setAttribute('role','group');
       bar.setAttribute('aria-label','Map controls');
@@ -1280,11 +1283,12 @@
         x = Math.max(0,Math.min(960-w,x));
         y = Math.max(0,Math.min(480-h,y));
         svg.setAttribute('viewBox',[x,y,w,h].join(' '));
-        buttons.get('+').disabled = w <= 1;
+        if(marker)marker.setAttribute('r',relativeRadius*w);
+        buttons.get('+').disabled = w <= minimum;
         buttons.get('−').disabled = w >= 960;
       }
       const zoom = z => {
-        const next = Math.min(960,Math.max(1,w*z));
+        const next = Math.min(960,Math.max(minimum,w*z));
         x += (w-next)/2;
         y += (h-h*next/w)/2;
         h *= next/w; w = next;

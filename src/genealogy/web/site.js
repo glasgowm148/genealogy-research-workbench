@@ -1680,16 +1680,22 @@ function map(){
   recordPins?.position(box,factor);
  }
  const point=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=svg.getScreenCTM();return matrix?p.matrixTransform(matrix.inverse()):{x:box.x+box.w/2,y:box.y+box.h/2};};
- function zoom(factor,center={x:box.x+box.w/2,y:box.y+box.h/2}){const w=Math.min(1800,Math.max(familyMap||recordMap ? .0025 : areaMap? .5 : 12.5,box.w*factor)),ratio=w/box.w;box={x:center.x-(center.x-box.x)*ratio,y:center.y-(center.y-box.y)*ratio,w,h:box.h*ratio};render();}
+ function zoom(factor,center={x:box.x+box.w/2,y:box.y+box.h/2}){const w=Math.min(1800,Math.max(familyMap||recordMap||svg.querySelector('.family-boundary') ? .0025 : areaMap? .5 : 12.5,box.w*factor)),ratio=w/box.w;box={x:center.x-(center.x-box.x)*ratio,y:center.y-(center.y-box.y)*ratio,w,h:box.h*ratio};render();}
  const controls=el('div',undefined,'tree-controls map-controls'),minus=el('button','−'),plus=el('button','+'),fit=el('button','Fit places'),world=el('button','World');minus.setAttribute('aria-label','Zoom map out');plus.setAttribute('aria-label','Zoom map in');fit.setAttribute('aria-label','Fit map to places shown');world.setAttribute('aria-label','Reset map to world view');world.title='Reset map to world view';fit.dataset.mapFit='';world.dataset.mapWorld='';controls.append(minus,plus,fit,world);minus.addEventListener('click',()=>zoom(1.3));plus.addEventListener('click',()=>zoom(1/1.3));world.addEventListener('click',()=>{box={x:0,y:0,w:900,h:470};render();});
  function fitMarkers(rows){
   if(!rows.length)return;
-  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity,outlined=false;
   for(const m of rows){
    left=Math.min(left,m.x);right=Math.max(right,m.x);
    top=Math.min(top,m.y);bottom=Math.max(bottom,m.y);
+   const bounds=areaMap&&m.matched[0]?.boundary?.bounds;
+   if(bounds){
+    outlined=true;
+    left=Math.min(left,bounds[0]);top=Math.min(top,bounds[1]);
+    right=Math.max(right,bounds[2]);bottom=Math.max(bottom,bounds[3]);
+   }
   }
-  const ratio=aspect(),minimum=(familyMap||recordMap) ? .5 : areaMap ? 8 : 35;
+  const ratio=aspect(),minimum=outlined ? .03 : (familyMap||recordMap) ? .5 : areaMap ? 8 : 35;
   const w=Math.min(900,Math.max(minimum,(right-left)*1.3,(bottom-top)*1.3/ratio)),h=w*ratio;
   box={x:(left+right-w)/2,y:(top+bottom-h)/2,w,h};render();
  }
@@ -1697,7 +1703,25 @@ function map(){
   const visible=markers.filter(m=>m.on);
   fitMarkers(visible.length?visible:markers);
  });
- let drag;svg.addEventListener('pointerdown',e=>{if(e.target.closest('.map-marker,.map-spread'))return;const p=point(e);drag={p};svg.setPointerCapture(e.pointerId);});svg.addEventListener('pointermove',e=>{if(!drag)return;const p=point(e);box.x+=drag.p.x-p.x;box.y+=drag.p.y-p.y;render();});svg.addEventListener('pointerup',()=>drag=null);svg.addEventListener('pointercancel',()=>drag=null);svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,point(e));},{passive:false});svg.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','Home'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')box.x-=box.w*.08;if(e.key==='ArrowRight')box.x+=box.w*.08;if(e.key==='ArrowUp')box.y-=box.h*.08;if(e.key==='ArrowDown')box.y+=box.h*.08;if(e.key==='+'||e.key==='=')zoom(1/1.3);if(e.key==='-')zoom(1.3);if(e.key==='Home')box={x:0,y:0,w:900,h:470};render();});
+ let drag;
+ svg.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||e.target.closest('.map-marker,.map-spread'))return;
+  drag={p:point(e),x:e.clientX,y:e.clientY,id:e.pointerId};
+  if(!e.target.closest('.family-boundary'))svg.setPointerCapture(e.pointerId);
+ });
+ svg.addEventListener('pointermove',e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  if(!e.buttons){drag=null;return;}
+  if(!svg.hasPointerCapture(e.pointerId)){
+   if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return;
+   svg.setPointerCapture(e.pointerId);
+  }
+  const p=point(e);box.x+=drag.p.x-p.x;box.y+=drag.p.y-p.y;render();
+ });
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,e=>{
+  if(drag?.id===e.pointerId&&(event!=='lostpointercapture'||e.target===svg))drag=null;
+ });
+ svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,point(e));},{passive:false});svg.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','Home'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')box.x-=box.w*.08;if(e.key==='ArrowRight')box.x+=box.w*.08;if(e.key==='ArrowUp')box.y-=box.h*.08;if(e.key==='ArrowDown')box.y+=box.h*.08;if(e.key==='+'||e.key==='=')zoom(1/1.3);if(e.key==='-')zoom(1.3);if(e.key==='Home')box={x:0,y:0,w:900,h:470};render();});
  const instructions=el('p','Drag to pan; use the wheel or +/− to zoom. Keyboard: arrows pan, +/− zoom, Home returns to the world. Markers keep their screen size; places closer together than a marker merge into one counted marker until you zoom in. The filters keep a place while one of its events matches; Fit places frames the places shown, keeping a minimum regional span. Coordinates are the supplied values.','hint');instructions.id='map-instructions';panel.append(svg,info,list);
  if(geography){
   if(familyMap)instructions.textContent='Drag or use the arrow keys to pan. Zoom with + and −. Home returns to the world. Choose a counted pin to inspect nearby places. Fit places frames all visible pins.';

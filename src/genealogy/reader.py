@@ -12,6 +12,7 @@ from urllib.parse import quote
 from . import browse as catalogue_indexes, candidates, duplicates, family_page, research_pages, source_collections, study_editions
 from .editorial import collection_status, correction_link, explore, maintainer, record_groups, research_tools, resources, study_library, transcription_guide
 from .transcription import family_guide, guided_reading
+from .maps import boundary_paths
 from .study_page import Notebook
 from .shell import ICONS, latest_date, readable_date
 from .config import ProjectConfig, home_settings
@@ -2306,7 +2307,13 @@ class Reader:
                                self.links(related, 3), year, terms=" ".join(self.label(i) for i in members)))
             connections = [(g["url"], g["title"]) for g in families[:4]] + self.links(related, 4)
             if members or connections or refs:
-                points.append([pid, len(members), len(families), len(related), len(refs), connections])
+                point = [pid, len(members), len(families), len(related), len(refs), connections]
+                if boundary := p.get("public_boundary"):
+                    paths, vertices = boundary_paths(boundary, width=900)
+                    xs, ys = zip(*vertices)
+                    point.append({"paths": paths, "credit": boundary["credit"],
+                                  "bounds": [min(xs), min(ys), max(xs), max(ys)]})
+                points.append(point)
             if not url.startswith("places/pl-") or url not in self.pages:
                 continue
             query = quote(name, safe="")

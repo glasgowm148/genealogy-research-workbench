@@ -10,6 +10,7 @@ import unittest
 
 from genealogy.case import ResearchCase, validate_case
 from genealogy.config import ProjectConfig
+from genealogy.maps import boundary_paths, locator_box
 from genealogy.models import (AccessLevel as A, Event, Finding, LivingStatus as L, Name, Person, Place,
                               Relationship, ResearchQuestion, Source, Study)
 from genealogy.site import build_site
@@ -134,11 +135,29 @@ class StudyPageTests(unittest.TestCase):
         self.assertIn('Quayside &amp; district &lt;example&gt;', self.county)
         self.assertNotIn("Quayside & district <example>", self.county)
         self.assertNotIn("public_boundary", self.paths["data/site-data.js"].read_text())
+        script = self.paths["data/family-places.js"].read_text()
+        rows = {p[0]: p for p in json.loads(script.split("=", 1)[1].strip().removesuffix(";"))}
+        self.assertEqual("Quayside & district <example>", rows["quay"][6]["credit"])
+        self.assertEqual(6, len(rows["mill"]))
+        self.assertNotIn("hidden-place", rows)
         self.assertNotIn('data-boundary=', self.plain)
         case = study_case()
         place = next(p for p in case.records("Place") if p.id == "quay")
         place.public_boundary["coordinates"] = []
         self.assertTrue(any("polygon" in msg.lower() for msg in validate_case(case)))
+
+    def test_area_paths_keep_holes_and_frame_outlying_islands(self):
+        outer = [[0, 1], [3, 1], [3, 4], [0, 4], [0, 1]]
+        hole = [[1, 2], [2, 2], [2, 3], [1, 2]]
+        island = [[-10, 2], [-9, 2], [-9, 3], [-10, 2]]
+        paths, points = boundary_paths({"type": "MultiPolygon", "coordinates": [[outer, hole], [island]]})
+        self.assertEqual([2, 1], [path.count("M") for path in paths])
+        self.assertEqual([2, 1], [path.count("Z") for path in paths])
+        self.assertEqual(len(outer + hole + island), len(points))
+        left, top, width, height = locator_box(points, 1)
+        for x, y in points:
+            self.assertTrue(left < x < left + width)
+            self.assertTrue(top < y < top + height)
 
     def test_area_layouts_use_the_public_members_and_one_map(self):
         self.assertIn('id="place-study"', self.page)

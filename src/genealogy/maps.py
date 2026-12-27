@@ -43,6 +43,37 @@ def boundary_error(boundary: object) -> str | None:
     return None
 
 
+def map_xy(longitude: float, latitude: float, width: int = 960) -> tuple[float, float]:
+    """Project coordinates onto the reader's equirectangular world map."""
+    return (longitude + 180) * width / 360, (90 - latitude) * width / 360
+
+
+def boundary_paths(boundary: dict, width: int = 960) -> tuple[list[str], list[tuple[float, float]]]:
+    """Return one SVG path per polygon, retaining interior rings and all extents."""
+    polygons = boundary["coordinates"]
+    if boundary["type"] == "Polygon":
+        polygons = [polygons]
+    paths, points = [], []
+    for polygon in polygons:
+        commands = []
+        for ring in polygon:
+            xy = [map_xy(*p, width) for p in ring]
+            points.extend(xy)
+            commands.append("M" + "L".join(f"{x:.6f},{y:.6f}" for x, y in xy[:-1]) + "Z")
+        paths.append("".join(commands))
+    return paths, points
+
+
+def locator_box(points: list[tuple[float, float]], minimum: float) -> tuple[float, float, float, float]:
+    """Frame all supplied markers and outlines with room for labels at the edges."""
+    xs, ys = zip(*points)
+    w = min(max((max(xs) - min(xs)) * 1.3, (max(ys) - min(ys)) * 2.6, minimum), 960)
+    h = w / 2
+    left = min(max((max(xs) + min(xs)) / 2 - w / 2, 0), 960 - w)
+    top = min(max((max(ys) + min(ys)) / 2 - h / 2, 0), 480 - h)
+    return left, top, w, h
+
+
 def geojson(project: Mapping[str, Any]) -> dict[str, Any]:
     features = []
     for place in project.get("places", []):

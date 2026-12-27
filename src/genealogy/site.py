@@ -31,7 +31,7 @@ from .feeds import FeedEntry, atom_feed
 from .markup import references as prose_references, render as render_prose
 from .labels import (assessment_label, change_label, child_role, confidence_label, grade_label, guide_entries, parent_role, quality_parts, relationship_label,
                      status_anchor, status_label)
-from .maps import geojson
+from .maps import boundary_paths, geojson, locator_box, map_xy
 from .home import SUN_SLICES, file_size, rings as sun_rings, sun_svg, sun_tree  # the home page's tree preview
 from .home import canopy, priority_map  # the home page's Priority studies map
 from .config import home_settings  # [home]: the featured question, studies and resources
@@ -1833,7 +1833,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                          key=lambda p: (str(p["name"]).casefold(), p["id"]))
         if not located:
             return ""
-        xy = [study_page.map_xy(p["longitude"], p["latitude"]) for p in located]
+        xy = [map_xy(p["longitude"], p["latitude"]) for p in located]
         # These indexes address only the public people already listed below the map.
         local = defaultdict(list)
         for i, pid in enumerate(who):
@@ -1842,11 +1842,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                     local[place].append(i)
         areas, key, points = ("", "", []) if notebook else study_page.study_boundaries(located[:STUDY_MAP_DRAWN], local)
         # Fit the supplied outlines as well as the pins. Point-only maps retain the regional context.
-        xs, ys = zip(*(xy + points))
-        w = min(max((max(xs) - min(xs)) * 1.3, (max(ys) - min(ys)) * 2.6, 0.03 if areas else 20), 960)
-        h = w / 2
-        left = min(max((max(xs) + min(xs)) / 2 - w / 2, 0), 960 - w)
-        top = min(max((max(ys) + min(ys)) / 2 - h / 2, 0), 480 - h)
+        left, top, w, h = locator_box(xy + points, 0.03 if areas else 20)
         marks = "".join(f'<circle cx="{x:.6f}" cy="{y:.6f}" r="{w * (0.022 if p.get("precision") in BROAD_PRECISIONS else 0.011):.6f}"'
                         + f' data-members="{",".join(map(str, local[p["id"]]))}"'
                         + f' data-place="{_text(prefix + record_routes[p["id"]])}"'
@@ -2755,15 +2751,26 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         """The bundled basemap cropped around one supplied coordinate, with a marker."""
         if p.get("latitude") is None or p.get("longitude") is None:
             return ""
-        x, y = (p["longitude"] + 180) * 960 / 360, (90 - p["latitude"]) * 480 / 180
-        w, h = 240, 120
-        left, top = min(max(x - w / 2, 0), 960 - w), min(max(y - h / 2, 0), 480 - h)
+        x, y = map_xy(p["longitude"], p["latitude"])
         broad = p.get("precision") in BROAD_PRECISIONS
-        return (f'<figure class="place-locator"><svg class="place-map" viewBox="{left:.1f} {top:.1f} {w} {h}" role="img" aria-label="{_text("Map marker for " + str(p["name"]))}">'
+        shapes, credit = "", ""
+        if boundary := p.get("public_boundary"):
+            paths, points = boundary_paths(boundary)
+            left, top, w, h = locator_box([(x, y), *points], 0.03)
+            box = f"{left:.6f} {top:.6f} {w:.6f} {h:.6f}"
+            shapes = "".join(f'<path class="place-boundary" fill-rule="evenodd" d="{path}"/>' for path in paths)
+            credit = f'<span class="boundary-credit">{_text(boundary["credit"])}</span>'
+            radius = f"{w * (0.022 if broad else 0.011):.6f}"
+        else:
+            w, h = 240, 120
+            left, top = min(max(x - w / 2, 0), 960 - w), min(max(y - h / 2, 0), 480 - h)
+            box = f"{left:.1f} {top:.1f} {w} {h}"
+            radius = "5" if broad else "2.5"
+        return (f'<figure class="place-locator"><svg class="place-map" viewBox="{box}" role="img" aria-label="{_text("Map marker for " + str(p["name"]))}">'
                 f'<rect width="960" height="480" fill="#e8efec"/><image href="{prefix}assets/world.svg" width="960" height="480"/>'
-                f'<circle cx="{x:.3f}" cy="{y:.3f}" r="{5 if broad else 2.5}"' + (' class="broad"' if broad else "") + '/></svg>'
+                f'{shapes}<circle cx="{x:.6f}" cy="{y:.6f}" r="{radius}"' + (' class="broad"' if broad else "") + '/></svg>'
                 '<figcaption>Supplied coordinates on a Natural Earth overview' + ("; the ring marks a place located only broadly" if broad else "")
-                + ". Not a street map.</figcaption></figure>")
+                + f". Not a street map.{credit}</figcaption></figure>")
 
     def place_events(here: list[dict[str, Any]], prefix: str) -> str:
         """A place's events as a Year · Event · Person · Source table in date order, capped like its other lists.
