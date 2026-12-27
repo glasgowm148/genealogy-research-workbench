@@ -328,12 +328,12 @@ def maintainer(config):
                'The project has not named an individual editor.</p>'))
 
 
-def correction_link(routes, page, **context):
+def correction_link(routes, page, *, label="Prepare a correction or add evidence", **context):
     """The originating public reading and its question travel with the outline."""
     if "corrections.html" not in routes:
         return ""
     query = urlencode({"page": page, **{k: str(v)[:320] for k, v in context.items() if v}})
-    return '<p class="correction-link">' + link("../corrections.html?" + query, "Prepare a correction or add evidence") + "</p>"
+    return '<p class="correction-link">' + link("../corrections.html?" + query, label) + "</p>"
 
 
 def corrections(config, *, directory_urls=False):

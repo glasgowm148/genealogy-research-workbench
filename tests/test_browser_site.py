@@ -1970,6 +1970,29 @@ class BrowserSiteTests(unittest.TestCase):
         page.set_viewport_size({"width": 390, "height": 844})
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
 
+    def test_study_assessment_opens_the_link_and_a_question_round_trips_through_feedback(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        study = next(p.name for p in (self.root / 'nested' / 'studies').glob('s-*.html')
+                     if 'class="groups-chart"' in p.read_text())
+        url = self.base + 'studies/' + study
+        page.goto(url + '#study-ladder')
+        page.locator('#study-ladder a[href="#study-link-2"]').click()
+        self.assertTrue(page.locator('.groups-text').evaluate('el=>el.open'))
+        self.assertIn('A shared surname only.', page.locator('#study-link-2:target').inner_text())
+        page.goto(url + '#study-gaps')
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        gap = page.locator('#research-gap-1')
+        question = gap.locator('h3 a').inner_text()
+        gap.get_by_role('link', name='Have a record for this question?').click()
+        page.wait_for_url('**/corrections.html?*')
+        outline = page.locator('#feedback-template').input_value()
+        self.assertIn('Research question · ' + question, outline)
+        self.assertIn(study + '#research-gap-1', outline)
+        page.get_by_role('link', name='Open the original page').click()
+        page.wait_for_url(url + '#research-gap-1')
+        self.assertTrue(gap.evaluate('el=>el.matches(":target") && el.getBoundingClientRect().top<innerHeight'))
+
     def test_study_filters_restore_people_events_and_places_independently(self):
         page = self.page
         studies = (self.root / 'nested' / 'studies').glob('s-*.html')

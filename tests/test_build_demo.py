@@ -34,6 +34,13 @@ class DemoTests(unittest.TestCase):
             self.assertEqual(before["with_assessed_parent"] + 1, after["with_assessed_parent"])
             build_demo(root)
             self.assertEqual(history, (root / "data/progress-history.json").read_bytes())
+            county = next(p.read_text() for p in (root / "studies").glob("s-*.html")
+                          if 'id="county-study"' in p.read_text())
+            self.assertIn('id="study-ladder"', county)
+            self.assertIn('data-level="probable"', county)
+            self.assertIn('id="research-gap-1"', county)
+            self.assertIn("Check the Thimble Cross household register for 1822.", county)
+            self.assertIn("Have a record for this question?", county)
             image = "images/Fennwick-Gazette-1822-05-18.png"
             self.assertEqual((root / image).read_bytes(), (DEMO / "input/fennwick-gazette.png").read_bytes())
             self.assertFalse(list(root.rglob("fennwick-gazette.svg")))

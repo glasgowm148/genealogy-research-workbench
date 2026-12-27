@@ -1417,7 +1417,8 @@
     for(const [i,h] of headings.entries()){
       if(!h.id)h.id='study-heading-'+(i+1);
       const li=node('li',null,h.tagName!=='H2'?'study-subheading':'');
-      li.append(anchor('#'+h.id,h.textContent.trim()));
+      const section=h.parentElement.matches('#study-clusters,#study-ladder,#study-gaps')?h.parentElement.id:h.id;
+      li.append(anchor('#'+section,h.textContent.trim()));
       list.append(li);
     }
     const sections=headings.filter(h=>h.closest('.study-body'));

@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from .directories import text
+from .directories import link, short, text
+from .editorial import correction_link
+from .labels import CONFIDENCE, OUTSTANDING, assessment_anchor, assessment_label, status_label
 
 
 def _kind(row: dict) -> str:
@@ -88,3 +90,56 @@ def opening(row: dict, *, meta: str, stats: str, rationale: str, locator: str,
         question = f'<div class="study-question">{question}</div>' if question else ""
         return head + stats + f'<div class="study-header{columns}">{question}{locator}</div>'
     return head + stats
+
+
+def ladder(items: list[tuple[str, str, str, str]], grades: dict) -> str:
+    """Compare only recorded assessments. A study's own status does not grade its members."""
+    if not items:
+        return ""
+    grouped = defaultdict(list)
+    for value, href, title, context in items:
+        grouped[value].append(f'<li><small>{text(context)}</small>{link(href, short(title))}</li>')
+
+    def confidence(value):
+        return grades[value]["confidence"] if value in grades else value
+
+    order = {value: i for i, value in enumerate(CONFIDENCE)}
+    columns = []
+    for value in sorted(grouped, key=lambda key: order.get(confidence(key), len(order))):
+        guide = link("../evidence.html#" + assessment_anchor(value, grades), assessment_label(value, grades))
+        columns.append(f'<article data-level="{text(confidence(value))}"><h3>{guide}</h3>'
+                       f'<ul>{"".join(grouped[value])}</ul></article>')
+    return ('<section id="study-ladder"><h2>How much can we say?</h2>'
+            '<p>Each assessment applies to the statement or link below it. Follow the link to check the evidence.</p>'
+            f'<div class="study-ladder">{"".join(columns)}</div></section>')
+
+
+def gaps(row, questions, *, routes, page, record_routes, people) -> str:
+    """Link to each question's own public record and prefill its local correction outline."""
+    cards = []
+    for q in questions:
+        if str(q.get("status") or "open").casefold() not in OUTSTANDING:
+            continue
+        title = q["question"]
+        label = link("../" + record_routes[q["id"]], title)
+        subject = list(dict.fromkeys(rid for rid in q.get("related_ids", []) if rid in people))
+        priority = f'{q["priority"]} priority · ' if q.get("priority") else ""
+        status = priority + status_label(q.get("status") or "open")
+        details = "".join(f'<p><strong>{words}</strong> {text(q[key])}</p>' for key, words in
+                          (("resolves", "What would answer this"), ("next_record", "Next record to check")) if q.get(key))
+        cards.append((title, label, status, details, subject[0] if len(subject) == 1 else None))
+    heading = "What would settle it" if cards else "Records still to inspect"
+    for item in row.get("next_records", []):
+        if isinstance(item, str) and item.strip():
+            cards.append((item, text(item), "Record to check", "", None))
+    if not cards:
+        return ""
+    output = []
+    for i, (title, label, status, details, person) in enumerate(cards, 1):
+        anchor = f"research-gap-{i}"
+        action = correction_link(routes, f"{page}#{anchor}", label="Have a record for this question?",
+                                 study=row["title"], question=title, person=person)
+        output.append(f'<li id="{anchor}"><span aria-hidden="true">{i:02}</span><div>'
+                      f'<small>{text(status)}</small><h3>{label}</h3>{details}{action}</div></li>')
+    return (f'<section id="study-gaps"><h2>{heading}</h2>'
+            f'<ol class="next-records">{"".join(output)}</ol></section>')

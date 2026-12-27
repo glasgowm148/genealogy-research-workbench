@@ -240,6 +240,7 @@ def add_example(project):
             recorded_on="2026-10-30",
             access="public",
             links=["person:iona", "place:quay", (citation, "citation"), (notice, "citation")],
+            extra={"confidence": "documented"},
             limitations="The advertisement supports the attribution. Only the payment book records the fee.",
         )
         research.log_search(
@@ -291,7 +292,7 @@ def add_example(project):
             body="# The quay wall\n\nThe 1821 entry covers lime for the wall and names no workers.\n\n"
                  "# The engraved plates\n\nThe entry for 12 May 1822 names Iona and records Otis collecting her payment.",
             conclusion="Only the later entry supports a connection between the Harrows and the work at East Quay.",
-            links=["person:iona", "person:otis", "place:quay", repairs, citation],
+            links=["person:iona", "person:otis", "place:quay", repairs, citation, "finding:plates"],
             access="public", updated_on="2026-10-28",
         )
         research.add_study(
@@ -364,7 +365,7 @@ def add_parent_assessment(project, citation, captured):
             recorded_on="2026-10-31",
             access="public",
             links=["person:iona", "person:otis", relation, (citation, "citation")],
-            extra={"changes": [{"record_id": relation, "before": None, "after": "probable", "note": None}]},
+            extra={"confidence": "probable", "changes": [{"record_id": relation, "before": None, "after": "probable", "note": None}]},
         )
         research.add_question(
             tx,
@@ -377,6 +378,8 @@ def add_parent_assessment(project, citation, captured):
             access="public",
             links=["person:iona", "person:otis", citation],
         )
+        research.link(tx, "study:cross", "finding:collector")
+        research.link(tx, "study:cross", "question:iona-household")
 
 
 def main():

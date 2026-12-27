@@ -6,12 +6,13 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
+from urllib.parse import parse_qs, urlsplit
 
 from genealogy.artifacts import build_case_artifact_bundle
 from genealogy.case import ResearchCase, grade_errors, validate_case
 from genealogy.config import ProjectConfig
-from genealogy.models import (AccessLevel as A, Citation, Claim, Evidence, Event, LivingStatus as L, Name, Person, Source,
-                              Study, record_from_dict)
+from genealogy.models import (AccessLevel as A, Citation, Claim, Confidence, Evidence, Event, Finding, Hypothesis,
+                              LivingStatus as L, Name, Person, ResearchQuestion, Source, Study, record_from_dict)
 from genealogy.site import build_site
 from genealogy.sitecheck import check_site
 
@@ -171,8 +172,56 @@ class StudyPageTests(unittest.TestCase):
         self.assertIn('href="../evidence.html#grade-strongly_supported"', self.page)
 
     def test_records_still_to_inspect_are_listed_as_written(self):
-        self.assertIn('<ul class="next-records"><li>Inspect the original 1841 schedule for Quay Street.</li>'
-                      "<li>Search the chapel register for 1838–1845.</li></ul>", self.page)
+        entries = re.search(r'<ol class="next-records">(.*?)</ol>', self.page).group(1)
+        self.assertEqual(["Inspect the original 1841 schedule for Quay Street.", "Search the chapel register for 1838–1845."],
+                         re.findall(r'<h3>(.*?)</h3>', entries))
+        self.assertEqual(["1", "2"], re.findall(r'id="research-gap-(\d+)"', entries))
+        self.assertNotIn("corrections.html?", entries)
+
+    def test_group_grades_lead_to_their_assessed_link_and_keep_disproved_links_separate(self):
+        ladder = self.page.split('id="study-ladder"', 1)[1].split('</section>', 1)[0]
+        for level, grade, label, target in (("probable", "grade-strongly_supported", "Strongly supported", 1),
+                                              ("possible", "confidence-possible", "Possible", 2),
+                                              ("disproved", "confidence-disproved", "Disproved", 3)):
+            panel = ladder.split(f'data-level="{level}"', 1)[1].split('</article>', 1)[0]
+            self.assertIn(f'href="../evidence.html#{grade}">{label}</a>', panel)
+            self.assertIn(f'href="#study-link-{target}"', panel)
+            self.assertIn(f'id="study-link-{target}"', self.page)
+
+    def test_only_public_open_questions_offer_a_prefilled_outline_for_their_own_section(self):
+        prompt = "Was Ada <the lodger> & witness?"
+        case = research_case(
+            ResearchQuestion("still-open", prompt, ["ada"], priority="high", status="parked",
+                             resolves="Address & signature", next_record="Quay Street book", sensitivity=A.PUBLIC),
+            ResearchQuestion("done", "Closed inquiry", ["s-harbour"], status="resolved", sensitivity=A.PUBLIC),
+            ResearchQuestion("secret", "PRIVATE-QUESTION", ["s-harbour"]),
+            Finding("seen", "A register entry.", ["s-harbour"], confidence=Confidence.DOCUMENTED, sensitivity=A.PUBLIC),
+            Hypothesis("alternative", "A different family.", ["s-harbour"], sensitivity=A.PUBLIC),
+            related_ids=["ada", "still-open", "seen"], next_records=["A <later> entry"], groups=[], links=[],
+        )
+        config = ProjectConfig(name="Fictional", raw={"site": {"contact_email": "help@example.invalid"}})
+        with tempfile.TemporaryDirectory() as folder:
+            route = next(p for p in build_site(case, config, Path(folder)) if p.startswith("studies/s-"))
+            page = (Path(folder) / route).read_text()
+            self.assertFalse(check_site(Path(folder))["missing_anchors"])
+        self.assertNotIn("PRIVATE-QUESTION", page)
+        self.assertIn("Closed inquiry", page)
+        self.assertIn('id="study-findings"', page)
+        ladder = page.split('id="study-ladder"', 1)[1].split('</section>', 1)[0]
+        self.assertEqual(1, ladder.count("A register entry."))
+        self.assertIn('data-level="documented"', ladder)
+        self.assertIn('data-level="unknown"', ladder)
+        self.assertIn("A different family.", ladder)
+        gaps = page.split('id="study-gaps"', 1)[1].split('</section>', 1)[0]
+        self.assertNotIn("Closed inquiry", gaps)
+        for words in ("high priority", "Parked", "Address &amp; signature", "Quay Street book", "&lt;the lodger&gt;"):
+            self.assertIn(words, gaps)
+        links = [parse_qs(urlsplit(unescape(href)).query)
+                 for href in re.findall(r'href="(\.\./corrections\.html\?[^"]+)"', gaps)]
+        self.assertEqual([{"page": [route + "#research-gap-1"], "study": ["Households at the harbour"],
+                           "question": [prompt], "person": ["ada"]},
+                          {"page": [route + "#research-gap-2"], "study": ["Households at the harbour"],
+                           "question": ["A <later> entry"]}], links)
 
     def test_a_grouped_person_links_back_to_the_study_and_links_resolve(self):
         dossier = next(p for p in (self.root / "people").glob("*.html") if 'data-person-id="eli"' in p.read_text()).read_text()
@@ -185,7 +234,7 @@ class StudyPageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             paths = build_site(research_case(groups=[], links=[], next_records=[]), ProjectConfig(name="Fictional"), Path(directory))
             page = (Path(directory) / next(p for p in paths if p.startswith("studies/s-"))).read_text()
-        for absent in ("Households and groups", "groups-chart", "Records still to inspect", CAUTION):
+        for absent in ("Households and groups", "groups-chart", "Records still to inspect", "study-ladder", "study-gaps", CAUTION):
             self.assertNotIn(absent, page)
 
     def test_groups_without_links_have_no_diagram(self):
@@ -206,7 +255,9 @@ class StudyPageTests(unittest.TestCase):
         self.assertEqual(19, svg.count('class="link settled"'))
         self.assertIn("5 more groups are listed above but not drawn", page)
         self.assertEqual(25, page.count('class="study-group card"'))
-        self.assertEqual(24, re.search(r'<details class="groups-text">.*?</details>', page).group(0).count("<li>"))
+        listing = re.search(r'<details class="groups-text">.*?</details>', page).group(0)
+        self.assertEqual([str(n) for n in range(1, 25)], re.findall(r'<li id="study-link-(\d+)">', listing))
+        self.assertIn('href="#study-link-24"', page)
         self.assertLess(len(svg), 12_000)
 
 

@@ -1642,8 +1642,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
 
     evidence_by_id = {e["id"]: e for e in project["evidence"]}
 
-    def study_groups(row: dict[str, Any], prefix: str) -> str:
-        """The households or groups a study compares, a drawing of how they connect, and the records still to inspect.
+    def study_groups(row: dict[str, Any], prefix: str) -> tuple[str, list[tuple[str, str, str, str]]]:
+        """The households a study compares, their connections and the grades of those links.
 
         A published study's members and link evidence are all public: the
         projection withholds a study that names anything else.
@@ -1652,6 +1652,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         anchor = {g["id"]: "group-" + _key(g["id"])[:16] for g in groups}
         title = {g["id"]: str(g["title"]) for g in groups}
         out = ""
+        assessments = []
         if groups:
             cards = []
             for g in groups:
@@ -1695,12 +1696,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             notes = (f'<p class="meta">{len(groups) - len(drawn)} more groups are listed above but not drawn; their links are in the text below.</p>'
                      if len(groups) > len(drawn) else "")
             text = []
-            for l in links:
+            for i, l in enumerate(links, 1):
+                target = f"study-link-{i}"
+                assessments.append((l["status"], "#" + target, f'{title[l["from"]]} → {title[l["to"]]}', "Group link"))
                 counted = config.grades[l["status"]]["confidence"] if l["status"] in config.grades else l["status"]
                 records = [record_link(eid, prefix) if eid in citations else record_link(e["citation_id"], prefix)
                            for eid in dict.fromkeys(l.get("evidence_ids", []))
                            if eid in citations or ((e := evidence_by_id.get(eid)) and e["citation_id"] in citations)]
-                text.append(f'<li><a href="#{anchor[l["from"]]}">{_text(title[l["from"]])}</a> → <a href="#{anchor[l["to"]]}">{_text(title[l["to"]])}</a>'
+                text.append(f'<li id="{target}"><a href="#{anchor[l["from"]]}">{_text(title[l["from"]])}</a> → <a href="#{anchor[l["to"]]}">{_text(title[l["to"]])}</a>'
                             + metadata({"confidence": counted, "grade": l["status"] if l["status"] in config.grades else None}, prefix)
                             + (f'<p>Reported distance · {_text(l["reported_distance"])} across '
                                f'{_text(l["compared_markers"])} markers</p>' if "reported_distance" in l else "")
@@ -1710,10 +1713,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                     'Each line joins two groups and is labelled with how far the link between them is established. '
                     'Solid lines are links assessed as documented or probable; dashed lines are possible, unassessed or disproved links.</figcaption></figure>' + notes
                     + f'<details class="groups-text"><summary>{_text(summary)}, as text</summary><ul>{"".join(text)}</ul></details>')
-        pending = [item for item in row.get("next_records", []) if isinstance(item, str) and item.strip()]
-        if pending:
-            out += '<h2>Records still to inspect</h2><ul class="next-records">' + "".join(f"<li>{_text(item)}</li>" for item in pending) + "</ul>"
-        return out
+        return (f'<section id="study-clusters">{out}</section>' if out else ""), assessments
 
     # The study page: header, stat strip and locator, then the account, its
     # drawings, its limits and conclusion, and its links grouped by type.
@@ -1838,26 +1838,34 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return ('<aside class="study-limits" aria-labelledby="study-limits"><h2 id="study-limits">What this does not show</h2>'
                 + "".join(f"<p>{_text(part)}</p>" for part in paragraphs) + "</aside>") if paragraphs else ""
 
-    def study_links(row: dict[str, Any], sid: str, who: list[str], prefix: str) -> str:
+    # Both directions of a link can identify a study's research. Index the
+    # public rows once, including studies cited by many different findings.
+    study_research = {r["id"]: r for key in ("findings", "questions", "hypotheses")
+                      for r in project[key] if r["id"] in record_routes}
+    research_by_study = defaultdict(list)
+    for rid, research_row in study_research.items():
+        for subject in research_row.get("related_ids", []):
+            if subject in studies:
+                research_by_study[subject].append(rid)
+
+    def study_links(linked, who, prefix) -> str:
         """The study's people and records, a list per type with its count; research items keep their status."""
-        linked = [rid for rid in dict.fromkeys([*row.get("related_ids", []), *who]) if rid in record_routes]
-        research = [r["id"] for collection in ("findings", "questions", "hypotheses") for r in project[collection] if sid in r.get("related_ids", [])]
         grouped: dict[str, list[str]] = defaultdict(list)
-        for rid in dict.fromkeys([*linked, *(rid for rid in research if rid in record_routes)]):
+        for rid in dict.fromkeys([*linked, *who]):
             collection = collection_of.get(rid)
             grouped[collection if collection in dict(STUDY_LINK_GROUPS) else "other"].append(rid)
-        rows = {r["id"]: r for collection in ("findings", "questions", "hypotheses") for r in project[collection]}
 
         def item(rid: str) -> str:
-            if rid in rows:
-                r = rows[rid]
+            if rid in study_research:
+                r = study_research[rid]
                 return f'<li>{ref(rid, prefix, r.get("conclusion") or r.get("question") or r.get("statement"))}{metadata(r, prefix)}</li>'
             result = subject_item(rid, prefix)
             if rid in people and len(who) > 1:
                 ids = " ".join([rid, *(str(item["value"]) for item in people[rid].get("external_ids", []) if item.get("value"))])
                 return result.replace("<li>", f'<li data-study-profile="{_text(ids)}">', 1)
             return result
-        sections = "".join(f'<section class="study-links-group"><h3>{words} <span class="count">{len(grouped[key]):,}</span></h3>'
+        targets = {"findings": ' id="study-findings"'}
+        sections = "".join(f'<section class="study-links-group"{targets.get(key, "")}><h3>{words} <span class="count">{len(grouped[key]):,}</span></h3>'
                            f'<ul class="record-list">{"".join(item(rid) for rid in grouped[key])}</ul></section>'
                            for key, words in STUDY_LINK_GROUPS if grouped[key])
         return ('<h2>People and records in this study</h2>'
@@ -1868,9 +1876,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         linked = [rid for rid in row.get("related_ids", []) if rid in record_routes]
         who = study_people(row)
         evs = study_events(row, who)
-        findings_linked = {rid for rid in linked if collection_of.get(rid) == "findings"} | {f["id"] for f in project["findings"] if sid in f.get("related_ids", [])}
+        associated = list(dict.fromkeys([*linked, *research_by_study[sid]]))
+        research = [study_research[rid] for rid in associated if rid in study_research]
+        findings_linked = [r for r in research if "conclusion" in r]
         timeline = study_timeline(sid, evs, who, prefix)
-        evidence = study_links(row, sid, who, prefix)
+        evidence = study_links(associated, who, prefix)
         if study_page.layout(row) != "document" and who:
             area_members[study_urls[sid]] = (row["title"], who)
         content = study_page.opening(
@@ -1884,7 +1894,18 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if row.get("body"):
             content += '<section class="study-body" id="study-story">' + prose(row["body"], prefix, "study-body") + '</section>'
         content += chronology(row, prefix)
-        content += study_groups(row, prefix)
+        group_content, assessments = study_groups(row, prefix)
+        content += group_content
+        for r in research:
+            if "question" in r:
+                continue
+            kind = "Finding" if "conclusion" in r else "Hypothesis"
+            context = kind + (" · " + status_label(r["status"]) if r.get("status") else "")
+            assessments.append((r.get("grade") or r.get("confidence") or "unknown", prefix + record_routes[r["id"]],
+                                r.get("conclusion") or r.get("statement"), context))
+        content += study_page.ladder(assessments, config.grades)
+        content += study_page.gaps(row, [r for r in research if "question" in r], routes=routes,
+                                   page=study_urls[sid], record_routes=record_routes, people=people)
         content += study_limits(row)
         content += '<h2>Current conclusion</h2>' + (prose(row["conclusion"], prefix, "study-conclusion") if row.get("conclusion") else '<p class="empty-state">No conclusion has been reached yet.</p>')
         content += evidence + timeline
