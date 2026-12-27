@@ -71,6 +71,46 @@ PROTECTED = ("Secretly", "Restricted /Person", "Restricted Person", "Unknown Sta
 
 
 class PublicOutputPrivacyTests(unittest.TestCase):
+    def test_public_archive_references_omit_search_sessions_and_notebook_copies_before_export(self):
+        from genealogy.case import ResearchCase
+        from genealogy.config import ProjectConfig
+        from genealogy.exports import project_for_public_export, render
+        from genealogy.models import AccessLevel, Citation, ExternalIdentifier, Source
+        from genealogy.site import build_site
+
+        case = ResearchCase("public", "Fictional archive")
+        record = "https://www.scotlandspeople.gov.uk/record/example"
+        session = record + "?search_token=SESSION-EXAMPLE&image_number=023&sort=age"
+        copy = "https://checkvist.com/p/COPY-EXAMPLE"
+        stable = "https://records.example.invalid/book?search_token=retained"
+        case.add(Source("book", "Invented parish book", url=session, sensitivity=AccessLevel.PUBLIC,
+                        external_ids=[ExternalIdentifier("Archive", "p23", url=copy)]))
+        case.add(Source("notebook", "Notes", url=copy.replace("/p/", "/checklists/"), sensitivity=AccessLevel.PUBLIC))
+        case.add(Source("other", "Other archive", url=stable, sensitivity=AccessLevel.PUBLIC))
+        case.add(Citation("folio", "book", locator=record + "?search_token=SESSION-EXAMPLE",
+                          abstract="Reported reading of the register. [Open the record](" +
+                                   record + "?image_number=18&amp;search_token=SESSION-EXAMPLE). "
+                                   "See the [research notes](" + copy + ").", sensitivity=AccessLevel.PUBLIC))
+        baseline = case.to_dict()
+        config = ProjectConfig(name="Public links")
+        public = project_for_public_export(case, config)
+        sources = {s["id"]: s for s in public["sources"]}
+        self.assertEqual(record + "?image_number=023", sources["book"]["url"])
+        self.assertIsNone(sources["book"]["external_ids"][0]["url"])
+        self.assertIsNone(sources["notebook"]["url"])
+        self.assertEqual(stable, sources["other"]["url"])
+        citation, = public["citations"]
+        self.assertEqual(record, citation["locator"])
+        self.assertEqual("Reported reading of the register. [Open the record](" +
+                         record + "?image_number=18). See the research notes.", citation["abstract"])
+        for form in ("json", "ndjson", "csv", "gedcom", "geojson"):
+            self.assertNotRegex(render(public, form), "SESSION-EXAMPLE|COPY-EXAMPLE", form)
+        with tempfile.TemporaryDirectory() as temp:
+            paths = build_site(case, config, Path(temp), directory_urls=True)
+            for key, path in paths.items():
+                self.assertNotRegex(path.read_bytes(), b"SESSION-EXAMPLE|COPY-EXAMPLE", key)
+        self.assertEqual(baseline, case.to_dict())
+
     def test_every_output_file_withholds_protected_records_and_references_resolve(self):
         with tempfile.TemporaryDirectory() as temporary, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             root = Path(temporary)

@@ -3,11 +3,50 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Iterable
+from urllib.parse import parse_qsl
 
 from .case import NESTED_REFERENCES, ResearchCase, reference_values, validate_case
 from .markup import references
 from .models import AccessLevel, LivingStatus, Person, Record, Sensitivity, Source, Study, access_level, is_raw_dna
+
+
+# Keep the archive record and image reference while discarding a search session.
+# Work on record copies before building the search indexes and download manifest.
+_ARCHIVE_LINK = re.compile(
+    r"""(https?://(?:www\.)?scotlandspeople\.gov\.uk/[^\s?<>"'()\[\]]*)\?([^\s<>"'()\[\]]+)""", re.I
+)
+_NOTEBOOK_COPY = re.compile(r"""https?://(?:www\.)?checkvist\.com/(?:p|checklists)/[^\s<>"'()\[\]]+""", re.I)
+_NOTEBOOK_LABEL = re.compile(r"\[([^\]\n]+)\]\(" + _NOTEBOOK_COPY.pattern + r"\)", re.I)
+_REFERENCE_FIELDS = ("title", "publication", "access_note", "locator", "abstract", "quotation", "transcription",
+                     "description", "notes", "note", "rationale", "body", "summary", "conclusion", "limitations")
+
+
+def _stable_reference(match: re.Match) -> str:
+    path, query = match.groups()
+    raw = query.rstrip(".,;:!")
+    params = parse_qsl(raw.replace("&amp;", "&"), keep_blank_values=True)
+    if not any(k.lower() == "search_token" for k, _ in params):
+        return match[0]
+    image = next((v for k, v in params if k.lower() == "image_number" and re.fullmatch("[0-9]+", v)), None)
+    punctuation = query[len(raw):]
+    return path + (f"?image_number={image}" if image else "") + punctuation
+
+
+def _public_record(record: Record) -> dict:
+    row = record.to_dict()
+    for source in (row, *row.get("external_ids", [])):
+        url = source.get("url")
+        if url:
+            source["url"] = None if _NOTEBOOK_COPY.fullmatch(url) else _ARCHIVE_LINK.sub(_stable_reference, url)
+    for key in _REFERENCE_FIELDS:
+        text = row.get(key)
+        if isinstance(text, str) and "://" in text:
+            text = _ARCHIVE_LINK.sub(_stable_reference, text)
+            text = _NOTEBOOK_LABEL.sub(r"\1", text)
+            row[key] = _NOTEBOOK_COPY.sub("notebook link omitted", text)
+    return row
 
 
 class PrivacyViolation(ValueError):
@@ -104,7 +143,7 @@ class PrivacyPolicy:
         result: dict[str, list[dict]] = {}
         for kind, records in case.record_sets.items():
             allowed = [
-                record.to_dict()
+                _public_record(record)
                 for record in records
                 if record.id in visible_ids and self.permits(record)
             ]
