@@ -19,7 +19,9 @@ from threading import Thread
 import unittest
 from urllib.parse import quote, unquote, urlsplit
 
-from tools.compare_reader import ALLOWED, PROFILE_FOCUS, classify, contains, counterparts, documents
+from tools.compare_reader import (
+    ALLOWED, AUTHORED_PROFILE, PROFILE_FOCUS, PROFILE_MARKERS, authored_profile, classify, contains, counterparts, documents,
+)
 
 SIZES = ((1440, 960), (390, 844))
 SIDES = ("reference", "reader")
@@ -129,15 +131,22 @@ def sample_pairs(reference: Path, site: Path):
             samples[section] = (name, target)
     representatives = {}
     for section, (name, target) in sorted(samples.items()):
-        if target not in representatives:
+        # Compare the same reading layout on both sides. A long authored
+        # notebook otherwise wins every profile sample by file size alone.
+        authored = target == AUTHORED_PROFILE or target.endswith("#source-notebook")
+        owner = fragment_owner(reference, name) if section in attached else None
+        if owner:
+            authored = authored_profile(reference / owner[0])
+        variant = target, authored
+        if variant not in representatives:
             # Prefer a populated study or dossier with its optional panels
             # over whichever record happened to hash to the first path.
             def rank(path):
-                register_only = target.endswith("#source-notebook") and not contains(path, b'class="notebook-account"')
-                return register_only, -path.stat().st_size, path.name
+                mismatch = target.startswith("people/p-") and contains(path, PROFILE_MARKERS[AUTHORED_PROFILE]) != authored
+                return mismatch, -path.stat().st_size, path.name
 
-            representatives[target] = min(counterparts(site, target), key=rank, default=None)
-        path = representatives[target]
+            representatives[variant] = min(counterparts(site, target), key=rank, default=None)
+        path = representatives[variant]
         if path:
             entry = {"Older atlas addresses": "onetree/standalone/index.html",
                      "Atlas page template": "onetree/standalone/template.html"}.get(section)

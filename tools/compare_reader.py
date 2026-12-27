@@ -95,6 +95,15 @@ PROFILE_SECTIONS = (
 )
 PROFILE_FOCUS = {title: fragment for _, title, fragment, _ in PROFILE_SECTIONS}
 PROFILE_MARKERS = {"people/p-*.html#" + key: marker for _, _, key, marker in PROFILE_SECTIONS}
+AUTHORED_PROFILE = "people/p-*.html#authored-notebook"
+PROFILE_MARKERS[AUTHORED_PROFILE] = b'class="notebook-account"'
+
+
+def authored_profile(path: Path) -> bool:
+    """Identify the alternate profile template from the opening article."""
+    with path.open("rb") as stream:
+        return b'data-reading-layout="compact"' in stream.read(32768)
+
 
 ALLOWED = frozenset({
     *ENTRY_POINTS.values(), *LEGACY.values(), *PROFILE_MARKERS, *(target for _, _, target in TEMPLATES),
@@ -154,6 +163,8 @@ def classify(key, entries, path=None):
         return alias, "index.html" if alias == "/" else entries.get(alias, ENTRY_POINTS.get(alias))
     if key in LEGACY:
         return key, LEGACY[key]
+    if path and re.fullmatch(r"people/[^/]+\.html", key) and authored_profile(path):
+        return "Authored biographies", AUTHORED_PROFILE
     if path and re.fullmatch(r"branches/[^/]+/index\.html", key):
         with path.open("rb") as stream:
             header = stream.read(65536)

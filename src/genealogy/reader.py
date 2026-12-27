@@ -1128,7 +1128,8 @@ class Reader:
         guide = "".join(accounts)
         if not self.publish_readings or (not guide and len(citations) <= 24 and not any(cid in self.reading_targets for cid in citations)):
             return ""
-        heading = ('<h3 class="notebook-heading">Source notebook</h3>'
+        anchor = ' id="authored-notebook"' if guide else ""
+        heading = (f'<h3 class="notebook-heading"{anchor}>Source notebook</h3>'
                    '<p class="notebook-guide">Check the account above against the original wording, '
                    'record details and citations collected here.</p>')
         counts = []

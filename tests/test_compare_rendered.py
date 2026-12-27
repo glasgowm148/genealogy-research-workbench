@@ -135,6 +135,21 @@ class RenderedTests(unittest.TestCase):
         self.assertNotIn("Places", [p[0] for p in sample_pairs(self.old, self.new)])
         self.assertEqual(["people/Invented-A.html"], [p[1] for p in sample_pairs(self.old, self.new) if p[0] == "People"])
 
+    def test_authored_and_standard_profiles_are_compared_separately_including_their_bookmarks(self):
+        fragment = "assets/research/fragments/invented-0123456789abcdef.html"
+        (self.old / fragment).parent.mkdir(parents=True)
+        (self.old / fragment).write_text('<div class="source-register"></div>')
+        (self.old / "people/invented.html").write_text(f'<details data-r-fragment="/{fragment}"></details>')
+        (self.old / "people/biography.html").write_text('<article data-reading-layout="compact"></article>')
+        (self.new / "people/p-A.html").write_text('<section id="sources">Sources</section>')
+        self.assertIn("Authored biographies", compare(self.old, self.new)["missing"])
+        (self.new / "people/p-B.html").write_text(
+            '<section id="sources"><h3 id="authored-notebook">Study</h3><section class="notebook-account"></section></section>')
+        samples = {key: page for key, _, page in sample_pairs(self.old, self.new)}
+        self.assertEqual("people/p-A.html", samples["People"])
+        self.assertEqual("people/p-A.html", samples["Embedded source registers"])
+        self.assertEqual("people/p-B.html", samples["Authored biographies"])
+
     def test_notebook_compares_an_authored_account_before_a_longer_register(self):
         folder = self.old / "assets/research/fragments"
         folder.mkdir(parents=True)
