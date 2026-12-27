@@ -8,7 +8,7 @@ import unittest
 
 from genealogy.case import ResearchCase, validate_case
 from genealogy.config import ProjectConfig
-from genealogy.models import (AccessLevel as A, Citation, Claim, Confidence as C, Event, Evidence, Finding, LivingStatus as L, Name, Person,
+from genealogy.models import (AccessLevel as A, Citation, Claim, Confidence as C, Event, Evidence, Finding, Hypothesis, LivingStatus as L, Name, Person,
                               Place, Relationship, ResearchQuestion, Source, Study)
 from genealogy.site import CONNECTED_LIMIT, build_site
 
@@ -64,6 +64,20 @@ def hero_case():
 
 def text(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
+
+
+def topics_case():
+    case = hero_case()
+    case.add_many([
+        ResearchQuestion("q-place", "Where was the workshop?", ["ada"], sensitivity=A.PUBLIC),
+        Finding("f-workshop", "The <workshop> appears on the return.", ["ada"],
+                limitations="The return does not say who owned the building. " * 70,
+                citation_ids=["cit-reg-2"], sensitivity=A.PUBLIC),
+        Hypothesis("h-owner", "Ada owned the workshop.", ["ada"], sensitivity=A.PUBLIC),
+        Hypothesis("h-tenant", "Ada rented the workshop.", ["ada"], sensitivity=A.PUBLIC),
+        Finding("f-private", "PRIVATE-TOPIC", ["ada"]),
+    ])
+    return case
 
 
 class DossierHeroTests(unittest.TestCase):
@@ -123,6 +137,41 @@ class DossierHeroTests(unittest.TestCase):
         self.assertIn("The &lt;parish&gt; register", cards[0])
         self.assertIn('href="../records.html?person=ada"', cards[0])
         self.assertNotIn("confidential", "".join(pages))
+
+    def test_topic_index_includes_only_visible_notes_studies_and_competing_answers(self):
+        self.assertNotIn('aria-label="Research topics"', self.dossier("ada"))
+        with tempfile.TemporaryDirectory() as directory:
+            pages = build_site(topics_case(), ProjectConfig(), Path(directory), directory_urls=True)
+            page = next(p.read_text() for k, p in pages.items() if k.startswith("people/p-") and
+                        'data-person-id="ada"' in p.read_text())
+        self.assertNotIn("PRIVATE-TOPIC", page)
+        index = re.search(r'<nav class="finding-contents".*?</nav>', page).group(0)
+        topics = re.findall(r'<a href="#([\w-]+)">([^<]+)</a>', index)
+        self.assertEqual(5, len(topics))
+        self.assertEqual(5, len({key for key, _ in topics}))
+        for key, _ in topics:
+            self.assertEqual(1, page.count(f'id="{key}"'))
+        self.assertIn("A fictional study of Ada", index)
+        self.assertIn("Competing hypotheses about Ada Fable", index)
+        self.assertEqual(1, page.count("Ada rented the workshop."))
+        self.assertEqual(1, page.count("Ada owned the workshop."))
+        long_note = next(key for key, title in topics if "&lt;workshop&gt;" in title)
+        self.assertIn(f'<details class="research-finding" id="{long_note}">', page)
+        self.assertIn("The return does not say who owned the building.", page)
+        self.assertIn('class="finding-records"', page)
+        short_note = next(key for key, title in topics if "Where was" in title)
+        self.assertIn(f'<details class="research-finding" id="{short_note}" open>', page)
+
+    def test_studies_have_topics_even_without_findings(self):
+        case = ResearchCase("studies", "Studies")
+        case.add(Person("ada", names=[Name("Ada Fable")], living=L.DECEASED, sensitivity=A.PUBLIC))
+        for i in range(5):
+            case.add(Study(f"s-{i}", f"Study number {i}", related_ids=["ada"], sensitivity=A.PUBLIC))
+        with tempfile.TemporaryDirectory() as directory:
+            pages = build_site(case, ProjectConfig(), Path(directory))
+            page = next(p.read_text() for k, p in pages.items() if k.startswith("people/p-"))
+        self.assertEqual(1, page.count('aria-label="Research topics"'))
+        self.assertEqual(5, page.count('href="#research-note-'))
 
     def test_vitals_link_each_place(self):
         vitals = re.search(r'<dl class="vitals">(.*?)</dl>', self.hero("ada")).group(1)

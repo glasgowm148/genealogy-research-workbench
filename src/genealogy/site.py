@@ -735,8 +735,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return (f'<dl class="hypothesis-points"><dt>For</dt><dd class="points-for">{side("supports")}</dd><dt>Against</dt><dd class="points-against">{side("objections")}</dd></dl>'
                 + ("" if compared else f'<p class="meta points-note"><a href="{prefix}evidence.html#for-and-against">Recorded points, not a tally</a></p>'))
 
-    def hypothesis_evidence(row: dict[str, Any], prefix: str = "") -> str:
-        """The hypothesis's evidence assessments, each named by the claim it assesses."""
+    def research_evidence(row: dict[str, Any], prefix: str = "") -> str:
+        """The evidence for a hypothesis or finding, named by the claim assessed."""
         links = []
         for eid in row.get("evidence_ids", []):
             e = evidence_by_id.get(eid, {})
@@ -745,26 +745,34 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                          + ("" if e.get("supports", True) else ' <span class="meta">(challenges)</span>'))
         return '<p class="meta hypothesis-evidence">Evidence: ' + ", ".join(links) + "</p>" if links else ""
 
+    def topic_anchor(row):
+        return "research-note-" + _key(row["id"])[:16]
+
     def hypotheses_compare(members: list[dict[str, Any]], prefix: str = "", *, here: bool = False) -> str:
         """One list item holding a group's cards; on research.html (here) each card is its hypothesis's anchor."""
         caption = f'compare-{_anchor(members[0]["id"])}'
         cards = "".join(f'<article class="card hypothesis-card"' + (f' id="{_anchor(r["id"])}"' if here else "") + f' data-status="{_text(r.get("status", ""))}">'
                         + f'<h3>{_text(r["statement"]) if here else ref(r["id"], prefix, r["statement"])}</h3>{metadata(r, prefix)}'
-                        + hypothesis_points(r, prefix, compared=True) + hypothesis_evidence(r, prefix) + "</article>" for r in members)
+                        + hypothesis_points(r, prefix, compared=True) + research_evidence(r, prefix) + "</article>" for r in members)
         return (f'<li class="hypotheses-group"><p class="compare-caption" id="{caption}">Competing hypotheses about '
                 + ", ".join(ref(rid, prefix) for rid in sorted(set(members[0]["related_ids"])))
                 + f'. For and Against are the researcher\'s recorded points, not a tally (<a href="{prefix}evidence.html#for-and-against">how to read them</a>).</p>'
                 + f'<div class="hypotheses-compare" role="group" aria-labelledby="{caption}">{cards}</div></li>')
 
-    def with_competing(rows: list[dict[str, Any]], item: Any, prefix: str = "", *, here: bool = False) -> list[str]:
+    def with_competing(rows: list[dict[str, Any]], item: Any, prefix: str = "", *, here: bool = False,
+                       topics: list[tuple[str, str]] | None = None) -> list[str]:
         """List items in order, each group of competing hypotheses once, where its first member falls."""
         groups, shown, items = competing(rows), set(), []
         for r in rows:
             if r["id"] not in groups:
                 items.append(item(r))
             elif r["id"] not in shown:
-                shown.update(m["id"] for m in groups[r["id"]])
-                items.append(hypotheses_compare(groups[r["id"]], prefix, here=here))
+                members = groups[r["id"]]
+                shown.update(m["id"] for m in members)
+                if topics is not None:
+                    subjects = ", ".join(readable(rid) for rid in sorted(set(members[0]["related_ids"])))
+                    topics.append((f'compare-{_anchor(members[0]["id"])}', f"Competing hypotheses about {subjects}"))
+                items.append(hypotheses_compare(members, prefix, here=here))
         return items
 
     def hypotheses_section(rows: list[dict[str, Any]], outstanding: int) -> str:
@@ -773,10 +781,37 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                           + ", ".join(ref(rid) for rid in r.get("related_ids", [])) + '</p><p>' + ", ".join(ref(eid, label="Evidence assessment") for eid in r.get("evidence_ids", [])) + '</p></li>')
         return '<h2 id="hypotheses">Hypotheses</h2>' + (f'<p class="result-count">{outstanding} of {len(rows)} open or in draft</p>' if rows else "") + empty(with_competing(rows, item, here=True))
 
-    def research_items(pid: str) -> list[str]:
-        """A dossier's Research list; a lone hypothesis shows its points inline."""
-        return with_competing(research_by_subject[pid], lambda r: f'<li>{ref(r["id"], "../", r.get("question") or r.get("conclusion") or r.get("statement"))}{metadata(r, "../")}'
-                              + f'{question_next(r, "../") if "question" in r else ""}{hypothesis_points(r, "../") if "statement" in r else ""}</li>', "../")
+    def study_topics(pid: str) -> list[tuple[str, str]]:
+        return [(topic_anchor(s), s["title"]) for s in studies_by_subject[pid]]
+
+    def profile_research(pid: str) -> str:
+        rows = research_by_subject[pid]
+        topics: list[tuple[str, str]] = []
+        shown = 0
+
+        def item(r):
+            nonlocal shown
+            title = r.get("question") or r.get("conclusion") or r.get("statement") or "Research item"
+            topics.append((topic_anchor(r), title))
+            if "question" in r:
+                kind, details = "Question", question_next(r, "../")
+            elif "statement" in r:
+                kind, details = "Hypothesis", hypothesis_points(r, "../") + research_evidence(r, "../")
+            else:
+                kind = "Finding" + (f' · {r["recorded_on"]}' if r.get("recorded_on") else "")
+                details = finding_details(r, "../") + research_evidence(r, "../")
+            length = len(title) + len(re.sub(r"<[^>]+>", "", details))
+            expanded = length <= 900 or (shown < 4000 and length <= 3000)
+            if expanded:
+                shown += length
+            read = ref(r["id"], "../", "Read in context →")
+            body = f'<p>{read}{metadata(r, "../")}</p>' + details
+            return research_pages.disclosure(topic_anchor(r), title, kind, body, expanded=expanded)
+
+        items = with_competing(rows, item, "../", topics=topics)
+        if rows:
+            topics.extend(study_topics(pid))
+        return research_pages.topics(topics) + empty(items)
 
     def finding_kind(row: dict[str, Any], prefix: str = "") -> str:
         return " " + badge(str(row["kind"]).replace("-", " ").replace("_", " ").capitalize(), "finding-kind", prefix, f' data-kind="{_text(row["kind"])}"', "finding-kind") if row.get("kind") else ""
@@ -2647,11 +2682,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             content += '<h2 id="claims">Claims, citations and evidence</h2>' + (
                 "".join(claim(c, "../") for c in personal_claims) or '<p>No public claims recorded for this person.</p>')
         if studies_by_subject[pid] or not compact_people:
-            content += '<h2 id="studies">Studies</h2>' + empty([
-                f'<li><a href="../{study_urls[s["id"]]}">{_text(s["title"])}</a> {study_meta(s, "../")}</li>'
+            content += '<h2 id="studies">Studies</h2>'
+            if not research_by_subject[pid]:
+                content += research_pages.topics(study_topics(pid))
+            content += empty([
+                f'<li id="{topic_anchor(s)}"><a href="../{study_urls[s["id"]]}">{_text(s["title"])}</a> {study_meta(s, "../")}</li>'
                 for s in studies_by_subject[pid]], "No public studies mention this person.")
         if research_by_subject[pid] or not compact_people:
-            content += '<h2 id="research">Research</h2>' + empty(research_items(pid))
+            content += '<h2 id="research">Research</h2>' + profile_research(pid)
         if searches_by_subject[pid] or not compact_people:
             content += research_log(pid)
         content += updates
@@ -4340,7 +4378,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     shared["site"]["place_routes"] = {p["id"]: record_routes[p["id"]] for p in project["places"] if p["id"] not in shared["site"]["place_urls"]}
     outputs: dict[str, str] = {
         **reader_files,
-        "data/site.json": exports.to_json(project), "data/site.csv": exports.to_csv(project),
+        "data/site.json": exports.to_json(project, compact=True), "data/site.csv": exports.to_csv(project),
         "data/places.geojson": json.dumps(geojson(project), ensure_ascii=False, indent=2) + "\n",
         "data/public-tree.ged": exports.to_gedcom(project),
         # One cached script shared by every interactive page; works from file:// too.

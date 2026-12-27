@@ -14,6 +14,26 @@ if TYPE_CHECKING:
     from .reader import Reader
 
 
+def topics(entries: list[tuple[str, str]]) -> str:
+    """Give long profile readings a local index independent of the site navigation."""
+    if len(entries) <= 4:
+        return ""
+    items = "".join(f'<li>{link("#" + anchor, short(title, 115))}</li>' for anchor, title in entries)
+    return (f'<nav class="finding-contents" aria-label="Research topics"><strong>Topics</strong>'
+            f'<ol>{items}</ol></nav>')
+
+
+def disclosure(anchor: str, title: str, kind: str, body: str, *, expanded: bool) -> str:
+    """Keep the whole assessment in the page even when the opening reading is abbreviated."""
+    heading = short(title, 160)
+    if title.strip() != heading:
+        body = f"<p>{text(title)}</p>" + body
+    return (f'<li class="finding-entry"><details class="research-finding" id="{anchor}"{" open" if expanded else ""}>'
+            f'<summary><span class="finding-kicker">{text(kind)}</span>'
+            f'<span class="finding-title">{text(heading)}</span></summary>'
+            f'<div class="finding-body">{body}</div></details></li>')
+
+
 def notes() -> str:
     return '<div data-research-extract></div>'
 

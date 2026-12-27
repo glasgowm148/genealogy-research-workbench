@@ -989,6 +989,19 @@ body[data-view=paternal-timeline] .stage-card:first-child .reader-links {justify
 .profile-section:last-child {border:0}
 .profile-section>h2:first-child,.profile-section .family-summary>h2:first-child,.profile-section #profile-source-heading {margin-top:0}
 .profile-section :is(h2,h3,h4) {text-wrap:pretty}
+.dossier-body .finding-contents {max-width:74ch;margin:0 0 16px;padding:10px 14px;background:#f0f3e9;border-radius:6px;font:400 14px/1.6 var(--sans)}
+.dossier-body .finding-contents ol {margin:4px 0 0;padding-left:22px}
+.dossier-body .finding-contents li {margin:4px 0}
+.dossier-body .record-list>li.finding-entry {margin:8px 0;padding:0;border:0}
+.dossier-body .research-finding {min-width:0;border:1px solid #d3ddce;border-radius:7px;background:#fffefa}
+.dossier-body .research-finding summary {cursor:pointer;color:#294a39;padding:12px 16px;line-height:1.5}
+.dossier-body .research-finding summary::marker {color:#527659}
+.dossier-body .finding-kicker {font:600 11px/1.4 var(--sans);text-transform:uppercase;letter-spacing:.08em;color:#536451}
+.dossier-body .finding-title {display:block;margin-top:4px;font-weight:650}
+.dossier-body .finding-body {padding:0 16px 14px;max-width:76ch;font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+.dossier-body .finding-body>p:first-child {margin-top:0}
+.dossier-body .finding-body>:last-child {margin-bottom:0}
+.dossier-body [id^="research-note-"]:target {outline:2px solid #71886a;outline-offset:2px}
 /* The root scroll padding already clears the site header. Only add space
    for a second sticky toolbar on pages that have one. */
 body[data-view=person] main h2[id] {scroll-margin-top:0}
@@ -1230,6 +1243,8 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 #document-study+.study-stats {margin:14px 0 24px;padding:10px 0;gap:8px 24px}
 #document-study+.study-stats strong {display:inline;margin-right:4px;font:600 15px var(--sans)}
 #place-study .back-link {margin:0 0 36px}
+#place-study :is(.study-meta,.study-guide) {display:inline;font:400 14px/1.8 var(--sans)}
+#place-study .study-guide {margin-left:12px}
 #place-study .lead {font:400 clamp(20px,2vw,28px)/1.45 var(--serif);max-width:54ch}
 #county-study:has(.study-places) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.85fr);
  gap:clamp(22px,3vw,48px);align-items:center}

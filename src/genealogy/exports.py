@@ -28,8 +28,10 @@ COLLECTIONS += ("haplogroups",)
 CASE_COLLECTIONS["Haplogroup"] = "haplogroups"  # DNA branches: names, reported dates and notes only
 
 
-def to_json(project: Mapping[str, Any]) -> str:
-    return json.dumps(project, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+def to_json(project: Mapping[str, Any], *, compact: bool = False) -> str:
+    """Keep CLI exports readable and ship the same records compactly with the site."""
+    return json.dumps(project, ensure_ascii=False, sort_keys=True, indent=None if compact else 2,
+                      separators=(",", ":") if compact else None) + "\n"
 
 
 def records(project: Mapping[str, Any]) -> Iterable[dict[str, Any]]:

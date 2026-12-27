@@ -483,11 +483,11 @@
       label.textContent = group.title ? 'Selected group ' : 'Group unavailable in this edition';
       if (group.title) label.append(node('strong',group.title));
       const region = group.area && group.id.startsWith('region-');
-      if (group.overview && group.area && !region) {
+      if (group.overview && group.area && !region && document.getElementById('county-study')) {
         band.classList.add('study-selection');
         label.className = 'sr-only';
-      } else if ((group.key==='familyGroup' || region) && group.title) {
-        const scopeName = region ? 'region' : 'family';
+      } else if ((group.key==='familyGroup' || group.area) && group.title) {
+        const scopeName = region ? 'region' : group.area ? 'study' : 'family';
         label.append(node('span','These views follow the selected '+scopeName+'. Use the main menu to browse the whole collection.','selection-help'));
       }
       tabs.setAttribute('aria-label','Explore this group');
@@ -1059,7 +1059,7 @@
         }
       }
     };
-    for (const area of [tabs,hero]) area?.addEventListener('click',e=>{
+    for (const area of [tabs,hero,profile.querySelector('.finding-contents')]) area?.addEventListener('click',e=>{
       if (e.target.closest('a')?.hash===location.hash) move();
     });
     window.addEventListener('hashchange',move);

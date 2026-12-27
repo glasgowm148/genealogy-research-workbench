@@ -12,7 +12,7 @@ import unittest
 from genealogy.config import ProjectConfig
 from genealogy.site import build_site
 from test_browser_site import QuietHandler  # tests/ is on the path under unittest discovery
-from test_dossier_hero import hero_case
+from test_dossier_hero import hero_case, topics_case
 
 
 @unittest.skipUnless(os.environ.get('GENEALOGY_BROWSER_TESTS') == '1',
@@ -60,6 +60,31 @@ class BrowserDossierHeroTests(unittest.TestCase):
         page = context.new_page()
         page.goto(self.base + self.ada, wait_until='networkidle')
         return page
+
+    def test_topic_index_reveals_a_long_finding_on_a_phone_and_restores_its_bookmark(self):
+        paths = build_site(topics_case(), ProjectConfig(), self.root / 'topics', directory_urls=True)
+        profile = next(key for key, path in paths.items()
+                       if key.startswith("people/p-") and 'data-person-id="ada"' in path.read_text())
+        page = self.open(390)
+        page.goto(self.base + 'topics/' + profile + '#research')
+        nav = page.get_by_role('navigation', name='Research topics')
+        self.assertEqual(5, nav.locator('a').count())
+        link = nav.get_by_role('link', name='The <workshop> appears on the return.')
+        note = page.locator(link.get_attribute("href"))
+        self.assertFalse(note.evaluate("el=>el.open"))
+        link.click()
+        body = note.locator('.finding-body')
+        body.wait_for()
+        self.assertIn('The return does not say', body.inner_text())
+        self.assertTrue(body.locator('.finding-records a').first.is_visible())
+        page.reload()
+        body.wait_for()
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        note.locator('summary').click()
+        self.assertFalse(body.is_visible())
+        link.click()
+        body.wait_for()
+        self.assertNotIn('PRIVATE-TOPIC', page.content())
 
     def test_region_map_opens_and_bookmarks_its_local_research(self):
         page = self.open(390)
@@ -133,6 +158,9 @@ class BrowserDossierHeroTests(unittest.TestCase):
         page.set_viewport_size({'width':390,'height':844})
         self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),391)
         page.goto(self.base + self.areas['place'])
+        self.assertIn('The Fable marriage', bar.inner_text())
+        self.assertTrue(bar.locator('.selection-help').is_visible())
+        self.assertTrue(page.locator('#place-study a[href="../evidence.html#study-scale"]').is_visible())
         self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),391)
         bar.get_by_role('link', name='Life events').click()
         self.assertIn('4 of 5', count.inner_text())

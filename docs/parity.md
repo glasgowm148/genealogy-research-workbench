@@ -1,6 +1,6 @@
 # Glasgow reader and workbench feature map
 
-The [Glasgow Surname Project](https://glasgow.phenotype.dev/) is the reference for the workbench reader. This comparison uses the Glasgow site and its builders through revision `55cd3029c2b9` on 26 December 2026. Glasgow’s people, research, site credentials and record copies stay in that project.
+The [Glasgow Surname Project](https://glasgow.phenotype.dev/) is the reference for the workbench reader. This comparison uses the Glasgow site and its builders through revision `6e9b07673d07` on 27 December 2026. Glasgow’s people, research, site credentials and record copies stay in that project.
 
 Run `make demo` from a checkout to build and check a [fictional example](../examples/demo/README.md). Open `output/alderwick-parity/index.html` to explore it. No account or remote service is needed.
 
@@ -52,6 +52,7 @@ The first column uses the reference site's paths. The second names the portable 
 5. From **Latest findings**, open **Research progress**. Follow a day to its dated findings or rank uncertain parent links by how many working pairs depend on them. Compare those counts with the potential gain in documented pairs.
 6. On a biography with source readings, open **Read the complete source notebook**. A short notebook opens at the first available passage or copy. On Iona Harrow’s page, read the account, follow a footnote and select a place on the map. Choose **Read together** to compare both transcriptions or group the entries by source type. The advertisement and payment link to different sets of findings. Choose **Original notes and downloads** to inspect the earlier wording and public profile fields.
 7. In **The Harrows of Thimble Cross**, open **How much can we say?** and follow the probable link to the finding about Otis. Under **What would settle it**, select **Have a record for this question?** The draft includes the question and a link back to its numbered entry. The draft stays on the device until you choose to send it yourself.
+8. On Iona Harrow’s biography, open **Findings and studies**. For more than four entries, **Topics** links to individual findings, questions, hypothesis comparisons and studies. A bookmark opens the selected note even if you previously collapsed it.
 
 ## Boundaries of the comparison
 

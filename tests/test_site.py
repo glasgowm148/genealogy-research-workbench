@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from urllib.parse import unquote, urlsplit
 
+from genealogy import exports
 from genealogy.case import ResearchCase
 from genealogy.config import ProjectConfig
 from genealogy.models import (AccessLevel as A, Citation, Claim, Confidence, Event, Evidence,
@@ -62,7 +63,8 @@ class SiteTests(unittest.TestCase):
     def test_site_is_public_safe_complete_and_linked(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            paths = build_site(self.case(), ProjectConfig(name='Fictional <study>'), root)
+            case, config = self.case(), ProjectConfig(name='Fictional <study>')
+            paths = build_site(case, config, root)
             all_text = '\n'.join(p.read_text() for p in root.rglob('*') if p.is_file())
             for value in ('SECRET-ID', 'SECRET-NAME', 'SECRET-NOTES', 'SECRET-SOURCE',
                           'secret-source', 'hidden-case-id', 'Hidden case title', 'Hidden case summary'):
@@ -99,6 +101,8 @@ class SiteTests(unittest.TestCase):
                         other.feed(target.read_text())
                         self.assertIn(url.fragment, other.ids, (name, link))
             data = json.loads(paths['data/site.json'].read_text())
+            public = exports.project_for_public_export(case, config)
+            self.assertEqual(data, json.loads(exports.to_json(public)))
             self.assertEqual(len(data['people']), 2)
             self.assertEqual(json.loads(paths['data/places.geojson'].read_text())['features'][0]['geometry']['coordinates'], [-4.0, 50.0])
 

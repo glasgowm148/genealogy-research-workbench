@@ -77,7 +77,9 @@ def opening(row: dict, *, meta: str, stats: str, rationale: str, locator: str,
     elif variant == "place":
         head = (
             '<header class="study-opening" id="place-study">' + back + '<p class="eyebrow">Place study</p>'
-            + title + lead + info + links + '</header>'
+            + title + lead + info
+            + '<p class="study-guide"><a href="../evidence.html#study-scale">How to read the evidence</a></p>'
+            + links + '</header>'
         )
     else:
         head = (
