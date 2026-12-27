@@ -69,6 +69,7 @@ class Reader:
     label: Callable[[str], str]
     region: Callable[[Row], str]
     indexes: Directories
+    findings_by_date: list[Row]
     similar: dict[str, list[tuple[str, duplicates.Comparison]]] = field(default_factory=dict)
     area_members: dict[str, tuple[str, list[str]]] = field(default_factory=dict)
     notebook_guides: dict[str, Notebook] = field(default_factory=dict)
@@ -108,7 +109,7 @@ class Reader:
                 self.cited_by[rid].append(cid)
         self.findings = defaultdict(list)
         self.finding_citations = {}
-        for finding in self.project["findings"]:
+        for finding in self.findings_by_date:
             cited = [
                 *finding.get("citation_ids", []),
                 *(self.evidence[e]["citation_id"] for e in finding.get("evidence_ids", []) if e in self.evidence),

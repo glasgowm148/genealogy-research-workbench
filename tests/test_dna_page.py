@@ -283,15 +283,16 @@ class DnaPageTests(unittest.TestCase):
             Finding("f4", "SECRET finding", related_ids=["s-dna"], sensitivity=A.PRIVATE),
             Finding("f5", "Same person only", related_ids=["ada"], sensitivity=A.PUBLIC),
             Finding("f6", "Unrelated study", related_ids=["s-place"], sensitivity=A.PUBLIC),
+            Finding("a-new", "Added later that month.", related_ids=["s-dna"], recorded_on="2025-05", sensitivity=A.PUBLIC),
         ])
         with tempfile.TemporaryDirectory() as tmp:
             paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
             rows = json.loads(paths["ydna/lines.json"].read_text())["findings"]
-            self.assertEqual(["A later entry.", "A proposed identification.", "The earlier return."],
+            self.assertEqual(["Added later that month.", "A later entry.", "A proposed identification.", "The earlier return."],
                              [row["finding"] for row in rows])
-            self.assertEqual("Ada Fable", rows[1]["people"][0][1])
-            self.assertEqual("Two namesakes remain.", rows[1]["limits"])
-            self.assertEqual([[rows[1]["studies"][0][0], "One return survives."]], rows[1]["study_limits"])
+            self.assertEqual("Ada Fable", rows[2]["people"][0][1])
+            self.assertEqual("Two namesakes remain.", rows[2]["limits"])
+            self.assertEqual([[rows[2]["studies"][0][0], "One return survives."]], rows[2]["study_limits"])
             self.assertNotIn("SECRET", paths["data/paternal.js"].read_text())
             for row in rows:
                 self.assertEqual(1, len(row["studies"]))

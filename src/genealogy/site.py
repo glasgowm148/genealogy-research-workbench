@@ -4395,7 +4395,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     guides = study_page.notebook_guides(studies, people, study_urls, prose, notebook_locator) if directory_urls else {}
     reader = Reader(project, config, routes, record_routes, readable, place_region_of,
                     directories.Directories(pages, extra_titles, reader_files), similar=similar, area_members=area_members,
-                    notebook_guides=guides)
+                    notebook_guides=guides, findings_by_date=latest_first)
     reader.finding_indexes(finding_groups, newest_finding, subject_paths)
     reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS, rejected)
     profiles = PublicProfiles(reader, PARENT_KINDS, PARTNER_KINDS, SIBLING_KINDS, base_url) if directory_urls else None

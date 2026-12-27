@@ -10,7 +10,7 @@ import json
 import re
 from typing import TYPE_CHECKING
 
-from . import editorial, research_exports
+from . import research_exports
 from .dates import year_of
 
 if TYPE_CHECKING:
@@ -221,7 +221,7 @@ def indexes(
         })
     findings = []
     related = defaultdict(list)
-    for finding in editorial.findings_newest_first(reader.project["findings"]):
+    for finding in reader.findings_by_date:
         fid = finding["id"]
         groups = finding_subjects[fid]
         findings.append(

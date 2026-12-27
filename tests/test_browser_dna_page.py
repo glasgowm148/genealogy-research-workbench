@@ -321,7 +321,11 @@ class BrowserDnaPageTests(unittest.TestCase):
         self.assertEqual('ada 1912', search.input_value())
         self.assertEqual(1, rows.count())
         rows.get_by_role('link', name='Register item 12.').click()
-        self.assertTrue(page.locator(':target').is_visible())
+        fragment = 'r-' + _key('finding:12')
+        page.wait_for_url(self.base + 'summary/research.html#' + fragment)
+        heading = page.locator(f'#{fragment}:target h3')
+        heading.wait_for(state='visible')
+        self.assertEqual('Register item 12.', heading.inner_text())
 
     def test_continuous_chapters_switch_depth_and_reveal_the_requested_section(self):
         page = self.page

@@ -116,7 +116,7 @@ def documentary_rows(reader: Reader) -> list[dict]:
             if rid in findings:
                 linked[rid].append(sid)
     rows = []
-    for finding in reader.project["findings"]:
+    for finding in reader.findings_by_date:
         fid = finding["id"]
         related = finding.get("related_ids", [])
         contexts = dict.fromkeys([*linked.get(fid, []), *(rid for rid in related if rid in studies)])
@@ -131,7 +131,7 @@ def documentary_rows(reader: Reader) -> list[dict]:
             "people": reader.links([rid for rid in related if rid in reader.people], len(related)),
             "studies": reader.links(contexts, len(contexts)),
         })
-    return sorted(rows, key=lambda row: row["date"] or "", reverse=True)
+    return rows
 
 
 TERMS = (
