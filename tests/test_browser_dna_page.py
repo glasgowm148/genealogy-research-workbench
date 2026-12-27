@@ -353,8 +353,12 @@ class BrowserDnaPageTests(unittest.TestCase):
     def test_lineage_switch_preserves_branch_stage_and_alternative_readings(self):
         page = self.page
         page.goto(self.base + 'paternal-timeline.html?branch=h-tip#history-r-fable2')
+        self.assertEqual(3, page.locator('.timeline-opening .lineage-key li').count())
         page.locator('[data-lineage-switch]').click()
         page.wait_for_url('**/paternal-lineage.html?branch=h-tip#history-r-fable2')
+        self.assertEqual(3, page.locator('.lineage-cover .lineage-key li').count())
+        self.assertTrue(page.locator('.lineage-cover').evaluate(
+            'el=>el.offsetHeight+document.querySelector(".site-header").offsetHeight>=innerHeight'))
         self.assertEqual('h-tip', page.get_by_label('Trace one branch').input_value())
         self.assertTrue(page.locator('#history-r-fable2').is_visible())
         self.assertFalse(page.locator('#site-sidebar').is_visible())

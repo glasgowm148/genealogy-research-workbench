@@ -86,15 +86,26 @@ def local_reader(root):
             thread.join(timeout=2)
 
 
-def fragment_owner(reference, name):
-    """Prefer a live disclosure over a retained fragment from a previous build."""
+def fragment_owner(reference: Path, name: str) -> tuple[str, bool] | None:
+    """Identify the owning page and whether it includes this finding inline."""
     match = re.fullmatch(r"assets/research/fragments/([a-z0-9-]+)-[0-9a-f]{16}\.html", name)
     if match:
         parent = "people/" + match[1] + ".html"
         page = reference / parent
-        if (page.is_file() and not page.is_symlink() and page.resolve().is_relative_to(reference.resolve())
-                and contains(page, f'data-r-fragment="/{name}"'.encode())):
-            return parent
+        if not (page.is_file() and not page.is_symlink() and page.resolve().is_relative_to(reference.resolve())):
+            return None
+        if contains(page, f'data-r-fragment="/{name}"'.encode()):
+            return parent, False
+        # A later edition can put a former fragment back in the profile.
+        # Require the exact finding, not just another dossier at the same path.
+        fragment = reference / name
+        if fragment.is_file() and not fragment.is_symlink() and fragment.resolve().is_relative_to(reference.resolve()):
+            with fragment.open('rb') as source:
+                heading = source.read(2048).split(b">", 1)[0]
+            finding = re.search(rb'\bid="research-[a-z0-9-]+"', heading)
+            if (b'research-finding' in heading and finding and contains(page, finding[0])
+                    and contains(page, b'id="research"')):
+                return parent, True
     return None
 
 
@@ -270,7 +281,8 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
             result = {}
             for side, host, name in zip(SIDES, self.hosts, self.names):
                 focus = PROFILE_FOCUS.get(self.section)
-                parent = fragment_owner(reference, name) if focus and side == "reference" else None
+                host_page = fragment_owner(reference, name) if focus and side == "reference" else None
+                parent, inline = host_page or (None, False)
                 url = page_url(host, parent or name)
                 if focus and side == "reader":
                     url += "#" + focus
@@ -293,7 +305,9 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                       return !total || /[0-9]/.test(total.textContent);
                     }""", timeout=12000)
                 if focus:
-                    if parent:
+                    if inline:
+                        selector = "#research"
+                    elif parent:
                         selector = f'details[data-r-fragment="/{name}"]'
                         page.locator(selector).first.evaluate("""el => {
                             for (let item=el;item;item=item.parentElement) if (item.matches('details')) item.open=true;

@@ -2356,7 +2356,7 @@ class Reader:
         if not branches:
             return
         from .haplogroups import children, reading_order
-        from .paternal import chapter
+        from .paternal import chapter, timeline_opening
 
         below = children(branches)
         data, timeline, priorities = self.branch_model, [], []
@@ -2472,16 +2472,17 @@ class Reader:
             "<noscript><p>Open the branch model above to follow the two parent chains.</p></noscript>"
             '<p><a download href="data/dna-branches.csv">Download the branch model as CSV</a></p>'
         )
+        lead = ("Follow the branching sequence from each root. Dates are reproduced as reported. "
+                "The order follows parent links, including branches without dates.")
         self.indexes.add(
             "paternal-timeline",
             self.config.dna_heading,
             "The paternal-line timeline",
-            "Follow the branching sequence from each root. Dates are reproduced as reported. The order follows parent links, including branches without dates.",
+            lead,
             timeline,
             {"tier": "Branch level"},
-            headline="The paternal-line timeline.",
-            before=(crosslinks + '<p class="reader-links"><a data-lineage-switch href="paternal-lineage.html">Open lineage presentation →</a></p>'
-                    '<div data-branch-history></div><h2 id="all-branches">All branches</h2>'),
+            opening=timeline_opening(self.config.dna_heading, lead),
+            before='<div data-branch-history></div>' + crosslinks + '<h2 id="all-branches">All branches</h2>',
         )
         self.indexes.add(
             "branch-priorities",

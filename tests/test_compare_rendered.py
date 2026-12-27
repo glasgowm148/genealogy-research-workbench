@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from tools.compare_rendered import comparison_suite, differences, local_file, local_reader, page_url, sample_pairs
+from tools.compare_rendered import comparison_suite, differences, fragment_owner, local_file, local_reader, page_url, sample_pairs
 
 
 class RenderedTests(unittest.TestCase):
@@ -145,6 +145,21 @@ class RenderedTests(unittest.TestCase):
         (self.new / "people/p-B.html").write_text(
             '<details data-notebook="b"><section class="notebook-account">Biography</section></details>')
         self.assertIn((group, relative, "people/p-B.html"), list(sample_pairs(self.old, self.new)))
+
+    def test_retained_finding_uses_the_current_profile_only_when_the_entry_is_present(self):
+        fragment = "assets/research/fragments/harbour-0123456789abcdef.html"
+        path = self.old / fragment
+        path.parent.mkdir(parents=True)
+        finding = '<details class="research-finding" id="research-note-abc1"><summary>Register</summary></details>'
+        path.write_text(finding)
+        owner = self.old / "people/harbour.html"
+        header = '<span id="research"></span><h2>Findings</h2>'
+        owner.write_text(header + finding.replace("abc1", "abc2"))
+        self.assertIsNone(fragment_owner(self.old, fragment))
+        owner.write_text(header + finding)
+        self.assertEqual(("people/harbour.html", True), fragment_owner(self.old, fragment))
+        owner.write_text(header + f'<details data-r-fragment="/{fragment}"></details>')
+        self.assertEqual(("people/harbour.html", False), fragment_owner(self.old, fragment))
 
     def test_profile_comparison_requires_a_draft_and_prefers_a_live_disclosure(self):
         folder = self.old / "assets/research/fragments"

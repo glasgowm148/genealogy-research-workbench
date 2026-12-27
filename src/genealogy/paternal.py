@@ -31,6 +31,25 @@ STUDY_TYPES = {
 }
 
 
+TIMELINE_KEY = (
+    '<ul class="lineage-key" role="list"><li>Branch evidence</li><li>History and sources</li>'
+    '<li>Related branches</li></ul>'
+)
+
+
+def timeline_opening(section: str, lead: str) -> str:
+    return (
+        '<header class="timeline-opening"><h1>The paternal-line timeline.</h1>'
+        f'<p class="eyebrow">{text(section)} · Paternal branches and family history</p>'
+        f'<p class="lead">{text(lead)}</p>'
+        '<p class="line-caution"><strong>How to read this timeline.</strong> '
+        'The dates belong to the published branch model. A family record can help place someone on a branch, '
+        'but it cannot establish which markers they carried. The study author has interpreted the locations.</p>'
+        + TIMELINE_KEY
+        + '<a data-lineage-switch href="paternal-lineage.html">Open lineage presentation →</a></header>'
+    )
+
+
 def chapter(study):
     return STUDY_TYPES.get(str(study.get("kind") or "").strip().casefold())
 
@@ -219,11 +238,12 @@ def build(reader: Reader, parent_links, sex, rejected):
         '<div class="line-bar"><strong><a href="index.html">' + text(reader.config.name) + '</a></strong>'
         '<a data-lineage-switch href="paternal-timeline.html">Timeline view</a></div>'
         '<h1>' + text(title) + '</h1><p class="eyebrow">Paternal branches and family history</p>'
-        '<p class="lead">Follow one line from its earliest published branch to the families recorded in this collection.</p>'
-        '<aside class="line-boundary">Each stage pairs the reported branch with the available family history. '
-        'Dates describe the branch model. They do not date an individual’s birth or prove where a family lived.</aside>'
-        '<ul class="lineage-key" role="list"><li>Branch evidence</li><li>Family history</li><li>Related branches</li></ul>'
-        '<a class="lineage-start" href="#lineage-trace">Follow the line ↓</a></header>'
+        '<div class="lineage-intro"><p class="lead">Follow one line from its earliest published branch to the families recorded in this collection.</p>'
+        '<aside class="line-boundary"><strong>How to read this timeline.</strong> Each stage pairs the reported '
+        'branch with the available family history. Dates describe the branch model. They do not date an individual’s '
+        'birth or prove where a family lived. Read each placement alongside its historical sources.</aside>'
+        + TIMELINE_KEY
+        + '<a class="lineage-start" href="#lineage-trace">Follow the line ↓</a></div></header>'
         '<section id="lineage-trace" aria-label="Paternal lineage" data-branch-history></section>'
         '<p id="all-branches"><a href="paternal-timeline.html#all-branches">Browse all published branches</a>'
         ' · <a href="paternal-evidence.html">Read the full evidence</a></p></div>'

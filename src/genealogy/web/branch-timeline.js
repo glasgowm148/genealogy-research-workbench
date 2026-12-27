@@ -66,7 +66,6 @@
   deep.type = data.type = 'button'; deep.setAttribute('aria-controls','line-stages');
   const list=presentation?'paternal-timeline.html#all-branches':'#all-branches';
   filters.append(field('Trace one branch',branch),deep,data,anchor(list,'Browse all branches'));
-  const intro = node('p', 'The dates belong to the reported branch model. Read each placement alongside the historical evidence. Geographic anchors are interpretations supplied by the study author.', 'line-caution');
   const jumps = node('nav', null, 'stage-jumps'); jumps.setAttribute('aria-label','Timeline progress');
   const progress = node('div',null,'line-progress'); progress.setAttribute('aria-hidden','true');
   const label = node('p'), now = node('strong');
@@ -75,7 +74,7 @@
   references.setAttribute('aria-live','polite');
   jumps.append(progress,label,links,references);
   const stages = node('ol',null,'line-stages');stages.id='line-stages';
-  box.append(intro,filters,jumps,stages);
+  box.append(filters,jumps,stages);
 
   const timelineMenu = !presentation && document.querySelector('#nav-dna [data-view="paternal-timeline"]');
   const periodLinks = new Map();

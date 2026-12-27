@@ -206,6 +206,8 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertTrue(page.locator("[data-connection-uncertain]").is_checked())
         self.assertEqual(1, page.locator(".connection-steps > li").count())
         page.locator(".pair-tools").get_by_text("Compare people").click()
+        page.wait_for_url("**/compare.html?*")
+        page.locator(".comparison .card").nth(1).wait_for()
         self.assertEqual(2, page.locator(".comparison .card").count())
         self.assertIn("Open questions", page.locator(".comparison").inner_text())
         self.assertIn("Source readings", page.locator(".comparison").inner_text())
@@ -802,6 +804,8 @@ class BrowserSiteTests(unittest.TestCase):
         page.keyboard.press('Escape')
         preview.wait_for(state='hidden')
         self.assertEqual(original, page.url)
+        # Native dialog.close dispatches the close event on a later task.
+        source.and_(page.locator(':focus')).wait_for(state='attached', timeout=2000)
         self.assertTrue(source.evaluate('el => document.activeElement === el'))
         page.locator('select[name=mode]').select_option('Life events')
         page.locator('button[data-preview=evidence]').first.click()
@@ -1505,7 +1509,12 @@ class BrowserSiteTests(unittest.TestCase):
 
     def test_map_bookmarks_preserve_specialist_controls_and_ordinary_filters(self):
         page = self.page
-        page.goto(self.base + 'map/?firstName=Ada&dateFrom=1750&dateTo=1850&missingLocation=1'
+        # Historic /map/ addresses belong to the directory-URL edition.
+        config = ProjectConfig.load(ROOT / 'examples/demo/genealogy.toml')
+        sample = CaseStore(ROOT / 'examples/demo/cases').load(config.default_case)
+        build_site(sample, config, self.root / 'map-bookmarks', directory_urls=True)
+        base = urljoin(self.base, '../map-bookmarks/')
+        page.goto(base + 'map/?firstName=Ada&dateFrom=1750&dateTo=1850&missingLocation=1'
                   '&display=table&view=individuals&lines=1&regions=North&regions=South#results')
         page.locator('.geo-workspace').wait_for()
         self.assertTrue(urlsplit(page.url).path.endswith('/advanced-map.html'))
@@ -1520,7 +1529,7 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertNotIn('regions', shared)
         self.assertEqual(['1750'], shared['from'])
 
-        page.goto(self.base + 'map/?person=person%3A01&from=1760&to=1840')
+        page.goto(base + 'map/?person=person%3A01&from=1760&to=1840')
         search = page.locator('#r-map-q')
         search.fill('Lanternford')
         self.assertTrue(urlsplit(page.url).path.endswith('/map.html'))

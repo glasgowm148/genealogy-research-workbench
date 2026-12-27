@@ -334,8 +334,8 @@ body[data-view^=findings] main>.lead {max-width:760px;font-size:1.1rem;line-heig
   body[data-view=record-map] main h2 {font:400 23px var(--serif);margin:0 0 10px}
   body[data-view=statistics] #main-content {max-width:1140px;padding:24px clamp(20px,3vw,46px) 56px}
   body[data-view=ydna] #main-content {max-width:1340px;padding:30px 38px 40px}
-  body[data-view=paternal-timeline] #main-content {max-width:1304px;padding:35px 27px 0}
-  body[data-view=paternal-timeline] main h1 {font:400 clamp(2.5rem,4.6vw,4.25rem)/1.04 var(--serif);letter-spacing:-.035em}
+  body[data-view=paternal-timeline] #main-content {max-width:1304px;padding:63px 35px 0}
+  body[data-view=paternal-timeline] main h1 {font:400 clamp(42px,4.5vw,62px)/1.12 var(--serif);letter-spacing:-.02em}
   body:is([data-view=person-index],[data-view=family-groups],[data-view=candidate-matches],[data-view=research-tools],
     [data-view=about],[data-view=privacy],[data-view=changes],[data-view=corrections],[data-view=sitemap],
     [data-view=status],[data-view=data]) main h1 {font:400 clamp(34px,4vw,54px)/1.08 var(--serif);margin:12px 0 18px}
@@ -376,7 +376,7 @@ body[data-view^=findings] main>.lead {max-width:760px;font-size:1.1rem;line-heig
   .tree-intro h1 {font-size:22px}
   body[data-view=ydna] #main-content {padding:21px 18px 28px}
   body[data-view=ydna] main h1 {font-size:48px}
-  body[data-view=paternal-timeline] #main-content {padding:35px 15px 0}
+  body[data-view=paternal-timeline] #main-content {padding:44px 18px 0}
   body[data-view=paternal-timeline] main h1 {font-size:42px}
   body[data-view=resources] main h1 {font-size:46px}
   body[data-view=records] main:has(.reference-facts) h1 {font-size:26px}
@@ -725,12 +725,20 @@ ul.browse-list button {font-size:11px}
 
 
 /* Reported stages use one chronological spine, with evidence and history side by side. */
-.line-caution {max-width:64rem;font-size:14px;color:var(--muted)}
-body[data-view=paternal-timeline] #main-content>.eyebrow {margin:8px 0 22px}
-body[data-view=paternal-timeline] #main-content>h1 {margin:0 0 15px}
-body[data-view=paternal-timeline] #main-content>.lead {font-size:18px;max-width:760px}
-body[data-view=paternal-timeline] .line-caution {border:1px solid var(--line);border-left:4px solid var(--forest);border-radius:6px;
- background:var(--surface);margin:22px 0;padding:16px 22px;max-width:none;color:var(--ink);font-size:16px}
+.timeline-opening {border-bottom:1px solid var(--line);padding:0 0 25px;margin-bottom:26px}
+.timeline-opening h1 {margin:0 0 15px}
+.timeline-opening .eyebrow {font-size:11px;letter-spacing:.18em;margin:0 0 38px}
+.timeline-opening .lead {font:400 16px/1.7 var(--sans);max-width:900px;margin:0 0 22px}
+.timeline-opening .line-caution {border:1px solid #d4dbcb;border-radius:4px;background:#efeee4;
+ margin:0 auto 20px;padding:16px;color:var(--ink);font:400 15px/1.6 var(--sans)}
+.timeline-opening .lineage-key {justify-content:start;gap:8px 20px;margin:16px 0}
+.timeline-opening .lineage-key li {font:400 13px/1.55 var(--sans);letter-spacing:0;text-transform:none}
+.timeline-opening .lineage-key li::before {background:#5d5290}
+.timeline-opening .lineage-key li:nth-child(2)::before {background:#953e41}
+.timeline-opening .lineage-key li:last-child::before {background:#8b711d}
+.timeline-opening [data-lineage-switch] {display:block;width:fit-content;margin:12px auto 0;border:1px solid #685288;
+ padding:8px 15px;border-radius:5px;color:#563e78;font-size:13px;text-decoration:none}
+.timeline-opening [data-lineage-switch]:is(:hover,:focus-visible) {background:#f2ecfb;text-decoration:underline}
 body[data-view=paternal-timeline] .stage-card h3 {font-size:20px}
 body[data-view=paternal-timeline] .stage-card {background:none;border-width:0 0 1px;border-radius:0}
 body[data-view=paternal-timeline] .stage-card:first-child {text-align:right}
@@ -966,7 +974,7 @@ body[data-view=paternal-timeline] .stage-card:first-child .reader-links {justify
 .profile-question p {margin:8px 0 0}
 #profile-tree-links {display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
 #profile-tree-links>span {flex-basis:100%;text-transform:uppercase;font-size:.72rem;font-weight:600;letter-spacing:.09em;color:#f6d790}
-.dossier-hero #profile-tree-links a {display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border-radius:6px;border:1px solid #b8cbbd;font-size:.9rem;background:#fffef9;color:#315a43;text-decoration:none}
+.dossier-hero #profile-tree-links a {transition:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border-radius:6px;border:1px solid #b8cbbd;font-size:.9rem;background:#fffef9;color:#315a43;text-decoration:none}
 .profile-heading #profile-tree-links a:not(.tree-sun) {background:transparent;color:#fffaf0;border-color:#90a89a}
 .profile-heading #profile-tree-links a:not(.tree-sun):is(:hover,:focus-visible) {background:#dce9dd;color:#183925}
 .dossier-hero #profile-tree-links a.tree-sun {background:#fff1cc;border-color:#daad48}
@@ -2386,8 +2394,10 @@ body[data-portable] .atlas-stage .atlas-intro :is(.hint,.eyebrow) {margin:0}
  body[data-portable] .atlas-stage .atlas-intro h2 {font-size:18px}
  body[data-portable] .atlas-stage .atlas-intro .hint {font-size:11px}
  body[data-portable] .atlas-stage .atlas-colour-controls {left:16px;right:auto;top:136px}
- body[data-portable] .atlas-bar .tree-toolbar-atlas .tree-modes {flex:0 1 auto;flex-wrap:nowrap}
- body[data-portable] .atlas-workspace .atlas-bar>button {min-width:30px;min-height:34px;padding:4px}
+ /* The download puts search in the header, leaving the view switcher and
+    map controls on the same row. Narrower screens can wrap the controls. */
+ body[data-portable] .atlas-bar .tree-toolbar-atlas .tree-modes {order:-1;width:auto;flex:0 1 auto;flex-wrap:nowrap}
+ body[data-portable] .atlas-workspace .atlas-bar>button {width:30px;min-width:30px;min-height:34px;padding:4px}
  body[data-portable] .atlas-workspace .atlas-bar .portable-fullscreen {padding:3px}
  body[data-portable] .atlas-workspace .atlas-bar .atlas-more {min-width:30px}
  body[data-portable] .atlas-workspace .atlas-bar .tree-modes button {white-space:nowrap;padding-inline:4px}
@@ -2491,7 +2501,7 @@ body[data-view=connections] main>h2 {font:400 29px/1.28 var(--serif);margin:24px
 .comparison .card dd>ul:not(.value-pills) {margin:0;padding-left:1.1em}
 
 /* The family map keeps its filters alongside the visible results on wide screens. */
-body[data-view=advanced-map] #main-content {max-width:none;padding:20px clamp(14px,2vw,30px) 40px}
+body[data-view=advanced-map] #main-content {max-width:none;padding:20px var(--inset) 40px}
 body[data-view=advanced-map] #main-content>h1 {font:400 clamp(28px,3vw,38px)/1.12 var(--serif);margin:.15em 0}
 body[data-view=advanced-map] #main-content>:is(.lead,.reader-links) {font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:8px 0;max-width:none}
 .geo-workspace {display:grid;grid-template-columns:clamp(294px,27vw,382px) minmax(0,1fr);align-items:start;
@@ -2555,7 +2565,7 @@ body[data-view=advanced-map] #main-content>:is(.lead,.reader-links) {font:400 14
 .geo-primary .map-controls button {font-size:13px;min-height:34px;padding:6px 10px}
 .geo-primary .journey-table {min-width:0}
 @media screen {
-  #main-content:has(.geo-workspace) {padding-top:0;max-width:none}
+  body[data-view=advanced-map] #main-content:has(.geo-workspace) {padding-top:0}
   .geo-workspace {margin:0 calc(-1 * var(--inset)) 22px;grid-template-columns:clamp(300px,24vw,360px) minmax(0,1fr);
     background:#eef1e6;border:0;position:relative}
   .geo-side {background:#f7f7ef;top:var(--bar-height);max-height:calc(100dvh - var(--bar-height));border-color:#d0d8c7}
@@ -3211,19 +3221,24 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
  .line-continuous .line-totals strong {color:var(--forest);font:500 28px/1.1 var(--serif)}
  .line-continuous .line-folds {justify-content:flex-end;gap:5px}
  .line-continuous .line-folds button {padding:7px 12px;font-size:14px}
- .lineage-presentation {--paper:#07070b;--surface:#101219;--ink:#eeeef8;--soft:#1e2030;--muted:#bdc1d3;
-   --forest:#bcd5ff;--line:#393b49;color:var(--ink);background:var(--paper);padding:0 var(--gutter) 40px;color-scheme:dark}
- .lineage-presentation .lineage-cover {padding:clamp(46px,7vw,102px) 0 36px;text-align:center}
+ .lineage-presentation {--paper:#030304;--surface:#101219;--ink:#eeeef8;--soft:#1e2030;--muted:#bdc1d3;
+   --forest:#bcd5ff;--line:#393b49;color:var(--ink);background:var(--paper);padding-bottom:40px;color-scheme:dark}
+ .lineage-presentation :is(#lineage-trace,#all-branches) {margin-inline:var(--gutter)}
+ .lineage-presentation .lineage-cover {padding:calc(176px - var(--bar-height)) 24px 48px;min-height:calc(100svh - var(--bar-height));text-align:center}
  .lineage-presentation :is(h1,h2,h3,h4,.lead,strong,summary) {color:var(--ink)}
- .lineage-presentation h1 {font:600 clamp(36px,6.3vw,98px)/1.1 var(--serif);text-transform:uppercase;letter-spacing:.045em;
-   margin:0 auto 18px;overflow-wrap:anywhere}
- .lineage-cover .eyebrow {font:600 13px/1.5 var(--sans);color:#e7ce79;letter-spacing:.22em}
- .lineage-presentation .lead {margin:38px auto;max-width:62ch;font:400 21px/1.55 var(--sans)}
- .lineage-cover .line-boundary {max-width:80ch;margin:25px auto;color:#ced3e2;background:#0f1118;border-color:var(--line)}
- .lineage-presentation .lineage-start {display:inline-flex;color:#dabafd;padding:12px 22px;border:1px solid #9670bd;border-radius:8px;
-   text-decoration:none;letter-spacing:.06em;font-size:15px;font-weight:600}
+ .lineage-presentation h1 {font:700 clamp(40px,7vw,88px)/1 var(--serif);text-transform:uppercase;letter-spacing:.01em;
+   margin:0 auto 8px;overflow-wrap:anywhere}
+ .lineage-cover .eyebrow {font:500 13.6px/1.65 ui-monospace,monospace;color:#e7ce79;letter-spacing:.3em;margin:0 auto 48px}
+ .lineage-intro {max-width:700px;margin:0 auto 80px;padding:0 20px;border-inline:1px solid #2d2c35}
+ .lineage-presentation .lead {margin:0 auto 32px;max-width:none;font:400 17.6px/1.7 var(--sans)}
+ .lineage-cover .line-boundary {margin:20px auto;padding:14px 16px;color:#ced3e2;background:#101013;border:1px solid #33333b;
+   border-radius:6px;font:400 15px/1.7 var(--sans)}
+ .lineage-cover .lineage-key {padding-top:24px;border-top:1px solid #2d2c35}
+ .lineage-cover .lineage-key li {font:500 12px/1.55 ui-monospace,monospace}
+ .lineage-presentation .lineage-start {display:inline-flex;color:#dabafd;padding:8px 17px;border:1px solid #9670bd;border-radius:5px;
+   text-decoration:none;letter-spacing:.1em;font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase}
  .lineage-presentation :is(a,a:visited) {color:var(--forest)}
- .lineage-presentation :is(.line-caution,.meta) {color:var(--muted)}
+ .lineage-presentation .meta {color:var(--muted)}
  .lineage-presentation :is(.stage-card,.stage-jumps,.reader-filters,.stage-toggle,input,button,select) {background:var(--surface);color:var(--ink)}
  .lineage-presentation :is(.stage-period>a:is(:hover,[aria-current=step]),.stage-toggle button[aria-pressed=true],button:hover) {color:var(--paper);background:var(--forest)}
  .lineage-presentation .line-stages>li {--stage-accent:#bca7f6}
@@ -3268,7 +3283,8 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
  .line-continuous .line-mast .lead {font-size:.98rem;line-height:1.55}
  .line-continuous.line-dark .line-chapter {padding-inline:var(--gutter)}
  .lineage-key {gap:7px 15px}
- .lineage-presentation .lead {font-size:18px;margin:26px auto}
+ .timeline-opening .eyebrow {font-size:10px;margin-bottom:32px}
+ .timeline-opening .lead {font-size:15px}
  .line-reader .line-nav {padding-block:6px}
  .line-reader .line-nav a {min-height:38px;display:inline-flex;align-items:center}
 }
