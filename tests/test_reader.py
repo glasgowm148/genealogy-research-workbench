@@ -358,7 +358,9 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual([2022, 2023], [row["year"] for row in later])
             self.assertEqual(["ada"], later[-1]["ids"])
             self.assertNotIn("HIDDEN-DNA", str(rows))
-            self.assertNotIn("2022", paths["data/early-records-directory.js"].read_text())
+            early = script(paths["data/early-records-directory.js"])["rows"]
+            self.assertEqual([(1791, "Life event"), (1791, "Record dated")],
+                             sorted((row.get("year"), row["tags"]["mode"]) for row in early))
             self.assertEqual(6, paths["events.html"].read_text().count('class="dated-entry"'))
             self.assertIn('class="dated-entry"', paths["references.html"].read_text())
             self.assertFalse(check_site(Path(temp))["broken"])

@@ -1,6 +1,6 @@
 # Glasgow reader and workbench feature map
 
-The [Glasgow Surname Project](https://glasgow.phenotype.dev/) is the reference for the workbench reader. This comparison uses the Glasgow site and its builders through revision `6e9b07673d07` on 27 December 2026. Glasgow’s people, research, site credentials and record copies stay in that project.
+The [Glasgow Surname Project](https://glasgow.phenotype.dev/) is the reference for the workbench reader. This comparison uses the Glasgow site and its builders through revision `d442f9cb484c` on 27 December 2026. Glasgow’s people, research, site credentials and record copies stay in that project.
 
 Run `make demo` from a checkout to build and check a [fictional example](../examples/demo/README.md). Open `output/alderwick-parity/index.html` to explore it. No account or remote service is needed.
 
@@ -32,7 +32,7 @@ The first column uses the reference site's paths. The second names the portable 
 
 ## Reading the results
 
-- In **Sources**, an exact year search matches each year explicitly given in a record date. For example, a single citation dated “1841 and 1911” is available by either year. The chronology and period totals count it once under 1841. The surname sort uses the recorded surname of the first linked person where available.
+- In **Sources**, collapse **Filters** to keep search, sort and reset on screen. The timeline shows individual recorded years for sparse series. Select a century to see decades and a decade to see years. An exact year search matches each year explicitly given in a record date. For example, a single citation dated “1841 and 1911” is available by either year. The chronology and period totals count it once under 1841. The surname sort uses the recorded surname of the first linked person where available.
 - The family graph counts each reachable descendant once, even when recorded links overlap. The **working pairs** column counts pairs of people who would lose their connection if a named link were removed. If a second route exists, that count is zero. The potential gain from documenting a link between two groups is the product of their sizes. A link inside one group adds no connected pairs. This ranks the effect of a proposed link on the graph. It cannot establish parentage.
 - In **Latest findings → Research progress**, choose **Changes per day** or select a bar to see the findings and the people involved. A replacement counts once when a single published finding rules out one birth parent and records a new one in the same role. Both assessments must pass the current filters. Separate findings and ambiguous alternatives stay separate.
 - On the advanced map, all person filters apply to one participant. For example, to find people named Ada with a partner named Bram, enter Ada as the given name and Bram as the partner. Group rows by individual to export one line per matching person, including results beyond the first page.
@@ -62,4 +62,4 @@ Genetic features use the published branch model, documentary placements and expl
 
 ## Verification
 
-Run `make check` in the development environment. The Python suite checks route and anchor integrity, public data, reproducibility, large pages and file approvals. With Node.js installed it also compares the two search implementations and checks family graph calculations against independent traversal. `make demo` validates every internal reference in the generated fictional site. [Development](development.md#comparing-two-built-readers) describes the full route inventory and paired browser checks at 1440 × 960 and 390 × 844 pixels. The route inventory checks whether a page has a counterpart. Inspect the paired captures and test the controls to check how it behaves.
+Run `make check` in the development environment. The Python suite checks route and anchor integrity, public data, reproducibility, large pages and file approvals. With Node.js installed it also compares the two search implementations and checks family graph calculations against independent traversal. `make demo` validates every internal reference in the generated fictional site. [Development](development.md#comparing-two-built-readers) describes the full route inventory and paired browser checks at 1440 × 960 and 390 × 844 pixels. The route inventory checks whether a page has a counterpart. Open the local comparison report to filter by route, see the measurements and jump to the chosen example. Inspect the paired captures and test the controls to check how it behaves.
