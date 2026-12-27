@@ -78,7 +78,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    if(note)placementNotes.set(pid,note);
   }
  }
- // Walk the published hierarchy only for the placements being browsed.
+ // Cache the published path once per branch for the search and directory.
  function placement(id){
   const branch=dna.get(id);
   if(!branchPaths.has(branch.id)){
@@ -168,6 +168,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const intro=el('div',undefined,'atlas-intro'),heading=el('h2','Every person, room to explore');heading.id=`${uid}-heading`;
  const lead=el('p',`Time runs outward from ${lo}. Drag the year slider to watch the families grow.`,'hint');intro.append(el('p','The whole tree','eyebrow'),heading,lead);
  const bar=el('div',undefined,'atlas-bar'),search=el('input'),searchLabel=el('label');search.type='search';search.id=`${uid}-search`;search.setAttribute('autocomplete','off');search.placeholder='Search within the family tree';searchLabel.htmlFor=search.id;searchLabel.className='sr-only';searchLabel.textContent='Search within the family tree';
+ if(dna.size)search.placeholder='Find a person, place, ID or Y-DNA branch';
  const searchWrap=el('div',undefined,'atlas-search');searchWrap.append(searchLabel,search);
  const toolsButton=el('button','Filters & tools');
  const tools=el('div',undefined,'atlas-tools');tools.id=`${uid}-tools`;toolsButton.setAttribute('aria-controls',tools.id);
@@ -190,7 +191,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   b.onclick=()=>{state[key]=!state[key];b.setAttribute('aria-pressed',String(state[key]));refresh();};
   options.append(b);return b;
  };
- if(dna.size)toggle('◆ DNA markers','markers');
+ const pins=dna.size&&toggle('◆ DNA markers','markers');
  const splitButton=journeys&&toggle('Split birth and death colours','split');
  const colourBox=el('div',undefined,'atlas-colour-controls'),colourMode=el('select');
  colourMode.id=uid+'-colour-mode';
@@ -536,6 +537,16 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  function sync(){syncScope();updateDirectory();markFamily();
   for(const [key,b] of placeOptions)b.setAttribute('aria-pressed',String(state.region===key));
   for(const key of Object.keys(choices))for(const [value,b] of choices[key])b.setAttribute('aria-pressed',String(state[key]===value));
+  if(h.portable){
+   const reading=state.arrange==='generation'?'Rings show generations. ':years.length?'Earlier records are near the centre. ':'';
+   lead.textContent=reading+'Select a dot to read a profile.';
+  }
+  if(h.portable&&focusEarly){
+   const active=state.born===cutoff;
+   focusEarly.textContent=active?'Show all years':earliest+'–'+cutoff+' ↗';
+   focusEarly.title=active?'Show all years':'Focus on early profiles through '+cutoff;
+   listEarly.hidden=!active;
+  }
   syncCriteria();region.value=state.region;slider.value=String(cut());sliderValue.textContent=state.born===null?'all years':String(state.born);allYears.disabled=state.born===null&&state.minimum===null;
   toolsButton.setAttribute('aria-expanded',String(state.tools));tools.hidden=!state.tools;
   quickTime.hidden=state.tools;
@@ -575,8 +586,9 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  // Search within the tree: matches stay bright on the drawing and the first eight are listed to choose from.
  const searchText=new Map(all.map(n=>{
   const events=h.pe(n.p);
+  const path=dna.has(n.id)?placement(n.id).branchPath:'';
   const places=new Set([...events.map(e=>e.place_id),...(A.record_places?.[n.id]||[])]);
-  return [n.id,h.fold([...(n.p.names||[]).map(x=>x.value),...h.personIdentifiers(n.p),...events.map(e=>h.eventDate(e,'')),n.year,n.country,
+  return [n.id,h.fold([...(n.p.names||[]).map(x=>x.value),...h.personIdentifiers(n.p),...events.map(e=>h.eventDate(e,'')),n.year,n.country,path,
    ...[...places].map(id=>h.placeBy.get(id)?.name)].join(' '))];
  }));
  function find(){if(kind)closeDirectory(false);const query=h.fold(search.value).trim(),words=query.split(/\s+/).filter(Boolean);if(!words.length){matches=null;resultList.replaceChildren();resultStatus.textContent='';results.hidden=true;schedule();return;}
@@ -587,7 +599,14 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   found.sort((a,b)=>(b.id===exact)-(a.id===exact)||name(a.p).localeCompare(name(b.p)));
   matches=new Set(found.map(n=>n.id));results.hidden=false;
   resultStatus.textContent=found.length?`${h.plural(found.length,'person')} match${found.length===1?'es':''}${found.length>8?'; the first 8 are listed':''}. Matches stay bright in the drawing.`:'No public person in the tree matches.';
-  resultList.replaceChildren(...found.slice(0,8).map(n=>{const li=el('li'),b=button(name(n.p),'atlas-result');const span=h.lifespan(n.p);if(span)b.append(el('span',` ${span}`,'meta'));b.addEventListener('click',()=>select(n.id,{centre:true,focus:true}));li.append(b);return li;}));schedule();}
+  resultList.replaceChildren(...found.slice(0,8).map(n=>{
+   const li=el('li'),b=button(name(n.p),'atlas-result'),span=h.lifespan(n.p);
+   if(span)b.append(el('span',' '+span,'meta'));
+   if(dna.has(n.id))b.append(el('span',' · '+dna.get(n.id).name,'meta'));
+   b.addEventListener('click',()=>select(n.id,{centre:true,focus:true}));li.append(b);return li;
+  }));
+  schedule();
+ }
  search.addEventListener('input',find);search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const first=resultList.querySelector('button');first?.click();}else if(e.key==='Escape'&&search.value){e.preventDefault();search.value='';find();}});
  results.hidden=true;
 
@@ -860,15 +879,23 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   shortcuts.append(b);
   return b;
  }
- directoryButton('People directory','people','All people in the atlas');
+ const peopleDirectory=directoryButton('People directory','people','All people in the atlas');
  const familyDirectory=directoryButton('Family directory','families','Families and their starting points');
  directoryButton('Visible records','visible','People in the current frame');
+ let listEarly,focusEarly;
  if(years.length){
-  directoryButton('Early roots','early','People through '+cutoff);
-  shortcuts.append(action('Focus through '+cutoff,()=>{
-   remember();stopPlay();closeDirectory(false);setLine('','');clearCriteria();state.born=cutoff;
-   state.tools=true;refresh();fit();canvas.focus();
-  }));
+  listEarly=directoryButton('Early roots','early','People through '+cutoff);
+  focusEarly=action('Focus through '+cutoff,()=>{
+   remember();stopPlay();closeDirectory(false);
+   if(h.portable&&state.born===cutoff)state.minimum=state.born=null;
+   else{setLine('','');clearCriteria();state.born=cutoff;}
+   state.tools=!h.portable;refresh();fit();canvas.focus();
+  });
+  if(h.portable){
+   listEarly.textContent='List early profiles';
+   const earlyActions=el('div',undefined,'atlas-early');
+   earlyActions.append(focusEarly,listEarly);intro.append(earlyActions);
+  }else shortcuts.append(focusEarly);
  }
  if(dna.size)directoryButton('DNA placements','dna','Documentary placements on the atlas');
  const research=window.GenealogyAtlasResearch.controls({
@@ -884,8 +911,13 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   }catch(_){announce.textContent='Full screen is unavailable in this browser.';}
  });
  if(section.requestFullscreen&&document.fullscreenEnabled!==false){
-  shortcuts.append(fullscreen);
-  section.onfullscreenchange=()=>{fullscreen.textContent=document.fullscreenElement===section?'Exit full screen':'Full screen';changed();};
+  const fullLabel=()=>{
+   const label=document.fullscreenElement===section?'Exit full screen':'Full screen';
+   fullscreen.textContent=h.portable?'⛶':label;
+   fullscreen.title=label;fullscreen.setAttribute('aria-label',label);
+  };
+  fullLabel();shortcuts.append(fullscreen);
+  section.onfullscreenchange=()=>{fullLabel();changed();};
  }
  const helpButton=action('How to explore',()=>{help.tabIndex=-1;help.focus();help.scrollIntoView({block:'center'});});
  shortcuts.append(back,helpButton);
@@ -895,6 +927,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  // below the drawing, or the menu brings them up to the toolbar.
  const toolbar=output.parentElement.querySelector(':scope > .tree-toolbar');
  const modes=toolbar?.querySelector('.tree-modes');
+ const originalModes=Array.from(modes?.children||[]);
  const extra=el('div',undefined,'atlas-extra'),optionsBar=el('div',undefined,'atlas-other-views');
  extra.id='atlas-extra';
  const more=action('☰',()=>{
@@ -911,7 +944,8 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   }
  });
  if(modes){
-  for(const b of [...modes.children])if(!['atlas','branches','timeline','dna'].includes(b.dataset.treeView))optionsBar.append(b);
+  const primary=h.portable?['atlas','branches','dna']:['atlas','branches','timeline','dna'];
+  for(const b of originalModes)if(!primary.includes(b.dataset.treeView))optionsBar.append(b);
   toolsButton.before(toolbar,more,directorySwitch);
   toolsButton.className='atlas-tools-toggle';
   more.className='atlas-more';directorySwitch.className='atlas-switch';
@@ -920,6 +954,15 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   if(h.portable){
    toolsButton.setAttribute('aria-label','Filters & tools');
    shortcuts.prepend(directorySwitch);
+   if(pins){
+    pins.className='portable-pins';pins.textContent='◇';
+    pins.append(el('span',' Pins'));pins.setAttribute('aria-label','Y-DNA pins');
+    pins.title='Y-DNA pins';more.before(pins);
+   }
+   if(fullscreen.parentNode){
+    fullscreen.className='portable-fullscreen';
+    more.before(fullscreen);
+   }
   }else extra.append(readable);
   stage.append(intro);
   section.classList.add('atlas-workspace');
@@ -927,7 +970,19 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const placeOptions=new Map(),placesBar=el('div',undefined,'atlas-regions');
  const portal=h.portable&&document.querySelector('.portable-search');
  if(portal){
+  const guide=el('div',undefined,'atlas-guide');
+  const key=el('details'),method=el('details');
+  key.append(el('summary','Colour key'),swatches);
+  method.append(el('summary','Data & method'),
+   el('p','The atlas uses the public people, records and relationships in this edition. Each sector groups relatives. In the year view the earliest dates sit near the centre.'),
+   el('p','We use birth, baptism or christening dates first. For an undated birth, the layout counts back from the first dated record, allowing 60 years for death or burial, 25 for marriage and 30 for other events. If no record is dated, we use relatives, allowing 28 years per generation.'),
+   el('p','Hollow dots mark estimates and missing dates. The estimates position people on the drawing. They do not change the recorded dates.'));
+  if(dna.size)method.append(el('p','Diamonds mark published Y-DNA placements. A placement may follow a documented family line and does not imply that the person took a test.'));
+  guide.append(key,method);lines.after(guide);
   portal.append(searchWrap);
+  peopleDirectory.setAttribute('aria-label','People directory');
+  peopleDirectory.title='People directory';peopleDirectory.textContent='▦';
+  portal.after(peopleDirectory);
   placesBar.setAttribute('role','group');placesBar.setAttribute('aria-label','Filter atlas by place');
   const totals=new Map();
   for(const n of all)totals.set(n.country,(totals.get(n.country)||0)+1);
@@ -949,8 +1004,8 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  }
  function showBranch(id){focusFamily(sectors.find(s=>s.anchor===id),true);}
  function releaseToolbar(){
-  if(modes){modes.append(...optionsBar.children);output.before(toolbar);}
-  if(portal){searchWrap.remove();placesBar.remove();}
+  if(modes){modes.append(...originalModes);output.before(toolbar);}
+  if(portal){searchWrap.remove();peopleDirectory.remove();placesBar.remove();}
  }
 
  // The first drawing: the person in the box or the address is selected and brought into view.

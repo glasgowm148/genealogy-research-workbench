@@ -82,6 +82,12 @@ class BrowserDnaPageTests(unittest.TestCase):
     def test_atlas_searches_public_placement_paths_and_exports_the_selected_branch(self):
         page = self.page
         page.goto(self.base + "tree.html#view=all")
+        quick = page.locator("#atlas-search")
+        quick.fill("R-FABLE2")
+        self.assertEqual(3, page.locator(".atlas-result").count())
+        quick.fill("R-FABLE1 Ada")
+        self.assertIn("R-FABLE3", page.locator(".atlas-result").inner_text())
+        quick.press("Escape")
         page.get_by_role("button", name="DNA placements", exact=True).click()
         directory = page.locator(".atlas-directory")
         search = directory.get_by_role("searchbox")
@@ -102,6 +108,45 @@ class BrowserDnaPageTests(unittest.TestCase):
         self.assertIn(row["branchPath"], records.value.path().read_text())
         page.set_viewport_size({"width": 390, "height": 844})
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+
+    def test_offline_atlas_controls_fit_on_a_phone_and_survive_switching_views(self):
+        page = self.page
+        page.goto(self.base + "tree.html")
+        page.locator(".atlas-export summary").click()
+        with page.expect_download() as download:
+            page.get_by_role("button", name="Download interactive atlas").click()
+        file = self.root / "downloads" / "tree.html"
+        download.value.save_as(file)
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(file.as_uri())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        bar = page.locator(".atlas-bar")
+        self.assertLessEqual(bar.bounding_box()["height"], 52)
+        self.assertEqual(3, bar.locator("[data-tree-view]").count())
+        zoom = page.locator(".atlas-zoom")
+        self.assertLessEqual(zoom.evaluate("el => el.getBoundingClientRect().bottom"), 844)
+        pins = bar.get_by_role("button", name="Y-DNA pins")
+        pins.click()
+        self.assertEqual("false", pins.get_attribute("aria-pressed"))
+        page.locator("#atlas-search").fill("R-FABLE2")
+        self.assertEqual(3, page.locator(".atlas-result").count())
+        page.locator("#atlas-search").press("Escape")
+        page.locator(".atlas-early button").first.click()
+        page.get_by_role("button", name="List early profiles").click()
+        self.assertEqual(1, page.locator(".atlas-directory-list li").count())
+        page.get_by_role("button", name="Return to atlas").click()
+        page.get_by_role("button", name="Show all years").click()
+        bar.get_by_role("button", name="More tree views and tools").click()
+        page.locator("[data-tree-view=timeline]").click()
+        self.assertEqual(0, page.locator(".portable-bar [aria-label='People directory']").count())
+        page.locator("[data-tree-view=atlas]").click()
+        self.assertEqual("false", pins.get_attribute("aria-pressed"))
+        page.locator(".atlas-guide summary").last.click()
+        self.assertIn("Hollow dots", page.locator(".atlas-guide").inner_text())
+        people = page.locator(".portable-bar").get_by_role("button", name="People directory")
+        people.click()
+        self.assertEqual(5, page.locator(".atlas-directory-list li").count())
+        self.assertNotIn("SECRET", page.content())
 
     def test_the_chain_is_a_row_of_links_to_the_branch_pages(self):
         self.page.goto(self.base + 'dna.html', wait_until='networkidle')
