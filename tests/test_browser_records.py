@@ -111,6 +111,30 @@ class RecordsBrowserTests(unittest.TestCase):
         self.assertEqual(texts.last.input_value(), action.value.path().read_text())
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
 
+    def test_authored_source_notebook_opens_from_an_old_bookmark_and_locates_a_record(self):
+        from test_reader import manuscript_example
+
+        paths, _ = manuscript_example(self.root / "authored", authored=True)
+        target, = [k for k in paths if k.startswith("people/p-") and k.endswith(".html")]
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(self.base + "authored/" + target + "#full-research")
+        notebook = page.locator("#source-notebook")
+        self.assertEqual(["Family & work", "Other records"], notebook.locator(".notebook-account h4").all_inner_texts())
+        notebook.get_by_label("Search the source notebook").wait_for()
+        self.assertTrue(notebook.evaluate("el => el.open"))
+        notebook.locator(".study-map-frame select").select_option("0")
+        self.assertIn("A record for this person", notebook.inner_text())
+        notebook.get_by_role("button", name="Enlarge map").click()
+        dialog = page.get_by_role("dialog", name="Places in this notebook")
+        self.assertTrue(dialog.is_visible())
+        dialog.get_by_role("button", name="Zoom study map in").click()
+        self.assertIn("150%", dialog.inner_text())
+        page.keyboard.press("Escape")
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        notebook.locator(".notebook-account").first.get_by_role("link", name="Open the study").click()
+        self.assertEqual("Family & work", page.locator("h1").inner_text())
+
     def test_biography_notebook_reads_a_copy_beyond_the_preview(self):
         from test_reader import manuscript_example
 

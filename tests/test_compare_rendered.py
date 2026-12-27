@@ -133,6 +133,19 @@ class RenderedTests(unittest.TestCase):
         self.assertNotIn("Places", [p[0] for p in sample_pairs(self.old, self.new)])
         self.assertEqual(["people/Invented-A.html"], [p[1] for p in sample_pairs(self.old, self.new) if p[0] == "People"])
 
+    def test_notebook_compares_an_authored_account_before_a_longer_register(self):
+        folder = self.old / "assets/research/fragments"
+        folder.mkdir(parents=True)
+        source = folder / "live-0123456789abcdef.html"
+        source.write_text('<details class="source-notebook">Family and records</details>')
+        relative = source.relative_to(self.old).as_posix()
+        group = "Embedded source notebooks"
+        (self.new / "people/p-A.html").write_text('<details data-notebook="a">' + "Records " * 30 + "</details>")
+        self.assertIn((group, relative, "people/p-A.html"), list(sample_pairs(self.old, self.new)))
+        (self.new / "people/p-B.html").write_text(
+            '<details data-notebook="b"><section class="notebook-account">Biography</section></details>')
+        self.assertIn((group, relative, "people/p-B.html"), list(sample_pairs(self.old, self.new)))
+
     def test_profile_comparison_requires_a_draft_and_prefers_a_live_disclosure(self):
         folder = self.old / "assets/research/fragments"
         folder.mkdir(parents=True)

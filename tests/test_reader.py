@@ -116,7 +116,7 @@ def quay_records():
     return case
 
 
-def manuscript_example(root, extra=0):
+def manuscript_example(root, extra=0, *, authored=False):
     """A fictional transcript and a one-pixel PNG stand in for an approved scan."""
     from base64 import b64decode
 
@@ -130,6 +130,20 @@ def manuscript_example(root, extra=0):
         case.add(Citation(cid, "book", record_title=f"Older register {i}", record_date=str(1800 + i), sensitivity=A.PUBLIC))
     case.add(Claim("name", "a", "name", "Arda", citation_ids=["r1", *additional], sensitivity=A.PUBLIC))
     case.add(Citation("r2", "book", locator="entry 2", transcription="Withheld reading", sensitivity=A.PRIVATE))
+    if authored:
+        case.add_many([
+            Place("port", "Fiction Quay", latitude=54.9, longitude=-4.2),
+            Event("job", "occupation", date="1844", place_id="port", participant_ids=["a"], sensitivity=A.PUBLIC),
+            Study("account", "Family & work", kind="biography", related_ids=["a", "port", "r1"], status="reviewed",
+                  body="# The register\n\nSee [[r1|the entry]] and [[port]].[^a]\n\n[^a]: Signed by [[a]].",
+                  updated_on="2026-06-20", sensitivity=A.PUBLIC),
+            Study("other", "Other records", kind="source-notebook", related_ids=["a"],
+                  body="# The register\n\nAn earlier account.[^a]\n\n[^a]: See [[r1]].",
+                  updated_on="2026-05-22", sensitivity=A.PUBLIC),
+            Study("unrelated", "A group", kind="county", related_ids=["a"], body="County text", sensitivity=A.PUBLIC),
+            Study("hidden", "Hidden profile", kind="biography", related_ids=["a", "r2"],
+                  body="Withheld biography", sensitivity=A.PUBLIC),
+        ])
     name = "images/A & B.png"
     paths = build_site(case, ProjectConfig(), root, published_files={name: ("r1",)}, directory_urls=True)
     (root / "images").mkdir(exist_ok=True)
@@ -1373,6 +1387,46 @@ class ReaderTests(unittest.TestCase):
             self.assertNotIn("readings/families.html", paths)
             self.assertNotIn("Withheld reading", str(reading))
             self.assertNotIn("Withheld reading", html)
+            self.assertFalse(check_site(Path(tmp))["broken"])
+
+    def test_source_notebook_keeps_authored_groups_with_stable_links_and_one_map(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths, _ = manuscript_example(root, authored=True)
+            profile, = [p for p in paths if p.startswith("people/p-") and p.endswith(".html")]
+            html = paths[profile].read_text()
+            notes = html.split('id="source-notebook"', 1)[1].split('data-notebook-body', 1)[0]
+            self.assertFalse(Targets(paths[profile]).duplicates)
+            self.assertEqual(2, notes.count('class="notebook-account"'))
+            self.assertLess(notes.index("Family &amp; work"), notes.index("Other records"))
+            self.assertEqual(1, notes.count('id="notebook-places"'))
+            self.assertIn("Fiction Quay", notes)
+            self.assertIn("assets/study-map.js", html)
+            self.assertIn(">the entry</a>", notes)
+            self.assertNotIn("County text", notes)
+            self.assertNotIn("Withheld biography", html)
+            self.assertNotIn("Withheld reading", html)
+            self.assertFalse(check_site(root)["broken"])
+
+    def test_only_a_single_named_subject_inherits_a_notebook_without_citations(self):
+        case = ResearchCase("accounts", "Fictional biographies")
+        case.add_many([
+            Person("a", names=[Name("Anne")], living=L.DECEASED, sensitivity=A.PUBLIC),
+            Person("b", names=[Name("Bea")], living=L.DECEASED, sensitivity=A.PUBLIC),
+            Study("one", "The toll bridge", kind="source-notebook", body="The one-person account.",
+                  related_ids=["a"], sensitivity=A.PUBLIC),
+            Study("two", "Two families", kind="biography", body="Two families shared the bridge.",
+                  related_ids=["a", "b"], sensitivity=A.PUBLIC),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
+            pages = [p.read_text() for k, p in paths.items() if k.startswith("people/p-") and k.endswith(".html")]
+            self.assertEqual(2, len(pages))
+            profile, = [html for html in pages if 'id="source-notebook"' in html]
+            self.assertIn("The one-person account.", profile)
+            self.assertNotIn("Two families shared the bridge.", profile)
+            self.assertNotIn("data-notebook-body", profile)
+            self.assertNotIn("assets/study-map.js", profile)
             self.assertFalse(check_site(Path(tmp))["broken"])
 
     def test_source_notebook_keeps_records_past_the_preview_and_only_approved_copies(self):

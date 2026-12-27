@@ -991,7 +991,15 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .profile-tools {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .profile-tools :is(button,a) {font-size:14px;line-height:1.4;padding:7px 10px}
 .profile-tools+.hint textarea {width:100%;min-height:130px}
-.notebook-heading {font:400 26px/1.25 var(--serif);margin:28px 0 12px}
+.notebook-heading {font:400 clamp(29px,2.85vw,38px)/1.18 var(--serif);margin:28px 0 12px}
+.notebook-account {background:var(--surface);padding:clamp(14px,2.1vw,28px);border:1px solid var(--line);border-top:0}
+.notebook-account h4 {font:400 clamp(25px,2.6vw,34px)/1.16 var(--serif);margin:0 0 12px}
+.notebook-account h5 {font:400 clamp(21px,2.1vw,27px)/1.24 var(--serif);margin:22px 0 10px}
+.notebook-account h6 {font:600 16px/1.35 var(--sans);margin:18px 0 8px}
+.notebook-account p {max-width:68ch;overflow-wrap:anywhere}
+.notebook-account .study-places {max-width:39rem;margin:18px 0 0}
+.notebook-account .study-map-frame,.notebook-account .study-map-frame label {min-width:0;max-width:100%}
+.notebook-account .study-locator {background:var(--surface)}
 .source-notebook {margin:12px 0 0;min-width:0}
 .notebook-evidence {display:grid;gap:4px;border-top:1px solid var(--line);padding:12px 0 4px;margin-top:12px}
 .notebook-group {font:400 24px/1.25 var(--serif);margin:16px 0 6px}
@@ -1002,7 +1010,7 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .source-notebook>summary {padding:16px;background:#eaf0e4;border:1px solid #d1ddc9;border-radius:6px}
 .source-notebook :is(ol,li,details) {min-width:0}
 .source-notebook ol {padding-left:2rem}
-.source-notebook li {margin:8px 0;padding:8px 0;border-bottom:1px solid var(--line)}
+.source-notebook [data-notebook-body] li {margin:8px 0;padding:8px 0;border-bottom:1px solid var(--line)}
 .source-notebook img {display:block;max-width:100%;max-height:420px;margin-block:10px}
 .source-notebook :is(input[type=search],select) {max-width:100%;min-width:0}
 .source-notebook input[type=search] {width:100%}

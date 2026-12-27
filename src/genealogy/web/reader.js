@@ -1019,7 +1019,7 @@
       'wikitree-update':['updates','archive-tools'], 'research-update':['updates','archive-tools'],
       research:['research-findings','overview'], 'research-findings':['overview'],
       'parents-account':['family-heading'],
-      'full-research':['research-findings','overview'], 'imported-identity':[outline.some(([id])=>id==='family')?'family':'overview'],
+      'full-research':['source-notebook','research-findings','overview'], 'imported-identity':[outline.some(([id])=>id==='family')?'family':'overview'],
       sources:['source-reading'], 'source-register':['source-notebook'], about:['overview'],
       'review-provenance':['archive-tools'], 'research-tools':['archive-tools'], 'original-notes':['archive-tools']
     };

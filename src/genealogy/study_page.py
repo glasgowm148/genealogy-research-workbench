@@ -1,12 +1,47 @@
 """Open a public study with its account, its locality or its county map."""
 from __future__ import annotations
 
+from collections import defaultdict
+
 from .directories import text
+
+
+def _kind(row: dict) -> str:
+    return " ".join(str(row.get("kind") or "").lower().replace("_", " ").replace("-", " ").split())
+
+
+def notebook_guides(studies, people, urls, prose, locator) -> dict[str, str]:
+    """Keep the author's reading with a single subject, ahead of the original records."""
+    accounts = defaultdict(list)
+    for sid, row in studies.items():
+        if not row.get("body") or _kind(row) not in {"biography", "biographical study", "source notebook"}:
+            continue
+        subjects = {rid for rid in row.get("related_ids", []) if rid in people}
+        if len(subjects) == 1:
+            accounts[subjects.pop()].append(sid)
+
+    guides = {}
+    for pid, ids in accounts.items():
+        sections = []
+        linked = [rid for sid in ids for rid in studies[sid].get("related_ids", [])]
+        places = locator(pid, linked)
+        for sid in sorted(ids, key=lambda key: (studies[key].get("updated_on") or "", key), reverse=True):
+            row = studies[sid]
+            target = "notebook-" + urls[sid].split("/")[-1].removesuffix(".html")
+            status = " · ".join(str(v) for v in (row.get("status"), row.get("updated_on")) if v)
+            sections.append(f'<section class="notebook-account" aria-labelledby="{target}">'
+                            f'<h4 id="{target}">{text(row["title"])}</h4>'
+                            f'<p class="meta"><a href="../{text(urls[sid])}">Open the study</a>'
+                            + (f' · {text(status)}' if status else "") + '</p>'
+                            + prose(row["body"], "../", target, heading_offset=4)
+                            + (places if not sections else "") + '</section>')
+        guides[pid] = "".join(sections)
+    return guides
 
 
 def layout(row: dict) -> str:
     """Only an explicit editorial designation changes the reading layout."""
-    kind = " ".join(str(row.get("kind") or "").lower().replace("_", " ").replace("-", " ").split())
+    kind = _kind(row)
     if kind in ("county", "county study"):
         return "county"
     if kind in ("place", "place study"):

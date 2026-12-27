@@ -1496,8 +1496,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         text = readable(rid)
         return text if len(text) <= 90 else text[:87].rstrip() + "…"
 
-    def prose(text: str | None, prefix: str, scope: str) -> str:
-        return render_prose(text, lambda rid: (prefix + record_routes[rid], record_label(rid)) if rid in record_routes else None, heading_offset=2, scope=scope)
+    def prose(text: str | None, prefix: str, scope: str, *, heading_offset=2) -> str:
+        return render_prose(text, lambda rid: (prefix + record_routes[rid], record_label(rid)) if rid in record_routes else None, heading_offset=heading_offset, scope=scope)
 
     def subject_item(rid: str, prefix: str) -> str:
         span = lifespan(rid) if rid in people else ""
@@ -1792,7 +1792,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return ('<ul class="study-stats" aria-label="This study at a glance">'
                 + "".join(f'<li><strong>{n:,}</strong> <span>{_text(one if n == 1 else many)}</span></li>' for n, one, many in counts) + "</ul>")
 
-    def study_locator(row: dict[str, Any], evs: list[dict[str, Any]], who: list[str], prefix: str) -> str:
+    def study_locator(row: dict[str, Any], evs: list[dict[str, Any]], who: list[str], prefix: str, *, notebook=False) -> str:
         """The place-page basemap cropped to fit every located place of the study, one marker each."""
         ids = dict.fromkeys([*(e["place_id"] for e in evs if e.get("place_id")), *(rid for rid in row.get("related_ids", []) if rid in places)])
         located = sorted((places[i] for i in ids if i in places and places[i].get("latitude") is not None and places[i].get("longitude") is not None),
@@ -1819,12 +1819,17 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                         for p, (x, y) in list(zip(located, xy))[:STUDY_MAP_DRAWN])
         named = [ref(p["id"], prefix, p["name"]) for p in located[:STUDY_MAP_NAMED]]
         more = len(located) - len(named)
-        label = f'Map of {len(located)} {"place" if len(located) == 1 else "places"} in this study'
-        return ('<section class="study-places" aria-labelledby="study-places"><h2 id="study-places">Places in this study</h2>'
+        context = "notebook" if notebook else "study"
+        label = f'Map of {len(located)} {"place" if len(located) == 1 else "places"} in this {context}'
+        heading = "h5" if notebook else "h2"
+        explanation = ("Each dot marks a place mentioned in this person’s records or linked to an account in this notebook."
+                       if notebook else "Each dot marks an event location for someone in the study or a place the study links.")
+        return (f'<section class="study-places" aria-labelledby="{context}-places">'
+                f'<{heading} id="{context}-places">Places in this {context}</{heading}>'
                 f'<figure class="place-locator study-locator"><svg class="place-map" viewBox="{left:.1f} {top:.1f} {w:.1f} {h:.1f}" role="img" aria-label="{_text(label)}">'
                 f'<rect width="960" height="480" fill="#e8efec"/><image href="{prefix}assets/world.svg" width="960" height="480"/>{marks}</svg>'
-                '<figcaption>Each dot is a place where the study\'s people have a recorded event, or a place it links, at its supplied coordinates on a '
-                'Natural Earth overview; rings mark places located only broadly. Shared places do not prove kinship. '
+                f'<figcaption>{explanation} The map uses supplied coordinates on a Natural Earth overview. '
+                'Rings mark approximate locations. Shared places do not prove kinship. '
                 + (f"The first {STUDY_MAP_DRAWN} by name are drawn. " if len(located) > STUDY_MAP_DRAWN else "")
                 + f'<span class="study-place-names">Places: {", ".join(named)}' + (f" and {more:,} more" if more > 0 else "") + '.</span></figcaption></figure></section>')
 
@@ -4271,8 +4276,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, cohort_edges, dated, record_routes, history,
                                                       networks, parent_links, config.grades)
         pages["findings.html"] = "".join([log[0], '<div id="research-progress" data-cohorts="findings"></div>', *log[1:]])
+    def notebook_locator(pid, linked):
+        row = {"related_ids": linked}
+        return study_locator(row, study_events(row, [pid]), [pid], "../", notebook=True)
+
+    guides = study_page.notebook_guides(studies, people, study_urls, prose, notebook_locator) if directory_urls else {}
     reader = Reader(project, config, routes, record_routes, readable, place_region_of,
-                    directories.Directories(pages, extra_titles, reader_files), similar=similar, area_members=area_members)
+                    directories.Directories(pages, extra_titles, reader_files), similar=similar, area_members=area_members,
+                    notebook_guides=guides)
     reader.finding_indexes(finding_groups, newest_finding, subject_paths)
     reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS, rejected)
     profiles = PublicProfiles(reader, PARENT_KINDS, PARTNER_KINDS, SIBLING_KINDS, base_url) if directory_urls else None
@@ -4374,7 +4385,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             transcript = f"data/readings/{reading[1]}.js"
             if transcript in reader_files:
                 data_script += f'<script defer src="{prefix}{transcript}"></script>'
-        if path.startswith("studies/s-") and 'class="place-locator study-locator"' in content:
+        if path.startswith(("studies/s-", "people/p-")) and 'class="place-locator study-locator"' in content:
             data_script += f'<script defer src="{prefix}assets/study-map.js"></script>'
         if path == "documents.html" or reading or path.startswith("collections/copies"):
             data_script += f'<script defer src="{prefix}assets/manuscript.js"></script>'

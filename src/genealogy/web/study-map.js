@@ -19,10 +19,11 @@
   const [left,top,width,height]=svg.getAttribute('viewBox').trim().split(/\s+/).map(Number);
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
   const radii=marks.map(m=>Number(m.getAttribute('r')));
-  // County readings label the most represented places. Work in screen pixels
+  // County readings and source notebooks label the most represented places. Work in screen pixels
   // so labels remain the same size in the enlarged map and at every zoom.
-  const county=!!figure.closest('#county-study');
-  const names=county?marks.map((m,i)=>{
+  const notebook=!!figure.closest('.source-notebook');
+  const labelled=!!figure.closest('#county-study')||notebook;
+  const names=labelled?marks.map((m,i)=>{
     const name=document.createElementNS(svg.namespaceURI,'text');
     name.setAttribute('class','county-map-label');
     name.setAttribute('aria-hidden','true');
@@ -104,6 +105,11 @@
     const link=anchor(mark.dataset.place,label(mark));
     inspect.append(link);
     if(mark.classList.contains('broad'))inspect.append(node('p','Only a broad location is recorded.','meta'));
+    if(notebook){
+      inspect.append(node('p',mark.dataset.members?'A record for this person mentions the place.':
+        'A linked study mentions the place.','meta'));
+      return;
+    }
     const matching=profiles(mark);
     if(!matching.length){
       inspect.append(node('p','No person in this study has an event recorded here.','meta'));
@@ -145,11 +151,11 @@
   }
   choice.onchange=()=>show(marks[choice.value]);
   svg.before(frame);
-  frame.append(controls,svg,field('Study location',choice),inspect);
+  frame.append(controls,svg,field(notebook?'Notebook location':'Study location',choice),inspect);
   if(window.HTMLDialogElement?.prototype.showModal){
     const enlarge=action('Enlarge map',()=>{
       const dialog=node('dialog',null,'study-map-dialog');
-      dialog.setAttribute('aria-label','Places in this study');
+      dialog.setAttribute('aria-label',notebook?'Places in this notebook':'Places in this study');
       const close=action('Close map',()=>dialog.close());
       enlarge.replaceWith(close);
       dialog.append(frame);document.body.append(dialog);
@@ -160,6 +166,6 @@
     });
     controls.append(enlarge);
   }
-  if(county&&window.ResizeObserver)new ResizeObserver(drawLabels).observe(svg);
+  if(labelled&&window.ResizeObserver)new ResizeObserver(drawLabels).observe(svg);
   zoom(1);
 })();

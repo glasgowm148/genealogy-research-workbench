@@ -121,8 +121,11 @@ def sample_pairs(reference: Path, site: Path):
         if target not in representatives:
             # Prefer a populated study or dossier with its optional panels
             # over whichever record happened to hash to the first path.
-            representatives[target] = min(counterparts(site, target),
-                                          key=lambda p: (-p.stat().st_size, p.name), default=None)
+            def rank(path):
+                register_only = target.endswith("#source-notebook") and not contains(path, b'class="notebook-account"')
+                return register_only, -path.stat().st_size, path.name
+
+            representatives[target] = min(counterparts(site, target), key=rank, default=None)
         path = representatives[target]
         if path:
             entry = {"Older atlas addresses": "onetree/standalone/index.html",

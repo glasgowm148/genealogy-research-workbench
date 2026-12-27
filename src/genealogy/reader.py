@@ -69,6 +69,7 @@ class Reader:
     indexes: Directories
     similar: dict[str, list[tuple[str, duplicates.Comparison]]] = field(default_factory=dict)
     area_members: dict[str, tuple[str, list[str]]] = field(default_factory=dict)
+    notebook_guides: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self):
         self.source_groups = set()
@@ -1118,8 +1119,13 @@ class Reader:
 
     def source_notebook(self, pid, citations):
         """Only the people who open a notebook need the source readings."""
-        if not self.publish_readings or (len(citations) <= 24 and not any(cid in self.reading_targets for cid in citations)):
+        guide = self.notebook_guides.get(pid, "")
+        if not self.publish_readings or (not guide and len(citations) <= 24 and not any(cid in self.reading_targets for cid in citations)):
             return ""
+        heading = '<h3 class="notebook-heading">Source notebook</h3>'
+        if not citations:
+            return (heading + '<details class="source-notebook" id="source-notebook">'
+                    '<summary>Read the complete source notebook</summary>' + guide + '</details>')
         rows = []
         for cid in citations:
             record = self.citations[cid]
@@ -1137,8 +1143,8 @@ class Reader:
                     item[label] = self.links(ids)
             if self.copies[cid]:
                 item["copies"] = self.copies[cid]
-            if guide := self.transcription_paths.get(cid):
-                item["reading"] = guide
+            if reading := self.transcription_paths.get(cid):
+                item["reading"] = reading
             for field in ("transcription", "quotation", "abstract"):
                 if record.get(field):
                     # A register may name hundreds of people. Write its words only once.
@@ -1153,10 +1159,9 @@ class Reader:
         key = PurePosixPath(self.urls[pid]).stem
         self.files[f"data/notebooks/{key}.js"] = "window.GENEALOGY_NOTEBOOK_" + key.replace('-', '_') + "=" + script_data(rows) + ";\n"
         return (
-            '<h3 class="notebook-heading">Source notebook</h3>'
-            f'<details class="source-notebook" id="source-notebook" data-notebook="{key}">'
+            heading + f'<details class="source-notebook" id="source-notebook" data-notebook="{key}">'
             f'<summary>Read the complete source notebook <span>({len(rows):,})</span></summary>'
-            '<p class="meta">Read the linked records here or open a source for its full evidence and citations.</p>'
+            + guide + '<p class="meta">Read the linked records here or open a source for its full evidence and citations.</p>'
             '<div data-notebook-body></div></details>'
         )
 
@@ -1167,7 +1172,10 @@ class Reader:
 
         citations = sorted(set(groups.get("citations", [])), key=order)
         if not citations:
-            return ""
+            if pid not in self.notebook_guides:
+                return ""
+            return ('<section id="sources" aria-labelledby="profile-source-heading">'
+                    '<h2 id="profile-source-heading">Sources</h2>' + self.source_notebook(pid, citations) + '</section>')
         items = []
         for cid in citations[:24]:
             row = self.citations[cid]
@@ -1194,7 +1202,8 @@ class Reader:
             '<h2 id="profile-source-heading">Sources</h2>'
             '<p>These records are cited for the person, their family or a finding about them. '
             'The dates below belong to the records and can differ from the dates of life events.</p>'
-            '<ol class="profile-records">' + "".join(items) + '</ol>'
+            + ('<p><a href="#source-notebook">Read the source notebook</a></p>' if pid in self.notebook_guides else "")
+            + '<ol class="profile-records">' + "".join(items) + '</ol>'
             + f'<p>{link("../records.html?person=" + quote(pid, safe=""), f"See all linked records ({count:,})")}</p>'
             + self.source_notebook(pid, citations) + '</section>'
         )
