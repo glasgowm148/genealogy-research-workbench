@@ -235,8 +235,10 @@ def build(reader: Reader, parent_links, sex, rejected):
     title = f"The {surname} lineage" if surname else "The paternal lineage"
     reader.pages["paternal-lineage.html"] = (
         '<div class="lineage-presentation"><header class="lineage-cover">'
-        '<div class="line-bar"><strong><a href="index.html">' + text(reader.config.name) + '</a></strong>'
-        '<a data-lineage-switch href="paternal-timeline.html">Timeline view</a></div>'
+        '<nav class="line-bar lineage-links" aria-label="Lineage navigation">'
+        '<a href="index.html" aria-label="Project home"><span>Project </span>Home</a>'
+        '<a href="map.html" aria-label="Family map"><span>Family </span>Map</a>'
+        '<a data-lineage-switch href="paternal-timeline.html">Timeline<span> view</span></a></nav>'
         '<h1>' + text(title) + '</h1><p class="eyebrow">Paternal branches and family history</p>'
         '<div class="lineage-intro"><p class="lead">Follow one line from its earliest published branch to the families recorded in this collection.</p>'
         '<aside class="line-boundary"><strong>How to read this timeline.</strong> Each stage pairs the reported '

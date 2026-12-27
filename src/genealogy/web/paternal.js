@@ -791,17 +791,18 @@
     bar.append(brief,all);
     const mast=root.querySelector('.line-mast'), index=root.querySelector('.line-nav');
     mast.after(bar);
-    // A phone opens on the study itself. The chapter list sticks beneath
-    // the site bar while reading, with the same order for the keyboard.
-    const narrow=matchMedia('(max-width:760px)');
+    // Keep the same chapter links and reading position as the header changes size.
+    const narrow=matchMedia('(max-width:760px)'), wide=matchMedia('(min-width:1100px)');
     function arrange() {
       const focused=index.contains(document.activeElement) && document.activeElement;
-      if (narrow.matches) mast.after(index);
+      if (wide.matches) toggle.before(index);
+      else if (narrow.matches) mast.after(index);
       else mast.before(index);
       if (focused) focused.focus({preventScroll:true});
     }
     arrange();
     narrow.addEventListener('change',arrange);
+    wide.addEventListener('change',arrange);
     function update() {
       const entries=[...disclosures];
       all.setAttribute('aria-pressed',String(entries.every(([,d])=>d.open)));
@@ -820,7 +821,7 @@
     }
     function chooseDepth(full) {
       for (const [chapter,block] of disclosures) block.open=full||overview.has(chapter.id);
-      const selected=root.querySelector('.line-nav [aria-current]');
+      const selected=index.querySelector('[aria-current]');
       const clear=!full&&selected&&![...overview,'dna-overview'].includes(selected.hash.slice(1));
       saveQuery({detail:full?'full':''},clear);
       update();
@@ -828,7 +829,7 @@
     }
     brief.onclick=()=>chooseDepth(false);
     all.onclick=()=>chooseDepth(true);
-    root.querySelector('.line-nav').addEventListener('click',event=>{
+    index.addEventListener('click',event=>{
       const link=event.target.closest('a');
       if (link?.hash&&link.hash===location.hash) follow(true);
     });
@@ -861,7 +862,14 @@
     const diagram=active.querySelector('.line-chart-scroll');
     if (diagram) diagram.scrollLeft=Math.max(0,diagram.querySelector('[aria-current]').offsetLeft-12);
     for (const a of nav) {
-      if (a.hash==='#'+active.id) a.setAttribute('aria-current','location');
+      if (a.hash==='#'+active.id) {
+        a.setAttribute('aria-current','location');
+        if (continuous) {
+          const strip=a.parentElement;
+          if (a.offsetLeft<strip.scrollLeft||a.offsetLeft+a.offsetWidth>strip.scrollLeft+strip.clientWidth)
+            strip.scrollLeft=a.offsetLeft-(strip.clientWidth-a.offsetWidth)/2;
+        }
+      }
       else a.removeAttribute('aria-current');
     }
     const mast=root.querySelector('.line-mast');
