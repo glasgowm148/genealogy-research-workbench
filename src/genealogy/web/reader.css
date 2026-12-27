@@ -1826,6 +1826,23 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .cohort-panel>.progress-section {padding:16px 0;border-bottom:1px solid var(--line)}
 .progress-section>summary {font:400 clamp(19px,1.85vw,24px)/1.28 var(--serif);color:var(--ink)}
 .progress-section[open]>summary {margin-bottom:14px}
+#progress-history .reader-filters:has(#progress-changes) {align-items:center}
+#progress-history .reader-filters:has(#progress-changes) a {font-size:14px}
+#progress-history select,#individual-findings select {max-width:min(100%,24rem)}
+#individual-findings .table-wrap {max-width:100%;overflow-x:auto}
+#individual-findings table {width:100%;font-size:14px;table-layout:fixed}
+#individual-findings table :is(th,td) {padding:12px 10px;vertical-align:top;text-align:left;overflow-wrap:anywhere}
+#individual-findings th:first-child {width:8.5rem}
+#individual-findings th:last-child {width:34%}
+#individual-findings td p {margin:7px 0 0}
+#findings-more {margin-top:12px}
+@media(max-width:850px) {
+  #individual-findings table,#individual-findings :is(tbody,tr,td) {display:block;width:100%}
+  #individual-findings thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #individual-findings tr {padding:12px 0;border-block-start:1px solid var(--line)}
+  #individual-findings table td {padding:4px 0;border:0}
+  #individual-findings td:first-child {font-size:13px;color:var(--muted);font-weight:600}
+}
 .progress-section .reader-filters label:has(input[type=checkbox]) {flex-direction:row;align-items:center;gap:8px;min-height:42px}
 .progress-section .reader-filters input[type=checkbox] {width:16px;min-height:0;height:16px;accent-color:var(--forest)}
 

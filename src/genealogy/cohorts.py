@@ -6,7 +6,7 @@ from collections import defaultdict
 from typing import Any, Callable
 
 from .directories import script_data, short
-from .labels import parent_role, relationship_label
+from .labels import assessment_label, parent_role, relationship_label
 
 
 def sex_label(value: str | None) -> str:
@@ -89,19 +89,36 @@ def index(rows, edges, findings, urls, history, networks, parent_links, grades) 
             if after is None or (change.get("before") and before is None):
                 continue
             child, parent = positions[link["subject_id"]], positions[link["object_id"]]
-            yield [child, parent, _role(link, rows[parent]), before, after], link
+            # Preserve only the public finding's historical wording and estimates.
+            # The current link's estimate cannot fill a gap in this history.
+            detail = {key: change[key] for key in ("before_estimate", "after_estimate") if change.get(key) is not None}
+            for side in ("before", "after"):
+                if change.get(side) in grades:
+                    detail[side] = assessment_label(change[side], grades)
+            if change.get("note"):
+                detail["note"] = short(change["note"], 240)
+            yield [child, parent, _role(link, rows[parent]), before, after], link, detail
 
-    log = []
+    log, undated = [], []
     for finding in findings:
-        date = finding["recorded_on"]
-        changes, links = [], []
-        for assessment, link in assessments(finding):
+        date = finding.get("recorded_on")
+        changes, links, details = [], [], {}
+        for assessment, link, detail in assessments(finding):
+            if detail:
+                details[len(changes)] = detail
             changes.append(assessment)
             links.append(link)
+        if not date and not changes:
+            continue
         entry = [date, short(finding["conclusion"], 130), urls[finding["id"]], len(finding.get("changes", [])), changes]
-        if len(changes) >= 2 and (pairs := _replacements(changes, links, rows)):
+        pairs = _replacements(changes, links, rows) if len(changes) >= 2 else []
+        if pairs or details:
             entry.append(pairs)
-        log.append(entry)
+        if details:
+            entry.append(details)
+        (log if date else undated).append(entry)
     data = {"people": rows, "links": edges, "findings": log, "history": history,
             "networks": {k: v for k, v in networks.items() if k != "current"}}
+    if undated:
+        data["undated"] = undated
     return "window.GENEALOGY_COHORTS=" + script_data(data) + ";\n"

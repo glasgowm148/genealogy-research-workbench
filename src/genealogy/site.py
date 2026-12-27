@@ -4338,7 +4338,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     pages["changes.html"] = change_log()
     reader_files: dict[str, str] = dict(study_histories)
     if cohort_rows:
-        reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, cohort_edges, dated, record_routes, history,
+        recorded = dated + [f for f in project["findings"] if not f.get("recorded_on") and f.get("changes")]
+        reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, cohort_edges, recorded, record_routes, history,
                                                       networks, parent_links, config.grades)
         pages["findings.html"] = "".join([log[0], '<div id="research-progress" data-cohorts="findings"></div>', *log[1:]])
     def notebook_locator(pid, linked):

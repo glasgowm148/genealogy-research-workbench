@@ -365,7 +365,10 @@ def add_parent_assessment(project, citation, captured):
             recorded_on="2026-10-31",
             access="public",
             links=["person:iona", "person:otis", relation, (citation, "citation")],
-            extra={"confidence": "probable", "changes": [{"record_id": relation, "before": None, "after": "probable", "note": None}]},
+            extra={"confidence": "probable", "changes": [
+                {"record_id": relation, "before": None, "after": "probable", "after_estimate": 78,
+                 "note": "The payment entry calls the collector her father."},
+            ]},
         )
         research.add_question(
             tx,

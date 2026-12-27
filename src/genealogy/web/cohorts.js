@@ -37,7 +37,7 @@
       // even on the findings page, where the initial cohort can be 1850.
       if (host.dataset.cohorts === 'findings' && !values.cutoff) values.cutoff = 'all';
       if (host.dataset.cohorts === 'statistics') values.gender = '';
-      else Object.assign(values, {'priority-order':'','priority-kind':''});
+      else Object.assign(values, {'priority-order':'','priority-kind':'',through:'',links:''});
       saveQuery(values);
     };
     controls.oninput = refresh;
@@ -201,12 +201,116 @@
       showGroups(0);
     });
   }
+  const changeKinds = [
+    ['major','Parent or rating level changed'],['fathers','New or replacement parents only'],
+    ['levels','Rating level changes only'],['all','All changes, including percentages']
+  ];
+  function changeLabels(el, line) {
+    const noun=line==='all' ? 'parent' : line;
+    el.options[0].textContent=noun[0].toUpperCase()+noun.slice(1)+' or rating level changed';
+    el.options[1].textContent='New or replacement '+noun+'s only';
+  }
+
+  // Search recorded comparisons across the entire history, independently of
+  // the number of dates visible on the daily chart. Build rows on demand.
+  function individualFindings(items, matching, initial) {
+    const section=node('details',null,'progress-section'), title=node('summary');
+    section.id='individual-findings';
+    const label=node('h2','Individual findings');
+    label.id='individual-findings-title';
+    title.append(label,node('span','Search the published assessments by name, profile ID or date.','meta'));
+    const filters=node('div',null,'reader-filters'), count=node('p',null,'reader-count');
+    const kind=select([...changeKinds.slice(0,3),['research',changeKinds[3][1]],
+      ['change','Confidence changes (percentages or grades)'],['first','First individual ratings'],['all','All assessments']]);
+    kind.id='findings-kind'; kind.autocomplete='off';
+    const search=node('input'), outside=node('input');
+    search.type='search'; search.id='findings-search'; search.placeholder='Name, profile ID or date';
+    outside.type='checkbox'; outside.id='findings-all-cohorts';
+    filters.append(field('Show',kind),field('Search findings',search),field('Include people outside the selected cohort',outside));
+    const wrap=node('div',null,'table-wrap'), table=node('table'), head=table.createTHead().insertRow();
+    wrap.tabIndex=0;
+    wrap.setAttribute('role','region'); wrap.setAttribute('aria-label','Individual parent assessments');
+    for (const value of ['Review date','Child and parent','Individual assessment','Evidence and reason']) {
+      const th=node('th',value); th.scope='col'; head.append(th);
+    }
+    const body=table.createTBody(), more=node('button','Show 100 more');
+    body.id='findings-rows'; count.id='findings-count'; count.setAttribute('role','status');
+    more.id='findings-more'; more.type='button'; more.hidden=true;
+    wrap.append(table);
+    section.append(title,node('p','Published parent assessments, newest first. Undated assessments appear last. '+
+      'The line and confidence filters above apply across all dates. Percentages appear only when recorded.'),
+      filters,count,wrap,more);
+    let rows=[], limit=0, dirty=true;
+    function appendRows() {
+      for (const [item,row] of rows.slice(limit,limit+100)) {
+        const tr=body.insertRow(), {child,parent,role,old,reading,note}=row;
+        tr.insertCell().textContent=item.date || 'Date not recorded';
+        const pair=tr.insertCell();
+        pair.append(profile(child),node('br'),role[0].toUpperCase()+role.slice(1)+': ',profile(parent));
+        if (old) pair.append(node('br'),'Replaces ',profile(old[1]));
+        tr.insertCell().textContent=reading;
+        const evidence=tr.insertCell();
+        evidence.append(anchor(item.url,item.title));
+        if (note) evidence.append(node('p',note,'meta'));
+      }
+      limit+=100;
+      more.hidden=limit>=rows.length;
+    }
+    function render() {
+      if (!section.open) {dirty=true;return;}
+      if (!dirty) return;
+      dirty=false;
+      const query=fold(search.value.trim());
+      rows=[];
+      for (const item of items) {
+        for (const row of matching(item,kind.value,outside.checked)) {
+          if (query) {
+            const names=[row.child,row.parent,row.old?.[1]].filter(i=>i!=null)
+              .flatMap(i=>[people[i].name,people[i].id,people[i].external]);
+            if (!fold([item.date,item.title,row.note,...names].join(' ')).includes(query)) continue;
+          }
+          rows.push([item,row]);
+        }
+      }
+      count.textContent=fmt(rows.length)+(rows.length===1?' assessment':' assessments')+
+        (outside.checked?' · all birth dates':' · selected birth dates');
+      wrap.hidden=!rows.length;
+      body.replaceChildren();limit=0;appendRows();
+    }
+    function sync(value) {
+      kind.value=value==='all'?'research':value;
+    }
+    sync(initial);
+    const saved=params.get('findingsKind');
+    if (saved && [...kind.options].some(o=>o.value===saved)) kind.value=saved;
+    search.value=params.get('findingsSearch')||'';
+    outside.checked=params.get('allCohorts')==='1';
+    section.open=!!(saved || search.value || outside.checked);
+    section.ontoggle=render;
+    more.onclick=appendRows;
+    filters.oninput=()=>{
+      saveQuery({findingsKind:kind.value,findingsSearch:search.value.trim(),allCohorts:outside.checked?'1':''});
+      dirty=true;render();
+    };
+    return {section,reset() {
+      search.value='';outside.checked=false;
+    },refresh(line, value) {
+      if (value) sync(value);
+      changeLabels(kind,line);
+      dirty=true;render();
+    }};
+  }
+
   function changeLog(target) {
-    if (!data.findings.length) return;
+    if (!data.findings.length && !data.undated?.length) return;
     const days = new Map();
-    for (const [date,title,url,changes,assessments=[],replacements=[]] of data.findings) {
+    const allItems=[];
+    for (const [date,title,url,changes,assessments=[],replacements=[],details={}] of [...data.findings,...(data.undated||[])]) {
+      const item={date,title,url,changes,assessments,replacements,details};
+      if (assessments.length) allItems.push(item);
+      if (!date) continue;
       if (!days.has(date)) days.set(date,[]);
-      days.get(date).push({title,url,changes,assessments,replacements});
+      days.get(date).push(item);
     }
     const legend = node('ul',null,'daily-key');
     const chart = node('div',null,'daily-chart'), detail = node('div',null,'daily-detail');
@@ -222,28 +326,48 @@
     const dailyRows=table.createTBody();
     let range, offset, scope, line, minimum;
     const pageSize = 30;
-    function matching(item) {
+    const changeKind=select(changeKinds);
+    changeKind.id='progress-changes'; changeKind.autocomplete='off';
+    if (changeKinds.some(([key])=>key===params.get('changes'))) changeKind.value=params.get('changes');
+    const chartKind=()=>changeKind.value==='all'?'research':changeKind.value;
+    const individual=allItems.length ? individualFindings(allItems,matching,changeKind.value) : null;
+    function matching(item, kind=chartKind(), outside=false) {
       if (!item.assessments.length) return [];
       const eligible = i => {
         const [child,parent,role,from,to]=item.assessments[i];
-        return scope.has(child) && scope.has(parent) && (line==='all'||role===line) &&
-          to!==from && (to>=minimum || (from!=null && from>=minimum));
+        return (outside || (scope.has(child) && scope.has(parent))) && (line==='all'||role===line) &&
+          (to>=minimum || (from!=null && from>=minimum));
       };
-      // A replacement counts once, and only when both links pass the filters.
+      // Only join the two sides when both were published and in scope.
       const replaced=new Map(), withdrawn=new Set();
       for (const [old,next] of item.replacements) if (eligible(old) && eligible(next)) {
         replaced.set(next,item.assessments[old]); withdrawn.add(old);
       }
       const rows=[];
       item.assessments.forEach(([child,parent,role,from,to],i)=>{
-        if (!withdrawn.has(i)&&eligible(i)) rows.push({child,parent,role,from,to,old:replaced.get(i)});
+        if (withdrawn.has(i) || !eligible(i)) return;
+        const meta=item.details[i] || {}, old=replaced.get(i);
+        const start=meta.before_estimate, end=meta.after_estimate;
+        const first=from==null, level=!first && from!==to;
+        const percent=!first && start!=null && end!=null && start!==end;
+        if (kind==='major' && !first && !level) return;
+        if (kind==='fathers' && !first) return;
+        if (kind==='levels' && !level) return;
+        if (kind==='research' && !first && !level && !percent) return;
+        if (kind==='change' && !level && !percent) return;
+        if (kind==='first' && (!first || old)) return;
+        const grade=(label,n)=>label+(n==null?'':' ('+n+'%)');
+        const before=first?'New link':grade(meta.before || grades[from+1],start);
+        const reading=before+' → '+grade(meta.after || grades[to+1],end);
+        rows.push({child,parent,role,old,reading,note:meta.note,
+          series:old?4:first?0:level?(to>from?1:2):percent?(end>start?1:2):null});
       });
       return rows;
     }
     function summarize(items) {
       const counts = [0,0,0,items.length,0];
-      for (const item of items) for (const {from,to,old} of matching(item)) {
-        counts[old ? 4 : from == null ? 0 : to > from ? 1 : 2]++;
+      for (const item of items) for (const {series} of matching(item)) {
+        if (series!=null) counts[series]++;
       }
       return counts;
     }
@@ -252,11 +376,11 @@
       for (const item of items) {
         const li=node('li');
         li.append(anchor(item.url,item.title));
-        for (const {child,parent,role,from,to,old} of matching(item)) {
+        for (const {child,parent,role,reading,old} of matching(item)) {
           const change=node('p',null,'daily-change');
           change.append(profile(child),' · '+role+' · ');
           if (old) change.append(profile(old[1]),' ('+grades[old[3]+1]+', withdrawn) → ');
-          change.append(profile(parent),' · '+(from==null?'New link':grades[from+1])+' → '+grades[to+1]);
+          change.append(profile(parent),' · '+reading);
           li.append(change);
         }
         ul.append(li);
@@ -264,11 +388,12 @@
       detail.append(ul);
     }
     const label = (date, counts) => [date, ...counts.map((n,i)=>labels[i]+' '+fmt(n))].join(' · ');
+    let selectedDate=params.get('day') || '';
     function plot() {
       if (!scope) return;
       const rows = range ? Array.from({length:range},(_,i) => {
         const date = new Date(Date.parse(newest)-86400000*i).toISOString().slice(0,10);
-        return [date,days.get(date) || []];
+        return [date,shownDays.get(date) || []];
       }) : dates.slice(offset,offset+pageSize);
       navigation.hidden = range !== 0 || dates.length <= pageSize;
       older.disabled = offset+pageSize >= dates.length;
@@ -326,15 +451,19 @@
           {day:'numeric',month:'short',timeZone:'UTC'}) : date;
         b.append(node('span',short,'daily-date'));
         b.setAttribute('aria-pressed','false');
-        b.onclick = () => {
+        const choose = save => {
           selected?.setAttribute('aria-pressed','false');
           detail.replaceChildren();
           selected = selected===b ? null : b;
+          selectedDate=selected?date:'';
+          if (save) saveQuery({day:selectedDate});
           if (!selected) return;
           b.setAttribute('aria-pressed','true');
           detail.append(node('strong',b.title));
           dayDetail(items);
         };
+        b.onclick=()=>choose(true);
+        if (items.length && date===selectedDate) choose(false);
         if (items.length) {
           const row=dailyRows.insertRow(), cell=node('th'), button=node('button',date);
           cell.scope='row'; button.type='button';
@@ -353,19 +482,25 @@
         : 'No parent ratings changed in this selection. Bars count all dated findings. ') +
         'Select a day to see its findings.';
     }
-    older.onclick = () => { offset += pageSize; plot(); };
-    newer.onclick = () => { offset -= pageSize; plot(); };
+    function movePage(delta) {
+      offset+=delta;
+      selectedDate='';
+      saveQuery({day:''});
+      plot();
+    }
+    older.onclick = () => movePage(pageSize);
+    newer.onclick = () => movePage(-pageSize);
     const explanation = node('p',null,'meta');
     const tools = node('div', '', 'reader-filters daily-range'), list = node('ol', '', 'cohort-log');
     const buttons = [], newest = [...days.keys()].find(d => /^\d{4}-\d\d-\d\d$/.test(d));
     const count = node('p', '', 'reader-count');
     count.setAttribute('role','status');
     const more = node('button', 'Show 20 more dates');
-    let dates = [], n = 0;
+    let dates = [], n = 0, shownDays = new Map();
     function show() {
       for (const [date,items] of dates.slice(n,n+20)) {
         const li = node('li'), details = node('details');
-        const changes = items.reduce((a,b) => a+b.changes, 0);
+        const changes = items.reduce((a,b) => a+(specific()?matching(b).length:b.changes), 0);
         details.append(node('summary', `${date} · ${items.length} finding${items.length===1?'':'s'} · ${changes} assessment change${changes===1?'':'s'}`));
         for (const item of items) details.append(anchor(item.url, item.title));
         li.append(details); list.append(li);
@@ -374,13 +509,31 @@
       more.hidden = dates.length <= n;
     }
     more.onclick = show;
+    const specific=()=>['fathers','levels'].includes(changeKind.value);
+    function included(item) {
+      if (specific()) return matching(item).length>0;
+      // Keep the general findings diary, including dates without a parent
+      // assessment. A percentage-only change belongs to the wider view.
+      return changeKind.value==='all' || !item.assessments.length ||
+        item.assessments.some(([, , ,from,to])=>from!==to);
+    }
     function filter(d, save = false) {
-      if (save) saveQuery({days:d || 'all'});
+      if (save) saveQuery({days:d || 'all',range:''});
       list.replaceChildren(); n = 0;
       buttons.forEach(([limit,button]) => button.setAttribute('aria-pressed', String(limit===d)));
-      dates = [...days].filter(([date]) => !d || (/^\d{4}-\d\d-\d\d$/.test(date) &&
-        Date.parse(newest)-Date.parse(date) < d * 86400000));
-      range = d; offset = 0;
+      dates = [];
+      for (const [date,items] of days) {
+        if (d && (date.length!==10 || Date.parse(newest)-Date.parse(date)>=d*86400000)) continue;
+        const shown=items.filter(included);
+        if (shown.length) dates.push([date,shown]);
+      }
+      shownDays=new Map(dates);
+      range = d;
+      if (!shownDays.has(selectedDate)) {
+        if (selectedDate) saveQuery({day:''});
+        selectedDate='';
+      }
+      offset=!range && selectedDate ? Math.floor(dates.findIndex(([date])=>date===selectedDate)/pageSize)*pageSize : 0;
       const total = dates.reduce((sum, [,items]) => sum + items.length, 0);
       count.textContent = fmt(total) + (total === 1 ? ' dated finding' : ' dated findings') +
         (d ? ' · '+new Date(Date.parse(newest)-(d-1)*86400000).toISOString().slice(0,10)+' to '+newest : ' · all recorded dates');
@@ -392,7 +545,11 @@
       b.onclick = () => filter(d, true);
       tools.append(b); buttons.push([d,b]);
     }
-    filter(!newest || params.get('days') === 'all' ? 0 : params.get('days') === '14' ? 14 : 30);
+    const windowSize=params.get('days') || params.get('range');
+    const initialRange=newest?30:0;
+    const olderBookmark=days.has(selectedDate) && (selectedDate.length!==10 ||
+      Date.parse(newest)-Date.parse(selectedDate)>=30*86400000);
+    range=!newest || windowSize==='all' || (!windowSize && olderBookmark) ? 0 : windowSize==='14' ? 14 : initialRange;
     const daily = node('details',null,'progress-section');
     daily.id = 'progress-history'; daily.open = true;
     const entries = node('details',null,'daily-entries');
@@ -405,13 +562,46 @@
     const bar = node('div',null,'daily-explanation');
     bar.append(explanation,tools);
     const title=node('summary');
-    title.append(node('h2','What changed each day'));
-    daily.append(title,count,legend,bar,chart,navigation,detail,breakdown,entries);
-    target.append(daily);
-    return (ids,role,limit) => {
+    const heading=node('h2','What changed each day');
+    heading.id='history-title'; title.append(heading);
+    daily.append(title);
+    const description=node('p',null,'meta');
+    description.id='research-history-scope';
+    if (individual) {
+      const filters=node('div',null,'reader-filters');
+      filters.append(field('Show daily changes',changeKind),anchor('#individual-findings','Search across dates'));
+      daily.append(filters,description);
+    }
+    tools.setAttribute('role','group');
+    tools.setAttribute('aria-label','Date range');
+    daily.append(count,legend,bar,chart,navigation,detail,breakdown,entries);
+    if (days.size) target.append(daily);
+    if (individual) target.append(individual.section);
+    changeKind.onchange=()=>{
+      saveQuery({changes:changeKind.value,findingsKind:''});
+      filter(range);
+      individual.refresh(line,changeKind.value);
+    };
+    controls.addEventListener('reset',()=>{
+      changeKind.value='major';
+      selectedDate='';
+      saveQuery({changes:'',range:'',days:'',day:'',findingsKind:'',findingsSearch:'',allCohorts:'',through:'',links:''});
+      individual?.reset();
+      individual?.refresh(line,changeKind.value);
+      filter(initialRange);
+    });
+    return (ids,role,limit,cutoff) => {
       if (ids === scope && role === line && limit === minimum) return;
+      if (scope && selectedDate) {
+        selectedDate='';
+        saveQuery({day:''});
+      }
       scope = ids; line = role; minimum = limit;
-      plot();
+      changeLabels(changeKind,line);
+      description.textContent='Parent changes for '+(cutoff?'people born through '+cutoff:'all birth dates')+
+        '. Both people must be in the selection. Undated assessments appear only in the individual findings.';
+      filter(range);
+      individual?.refresh(line);
     };
   }
 
@@ -424,6 +614,8 @@
       for (let through = Math.ceil(lo/50)*50; through < hi + 50; through+=50) cutoffs.push([through, 'Born through '+through]);
     }
     const compact = host.dataset.cohorts === 'findings';
+    if (!params.has('cutoff') && params.has('through')) params.set('cutoff',params.get('through'));
+    if (!params.has('confidence') && params.has('links')) params.set('view',params.get('links'));
     if (!params.has('confidence') && params.has('view')) {
       params.set('confidence', {working:'0', supported:'2', confident:'3'}[params.get('view')] || '0');
     }
@@ -673,7 +865,7 @@
       }
       const {members,links,candidates,networks} = groups;
       const t = +threshold.value;
-      updateLog?.(groups.ids,role.value,t);
+      updateLog?.(groups.ids,role.value,t,era.value);
       if (!networks.has(t)) networks.set(t,network(members,links,t));
       const stats = networks.get(t);
       summary.textContent = fmt(members.length)+' of '+fmt(people.length)+' people in this group';
@@ -717,9 +909,11 @@
     links.append(anchor('tree.html','Explore the whole tree →'),anchor('#early-connections','Early connections'));
     if (compact && document.getElementById('lf-feed')) links.append(anchor('#lf-feed','Latest findings below ↓'));
     intro.append(links);
-    if (updateLog) controls.append(anchor('#progress-history','Daily changes'));
+    if (target.querySelector('#progress-history')) controls.append(anchor('#progress-history','Daily changes'));
+    if (target.querySelector('#individual-findings') && !target.querySelector('#progress-history'))
+      controls.append(anchor('#individual-findings','Individual findings'));
     controls.append(anchor('#explore','Explore'),anchor('#method','Method'));
-    const daily = target.querySelector('#progress-history');
+    const daily = target.querySelector('#progress-history,#individual-findings');
     if (daily) daily.before(intro,controls);
     else target.append(intro,controls);
     const question = section('uncertain-connections','Which missing or uncertain links would help most?',
@@ -747,14 +941,15 @@
     if (compact) target.open = true;
     const follow = () => {
       const section = location.hash.slice(1);
-      const alias = {connectivity:'key-measures', 'history-title':'progress-history',
+      const alias = {connectivity:'key-measures', 'history-title':'progress-history','findings-title':'individual-findings',
+                     'individual-findings-title':'individual-findings',
                      'early-connections-title':'early-connections','family-heads-title':'family-heads',
                      'cohorts-title':'cohort-tracking'};
       const id = Object.hasOwn(alias,section) ? alias[section] : section;
       const linked = ['research-progress','cohort-tracking','key-measures','progress-history','catalogue-history',
                       'uncertain-connections','early-connections','priority-heads','family-heads','research-history-table',
-                      'method','explore'].includes(id);
-      const configured = ['cutoff','rank','confidence','priority','parent','personQuery','days','early'].some(k => params.has(k));
+                      'individual-findings','method','explore'].includes(id);
+      const configured = ['cutoff','rank','confidence','priority','parent','personQuery','days','early','changes','range','day','findingsSearch','findingsKind'].some(k => params.has(k));
       if (!linked && !configured) return;
       if (!compact && id === 'family-heads') return;
       if (compact) target.open = true;

@@ -9,7 +9,7 @@ import unittest
 
 from genealogy.case import ResearchCase
 from genealogy.config import ProjectConfig
-from genealogy.models import (AccessLevel as A, Confidence as C, Finding, LivingStatus as L, Name, Person, ResearchQuestion,
+from genealogy.models import (AccessLevel as A, Confidence as C, Event, Finding, LivingStatus as L, Name, Person, ResearchQuestion,
                               Relationship)
 from genealogy.site import _owned, build_site
 
@@ -79,6 +79,22 @@ def section(html, anchor):
     return html[start:end if end > 0 else len(html)]
 
 
+def assessment_dates_case():
+    adjustment = finding("change", "2026-09-02", [("cara-ada", "strongly_supported", "strongly_supported")])
+    adjustment.changes[0].update(before_estimate=68, after_estimate=83, note="The register names both parents.")
+    sample = case([
+        finding("new", "2026-09-01", [("bram-ada", None, "documented")]), adjustment,
+        finding("lower", "2026-09-03", [("dora-bram", "probable", "possible")]),
+        finding("first", None, [("eli-bram", None, "documented")]),
+        finding("hidden", "2026-09-05", [("hal-secret", None, "documented")]),
+    ])
+    for person_id, born in zip(("ada", "bram", "cara", "dora", "eli"), (1790, 1810, 1814, 1843, 1855)):
+        sample.add(Event("birth-" + person_id, "birth", date=str(born), participant_ids=[person_id]))
+    for link in sample.records("Relationship"):
+        link.kind = "father"
+    return sample
+
+
 def files(directory):
     return {p.relative_to(directory).as_posix(): p.read_bytes() for p in Path(directory).rglob("*") if p.is_file()}
 
@@ -102,6 +118,19 @@ class ProgressPageTests(unittest.TestCase):
         self.assertEqual(log[2][4][0][-2:], [None, 3])
         self.assertNotIn("bram-ada", raw)
         self.assertNotIn("SECRET", raw)
+
+    def test_assessment_history_distinguishes_percentages_and_undated_changes(self):
+        earlier = finding("earlier", None, [("bram-ada", None, "possible")])
+        revision = finding("later", "2026-10-20", [("bram-ada", "possible", "documented")])
+        revision.changes[0].update(before_estimate=43, after_estimate=96, note="Two entries agree.")
+        build(self.out, case([earlier, revision]))
+        raw = (self.out / "data/cohorts.js").read_text()
+        data = json.loads(raw.split("=", 1)[1].rstrip(";\n"))
+        self.assertEqual([row[0] for row in data["findings"]], ["2026-10-20"])
+        self.assertEqual(data["findings"][0][6]["0"], {"before_estimate": 43, "after_estimate": 96,
+                                                      "note": "Two entries agree."})
+        self.assertIsNone(data["undated"][0][0])
+        self.assertEqual(len(data["undated"][0]), 5)
 
     def test_replacements_require_an_unambiguous_same_finding_and_birth_role(self):
         from genealogy.cohorts import index

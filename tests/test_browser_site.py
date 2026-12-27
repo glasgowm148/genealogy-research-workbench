@@ -1160,6 +1160,52 @@ class BrowserSiteTests(unittest.TestCase):
         chart.locator('.daily-columns button').first.click()
         self.assertIn('Conclusion f5.', chart.locator('.daily-detail').inner_text())
 
+    def test_daily_change_filters_and_individual_findings_restore_bookmarks(self):
+        from test_progress_page import GRADES, assessment_dates_case
+        build_site(assessment_dates_case(), ProjectConfig(name="Example", grades=GRADES),
+                   self.root / "daily-search", directory_urls=True)
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(urljoin(self.base, "../daily-search/findings.html?through=1850&range=14&changes=levels#progress-history"))
+        chart = page.locator("#progress-history")
+        kind = chart.locator("#progress-changes")
+        self.assertEqual("levels", kind.input_value())
+        self.assertEqual(14, chart.locator(".daily-columns button").count())
+        totals = chart.locator(".daily-key strong")
+        self.assertEqual(["0", "0", "0", "1"], totals.all_text_contents())
+        kind.select_option("fathers")
+        self.assertEqual(["1", "0", "0", "0"], totals.all_text_contents())
+        kind.select_option("all")
+        self.assertEqual(["1", "1", "0", "1"], totals.all_text_contents())
+        chart.locator('.daily-columns button[title^="2026-09-02"]').click()
+        page.reload()
+        self.assertIn("day=2026-09-02", page.url)
+        self.assertIn("68%) → Strongly supported (83%)", page.locator(".daily-change").inner_text())
+        chart.get_by_role("link", name="Search across dates").click()
+        rows = page.locator("#findings-rows")
+        rows.wait_for()
+        self.assertEqual(3, rows.locator("tr").count())
+        self.assertNotIn("SECRET", rows.inner_text())
+        page.locator("#findings-kind").select_option("first")
+        self.assertEqual(1, rows.locator("tr").count())
+        page.locator("#findings-all-cohorts").check()
+        self.assertEqual(2, rows.locator("tr").count())
+        self.assertIn("Date not recorded", rows.inner_text())
+        page.locator("#findings-kind").select_option("change")
+        page.locator("#findings-search").fill("Cara")
+        page.reload()
+        rows.wait_for()
+        self.assertEqual(1, rows.locator("tr").count())
+        self.assertIn("The register names both parents.", rows.inner_text())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        page.locator("#findings-search").fill("not-in-the-results")
+        self.assertFalse(rows.is_visible())
+        page.get_by_role("button", name="Clear progress filters").click()
+        self.assertEqual("major", kind.input_value())
+        self.assertEqual("", page.locator("#findings-search").input_value())
+        self.assertFalse(page.locator("#findings-all-cohorts").is_checked())
+        self.assertEqual(3, rows.locator("tr").count())
+
     def test_chart_and_daily_table_count_a_replaced_parent_once(self):
         from test_progress_page import C, GRADES, case, finding, parent
         out = self.root / 'daily-replacement'

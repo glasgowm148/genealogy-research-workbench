@@ -28,6 +28,8 @@ class DemoTests(unittest.TestCase):
             history = (root / "data/progress-history.json").read_bytes()
             snapshots = json.loads(history)["snapshots"]
             self.assertEqual(["2026-10-30", "2026-10-31"], [s["date"] for s in snapshots])
+            calendar = json.loads((root / "data/cohorts.js").read_text().split("=", 1)[1].rstrip(";\n"))
+            self.assertEqual(78, calendar["findings"][0][6]["0"]["after_estimate"])
             before, after = snapshots
             self.assertEqual(before["people"], after["people"])
             self.assertEqual(before["assessed_parent_links"] + 1, after["assessed_parent_links"])
