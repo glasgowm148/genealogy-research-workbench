@@ -162,10 +162,12 @@ class PublicationAndBuild(unittest.TestCase):
                     if f'data-person-id="{witness}"' in (h := path.read_text()))
         self.assertIn("mention in death record", html)
         self.assertNotIn("d. 1867", html.split('id="family-heading"')[0])
-        self.assertNotIn("1899", html)
+        # Both the candidate anchors and record IDs can contain 1899 by chance.
+        # Still check the whole document, including dates in data attributes.
+        self.assertNotRegex(html, r"\b1899\b")
         ged = (out / "data/public-tree.ged").read_text()
         self.assertEqual(1, ged.count("1 DEAT"))
-        self.assertNotIn("1899", ged)
+        self.assertNotRegex(ged, r"\b1899\b")
 
     def test_a_last_sighting_is_displayed_as_a_limit_not_a_known_death_year(self):
         fx, out = self.fx, self.fx.root / "sightings"
