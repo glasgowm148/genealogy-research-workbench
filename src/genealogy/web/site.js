@@ -2269,7 +2269,10 @@ function findingsTable(){
  const bar=el('div',undefined,'toolbar findings-filters'),query=field('Search findings',search);query.className='grow';bar.append(query);
  const holders={};for(const key of Object.keys(menus)){holders[key]=field(titles[key],menus[key]);bar.append(holders[key]);}
  const clear=el('button','Reset');clear.type='button';bar.append(field('Order',order),clear);
- const summary=$('[data-findings-summary]'),count=summary&&$('.result-count',summary);(summary||host).before(bar);
+ const summary=$('[data-findings-summary]'),count=summary&&$('.result-count',summary);
+ const tools=summary?.matches('.subject-findings')?el('details',undefined,'subject-tools'):null;
+ if(tools){tools.append(el('summary','Search, filter and export findings'),bar);summary.after(tools);}
+ else (summary||host).before(bar);
  const status=el('p',undefined,'result-count findings-match');status.setAttribute('role','status');if(count)count.after(status);else host.before(status);
  const results=el('tbody',undefined,'findings-results');results.hidden=true;table.append(results);
  // The month list leads to the month groups, which a filtered view hides, so it goes with them.
@@ -2347,7 +2350,7 @@ function findingsTable(){
  const changed=()=>{page=0;render();keep();};
  search.addEventListener('input',changed);[...Object.values(menus),order].forEach(m=>m.addEventListener('change',changed));
  clear.addEventListener('click',()=>{search.value='';Object.values(menus).forEach(m=>m.value='');order.value='newest';changed();search.focus();});
- fill();render();clear.hidden=idle();
+ fill();render();clear.hidden=idle();if(tools)tools.open=!idle();
  if(index&&total>rows.length){
   const ready=()=>{const all=window.GENEALOGY_FINDINGS;loading=false;if(!Array.isArray(all)){render();return;}
    records=all.filter(e=>e&&e.i&&e.u).map((e,n)=>({id:e.i,n,d:e.d||'',k:e.k||'',s:e.s||'',p:e.p||[],t:e.t||[],g:e.g||[],v:e.v||{},e,row:byId.get(e.i)||null,page:byId.get(e.i)||null,text:null}));

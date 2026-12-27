@@ -2144,6 +2144,12 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     for (key, rid), records in subject_rows.items():
         path = subject_paths[rid]
         name = studies[rid]["title"] if key == "study" else places[rid]["name"]
+        subject = "in this study" if key == "study" else "linked to this place"
+        read = ref(rid, "../", "Read the study →" if key == "study" else "Explore the place →")
+        dated_count = sum(bool(row.get("recorded_on")) for row in records)
+        total = plural(len(records), "dated finding" if dated_count == len(records) else "finding")
+        order_note = ", newest first" if dated_count > 1 else ""
+        feed = '<a href="../findings.xml" type="application/atom+xml">Follow new findings (Atom feed)</a>' if base_url else ""
         query = f"findings.html?{key}={quote(rid, safe='')}"
         chunks = [records[i:i+FINDINGS_PER_PAGE] for i in range(0, len(records), FINDINGS_PER_PAGE)]
         addresses = [path, *(path[:-5] + f"-{n}.html" for n in range(2, len(chunks) + 1))]
@@ -2159,16 +2165,15 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             if rest:
                 body += ('<tbody id="month-undated"><tr class="findings-month"><th colspan="5" scope="rowgroup">'
                          'Undated findings</th></tr>' + "".join(finding_item(r, "../") for r in rest) + "</tbody>")
-            total = plural(len(records), "finding")
             scope = f" · {len(rows):,} on this page" if pager else ""
             pages[address] = (
-                f'<header class="subject-findings"><p class="eyebrow">{heading}</p><h1>{_text(name)}</h1>'
-                f'<nav class="reader-links" aria-label="Related findings">'
-                + directories.link(f"../findings-by-{key}.html", heading)
-                + ref(rid, "../", f"Open {key}")
+                f'<header class="subject-findings" data-findings-summary><p class="eyebrow">{heading}</p>'
+                f'<h1>{_text(name)} · Latest findings</h1>'
+                f'<p class="lead">{total} {subject}{order_note}{scope}. {read}</p>'
+                f'<nav class="reader-links" aria-label="Related findings"><a href="../findings.html">All latest findings</a>'
+                + directories.link(f"../findings-by-{key}.html", "Other studies" if key == "study" else "Other places")
                 + directories.link("../" + query, "Filter the complete log")
-                + '<a href="../findings.html">Latest findings</a></nav></header>'
-                + pager + f'<div class="findings-summary" data-findings-summary><p class="result-count">{total}{scope}</p></div>'
+                + feed + '</nav></header>' + pager
                 + months_nav(recent, len(rest)) + findings_table(body, len(rows)) + pager
             )
             extra_titles[address] = ("findings", f"{heading} · {name}" + (f", page {index+1}" if index else ""))

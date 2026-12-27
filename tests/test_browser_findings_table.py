@@ -140,6 +140,28 @@ class FindingsTableBrowserTests(unittest.TestCase):
         self.assertEqual(['f-brother'], self.shown())
         self.assertEqual('Willowmere (fictional) (1)', self.page.get_by_role('combobox', name='Place', exact=True).locator('option:checked').inner_text())
 
+    def test_subject_log_starts_with_the_findings_and_reopens_active_filters(self):
+        from test_findings_table import case
+        config = ProjectConfig(raw={'site': {'base_url': 'https://example.invalid/'}})
+        build_site(case(), config, self.root / 'subjects', directory_urls=True)
+        page = self.page
+        page.goto(self.base + '../subjects/findings.html', wait_until='networkidle')
+        page.locator('#by-study ~ ul a', has_text='The Fable household').click()
+        panel = page.locator('.subject-tools')
+        panel.wait_for()
+        search = page.get_by_role('searchbox', name='Search findings')
+        self.assertTrue(page.locator('.subject-findings a[href="../findings.xml"]').is_visible())
+        self.assertFalse(search.is_visible())
+        self.assertEqual(['f-baptism', 'f-undated'], self.shown())
+        panel.locator('summary').click()
+        search.fill('moved')
+        page.reload(wait_until='networkidle')
+        self.assertTrue(search.is_visible())
+        self.assertEqual('moved', search.input_value())
+        self.assertEqual(['f-undated'], self.shown())
+        self.assertTrue(page.get_by_role('button', name='Export findings').is_visible())
+        self.axe()
+
     def test_every_matching_finding_can_be_read_and_exported_after_the_first_hundred(self):
         from test_findings_table import extended, build
         build(extended(), self.root / "extended")

@@ -233,7 +233,11 @@ body:is([data-view=candidate-matches],[data-view=changes],[data-view=map],[data-
 .publication-note {padding:21px 26px;border-left:3px solid #84a175;background:#edf1e5;margin:24px 0 32px}
 body[data-view=privacy] .publication-note h2 {font:600 17px/1.4 var(--serif);margin:0 0 8px}
 .publication-note p {margin:0;max-width:76ch}
-body[data-view^=findings] main>.lead {max-width:760px;font-size:1.1rem;line-height:1.6;color:inherit}
+.subject-findings .reader-links {margin:8px 0}
+.subject-tools {margin:8px 0}
+.subject-tools summary {width:fit-content;font-size:14px;font-weight:500;color:var(--forest);cursor:pointer}
+.subject-tools .findings-filters {margin-top:8px}
+body[data-view^=findings] main>.lead,.subject-findings .lead {max-width:760px;font-size:1.1rem;line-height:1.6;color:inherit}
 @media screen and (max-width:760px) {
   body:is([data-view=early-records],[data-view=notables],[data-view=references],[data-view=review]) main>.lead,
   .research-head .lead,body[data-view=explore] .editorial-hero .lead {font-size:14px;line-height:1.8}

@@ -134,6 +134,10 @@ class FindingsTableTests(unittest.TestCase):
                 self.assertTrue(page.startswith("findings/"))
                 html = paths[page].read_text()
                 self.assertIn('class="subject-findings"', html)
+                self.assertIn(' · Latest findings</h1>', html)
+                self.assertIn("Read the study →" if group == "studies" else "Explore the place →", html)
+                self.assertIn("newest first" if group == "studies" else "1 dated finding linked to this place", html)
+                self.assertNotIn('href="../findings.xml"', html)
                 self.assertNotIn('SECRET', html)
                 if subject == "household":
                     older = page.removesuffix(".html") + "-2.html"
