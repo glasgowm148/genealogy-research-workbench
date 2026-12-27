@@ -168,10 +168,8 @@ def indexes(
             }
         )
     records = []
-    records_at = Counter()
     for cid, row in reader.citations.items():
         source = reader.sources[row["source_id"]]
-        records_at.update(reader.record_locations[cid])
         records.append(
             {
                 "id": cid,
@@ -200,19 +198,27 @@ def indexes(
             members[place].update(reader.participants[eid])
             if year := year_of(event.get("date")):
                 years[place].append(year)
-    places = [
-        {
+    places = []
+    for pid, place in reader.places.items():
+        summary = reader.place_records.get(pid, {})
+        identified = summary.get("people", [])
+        dates = summary.get("years", [])
+        surnames = {name["surname"] for person in members[pid].union(identified)
+                    for name in reader.people.get(person, {}).get("names", []) if name.get("surname")}
+        places.append({
             "id": pid,
             "name": place["name"],
             "region": reader.region(place),
             "url": reader.urls[pid],
             "people": len(members[pid]),
-            "records": records_at[pid],
+            "records": summary.get("count", 0),
+            "record_people": len(identified),
+            "record_year_from": dates[0] if dates else None,
+            "record_year_to": dates[-1] if dates else None,
+            "surnames": sorted(surnames, key=lambda n: (n.casefold(), n)),
             "year_from": min(years[pid], default=None),
             "year_to": max(years[pid], default=None),
-        }
-        for pid, place in reader.places.items()
-    ]
+        })
     findings = []
     related = defaultdict(list)
     for finding in sorted(

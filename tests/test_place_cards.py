@@ -57,6 +57,19 @@ def case() -> ResearchCase:
     return c
 
 
+def case_with_located_records() -> ResearchCase:
+    study = case()
+    ada = next(person for person in study.records(Person) if person.id == "ada")
+    ada.names.append(Name("Person 0 Wick", kind="married", surname="Wick"))
+    study.add_many([
+        Citation("book-1", "register", place_id="quay", record_date="1811", sensitivity=A.PUBLIC),
+        Citation("book-2", "register", place_id="quay", record_date="1815", sensitivity=A.PUBLIC),
+        Citation("hidden-book", "register", place_id="quay", record_date="1912", sensitivity=A.PRIVATE),
+        Claim("book-claim", "ada", "occupation", "engraver", citation_ids=["book-1", "book-2"], sensitivity=A.PUBLIC),
+    ])
+    return study
+
+
 class PlaceCardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -111,6 +124,24 @@ class PlaceCardTests(unittest.TestCase):
         data = json.loads((self.out / "data/site-data.js").read_text().split("=", 1)[1].rstrip().rstrip(";"))
         self.assertEqual({"mill", "quay"}, set(data["site"]["place_urls"]))
         self.assertEqual({"ford": page("ford"), "lonely": "places.html#" + _anchor("lonely")}, data["site"]["place_routes"])
+
+    def test_record_search_keeps_citation_years_and_all_public_surnames_distinct_from_events(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paths = build_site(case_with_located_records(), ProjectConfig(), Path(directory), directory_urls=True)
+            places = {row["id"]: row for row in json.loads(paths["data/places-index.json"].read_text())}
+            quay = places["quay"]
+            self.assertEqual((0, None), (quay["people"], quay["year_from"]))
+            self.assertEqual((2, 1), (quay["records"], quay["record_people"]))
+            self.assertEqual((1811, 1815), (quay["record_year_from"], quay["record_year_to"]))
+            self.assertEqual(["Fable", "Wick"], quay["surnames"])
+            script = paths["data/place-records.js"].read_text().split("=", 1)[1].strip().removesuffix(";")
+            rows = dict(json.loads(script))
+            self.assertEqual({"people": ["ada"], "years": [1811, 1815], "count": 2}, rows["quay"])
+            self.assertEqual([1820], rows["mill"]["years"])
+            self.assertNotIn("secret", script.lower())
+            self.assertIn("data/place-records.js", paths["places.html"].read_text())
+            self.assertNotIn("data/place-records.js", paths["index.html"].read_text())
+            self.assertNotIn("data/place-records.js", paths["map.html"].read_text())
 
     def test_the_place_page_lists_its_events_as_a_table(self):
         mill = main((self.out / page("mill")).read_text())

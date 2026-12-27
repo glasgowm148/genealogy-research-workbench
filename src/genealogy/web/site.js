@@ -2121,14 +2121,28 @@ function placeAlphabet(records,routeFor){
 }
 function placeCards(){
  const host=$('[data-place-filter]'),listing=$('[data-place-cards]'),status=$('#place-count');if(!host||!listing||!status||!places.length)return;
- const LIMIT=100,unplaced=host.dataset.unplaced||'',initial=status.textContent,routes={...(data.site?.place_urls||{}),...(data.site?.place_routes||{})};
+ const linked=new Map(window.GENEALOGY_PLACE_RECORDS||[]),byRecord=linked.size>0;
+ const LIMIT=byRecord?200:100,unplaced=host.dataset.unplaced||'',initial=status.textContent,routes={...(data.site?.place_urls||{}),...(data.site?.place_routes||{})};
  // A place's region is the last part of its name as recorded, as the page groups it.
  const regionOf=p=>p.region?String(p.region).trim():regionOfPlace(p,unplaced);
  // As the cards count them: an event's people are its participants and anyone listing it among their own events.
  const at=new Map(places.map(p=>[p.id,{p,region:regionOf(p),events:0,people:new Set,years:[]}]));
  for(const [pid,evs] of eventsByPerson){if(!personBy.has(pid))continue;for(const e of evs.values())at.get(e.place_id)?.people.add(pid);}
  for(const e of events){const s=at.get(e.place_id);if(!s)continue;s.events++;const y=year(e.date);if(y!==null)s.years.push(y);}
- const records=[...at.values()].map(s=>{const counts=new Map;for(const pid of s.people){const c=canonical(surnameOf(personBy.get(pid)));if(c)counts.set(c,(counts.get(c)||0)+1);}
+ const records=[...at.values()].map(s=>{
+  const counts=new Map;
+  s.refs=linked.get(s.p.id);
+  // Count distinct people per surname. A person may use both a birth name
+  // and a married name, or be mentioned only in an associated record.
+  s.otherNames=new Set();
+  for(const pid of new Set([...s.people,...(s.refs?.people||[])])){
+   const person=personBy.get(pid),primary=canonical(surnameOf(person));
+   const names=new Set((person?.names||[]).map(n=>canonical(n.surname)).filter(Boolean));
+   for(const n of names){
+    if(n!==primary)s.otherNames.add(n);
+    counts.set(n,(counts.get(n)||0)+1);
+   }
+  }
   s.surnames=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([n])=>n);s.first=s.years.reduce((m,y)=>Math.min(m,y),Infinity);s.last=s.years.reduce((m,y)=>Math.max(m,y),-Infinity);
   s.text=fold([s.p.name,s.region,...s.surnames].join(' '));return s;})
   .sort((a,b)=>b.people.size-a.people.size||b.events-a.events||String(a.p.name).localeCompare(String(b.p.name))||a.p.id.localeCompare(b.p.id));
@@ -2139,21 +2153,37 @@ function placeCards(){
  const search=el('input'),region=select([['','Any region'],...order.map(([r,n])=>[r,`${r} (${n.toLocaleString()})`])]);search.type='search';search.placeholder='Place name or surname';
  search.id='place-query';region.id='place-region';
  const bar=el('div',undefined,'toolbar place-filters'),query=field('Find a place',search);query.className='grow';bar.append(query);if(order.length>1)bar.append(field('Region',region));host.append(bar);
- const earliest=el('input'),latest=el('input'),sort=select([['','Most people'],['az','Places A–Z'],['early','Earliest event'],['events','Most events']]);
+ const orderBy=byRecord?[['','Most records'],['people','Most people']]:[['','Most people']];
+ const earliest=el('input'),latest=el('input'),sort=select([...orderBy,['az','Places A–Z'],['early','Earliest event'],['events','Most events']]);
  earliest.id='place-from';latest.id='place-to';
- const dateMode=select([['','Overlapping period'],['event','Event in range']]);
+ const dates=byRecord?[['','Overlapping period'],['record','Record in range'],['period','Event period']]:[['','Overlapping period']];
+ const dateMode=select([...dates,['event','Event in range']]);
  for(const n of [earliest,latest]){n.type='number';n.min='1';n.max='9999';}
  const reset=el('button','Clear filters'),more=el('button','Show more places');
  reset.type=more.type='button';more.hidden=true;
  bar.append(field('From year',earliest),field('To year',latest),field('Years to include',dateMode),field('Place order',sort),reset);
  const results=el('ul',undefined,'place-cards');results.id='place-results';results.setAttribute('aria-label','Matching places');results.hidden=true;listing.before(results);
  results.after(more);
- const pill=n=>{const a=el('a',n,'pill');a.href=`${root}catalogue.html?surname=${encodeURIComponent(n)}`;return a;};
+ const pill=(n,alternate)=>{
+  const a=el('a',n,'pill');
+  a.href=`${root}catalogue.html?${alternate?'q':'surname'}=${encodeURIComponent(n)}`;
+  return a;
+ };
  function card(s){const li=el('li',undefined,'place-card'),h=el('h3'),url=routeFor(s.p.id);if(url){const a=el('a',s.p.name);a.href=url;h.append(a);}else h.append(s.p.name);
   const facts=s.region!==unplaced?[s.region]:[],n=s.people.size,lo=s.first,hi=s.last;
   if(s.events)facts.push(`${n.toLocaleString()} ${n===1?'person':'people'}`,`${s.events.toLocaleString()} event${s.events===1?'':'s'}`,...(s.years.length?[lo===hi?`${lo}`:`${lo}–${hi}`]:[]));else facts.push('No public events recorded');
-  li.append(h,el('p',facts.join(' · '),'place-facts'));
-  if(s.surnames.length){const p=el('p',undefined,'place-surnames');p.append(el('span','Surnames: ','sr-only'),...s.surnames.slice(0,5).map(pill));if(s.surnames.length>5)p.append(el('span',`and ${(s.surnames.length-5).toLocaleString()} more`,'meta'));li.append(p);}
+  li.append(h);
+  if(s.refs){
+   const {count,years,people}=s.refs;
+   const sources=el('a',count.toLocaleString()+(count===1?' record':' records'));
+   sources.href=root+'records.html?place_id='+encodeURIComponent(s.p.id);
+   const time=years.length?years[0]===years.at(-1)?years[0]:years[0]+'–'+years.at(-1):'Undated';
+   const line=el('p',undefined,'place-records');
+   line.append(sources,' · '+people.length.toLocaleString()+(people.length===1?' person':' people')+' · '+time);
+   li.append(line);
+  }
+  li.append(el('p',facts.join(' · '),'place-facts'));
+  if(s.surnames.length){const p=el('p',undefined,'place-surnames');p.append(el('span','Surnames: ','sr-only'),...s.surnames.slice(0,5).map(n=>pill(n,s.otherNames.has(n))));if(s.surnames.length>5)p.append(el('span',`and ${(s.surnames.length-5).toLocaleString()} more`,'meta'));li.append(p);}
   const located=typeof s.p.latitude==='number'&&typeof s.p.longitude==='number';let where=located?`${s.p.latitude}, ${s.p.longitude}`:'Coordinates not supplied';if(located&&s.p.precision)where+=s.p.precision!=='exact'?` · located to ${s.p.precision} level`:' · exact location';
   li.append(el('p',where,'meta'));return li;}
  let shown=LIMIT;
@@ -2162,16 +2192,32 @@ function placeCards(){
   const lo=earliest.value? +earliest.value:0,hi=latest.value? +latest.value:Infinity;
   const dated=Boolean(earliest.value||latest.value);
   more.hidden=true;
-  if(!words.length&&!r&&!dated&&!sort.value){results.hidden=true;results.replaceChildren();listing.hidden=false;status.textContent=initial;return;}
-  const dateMatch=s=>dateMode.value==='event'?s.years.some(y=>y>=lo&&y<=hi):s.first<=hi&&s.last>=lo;
+  const plain=!words.length&&!r&&!dated&&!sort.value;
+  const target=location.hash&&document.getElementById(location.hash.slice(1));
+  if(plain&&(!byRecord||(target&&listing.contains(target)))){
+   results.hidden=true;results.replaceChildren();listing.hidden=false;status.textContent=initial;return;
+  }
+  function dateMatch(s){
+   const dates=s.refs?.years||[];
+   if(dateMode.value==='record')return dates.some(y=>y>=lo&&y<=hi);
+   if(dateMode.value==='event')return s.years.some(y=>y>=lo&&y<=hi);
+   if(!dateMode.value&&dates.length)return dates[0]<=hi&&dates.at(-1)>=lo;
+   return s.first<=hi&&s.last>=lo;
+  }
   const found=lo>hi?[]:records.filter(s=>(!r||s.region===r)&&words.every(w=>s.text.includes(w))&&(!dated||dateMatch(s)));
+  if(!sort.value&&byRecord)found.sort((a,b)=>
+   (b.refs?.count||0)-(a.refs?.count||0)||a.p.name.localeCompare(b.p.name));
   if(sort.value==='az')found.sort((a,b)=>a.p.name.localeCompare(b.p.name));
   if(sort.value==='events')found.sort((a,b)=>b.events-a.events);
   if(sort.value==='early')found.sort((a,b)=>a.first-b.first);
   results.replaceChildren(...found.slice(0,shown).map(card));results.hidden=!found.length;listing.hidden=true;
   more.hidden=found.length<=shown;
-  status.textContent=lo>hi?'The start year is later than the end year.':`${found.length.toLocaleString()} of ${records.length.toLocaleString()} places${found.length>shown?` · first ${shown} shown`:''}`+
-   (dated?(dateMode.value==='event'?' · at least one event in range':' · recorded periods overlap the range')+' · totals cover all years':'');
+  const total=plain?records.length.toLocaleString()+(records.length===1?' place':' places'):
+   `${found.length.toLocaleString()} of ${records.length.toLocaleString()} places`;
+  const period=dateMode.value==='record'?'at least one record in range':dateMode.value==='event'?'at least one event in range':
+   dateMode.value==='period'?'event periods overlap the range':byRecord?'record periods overlap the range, using event dates where no record is dated':'recorded periods overlap the range';
+  status.textContent=lo>hi?'The start year is later than the end year.':`${total}${found.length>shown?` · first ${shown} shown`:''}`+
+   (dated?' · '+period+' · totals cover all years':'');
  }
  const params=new URLSearchParams(location.search);
  const controls=[['q',search],['region',region],['from',earliest],['to',latest],['dateMode',dateMode],['placeOrder',sort]];
@@ -2183,6 +2229,13 @@ function placeCards(){
  }
  reset.onclick=()=>{for(const [,el] of controls)el.value='';update();search.focus();};
  more.onclick=()=>{const before=shown;shown+=LIMIT;render();results.children[before]?.querySelector('a')?.focus();};
+ if(byRecord)window.addEventListener('hashchange',()=>{
+  const target=document.getElementById(location.hash.slice(1));
+  if(!target||!listing.contains(target))return;
+  for(const [,input] of controls)input.value='';
+  update();
+  target.scrollIntoView({block:'start'});
+ });
  render();
 }
 // A place's event table sorts by year, earliest or latest first; events without a year stay at the end.

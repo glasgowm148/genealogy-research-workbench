@@ -2290,6 +2290,7 @@ class Reader:
         studies_by_region = defaultdict(set)
         places_by_region = defaultdict(list)
         index, points = [], []
+        self.place_records = {}
         for pid in sorted(self.places, key=lambda p: (self.places[p]["name"].casefold(), p)):
             p = self.places[pid]
             name, area, url = p["name"], self.region(p), self.urls[pid]
@@ -2301,6 +2302,14 @@ class Reader:
             related = sorted(studies[pid], key=lambda i: (self.label(i).casefold(), i))
             families = groups[pid]
             refs = sorted(set(citations[pid]))
+            if refs:
+                # Place searches need the dates and names on public records even
+                # when no personal event was assigned to the same place.
+                self.place_records[pid] = {
+                    "count": len(refs),
+                    "years": sorted({self.record_years[cid] for cid in refs if self.record_years[cid] is not None}),
+                    "people": sorted({person for cid in refs for person in self.record_people[cid]}),
+                }
             year = min((y for i in events[pid] if (y := year_of(self.events[i].get("date")))), default=None)
             details = joined(f"{len(members):,} people", f"{len(events[pid]):,} events", f"{len(refs):,} linked records")
             index.append(Entry(name, url, details, {"initial": name[:1].upper(), "area": area},
@@ -2366,6 +2375,10 @@ class Reader:
         self.pages["branches.html"] = page
         if not index:
             return
+        if self.place_records:
+            self.files["data/place-records.js"] = (
+                "window.GENEALOGY_PLACE_RECORDS=" + script_data(list(self.place_records.items())) + ";\n"
+            )
         self.files["data/family-places.js"] = "window.GENEALOGY_FAMILY_PLACES=" + script_data(points) + ";\n"
         if self.publish_readings:
             self.region_guides = family_page.region_guides(self, places_by_region, people, groups, studies_by_region, studies, citations)

@@ -2973,12 +2973,13 @@ body[data-view=transcriptions] nav[aria-label="Reading library"] {margin:0 0 16p
 }
 
 /* The place search and its reading order match the place directory, independently of the map. */
-.place-search-panel~:is([data-place-cards],#place-results) .place-card {min-width:0;padding:clamp(16px,2vw,25px);border-radius:10px}
-.place-search-panel~[data-place-cards] .place-cards,.place-search-panel~#place-results {grid-template-columns:minmax(0,1fr);gap:14px}
-.place-search-panel~:is([data-place-cards],#place-results) .place-card h3 {font:400 24px/1.25 var(--serif);margin:0 0 9px}
+.place-search-panel~:is([data-place-cards],#place-results) .place-card {min-width:0;padding:16px;border-radius:13px}
+.place-search-panel~[data-place-cards] .place-cards,.place-search-panel~#place-results {grid-template-columns:minmax(0,1fr);gap:10px}
+.place-search-panel~:is([data-place-cards],#place-results) .place-card h3 {font:600 1.1rem/1.28 var(--serif);margin:0}
+.place-card .place-records {margin:12px 0 6px;font-size:15px}
 .place-search-panel~:is([data-place-cards],#place-results) .place-surnames {margin:12px 0 0}
 .place-search-panel~:is([data-place-cards],#place-results) .place-card>p.meta {font-size:13px;color:var(--muted);margin:8px 0 0}
-.place-search-panel {margin:20px 0 14px;padding:20px;border:1px solid var(--line);background:var(--surface)}
+.place-search-panel {margin:20px 0 18px;padding:20px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
 .place-search-panel .place-filter {margin:0;padding:0;border:0;background:transparent}
 .place-search-panel .result-count {margin:12px 0 0}
 .place-search-panel .place-filters {display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(118px,1fr));gap:10px;margin:0}

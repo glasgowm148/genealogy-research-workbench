@@ -109,7 +109,7 @@ DATA_FILES = {"data/site.json", "data/site.csv", "data/places.geojson", "data/ro
               "data/public-tree.ged", "sitemap.xml", "findings.xml", "data/redirects.json", "_redirects"}
 DATA_FILES.update(public_index.DISCOVERY)
 DATA_FILES.update({"data/dna-branches.csv", "data/navigation.js", "data/chunks.json", "data/entry-points.json", "data/search-records.js",
-                   "data/record-facets.js", "data/record-places.js", "data/family-places.js", "data/map-families.js", "data/map-studies.js", "data/branch-model.js", "data/paternal.js", "ydna/lines.json", "data/compare-index.js", "data/cohorts.js"})
+                   "data/record-facets.js", "data/record-places.js", "data/place-records.js", "data/family-places.js", "data/map-families.js", "data/map-studies.js", "data/branch-model.js", "data/paternal.js", "ydna/lines.json", "data/compare-index.js", "data/cohorts.js"})
 DATA_FILES.update(f"data/{route[:-5]}-directory.js" for route in directories.DIRECTORY_ROUTES)
 DATA_FILES.add("data/progress-history.json")  # kept between builds: the progress page appends to it
 # The counts a progress snapshot keeps; a previous build's file is read back only for these.
@@ -4477,6 +4477,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         family_map = 'data-geography="families"' in content and "data/family-places.js" in reader_files
         family_page = 'data-geography="group"' in content
         data_script = f'<script defer src="{prefix}data/site-data.js"></script>' if interactive or family_map or family_page else ""
+        if path == "places.html" and "data/place-records.js" in reader_files:
+            data_script += '<script defer src="data/place-records.js"></script>'
         if compact_sources and path == "sources.html":
             data_script += '<script defer src="data/source-index.js"></script>'
         if family_page:

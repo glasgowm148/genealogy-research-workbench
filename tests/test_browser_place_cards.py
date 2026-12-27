@@ -22,6 +22,7 @@ class BrowserPlaceCardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from playwright.sync_api import sync_playwright
+        from test_place_cards import case_with_located_records
         from test_scale import COUNTRIES, PEOPLE, large_case
         cls.temp = tempfile.TemporaryDirectory()
         cls.root = Path(cls.temp.name)
@@ -30,6 +31,7 @@ class BrowserPlaceCardTests(unittest.TestCase):
         config.validate()
         build_site(CaseStore(ROOT / 'examples/demo/cases').load(config.default_case), config, cls.root / 'demo')
         build_site(large_case(), ProjectConfig(name='Fictional large tree'), cls.root / 'large')
+        build_site(case_with_located_records(), ProjectConfig(), cls.root / 'records', directory_urls=True)
         cls.places = PEOPLE  # one place a person in the large fixture
         cls.inventia = sum(1 for n in range(PEOPLE) if n % 50 and COUNTRIES[n % 3] == 'Inventia')
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(cls.root)))
@@ -153,6 +155,36 @@ class BrowserPlaceCardTests(unittest.TestCase):
         link.click()
         self.page.wait_for_url('**/places/pl-*.html')
         self.assertEqual('Hamlet 0050', self.page.locator('h1').inner_text())
+
+    def test_record_dates_surnames_and_order_open_the_corresponding_records(self):
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.goto(self.base + 'records/places.html')
+        self.assertEqual('Quay Row, Inventia', self.shown()[0])
+        self.assertIn('2 records · 1 person · 1811–1815', page.locator('#place-results .place-records').first.inner_text())
+        page.get_by_label('Place order').select_option('people')
+        self.assertEqual('Mill End, Fableland', self.shown()[0])
+        page.get_by_role('searchbox', name='Find a place').fill('Wick')
+        page.locator('#place-from').fill('1813')
+        page.locator('#place-to').fill('1813')
+        self.assertEqual(['Quay Row, Inventia'], self.shown())
+        mode = page.get_by_label('Years to include')
+        mode.select_option('record')
+        self.assertEqual([], self.shown())
+        page.locator('#place-from').fill('1811')
+        self.assertEqual(['Quay Row, Inventia'], self.shown())
+        page.reload()
+        self.assertEqual('record', mode.input_value())
+        self.assertEqual('people', page.get_by_label('Place order').input_value())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+        self.assertEqual([], self.axe())
+        mode.select_option('event')
+        self.assertEqual([], self.shown())
+        mode.select_option('record')
+        page.locator('#place-results .place-records a').click()
+        page.locator('[data-records-count]').wait_for()
+        self.assertIn('place_id=quay', page.url)
+        self.assertEqual(2, page.locator('.records-table tbody tr:visible').count())
 
     def test_place_page_events_sort_by_year(self):
         self.page.goto(self.base + 'demo/places.html', wait_until='networkidle')
