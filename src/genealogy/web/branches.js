@@ -63,6 +63,9 @@
   const lines = branches.flatMap(branch => branch.people.map(([id, name, url, note, external, places]) =>
     ({branch,id,name,url,note,external,places, search:fold([name,id,note,external,places,branch.name].join(' '))})));
   const linesBox = document.querySelector('[data-line-explorer]');
+  const host = document.querySelector('[data-branch-comparison]');
+  const inlinePair = Boolean(host?.closest('#compare') && lines.length > 1);
+  let comparePeople, clearPending;
   const address=new URLSearchParams(location.search);
   const scoped=['person','familyGroup','placeGroup','studyGroup'].some(key=>address.get(key));
   if (!linesBox && scoped && document.querySelector('.line-reader')) window.GenealogyReader.readSelection();
@@ -91,6 +94,28 @@
                     field('Evidence notes',attachment), field('Public identifiers',identifiers), reset, exportLines);
     let matches = [];
     const pages = pager('Documentary lines',render);
+    // Keep the first person selected as the reader filters or pages through other lines.
+    let pending;
+    const prompt = node('p', '', 'line-prompt');
+    prompt.setAttribute('role','status');
+    function mark(row) {
+      pending = row;
+      prompt.replaceChildren();
+      if (row) {
+        const cancel = node('button','Cancel comparison');
+        cancel.type = 'button';
+        cancel.onclick = () => {mark(null); query.focus();};
+        prompt.append(row.name+' selected. Choose a second line. ',cancel);
+      }
+      for (const button of list.querySelectorAll('[data-compare-line]')) {
+        button.setAttribute('aria-pressed',String(button.dataset.compareLine===pending?.id));
+      }
+    }
+    clearPending = () => {if (pending) mark(null);};
+    function chooseLine(row) {
+      if (pending && pending.id !== row.id) comparePeople(pending.id,row.id);
+      else mark(pending ? null : row);
+    }
     function render(n) {
       list.replaceChildren(...matches.slice(n*20,n*20+20).map(row => {
         const li = node('li'), heading = node('h3');
@@ -99,8 +124,16 @@
         if (row.external) li.append(node('p',row.external,'meta'));
         if (row.places) li.append(node('p',row.places,'meta'));
         const actions = node('p',null,'reader-links');
-        for (const [href,title] of [['branch-comparison.html?a=','Compare this line'],['tree.html#view=dna&person=','Family tree'],
-                                     ['advanced-map.html?person=','Recorded places']]) actions.append(anchor(href+encodeURIComponent(row.id),title));
+        if (inlinePair) {
+          const button = node('button','Compare this line');
+          button.type = 'button';
+          button.dataset.compareLine = row.id;
+          button.setAttribute('aria-pressed',String(pending?.id===row.id));
+          button.onclick = () => chooseLine(row);
+          actions.append(button);
+        } else actions.append(anchor('branch-comparison.html?a='+encodeURIComponent(row.id),'Compare this line'));
+        actions.append(anchor('tree.html#view=dna&person='+encodeURIComponent(row.id),'Family tree'),
+                       anchor('advanced-map.html?person='+encodeURIComponent(row.id),'Recorded places'));
         li.append(actions);
         return li;
       }));
@@ -128,9 +161,11 @@
     }
     const written = linesBox.nextElementSibling?.nextElementSibling;
     if (written?.querySelector('table')) written.hidden = true;
-    linesBox.append(controls,status,list,pages.element);
+    linesBox.append(controls,status);
+    if (inlinePair) linesBox.append(prompt);
+    linesBox.append(list,pages.element);
     controls.oninput = () => filter(true);
-    reset.onclick = () => {selection?.clear();query.value = group.value = attachment.value = identifiers.value = '';filter(true);query.focus();};
+    reset.onclick = () => {clearPending();selection?.clear();query.value = group.value = attachment.value = identifiers.value = '';filter(true);query.focus();};
     if (scoped) {
       status.textContent='Finding linked lines…';
       controls.inert=true;
@@ -142,7 +177,6 @@
       });
     } else filter(false);
   }
-  const host = document.querySelector('[data-branch-comparison]');
   if (host && branches.length) {
     const options = [...branches.map(b => [b.id, b.name]),
       ...lines.map(line=>[line.id,line.name+' · '+line.branch.name])];
@@ -190,6 +224,7 @@
       secondPath:chain(branchFor(b.value).id), url:pairURL()
     },null,2));
     function compare(save = true) {
+      clearPending?.();
       const left = branchFor(a.value), right = branchFor(b.value);
       const first = chain(left.id), second = new Set(chain(right.id));
       const common = first.find(row => second.has(row));
@@ -207,6 +242,20 @@
       grid.replaceChildren(branchCard(left, common), branchCard(right, common));
       if (save) saveQuery({a:a.value, b:b.value});
     }
+    comparePeople = (left,right) => {
+      a.value = left;
+      b.value = right;
+      compare();
+      if (location.hash !== '#compare') location.hash = 'compare';
+      else {
+        // The reader can scroll back to the placements without changing the fragment.
+        const chapter = host.closest('#compare'), fold = host.closest('details');
+        if (fold) fold.open = true;
+        chapter.tabIndex = -1;
+        chapter.focus({preventScroll:true});
+        chapter.scrollIntoView({block:'start'});
+      }
+    };
     swap.onclick = () => {const previous = a.value; a.value = b.value; b.value = previous; compare();};
     a.onchange = b.onchange = () => compare();
     // Showing the initial pair must not rewrite an unrelated chapter bookmark.

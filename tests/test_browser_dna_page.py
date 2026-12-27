@@ -329,6 +329,35 @@ class BrowserDnaPageTests(unittest.TestCase):
         self.assertEqual(1, page.locator(".line-chapter:visible").count())
         self.assertTrue(page.locator("#sources").is_visible())
 
+    def test_two_line_choices_survive_a_filter_and_open_the_same_readers_comparison(self):
+        page = self.page
+        for route, width in (("paternal-evidence.html", 1440), ("ydna.html", 390)):
+            page.set_viewport_size({"width": width, "height": 940})
+            page.goto(self.base + route + "#roots")
+            first = page.locator('[data-compare-line="ada"]')
+            first.click()
+            self.assertEqual("true", first.get_attribute("aria-pressed"))
+            page.get_by_role("button", name="Cancel comparison").click()
+            self.assertEqual("false", first.get_attribute("aria-pressed"))
+            first.click()
+            query = page.get_by_role("searchbox", name="Find a documentary line")
+            query.fill("Cora")
+            self.assertFalse(first.is_visible())
+            self.assertIn("Ada Fable selected", page.locator(".line-prompt").inner_text())
+            page.get_by_role("button", name="Compare this line", exact=True).click()
+            page.wait_for_url("**/" + route + "?*#compare")
+            chapter = page.locator("#compare")
+            chapter.locator(".branch-pair").wait_for()
+            self.assertEqual("ada", chapter.get_by_label("First branch", exact=True).input_value())
+            self.assertEqual("cora", chapter.get_by_label("Second branch", exact=True).input_value())
+            self.assertIn("R-FABLE2", chapter.locator(".branch-result").inner_text())
+            self.assertIn("line=Cora", page.url)
+            page.reload()
+            chapter.locator(".branch-pair").wait_for()
+            self.assertEqual("ada", chapter.get_by_label("First branch", exact=True).input_value())
+            self.assertEqual("cora", chapter.get_by_label("Second branch", exact=True).input_value())
+            self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+
     def test_reported_network_keeps_zero_distances_and_links_to_the_pair(self):
         page = self.page
         page.set_viewport_size({'width': 390, 'height': 840})

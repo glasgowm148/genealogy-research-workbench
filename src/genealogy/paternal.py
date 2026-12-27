@@ -23,6 +23,10 @@ CHAPTERS = {
     "next-steps": "Next steps",
     "sources": "Sources and methods",
 }
+# The evidence reader starts with the people. The guided edition introduces
+# the history first and then brings the reader to the same placements.
+EVIDENCE_ORDER = ("roots", "compare", "mutation-tree", "str-network", "sapp-model",
+                  "snp-splits", "origins", "overview", "next-steps", "sources")
 STUDY_TYPES = {
     "dna": "overview", "dna-origins": "origins", "dna-timeline": "origins", "dna-inheritance": "mutation-tree",
     "dna-matches": "roots", "dna-comparison": "compare", "dna-str": "str-network",
@@ -136,11 +140,13 @@ def build(reader: Reader, parent_links, sex, rejected):
     )
     short_labels = {"overview": "The story", "origins": "Origins", "mutation-tree": "Branch tree",
                     "compare": "Compare", "snp-splits": "Splits", "sapp-model": "Models", "sources": "Sources"}
-    nav = (
-        '<nav class="line-nav" aria-label="Paternal line chapters"><a href="#dna-overview">Overview</a>'
-        + "".join(link("#" + key, short_labels.get(key, label)) for key, label in CHAPTERS.items())
-        + '<a download href="ydna/lines.json">Export data ↓</a></nav>'
-    )
+    def navigation(order):
+        return (
+            '<nav class="line-nav" aria-label="Paternal line chapters"><a href="#dna-overview">Overview</a>'
+            + "".join(link("#" + key, short_labels.get(key, CHAPTERS[key])) for key in order)
+            + '<a download href="ydna/lines.json">Export data ↓</a></nav>'
+        )
+
     contents = {
         "overview": (
             '<p>A branch name labels a point on a line of descent. Several families can share that label. '
@@ -195,9 +201,9 @@ def build(reader: Reader, parent_links, sex, rejected):
             '<a href="evidence.html">Read evidence grades</a><a href="privacy.html">Publication limits</a></p>'
         ),
     }
-    sections = []
+    sections = {}
     for key, title in CHAPTERS.items():
-        sections.append(
+        sections[key] = (
             f'<section class="line-chapter" id="{key}" aria-labelledby="line-{key}">'
             f'<h2 id="line-{key}">{text(title)}</h2>{contents[key]}<div data-line-readings="{key}"></div></section>'
         )
@@ -206,18 +212,23 @@ def build(reader: Reader, parent_links, sex, rejected):
         '<noscript><h2>Read the published studies</h2>' + (cards(reading_list) if reading_list else "")
         + '<p><a href="dna.html">Open the full model, placements and study index</a></p></noscript>'
     )
-    chapters = "".join(sections)
+    chapters = "".join(sections.values())
     bar = ('<div class="line-bar"><strong>' + text(reader.config.dna_heading)
            + ' · Paternal lines</strong><a href="#sources">Sources and methods</a>'
            '<a data-line-switch href="paternal-evidence.html">Full evidence</a></div>')
-    reader.pages["ydna.html"] = '<div class="line-reader">' + nav + bar + intro + fallback + chapters + '</div>'
+    reader.pages["ydna.html"] = (
+        '<div class="line-reader">' + navigation(CHAPTERS) + bar + intro + fallback + chapters + '</div>'
+    )
 
     # The continuous edition shares every chapter, filter and source with the guided one.
     # Keep the two views addressable without requiring JavaScript to follow the links.
+    clades = ('<section class="line-clades" id="branch-evidence" data-line-clades hidden>'
+              '<h2>Branch evidence</h2></section>')
+    evidence = "".join((clades if key == "mutation-tree" else "") + sections[key] for key in EVIDENCE_ORDER)
     reader.pages["paternal-evidence.html"] = (
         '<div class="line-reader line-continuous"><div class="line-bar"><strong><a href="index.html">'
         + text(reader.config.name) + '</a></strong>'
-        '<a data-line-switch href="ydna.html">Chapter view</a></div>' + nav
+        '<a data-line-switch href="ydna.html">Chapter view</a></div>' + navigation(EVIDENCE_ORDER)
         + '<header class="line-chapter line-mast" id="dna-overview">'
         '<p class="eyebrow">Paternal evidence</p><h1>Which families share a paternal branch?</h1>'
         '<p class="lead">Follow the branches, family records and reported comparisons together. '
@@ -227,8 +238,7 @@ def build(reader: Reader, parent_links, sex, rejected):
         'Each proposed father and son still needs evidence from the family records.</aside>'
         '<p class="reader-links"><a href="paternal-timeline.html">Timeline</a>'
         '<a href="paternal-lineage.html">Lineage presentation</a></p></header>'
-        '<section class="line-clades" id="branch-evidence" data-line-clades hidden>'
-        '<h2>Branch evidence</h2></section>' + fallback + chapters + '</div>'
+        + fallback + evidence + '</div>'
     )
 
     surname = reader.config.names.get("surname")

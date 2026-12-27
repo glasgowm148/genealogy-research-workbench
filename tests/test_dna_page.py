@@ -248,8 +248,13 @@ class DnaPageTests(unittest.TestCase):
         self.assertIn('class="line-reader line-continuous"', full)
         self.assertIn('data-line-switch href="ydna.html"', full)
         self.assertIn('src="assets/paternal.js"', full)
-        self.assertEqual(re.findall(r'class="line-chapter" id="(.*?)"', page),
-                         re.findall(r'class="line-chapter" id="(.*?)"', full))
+        more = re.findall(r'class="line-chapter(?: line-mast)?" id="(.*?)"', full)
+        self.assertCountEqual(re.findall(r'class="line-chapter(?: line-mast)?" id="(.*?)"', page), more)
+        self.assertEqual(["dna-overview", "roots", "compare", "mutation-tree", "str-network"], more[:5])
+        self.assertLess(full.index('id="compare"'), full.index('id="branch-evidence"'))
+        self.assertLess(full.index('id="branch-evidence"'), full.index('id="mutation-tree"'))
+        nav = re.search(r'<nav class="line-nav".*?</nav>', full)[0]
+        self.assertEqual(more, re.findall(r'href="#([^"]+)"', nav))
         self.assertNotIn("SECRET", full)
         presentation = self.text("paternal-lineage.html")
         self.assertIn('data-lineage-switch href="paternal-timeline.html"', presentation)
