@@ -1037,6 +1037,40 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .profile-tools {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .profile-tools :is(button,a) {font-size:14px;line-height:1.4;padding:7px 10px}
 .profile-tools+.hint textarea {width:100%;min-height:130px}
+/* A biography with an authored source notebook uses a full-width reading column. */
+@media screen {
+ main:has(.notebook-account) .dossier-hero {background:#213e33;box-shadow:0 12px 26px #203e3012}
+ main:has(.notebook-account) .dossier-hero h1 {
+  font:400 clamp(2.8rem,4.8vw,4.3rem)/1.03 var(--serif);letter-spacing:-.035em;margin:0 0 18px
+ }
+ .dossier-layout:has(.notebook-account) {display:block}
+ .dossier-layout:has(.notebook-account)>.page-sections {
+  position:static;max-height:none;padding:0;margin:0;border-bottom:1px solid var(--line)
+ }
+ .dossier-layout:has(.notebook-account) nav.page-sections ol {
+  display:flex;flex-wrap:nowrap;gap:30px;overflow:auto;padding:17px 0;scrollbar-width:thin
+ }
+ .dossier-layout:has(.notebook-account) nav.page-sections li {flex:none;margin:0;padding:0;border:0}
+ .dossier-layout:has(.notebook-account) nav.page-sections li::before {content:none}
+ .dossier-layout:has(.notebook-account) nav.page-sections a {
+  display:inline-flex;align-items:center;min-height:27px;border:0;padding:0;background:none;font:500 12.2px/1.5 var(--sans)
+ }
+ .dossier-layout:has(.notebook-account) .notebook-guide {font:14px/1.55 var(--sans);max-width:70ch;margin-bottom:14px}
+ .source-notebook:has(.notebook-account) {scroll-margin-top:114px}
+ .source-notebook:has(.notebook-account)>summary {padding:20px;font:500 16px/1.5 var(--sans);background:#edf2e5}
+ .source-notebook:has(.notebook-account)>summary span {font-size:12px;margin-top:6px}
+}
+@media screen and (min-width:1100px) {
+ main:has(.notebook-account) .dossier-hero.profile-heading {
+  grid-template-columns:minmax(0,1.2fr) minmax(290px,.9fr);column-gap:34px;padding:34px 38px
+ }
+}
+@media screen and (max-width:600px) {
+ main:has(.notebook-account) .dossier-hero {padding:22px 24px}
+ main:has(.notebook-account) .dossier-hero h1 {max-width:10ch;margin-bottom:12px}
+ .dossier-layout:has(.notebook-account) nav.page-sections ol {gap:18px;padding:9px 0}
+ .source-notebook:has(.notebook-account) {scroll-margin-top:125px}
+}
 .notebook-heading {font:400 clamp(29px,2.85vw,38px)/1.18 var(--serif);margin:28px 0 12px}
 .notebook-guide {margin:0 0 18px;max-width:72ch;font-size:16px;line-height:1.6;color:var(--muted)}
 .notebook-account {background:var(--surface);padding:clamp(14px,2.1vw,28px);border:1px solid var(--line);border-top:0}
