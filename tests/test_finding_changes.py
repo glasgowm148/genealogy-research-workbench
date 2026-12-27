@@ -104,6 +104,25 @@ class ValidationTests(unittest.TestCase):
         self.assertIn("f1.changes[0].after is neither a confidence value nor a grade defined under [grades]: strongly_supported",
                       grade_errors(graded, {}))
 
+    def test_estimates_are_optional_recorded_relationship_values(self):
+        earlier, later = history()
+        first, last = earlier.changes[0], later.changes[0]
+        first.update(before_estimate=12, after_estimate=49)
+        last.update(before_estimate=49, after_estimate=94)
+        c = case([earlier, later])
+        c.records("Relationship")[0].estimate = 94
+        self.assertEqual([], validate_case(c) + grade_errors(c, GRADES))
+        for estimate in (True, 0, 100, 32.5, "42"):
+            first["before_estimate"] = estimate
+            self.assertTrue(any("before_estimate" in msg for msg in validate_case(c)))
+        first.update(before_estimate=12, before=None)
+        self.assertTrue(any("requires an earlier grade" in msg for msg in validate_case(c)))
+        later.changes[-1]["after_estimate"] = 94
+        last["after_estimate"] = 89
+        errors = grade_errors(c, GRADES)
+        self.assertTrue(any("only for a relationship" in msg for msg in errors))
+        self.assertTrue(any("current estimate" in msg for msg in errors))
+
     def test_the_latest_change_must_agree_with_the_record(self):
         # The earlier change ends at "possible", but only the latest must match.
         self.assertEqual([], grade_errors(case(history()), GRADES))
@@ -169,6 +188,17 @@ class RenderingTests(unittest.TestCase):
         self.assertEqual([change("ada-parent", "unknown", "possible")],
                          next(f for f in json.loads((out / "data/site.json").read_text())["findings"] if f["id"] == "f-early")["changes"])
 
+    def test_percentages_come_from_the_finding_and_are_never_backfilled(self):
+        early, late = history()
+        late.changes[0].update(before_estimate=47, after_estimate=94)
+        c = case([early, late])
+        c.records("Relationship")[0].estimate = 94
+        out = self.build(c)
+        self.assertIn("Possible (47%) → Documented (94%)", (out / "findings.html").read_text())
+        profile = dossier(out, "ada")
+        self.assertIn("Changed from Possible (47%) to Documented (94%)", profile)
+        self.assertNotIn("to Possible (94%)", profile)
+
     def test_a_finding_that_changed_a_withheld_link_is_withheld(self):
         secret = Finding("f-secret", "SECRET-CHANGE conclusion.", related_ids=["ada"], recorded_on="2026-05-01", sensitivity=A.PUBLIC,
                          limitations="SECRET-LIMITS", changes=[change("ada-hidden", "unknown", "possible", "SECRET-NOTE")])
@@ -215,6 +245,15 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(0, main([*project, "finding", "add", "f2", "Proved.", "--recorded-on", "2026-09-08",
                                       "--change", "ada-parent:possible:documented"]))
             self.assertEqual(0, main([*project, "validate"]))
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(1, main([*project, "finding", "add", "f3", "Updated.", "--change",
+                                          "ada-parent:documented@95:documented@100"]))
+            self.assertEqual(0, main([*project, "finding", "add", "f3", "Updated.", "--recorded-on", "2026-11-14",
+                                      "--change", "ada-parent:documented@95:documented@97"]))
+            stored = private_view(root)[0]
+            finding, = [row for row in stored.records("Finding") if row.id == "f3"]
+            self.assertEqual([dict(change("ada-parent", "documented", "documented"),
+                                   before_estimate=95, after_estimate=97)], finding.changes)
 
 
 if __name__ == "__main__":

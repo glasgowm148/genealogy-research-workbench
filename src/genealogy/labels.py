@@ -85,6 +85,13 @@ def assessment_label(value: Any, grades: Mapping[str, Mapping[str, str]] | None)
     return grade_label({"grade": value}, grades) or confidence_label(value)
 
 
+def change_label(change: Mapping[str, Any], side: str, grades: Mapping[str, Mapping[str, str]] | None) -> str:
+    """Show only the percentage recorded beside this particular assessment."""
+    label = assessment_label(change[side], grades)
+    estimate = change.get(side + "_estimate")
+    return label if estimate is None else f"{label} ({estimate}%)"
+
+
 def relationship_label(row: Mapping[str, Any], grades: Mapping[str, Mapping[str, str]] | None = None) -> str:
     """E.g. "Unassessed tree link · tree-marked uncertain"."""
     parts = [grade_label(row, grades) or confidence_label(row.get("confidence"), relationship=True)]

@@ -265,7 +265,7 @@ NESTED_REFERENCES = ("changes[].record_id", "groups[].member_ids", "links[].evid
 
 
 GRADE_KEY = r"[a-z0-9][a-z0-9_-]*"
-CHANGE_KEYS = {"record_id", "before", "after", "note", "significance"}
+CHANGE_KEYS = {"record_id", "before", "after", "before_estimate", "after_estimate", "note", "significance"}
 GROUP_KEYS = {"id", "title", "member_ids", "note"}
 LINK_KEYS = {"from", "to", "status", "note", "evidence_ids", "reported_distance", "compared_markers"}
 
@@ -295,6 +295,9 @@ def grade_errors(case: ResearchCase, grades: dict[str, dict[str, Any]]) -> list[
                 if isinstance(value, str) and value not in grades and value not in tuple(Confidence):
                     errors.append(f"{finding.id}.changes[{index}].{side} is neither a confidence value nor a grade defined under [grades]: {value}")
             rid = change.get("record_id")
+            if (isinstance(rid, str) and isinstance(assessed.get(rid), Claim)
+                    and any(change.get(key) is not None for key in ("before_estimate", "after_estimate"))):
+                errors.append(f"{finding.id}.changes[{index}] can record estimates only for a relationship")
             when = finding.recorded_on if isinstance(finding.recorded_on, str) else ""
             if isinstance(rid, str) and rid in assessed and (rid not in latest or when >= latest[rid][0]):
                 latest[rid] = (when, finding, index, change)
@@ -308,6 +311,9 @@ def grade_errors(case: ResearchCase, grades: dict[str, dict[str, Any]]) -> list[
         if change.get("after") != current:
             errors.append(f"{finding.id}.changes[{index}].after is {change.get('after')}, but {rid} is now {current}; "
                           "the latest change to a record must end at its current grade or confidence")
+        estimate = getattr(assessed[rid], "estimate", None)
+        if estimate is not None and change.get("after_estimate") not in (None, estimate):
+            errors.append(f"{finding.id}.changes[{index}].after_estimate must agree with the current estimate for {rid}")
     return errors
 
 
@@ -438,6 +444,12 @@ def _validate_record_fields(record: Record) -> list[str]:
                 for key in ("before", "note"):
                     if not _string(change.get(key), optional=True):
                         errors.append(f"{record.id}.changes[{index}].{key} must be a string or null")
+                for key in ("before_estimate", "after_estimate"):
+                    estimate = change.get(key)
+                    if estimate is not None and (type(estimate) is not int or not 1 <= estimate <= 99):
+                        errors.append(f"{record.id}.changes[{index}].{key} must be a whole number from 1 to 99, or null")
+                if change.get("before_estimate") is not None and not change.get("before"):
+                    errors.append(f"{record.id}.changes[{index}].before_estimate requires an earlier grade")
                 # How much the change matters to the project, as a whole number out of 100; the catalogue sorts by it.
                 significance = change.get("significance")
                 if significance is not None and (type(significance) is not int or not 0 <= significance <= 100):

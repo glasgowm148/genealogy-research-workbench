@@ -29,7 +29,7 @@ from .dates import DISPLAY_PRECISIONS, SHORT_MONTHS, date_sort_key, display_date
 from . import duplicates as duplicate_leads
 from .feeds import FeedEntry, atom_feed
 from .markup import references as prose_references, render as render_prose
-from .labels import (assessment_label, child_role, confidence_label, grade_label, guide_entries, parent_role, quality_parts, relationship_label,
+from .labels import (assessment_label, change_label, child_role, confidence_label, grade_label, guide_entries, parent_role, quality_parts, relationship_label,
                      status_anchor, status_label)
 from .maps import geojson
 from .home import SUN_SLICES, file_size, rings as sun_rings, sun_svg, sun_tree  # the home page's tree preview
@@ -607,15 +607,15 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
 
     def shift(change: dict[str, Any]) -> str:
         """E.g. "Possible → Documented", in the project's own grade wording where it has one."""
-        after = assessment_label(change["after"], config.grades)
-        return f'{assessment_label(change["before"], config.grades)} → {after}' if change.get("before") else f"Recorded as {after}"
+        after = change_label(change, "after", config.grades)
+        return f'{change_label(change, "before", config.grades)} → {after}' if change.get("before") else f"Recorded as {after}"
 
     def change_notes(rid: str, prefix: str = "") -> str:
         """Beside a link or claim: each finding that changed its assessment, linked to that finding."""
         notes = []
         for finding, change in changes_of.get(rid, []):
-            after = assessment_label(change["after"], config.grades)
-            words = f'Changed from {assessment_label(change["before"], config.grades)} to {after}' if change.get("before") else f"Recorded as {after}"
+            after = change_label(change, "after", config.grades)
+            words = f'Changed from {change_label(change, "before", config.grades)} to {after}' if change.get("before") else f"Recorded as {after}"
             words += f', {display_date(finding["recorded_on"])}' if finding.get("recorded_on") else ""
             notes.append(f'<p class="meta assessment-change"><a href="{prefix}{_text(record_routes[finding["id"]])}">{_text(words)}</a></p>')
         return "".join(notes)

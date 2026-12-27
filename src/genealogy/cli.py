@@ -256,7 +256,8 @@ def parser(log_search: bool = False) -> argparse.ArgumentParser:
     add_finding.add_argument("--kind", help="your own grouping, e.g. vital, relationship or record")
     add_finding.add_argument("--change", action="append", default=[], metavar="RECORD_ID:BEFORE:AFTER",
                              help="a relationship or claim this finding reassessed, e.g. ada-parent:possible:documented "
-                                  "(confidence values or grade keys; leave BEFORE empty for a new link); repeat for several")
+                                  "(leave BEFORE empty for a new link). For a relationship, include recorded estimates "
+                                  "with @, e.g. ada-parent:possible@45:probable@80. Repeat for several.")
     add_finding.add_argument("--status", default="draft")
     add_finding.add_argument("--recorded-on", help="ISO date the finding was reached (YYYY, YYYY-MM or YYYY-MM-DD); dates the findings log")
     add_finding.add_argument("--confidence", choices=tuple(Confidence), default=Confidence.UNKNOWN)
@@ -403,7 +404,15 @@ def run_project_command(args: argparse.Namespace) -> int:
                 parts = value.rsplit(":", 2)
                 if len(parts) != 3 or not parts[0] or not parts[2]:
                     raise ValueError(f"--change must be RECORD_ID:BEFORE:AFTER: {value}")
-                changes.append({"record_id": parts[0], "before": parts[1] or None, "after": parts[2], "note": None})
+                change = {"record_id": parts[0], "note": None}
+                for side, part in zip(("before", "after"), parts[1:]):
+                    grade, sep, percent = part.partition("@")
+                    change[side] = grade or None
+                    if sep:
+                        if not grade or not percent.isascii() or not percent.isdecimal() or not 1 <= int(percent) <= 99:
+                            raise ValueError(f"--change expects a grade followed by @ and an estimate from 1 to 99: {part}")
+                        change[side + "_estimate"] = int(percent)
+                changes.append(change)
             finding = Finding(id=args.finding_id, conclusion=args.conclusion, related_ids=args.related,
                               evidence_ids=args.evidence, status=args.status, confidence=Confidence(args.confidence),
                               sensitivity=AccessLevel(args.sensitivity), recorded_on=args.recorded_on,

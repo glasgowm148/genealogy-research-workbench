@@ -17,7 +17,7 @@ from .config import ProjectConfig, home_settings
 from .dates import display_date, vital_year, year_of
 from .directories import Directories, Entry, cards, external_url, header, link, script_data, short, text
 from .review import conflicts, context as review_context
-from .labels import OUTSTANDING, assessment_label, relationship_label, status_label
+from .labels import OUTSTANDING, assessment_label, change_label, relationship_label, status_label
 
 Row = dict[str, Any]
 
@@ -230,8 +230,8 @@ class Reader:
                 rid = change["record_id"]
                 if rid not in self.rels:
                     continue
-                before = assessment_label(change["before"], grades) if change.get("before") else "Not recorded"
-                after = assessment_label(change["after"], grades)
+                before = change_label(change, "before", grades) if change.get("before") else "Not recorded"
+                after = change_label(change, "after", grades)
                 relation = self.rels[rid]
                 old = grades.get(change.get("before"), {}).get("confidence") or change.get("before")
                 new = grades.get(change["after"], {}).get("confidence") or change["after"]
