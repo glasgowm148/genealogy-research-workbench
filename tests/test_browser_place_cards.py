@@ -181,10 +181,17 @@ class BrowserPlaceCardTests(unittest.TestCase):
         mode.select_option('event')
         self.assertEqual([], self.shown())
         mode.select_option('record')
-        page.locator('#place-results .place-records a').click()
+        link = page.locator('#place-results .place-records a')
+        self.assertTrue(link.get_attribute('href').endswith('records.html?place_id=quay'))
+        link.click()
+        # Records promotes the place filter to the shared selection used by the other views.
+        page.wait_for_url('**/records.html?placeGroup=quay')
         page.locator('[data-records-count]').wait_for()
-        self.assertIn('place_id=quay', page.url)
-        self.assertEqual(2, page.locator('.records-table tbody tr:visible').count())
+        years = page.locator('.records-table tbody td[data-label="Year"]:visible')
+        self.assertEqual(['1811', '1815'], years.all_inner_texts())
+        page.reload()
+        page.locator('[data-records-count]').wait_for()
+        self.assertEqual(['1811', '1815'], years.all_inner_texts())
 
     def test_place_page_events_sort_by_year(self):
         self.page.goto(self.base + 'demo/places.html', wait_until='networkidle')
