@@ -11,6 +11,7 @@ from typing import Any, Iterable, Mapping
 from .case import ResearchCase, grade_errors, validate_case
 from .catalogue import catalogue_data, render_catalogue, render_catalogue_html
 from .config import ProjectConfig
+from .dates import qualified_date
 from .maps import geojson, render_map_html
 from .privacy import PrivacyPolicy
 from .timelines import render_timeline, render_timeline_html, timeline_items
@@ -83,6 +84,10 @@ def project_for_public_export(case: ResearchCase, config: ProjectConfig) -> dict
     project: dict[str, Any] = {"project": {"title": config.name}}
     for source_kind, destination in CASE_COLLECTIONS.items():
         project[destination] = safe.get(source_kind, [])
+    # Some consumers, including GEDCOM readers, only receive the date string.
+    for event in project["events"]:
+        if event.get("date") and event.get("date_precision") in {"after", "before"}:
+            event["date"] = qualified_date(event["date"], event["date_precision"])
     return project
 
 

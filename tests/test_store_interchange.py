@@ -147,6 +147,16 @@ class PublicationAndBuild(unittest.TestCase):
         self.assertEqual("1867", people[subject]["death_date"])
         self.assertNotIn("death_date", people[witness])
         self.assertNotIn("death_place", people[witness])
+        for index in ("people-index", "catalogue-search-index", "catalogue-map-people"):
+            entries = {row["id"]: row for row in json.loads((out / "data" / f"{index}.json").read_text())}
+            self.assertEqual(1867, entries[subject]["death_year"])
+            self.assertIsNone(entries[witness]["death_year"])
+            if index == "people-index":
+                profile = json.loads((out / entries[witness]["json_url"]).read_text())
+                self.assertNotIn("death", profile["vitals"])
+                self.assertIn("mention in death record", [e["kind"] for e in profile["events"]])
+            else:
+                self.assertIsNone(entries[witness]["death"])
         self.assertIn("mention in death record", [e["kind"] for e in people[witness]["events"]])
         html = next(h for path in (out / "people").glob("p-*.html")
                     if f'data-person-id="{witness}"' in (h := path.read_text()))
@@ -156,6 +166,61 @@ class PublicationAndBuild(unittest.TestCase):
         ged = (out / "data/public-tree.ged").read_text()
         self.assertEqual(1, ged.count("1 DEAT"))
         self.assertNotIn("1899", ged)
+
+    def test_a_last_sighting_is_displayed_as_a_limit_not_a_known_death_year(self):
+        fx, out = self.fx, self.fx.root / "sightings"
+        subject = fx.person("Quentin Faraway", living="deceased")
+        with fx.write() as tx:
+            fx.research.add_event(tx, kind="death", date_start="1890", date_kind="after",
+                                  participants=[(subject, "principal")], access="public")
+            fx.research.add_event(tx, kind="occupation", date_start="1841", date_end="1849", date_kind="between",
+                                  participants=[(subject, "principal")], access="public")
+            source = fx.research.register_source(tx, title="Harbour book", access="public")
+            record = fx.research.add_record(tx, source_id=source, title="Harbour notice", date_start="1870",
+                                            date_kind="before", access="public")
+            citation = fx.research.add_citation(tx, source_id=source, record_id=record, locator="Page 5", access="public")
+        build_from_database(fx.project, out)
+        citations = json.loads((out / "data/site.json").read_text())["citations"]
+        self.assertEqual("BEF 1870", next(c for c in citations if c["id"] == citation)["record_date"])
+        for index in ("people-index", "catalogue-search-index", "catalogue-map-people"):
+            rows = json.loads((out / "data" / f"{index}.json").read_text())
+            entry = next(row for row in rows if row["id"] == subject)
+            self.assertIsNone(entry["death_year"])
+            if index == "people-index":
+                dossier = json.loads((out / entry["json_url"]).read_text())
+                self.assertEqual("AFT 1890", dossier["vitals"]["death"]["date"])
+                html = (out / entry["url"]).read_text()
+                self.assertIn("after 1890", html)
+                self.assertIn("between 1841 and 1849", html)
+                self.assertNotIn('datetime="1890"', html)
+            else:
+                self.assertEqual("AFT 1890", entry["death"])
+        self.assertIn("2 DATE AFT 1890", (out / "data/public-tree.ged").read_text())
+
+    def test_a_lower_date_bound_cannot_establish_historical_status(self):
+        fx = self.fx
+        fx.project.config.privacy["living_birth_years"] = 120
+        records = [
+            ("birth", "after", "1780", None, False),
+            ("census", "between", "1780", "1980", False),
+            ("birth", "about", "1903", None, False),
+            ("record", "after", "1780", None, False),
+            ("record", "range", "1780", "1970", False),
+            ("occupation", "range", "1780", "1793", True),
+            ("birth", "before", "1890", None, True),
+        ]
+        subjects = [fx.person(f"Robin Specimen {i}", living="unknown") for i in range(len(records))]
+        with fx.write() as tx:
+            for pid, (kind, precision, start, end, _) in zip(subjects, records):
+                dates = dict(date_kind=precision, date_start=start, date_end=end)
+                if kind == "record":
+                    record = fx.research.add_record(tx, title="Undated notice", **dates, access="public")
+                    mention = fx.research.add_mention(tx, record_id=record)
+                    fx.research.identity_claim(tx, mention_id=mention, person_id=pid)
+                else:
+                    fx.research.add_event(tx, kind=kind, participants=[(pid, "principal")], **dates, access="public")
+        public = {p.id for p in public_case(fx.project, build_year=2026)[0].records("Person")}
+        self.assertEqual([row[-1] for row in records], [pid in public for pid in subjects])
 
     def test_rejected_evidence_cannot_place_an_unknown_person_before_the_privacy_cutoff(self):
         fx = self.fx

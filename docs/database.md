@@ -120,6 +120,12 @@ and exact-file publication approvals are unchanged.
 
 ## Publication
 
+When living status is unknown, an old birth, event or identified appearance in a record
+can establish that a person predates the publication cutoff. The check uses the end
+of a range and allows a ten-year margin for approximate dates. An open-ended
+“after” date cannot establish that cutoff. The public reader keeps date qualifiers
+in profiles and downloads and leaves a one-sided birth or death year out of numeric comparisons.
+
 `genealogy.store.projection.public_case` is the single public projection;
 every public output (site pages, search index, feeds, sitemap, maps, JSON/CSV/
 GeoJSON/GEDCOM downloads, copied files) is built from it. Only rows whose own

@@ -21,6 +21,19 @@ class DateOrderingTests(unittest.TestCase):
 
 
 class SharedHelperTests(unittest.TestCase):
+    def test_one_sided_dates_retain_their_limit_without_supplying_a_point_year(self):
+        from genealogy.dates import display_date, machine_date, qualified_date, vital_year
+
+        for limit, prefix in (("before", "BEF"), ("after", "AFT")):
+            self.assertEqual(f"{limit} 1878", display_date("1878", limit))
+            self.assertIsNone(machine_date("1878", limit))
+            value = qualified_date("1878", limit)
+            self.assertEqual(f"{prefix} 1878", value)
+            self.assertEqual(value, qualified_date(value, limit))
+            self.assertIsNone(vital_year(value))
+        self.assertIsNone(vital_year("> 1878"))
+        self.assertEqual(1878, vital_year("ABT 1878"))
+
     def test_year_wikitree_and_historical_helpers(self):
         from genealogy.dates import wikitree_date, year_of
         from genealogy.publication import birth_upper_year, is_historical_birth

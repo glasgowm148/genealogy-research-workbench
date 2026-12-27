@@ -66,6 +66,7 @@ const relKind=r=>r?.pedigree&&r.pedigree!=='birth'?`${r.kind} (${r.pedigree})`:(
 const pe=p=>[...(eventsByPerson.get(p.id)?.values()||[])];
 const year=v=>{const m=String(v||'').match(/\b(\d{3,4})\b/);return m?Number(m[1]):null;};
 // A person's events in date order, their surname and recorded lifespan, as the catalogue rows show them.
+const vitalYear=v=>/^\s*(?:(?:aft(?:er)?|bef(?:ore)?)(?:\b|(?=\d))|[<>])/i.test(v||'')?null:year(v);
 const byDate=(a,b)=>(year(a.date)??Infinity)-(year(b.date)??Infinity)||String(a.date||'').localeCompare(String(b.date||''))||a.id.localeCompare(b.id);
 const surnameOf=p=>(p?.names||[]).find(n=>n.surname)?.surname||'';
 const QUALIFIER={BEF:'bef. ',BEFORE:'bef. ',AFT:'aft. ',AFTER:'aft. '};
@@ -241,7 +242,7 @@ function catalogueFacets(records,surname){
  for(const r of records){const p=r.p;if(!p)continue;const id=p.id,ev=pe(p).sort(byDate),nm=p.names||[],placeOf=e=>placeBy.get(e.place_id)?.name||'';
   const at=test=>[...new Set(ev.filter(test).map(placeOf).filter(Boolean))],recorded=at(()=>true);
   const rel=relatives(id);
-  const birthNames=atBirth(p),firstYear=k=>{const e=ev.find(x=>x.kind===k&&year(x.date)!==null);return e?year(e.date):null;};
+  const birthNames=atBirth(p),firstYear=k=>{const e=ev.find(x=>x.kind===k&&vitalYear(x.date)!==null);return e?vitalYear(e.date):null;};
   Object.assign(r,{sex:p.sex||'',birth:firstYear('birth'),death:firstYear('death'),
    birthLabel:eventDate(ev.find(e=>e.kind==='birth'&&year(e.date)!==null),''),deathLabel:eventDate(ev.find(e=>e.kind==='death'&&year(e.date)!==null),''),
    first:givenPart(nm),last:surnamePart(nm),lastBirth:fold(birthNames.join(' ')),lastCurrent:fold(current(p).join(' ')),full:fold(nm.map(n=>n.value).join(' ')),
@@ -408,7 +409,7 @@ function catalogue(){
  const top=(list,f)=>list.length?Math.max(-1,...list.map(f)):null,fathers=r=>r.changes.filter(c=>c.relation==='father'),sig=c=>c.significance??-1;
  const UPDATE_KEYS={priority:r=>r.changes.length?(fathers(r).length?0:1000)+100-top(r.changes,sig):null,significance:r=>{const s=top(r.changes,sig);return s===null||s<0?null:-s;},
   'father-changes':r=>{const s=top(fathers(r),c=>c.rank*1000+(c.estimate??-1));return s===null?null:-s;}};
- const KEYS={name:r=>name(r.p),birth:r=>year(facts(r).birth.date),death:r=>year(facts(r).death.date),'birth-place':r=>facts(r).birth.place,'death-place':r=>facts(r).death.place,
+ const KEYS={name:r=>name(r.p),birth:r=>vitalYear(facts(r).birth.date),death:r=>vitalYear(facts(r).death.date),'birth-place':r=>facts(r).birth.place,'death-place':r=>facts(r).death.place,
   spouse:r=>surnameAt(facts(r).spouses[0]),father:r=>surnameAt(facts(r).fathers[0]),mother:r=>surnameAt(facts(r).mothers[0]),changes:r=>r.changes.length?Math.max(...r.changes.map(c=>c.rank)):null,...UPDATE_KEYS};
  // A missing value sorts last either way; equal values fall back to name order.
  const compare=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b));
@@ -1219,7 +1220,7 @@ let openTreeView=null;
 // One helper object for the atlas and the tree page's person drawer, both drawn by atlas.js.
 let atlasH=null;
 const atlasHelpers=()=>{if(atlasH)return atlasH;const studyUrls=data.site?.study_urls||{};
- return atlasH={portable,data,people,personBy,placeBy,kin,name,selectPerson,personId,personIdentifiers,lifespan,shownDates,pe,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year,byDate,prefix:root,
+ return atlasH={portable,data,people,personBy,placeBy,kin,name,selectPerson,personId,personIdentifiers,lifespan,shownDates,pe,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year:vitalYear,byDate,prefix:root,
   studies:list('studies'),claimsOf:id=>claimsByPerson.get(id)||[],studyUrl:id=>root+(studyUrls[id]||`studies/s-${sha256(id)}.html`),open:(value,id)=>openTreeView?.(value,id)};};
 TREE_VIEWS.atlas=(output,menu)=>{if(typeof window.GenealogyAtlas!=='function'){output.append(empty('The atlas could not be loaded. Choose another view.'));return NO_VIEW;}
  return window.GenealogyAtlas(output,menu,atlasHelpers());};
@@ -1365,7 +1366,7 @@ function comparison(){
  const facts=p=>({
   studies:pairEntries((p.study_ids||[]).filter(id=>studyNames.has(id)),id=>({label:studyNames.get(id),href:root+(compareIndex?.studies[id]||`studies/s-${sha256(id)}.html`)})),
   readings:pairEntries(compareIndex?.individuals[p.id]?.citations||[],id=>({label:compareIndex.citations[id][0],href:root+compareIndex.citations[id][1]})),
-  born:year(dates(p)[0]),died:year(dates(p)[1]),names:new Map((p.names||[]).map(n=>[fold(n.value),{label:n.value}])),
+  born:vitalYear(dates(p)[0]),died:vitalYear(dates(p)[1]),names:new Map((p.names||[]).map(n=>[fold(n.value),{label:n.value}])),
   surnames:new Map((p.names||[]).filter(n=>n.surname).map(n=>[fold(canonical(n.surname)),{label:n.surname}])),
   places:new Map(pe(p).filter(e=>placeBy.has(e.place_id)).map(e=>[e.place_id,{label:placeBy.get(e.place_id).name||'Unnamed place',href:placeLinks[e.place_id]}])),
   relatives:new Map((relationsByPerson.get(p.id)||[]).filter(inPublicTree).map(r=>{

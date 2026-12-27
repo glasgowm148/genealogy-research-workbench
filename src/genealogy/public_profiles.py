@@ -7,7 +7,8 @@ from hashlib import sha256
 import re
 import unicodedata
 
-from .dates import year_of
+from .catalogue import personal_event
+from .dates import vital_year
 from .labels import OUTSTANDING, relationship_label
 from .public_index import encode
 
@@ -102,7 +103,7 @@ class PublicProfiles:
         stem = url.removesuffix(".html")
         name = reader.label(pid)
         relations = self.related[pid]
-        events = [reader.events[e] for e in groups.get("events", [])]
+        events = [personal_event(reader.events[e], pid) for e in groups.get("events", [])]
         vitals = {}
         for key, aliases in (("birth", ("birth", "baptism", "christening")), ("death", ("death", "burial"))):
             event = next((e for kind in aliases for e in events if e["kind"].casefold() == kind), None)
@@ -119,8 +120,8 @@ class PublicProfiles:
         self.networks[pid] = identity["network_url"]
         entry = {**identity, "alternate_ids": person.get("former_ids", []),
                  "external_ids": person.get("external_ids", []),
-                 "birth_year": year_of(vitals.get("birth", {}).get("date")),
-                 "death_year": year_of(vitals.get("death", {}).get("date")),
+                 "birth_year": vital_year(vitals.get("birth", {}).get("date")),
+                 "death_year": vital_year(vitals.get("death", {}).get("date")),
                  "locations": sorted(reader.event_places[pid]),
                  "resolve_url": lookup_file(name) if name_key(name) else None}
         for field, group in zip(("parent", "spouse", "child", "sibling"), DIRECT):

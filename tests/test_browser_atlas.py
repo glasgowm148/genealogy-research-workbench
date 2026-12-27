@@ -149,6 +149,7 @@ class AtlasBrowserTests(unittest.TestCase):
         sample = atlas_case()
         sample.add_many([Place("origin", "Alder Harbour", region="North Coast"),
                          Place("end", "Fable Mill", region="East Moor"),
+                         Event("after", "death", date="1890", date_precision="after", participant_ids=["p0007"]),
                          Event("final", "death", date="1870", place_id="end", participant_ids=["p0001", "p0003"],
                                non_principal_ids=["p0003"])])
         next(row for row in sample.records(Event) if row.id == "p0001-b").place_id = "origin"
@@ -188,6 +189,10 @@ class AtlasBrowserTests(unittest.TestCase):
         panel = page.locator("[data-atlas-panel]")
         self.assertEqual("Born 1825 · Death unknown", panel.locator(".lifespan").inner_text())
         self.assertIn("Mention in death record", panel.inner_text())
+        page.goto(self.base + "journeys/catalogue.html?date_type=death&year_from=1890&year_to=1890")
+        self.assertIn("0 matches of 7 people", page.locator(".result-count").inner_text())
+        page.goto(self.base + "journeys/tree.html#view=atlas&person=p0007")
+        self.assertIn("after 1890", panel.locator(".lifespan").inner_text())
 
     def test_exported_atlas_searches_locally_without_the_rest_of_the_archive(self):
         page = self.open('atlas/tree.html')

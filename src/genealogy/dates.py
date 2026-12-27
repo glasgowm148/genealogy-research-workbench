@@ -149,6 +149,21 @@ def _words(parts: tuple[int, int, int, str], precision: str) -> str:
     return " ".join(part for part in (str(day) if day and month else "", SHORT_MONTHS[month - 1] if month else "", f"{year}{dual}") if part)
 
 
+def qualified_date(value: str | None, precision: str | None) -> str | None:
+    """Keep a one-sided limit visible when a consumer reads only the date string."""
+    qualifier = {"after": "AFT", "before": "BEF"}.get(str(precision or "").strip().casefold())
+    if qualifier and value and _date_parts(value.strip().upper()):
+        return f"{qualifier} {value.strip()}"
+    return value
+
+
+def vital_year(value: str | None) -> int | None:
+    """A date limit is not a birth or death year for a comparison or age calculation."""
+    if re.match(r"\s*(?:(?:aft(?:er)?|bef(?:ore)?)(?:\b|(?=\d))|[<>])", value or "", re.I):
+        return None
+    return year_of(value)
+
+
 def display_date(value: str | None, precision: str | None = None) -> str:
     """A recorded date as a reader would write it, without claiming more than was recorded.
 
@@ -158,7 +173,7 @@ def display_date(value: str | None, precision: str | None = None) -> str:
     1760`` → "between 1750 and 1760", WikiTree ``1850-00-00`` → "1850". A
     value it cannot read, such as free text, is returned as recorded.
     """
-    original = " ".join(str(value or "").split())
+    original = " ".join(str(qualified_date(value, precision) or "").split())
     if not original:
         return ""
     precision = str(precision or "").strip().casefold()
@@ -208,7 +223,7 @@ def machine_date(value: str | None, precision: str | None = None) -> str | None:
     machine-readable date could state honestly."""
     text = " ".join(str(value or "").upper().split())
     precision = str(precision or "").strip().casefold()
-    if not text or precision in ("approximate", "about", "circa", "estimated", "decade") or "@" in text or "(" in text:
+    if not text or precision in ("approximate", "about", "circa", "estimated", "decade", "after", "before", "range") or "@" in text or "(" in text:
         return None
     parts = _date_parts(text)
     if not parts or parts[3]:

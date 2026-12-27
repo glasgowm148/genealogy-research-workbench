@@ -6,7 +6,8 @@ from collections import Counter, defaultdict
 import re
 
 from . import progress
-from .dates import year_of
+from .catalogue import personal_event
+from .dates import vital_year, year_of
 from .directories import external_url, script_data
 
 FILES = {
@@ -53,7 +54,7 @@ def catalogue(reader, people, records, families, edges, descendants):
         })
     for eid, event in reader.events.items():
         for pid in reader.participants[eid]:
-            events[pid].append(event)
+            events[pid].append(personal_event(event, pid))
     for record in records:
         for pid in record["people"]:
             sources[pid].append(record)
@@ -93,7 +94,7 @@ def catalogue(reader, people, records, families, edges, descendants):
         parents = roles[pid]
         core = {
             "id": pid, "name": summary["name"], "profile_ids": profile_ids,
-            "birth": birth, "birth_year": year_of(birth), "death": death, "death_year": year_of(death),
+            "birth": birth, "birth_year": vital_year(birth), "death": death, "death_year": vital_year(death),
             "birth_status": birth_status, "death_status": death_status,
             "gender": summary["sex"], "father": parents["father"], "mother": parents["mother"],
             "other_parents": parents["parent"], "url": summary["url"],

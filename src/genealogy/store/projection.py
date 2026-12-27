@@ -35,6 +35,7 @@ from ..models import (
     Citation, Claim, ClaimStatus, Confidence, Event, Evidence, ExternalIdentifier, Finding, Haplogroup, Hypothesis,
     LivingStatus, Name, Person, Place, Relationship, ResearchQuestion, Search, Sensitivity, Source, Study,
 )
+from ..dates import qualified_date
 from ..publication import HISTORICAL_YEARS, birth_upper_year
 from .project import Project
 
@@ -117,6 +118,41 @@ def _iso(value: str | None) -> str | None:
     return None
 
 
+def _recorded_date(row: dict[str, Any], *, record=False) -> str | None:
+    """Keep both ends of a structured interval and distinguish a limit from an exact date."""
+    start, end = _iso(row["date_start"]), _iso(row["date_end"])
+    kind = row["date_kind"]
+    original = row["date_original"]
+    if kind in {"between", "range"} and start and end:
+        if original and start[:4] in original and end[:4] in original:
+            return original
+        return f"BET {start} AND {end}"
+    value = end if kind == "before" and end else start
+    if original and (record or not value or re.match(r"\s*(?:aft(?:er)?|bef(?:ore)?|[<>])", original, re.I)):
+        value = original
+    return qualified_date(value, kind)
+
+
+def _latest_year(row: dict[str, Any]) -> int | None:
+    """Use a conservative upper bound for both vital events and other dated appearances."""
+    kind = row["date_kind"]
+    start, end = row["date_start"], row["date_end"]
+    original = (row["date_original"] or "").strip()
+    if kind == "after" or re.match(r"(?:aft(?:er)?(?:\b|(?=\d))|>)", original, re.I):
+        return None
+    if start and end and (start != end or kind in {"range", "between"}):
+        return birth_upper_year(f"BET {start} AND {end}")
+    if re.match(r"(?:BET(?:WEEN)?|FROM)\b", original, re.I):
+        return birth_upper_year(original)
+    if kind in {"range", "between"}:
+        return None
+    if re.match(r"(?:ABT|ABOUT|CAL|EST|CIRCA|CA|C)\b", original, re.I):
+        return birth_upper_year(original)
+    if DATE_PRECISION.get(kind) == "about":
+        return birth_upper_year(f"ABT {start or original}")
+    return birth_upper_year(start or original)
+
+
 def public_case(project: Project, *, build_year: int | None = None,
                 everything: bool = False) -> tuple[ResearchCase, Omissions]:
     """The public projection; ``everything=True`` gives the complete private view for local tools.
@@ -182,23 +218,25 @@ def public_case(project: Project, *, build_year: int | None = None,
                     rejected_identities.add(claim["id"])
 
     # ------------------------------------------------------------ people
-    births: dict[str, str | None] = {}
-    for row in store.all("SELECT p.person_id, e.id, e.date_start, e.date_original FROM event_participant p "
+    births: dict[str, int | None] = {}
+    for row in store.all("SELECT p.person_id, e.id, e.date_start, e.date_end, e.date_kind, e.date_original FROM event_participant p "
                          "JOIN event e ON e.id = p.event_id WHERE e.kind='birth' AND p.role='principal' "
                          "ORDER BY e.date_start"):
         if row["id"] not in rejected_events:
-            births.setdefault(row["person_id"], row["date_start"] or row["date_original"])
+            births.setdefault(row["person_id"], _latest_year(row))
     # Appearing in a record or event dated before the cut-off implies a birth before it too.
     earliest: dict[str, int] = {}
-    for row in store.all("SELECT p.person_id AS pid, e.date_start AS d, e.id AS event, NULL AS identity_id FROM event_participant p JOIN event e ON "
-                         "e.id=p.event_id WHERE e.date_start IS NOT NULL UNION ALL SELECT c.object_person_id, "
-                         "r.date_start, NULL, c.id FROM claim c JOIN mention m ON m.id=c.subject_mention_id JOIN record r ON "
-                         "r.id=m.record_id WHERE c.kind='identity' AND r.date_start IS NOT NULL"):
+    for row in store.all("SELECT p.person_id AS pid, e.date_start, e.date_end, e.date_kind, e.date_original, "
+                         "e.id AS event, NULL AS identity_id FROM event_participant p JOIN event e ON e.id=p.event_id "
+                         "WHERE e.date_start IS NOT NULL UNION ALL SELECT c.object_person_id, "
+                         "r.date_start, r.date_end, r.date_kind, r.date_original, NULL, c.id FROM claim c "
+                         "JOIN mention m ON m.id=c.subject_mention_id JOIN record r ON r.id=m.record_id "
+                         "WHERE c.kind='identity' AND r.date_start IS NOT NULL"):
         if row["event"] in rejected_events or row["identity_id"] in rejected_identities:
             continue
-        match = re.match(r"(\d{4})", row["d"] or "")
-        if match:
-            earliest[row["pid"]] = min(int(match.group(1)), earliest.get(row["pid"], 9999))
+        upper = _latest_year(row)
+        if upper is not None:
+            earliest[row["pid"]] = min(upper, earliest.get(row["pid"], upper))
     external = {}
     for row in store.all("SELECT * FROM external_id ORDER BY system, value"):
         external.setdefault(row["entity_id"], []).append(row)
@@ -225,7 +263,7 @@ def public_case(project: Project, *, build_year: int | None = None,
             withhold(row, "person", "living")
             continue
         if row["living"] != "deceased" and not everything:
-            upper = birth_upper_year(births.get(row["id"]))
+            upper = births.get(row["id"])
             if upper is None and row["id"] in earliest:
                 upper = earliest[row["id"]]
             if upper is None or upper >= year - living_years:
@@ -298,7 +336,7 @@ def public_case(project: Project, *, build_year: int | None = None,
         citations[row["id"]] = Citation(
             id=row["id"], source_id=row["source_id"], locator=row["locator"] or (record["locator"] if record else None),
             abstract=record["summary"] if record else None, record_title=title,
-            record_date=(record["date_original"] or _iso(record["date_start"])) if record else None,
+            record_date=_recorded_date(record, record=True) if record else None,
             place_id=record["place_id"] if record and record["place_id"] in places else None,
             quotation=quotations.get(row["record_id"]) if row["record_id"] else None,
             transcription=transcriptions.get(row["record_id"]) if row["record_id"] else None,
@@ -325,7 +363,7 @@ def public_case(project: Project, *, build_year: int | None = None,
         if not place_id and row["place_wording"]:
             description = f"{row['place_wording']}" + (f". {description}" if description else "")
         principals = {item["person_id"] for item in roles if item["role"] == "principal"}
-        events.append(Event(id=row["id"], kind=row["kind"], date=_iso(row["date_start"]) or row["date_original"],
+        events.append(Event(id=row["id"], kind=row["kind"], date=_recorded_date(row),
                        date_precision=_extra(row).get("date_precision") or DATE_PRECISION.get(row["date_kind"], "unknown"),
                        place_id=place_id, participant_ids=participants, description=description, sensitivity=sens(row),
                        non_principal_ids=[pid for pid in participants if pid not in principals],

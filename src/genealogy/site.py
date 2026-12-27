@@ -25,7 +25,7 @@ from .directories import external_url as _url
 from . import haplogroups
 from .case import ResearchCase
 from .config import ProjectConfig, site_contact
-from .dates import DISPLAY_PRECISIONS, SHORT_MONTHS, date_sort_key, display_date, machine_date, year_of
+from .dates import DISPLAY_PRECISIONS, SHORT_MONTHS, date_sort_key, display_date, machine_date, vital_year, year_of
 from . import duplicates as duplicate_leads
 from .feeds import FeedEntry, atom_feed
 from .markup import references as prose_references, render as render_prose
@@ -2791,7 +2791,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             born = birth_region[pid]
             died = death_region[pid]
             external = " ".join(i["value"] for i in person.get("external_ids", []) if i.get("value"))
-            cohort_rows.append([pid, person_name(pid), people_urls[pid], year_of((births[pid] or {}).get("date")),
+            cohort_rows.append([pid, person_name(pid), people_urls[pid], vital_year((births[pid] or {}).get("date")),
                                 forename(pid), canonical_surname(pid), cohorts.sex_label(sex.get(pid)),
                                 "" if born == UNPLACED_REGION else born, "" if died == UNPLACED_REGION else died, external])
         given = Counter(name for pid in people if (name := forename(pid)))
@@ -3013,7 +3013,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         places_of: dict[str, set[str]] = {}
         for pid in people:
             birth = next((e for e in events_by_person[pid] if e["kind"] == "birth" and year_of(e.get("date"))), None)
-            born[pid] = year_of(birth["date"]) if birth else None
+            born[pid] = vital_year(birth["date"]) if birth else None
             places_of[pid] = {e["place_id"] for e in events_by_person[pid] if e.get("place_id") in places}
         related = {frozenset((r["subject_id"], r["object_id"])) for r in project["relationships"]}
         first_name = lambda pid: next((n for n in people[pid].get("names", []) if n.get("value")), {})
@@ -3064,8 +3064,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             if n > 1:
                 extra_titles[page_url(n)] = ("duplicates", f"Possible duplicates, page {n}")
 
-        deaths = {pid: next((year_of(e.get("date")) for e in events_by_person[pid]
-                             if e["kind"] == "death" and year_of(e.get("date"))), None) for pid in people}
+        deaths = {pid: next((year for e in events_by_person[pid]
+                             if e["kind"] == "death" and (year := vital_year(e.get("date")))), None) for pid in people}
         ranked = duplicate_leads.rank(shown, born, deaths, places_of, project["relationships"],
                                       config.grades, PARENT_KINDS, PARTNER_KINDS)
         for match in ranked:

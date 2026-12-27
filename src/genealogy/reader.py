@@ -14,7 +14,7 @@ from .editorial import collection_status, correction_link, explore, maintainer, 
 from .transcription import family_guide, guided_reading
 from .shell import ICONS, latest_date, readable_date
 from .config import ProjectConfig, home_settings
-from .dates import display_date, year_of
+from .dates import display_date, vital_year, year_of
 from .directories import Directories, Entry, cards, external_url, header, link, script_data, short, text
 from .review import conflicts, context as review_context
 from .labels import OUTSTANDING, assessment_label, relationship_label, status_label
@@ -594,8 +594,8 @@ class Reader:
         deaths = {}
         for eid, event in self.events.items():
             if event["kind"].casefold() == "death" and event.get("date"):
-                for pid in self.participants[eid]:
-                    deaths[pid] = year_of(event["date"])
+                for pid in self.participants[eid].difference(event.get("non_principal_ids", ())):
+                    deaths[pid] = vital_year(event["date"])
         related = defaultdict(set)
         surname = self.config.catalogue_surname
         variants = self.config.name_variants
