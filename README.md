@@ -189,6 +189,8 @@ my-family/
 
 All generated site links are relative, so the site works under a subdirectory and can be hosted on an ordinary static server. It needs no external scripts, maps, fonts, or analytics. Each build renders into a fresh staging folder, checks it for withheld material and only then replaces the previous build; a folder the workbench did not build is never replaced.
 
+For a list of published people, use `dist/data/people-index.json`. Each entry points to the profile page, its JSON dossier and the family network through `html_url`, `json_url` and `network_url`. The `people/` directory also contains lookup pages and indexes.
+
 ## Documentation and development
 
 | Guide | Contents |
