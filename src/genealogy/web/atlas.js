@@ -18,13 +18,33 @@ let state=null;
 // shows it beside its drawing; the tree page's other views show it in their drawer (site.js), through
 // window.GenealogyPersonPanel. o: uid, tab() and setTab(key), select(id), selectLabel(name), close(), explore(id).
 const kinCache=new WeakMap;
+function household(h,id,{parents,partners,children},personLink){
+ const {el,personBy,name}=h,box=el('div');
+ for(const [label,links] of [['Parents',parents],['Spouses and partners',partners],['Children',children]]){
+  const section=el('div',undefined,'atlas-relatives'),list=el('ul');
+  section.append(el('h4',label));
+  for(const {id:rid,r} of links.get(id)||[]){
+   const p=personBy.get(rid);if(!p)continue;
+   const li=el('li'),life=h.lifespan(p);
+   li.append(personLink(rid,name(p)));
+   if(life)li.append(el('span',' '+life,'meta'));
+   if(r){
+    const badges=el('span',undefined,'atlas-badges');
+    badges.append(' ',...h.relBadges(r));li.append(badges);
+   }
+   list.append(li);
+  }
+  section.append(list.childElementCount?list:el('p','None recorded.','meta'));
+  box.append(section);
+ }
+ return box;
+}
+
 function personPanel(panel,id,h,o){
  const {el,personBy,name}=h,A=h.data.site?.atlas||{},p=personBy.get(id);if(!p)return;
- if(!kinCache.has(h))kinCache.set(h,h.kin());const {parents,children,partners}=kinCache.get(h),uidp=o.uid;
+ if(!kinCache.has(h))kinCache.set(h,h.kin());const uidp=o.uid;
  const button=(text,cls)=>{const b=el('button',text,cls);b.type='button';return b;};
  const linkTo=(href,text,cls)=>{const a=el('a',text,cls);a.href=href;return a;};
- function relativeList(title,rows){const box=el('div',undefined,'atlas-relatives');box.append(el('h4',title));if(!rows.length){box.append(el('p','None recorded.','meta'));return box;}const ul=el('ul');
-  for(const {id:rid,r} of rows){const q=personBy.get(rid);if(!q)continue;const li=el('li'),b=button(name(q),'atlas-relative');b.setAttribute('aria-label',o.selectLabel(name(q)));b.addEventListener('click',()=>o.select(rid));li.append(b);const span=h.lifespan(q);if(span)li.append(el('span',` ${span}`,'meta'));if(r){const m=el('span',undefined,'atlas-badges');m.append(' ',...h.relBadges(r));li.append(m);}ul.append(li);}box.append(ul);return box;}
  panel.hidden=false;panel.replaceChildren();
  const head=el('div',undefined,'atlas-panel-head'),close=button('×','atlas-close');close.setAttribute('aria-label','Close the person profile');close.addEventListener('click',()=>o.close());head.append(el('p','Person profile','eyebrow'),close);
  const title=el('h3',name(p));title.id=uidp;title.tabIndex=-1;
@@ -44,7 +64,10 @@ function personPanel(panel,id,h,o){
  const tabs=el('div',undefined,'atlas-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',`About ${name(p)}`);const bodies=[];
  const overview=el('dl',undefined,'atlas-facts');for(const e of h.portable?ev:ev.slice(0,8)){const pl=h.placeBy.get(e.place_id),row=el('div');row.append(el('dt',e.kind.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase())));const dd=el('dd',h.eventDate(e));if(pl)dd.append(el('span',pl.name,'meta'));row.append(dd);overview.append(row);}
  if(!ev.length)overview.append(el('p','No public events recorded.','meta'));if(!h.portable&&ev.length>8)overview.append(el('p',`${ev.length-8} more events on the person’s page.`,'meta'));
- const fam=el('div');fam.append(relativeList('Parents',parents.get(id)||[]),relativeList('Spouses and partners',partners.get(id)||[]),relativeList('Children',children.get(id)||[]));
+ const fam=household(h,id,kinCache.get(h),(rid,label)=>{
+  const b=button(label,'atlas-relative');
+  b.setAttribute('aria-label',o.selectLabel(label));b.addEventListener('click',()=>o.select(rid));return b;
+ });
  const research=el('div'),claims=(h.claimsOf(id)||[]),studies=h.studies.filter(s=>(s.related_ids||[]).includes(id)),changes=p.changes||[];
  research.append(el('p',claims.length?`${h.plural(claims.length,'claim')} recorded, ${claims.filter(c=>c.status==='supported').length} supported by evidence.`:'No claims recorded yet.'));
  if(studies.length){research.append(el('h4','Studies'));const ul=el('ul');for(const s of studies){const li=el('li');li.append(linkTo(h.studyUrl(s.id),s.title||s.id));ul.append(li);}research.append(ul);}
@@ -634,6 +657,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  directory.hidden=true;directory.id='atlas-directory';directory.setAttribute('aria-label','Atlas directory');
  bar.after(shortcuts,directory);
  const directorySearch=el('input');directorySearch.type='search';directorySearch.placeholder='Person, family, place or ID';
+ const directoryKicker=el('span','A readable route into the canopy','eyebrow');
  const directoryTitle=el('h3'),summary=el('p',undefined,'meta'),list=el('ul',undefined,'atlas-directory-list');
  summary.setAttribute('role','status');list.setAttribute('role','list');
  const action=(text,run)=>{const b=button(text);b.onclick=run;return b;};
@@ -703,9 +727,10 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  };
  const returnToMap=action('Return to atlas',()=>{closeDirectory(false);canvas.focus();});
  const filters=el('div',undefined,'reader-filters');
- filters.append(field('Search this list',directorySearch),sorting,countryField,savedField,saveRows,csvRows,returnToMap);
+ const searchField=field('Search this list',directorySearch);
+ filters.append(searchField,sorting,countryField,savedField,saveRows,csvRows,returnToMap);
  directoryTitle.tabIndex=-1;
- directory.append(directoryTitle,familyOrder,filters,summary,list,nav.element);
+ directory.append(directoryKicker,directoryTitle,familyOrder,filters,summary,list,nav.element);
  const undo=[];
  function remember(){
   undo.push({selected:state.selected,region:state.region,show:state.show,born:state.born,
@@ -781,15 +806,16 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const fold=value=>h.fold(String(value||''));
  const byYear=(a,b)=>(a.year??Infinity)-(b.year??Infinity)||a.label.localeCompare(b.label);
  let rootRows;
- function familyRows(){return rootRows??=sectors.map(s=>{
+ function familyRows(){return rootRows??=sectors.filter(s=>s.anchor).map(s=>{
   const candidates=s.members.map(id=>nodes.get(id));
-  const dated=candidates.filter(n=>Number.isFinite(n.year));
+  const dated=candidates.filter(n=>!n.est&&Number.isFinite(n.year));
   const year=dated.length?Math.min(...dated.map(n=>n.year)):null;
-  const n=nodes.get(s.anchor)||candidates.find(n=>n.year===year)||candidates[0];
-  if(!n)return null;
-  return {id:n.id,label:s.title,year,count:s.members.length,description:h.plural(s.members.length,'person')+' · '+name(n.p),
+  const links=s.members.flatMap(id=>parents.get(id)||[]);
+  const description=!links.length?'No parent links recorded.':links.some(x=>!h.firm(x.r))?
+   'Parentage includes unresolved or unassessed links.':'Parent links are documented or probable.';
+  return {id:s.anchor,label:s.title,year,count:s.members.length,description,
    search:fold([s.title,...candidates.map(n=>searchText.get(n.id))].join(' '))};
- }).filter(Boolean);}
+ });}
  function peopleRows(){
   view();
   const candidates=kind==='people'?all:kind==='early'?all.filter(n=>n.year!==null&&n.year<=cutoff):
@@ -805,31 +831,56 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    return {id:n.id,label:name(n.p),year:n.year,description,search:fold([searchText.get(n.id),description,detail?.note].join(' '))};
   });
  }
- function familyMatches(li,sector,terms){
-  if(!sector||!terms.length)return;
-  const ids=sector.members.filter(id=>terms.every(term=>searchText.get(id)?.includes(term)));
-  if(!ids.length)return;
-  const matches=el('div',undefined,'atlas-family-matches');
-  const title=el('p',ids.length===1?'Matching person':ids.length.toLocaleString()+' matching people','meta');
-  const more=action('More matches',append);
-  let start=0;
-  function append(){
-   const links=ids.slice(start,start+4).map(id=>{
-    const n=nodes.get(id);
-    const label=[name(n.p),n.year].filter(Boolean).join(' · ');
-    return h.links[id]?anchor(h.links[id],label):action(label,()=>{
-     closeDirectory(false);select(id,{centre:true,focus:true});changed();
-    });
-   });
-   more.before(...links);
-   if(start)links[0]?.focus();
-   start+=links.length;more.hidden=start>=ids.length;
+ function familyResults(words){
+  const roots=familyRows();
+  if(!words.length&&roots.length)return roots;
+  // A name or former ID opens that person's own household, including an isolated profile.
+  const people=all.filter(n=>words.every(w=>searchText.get(n.id).includes(w)));
+  if(!people.length)return roots.filter(row=>words.every(w=>row.search.includes(w)));
+  return people.map(n=>({id:n.id,label:name(n.p),year:n.est?null:n.year,count:n.sector?.anchor?n.sector.size:1,
+   description:h.lifespan(n.p)||'Dates not recorded',person:true}));
+ }
+ function familyCard(row,index){
+  const {id,label,year,count,description,person}=row,sector=nodes.get(id).sector;
+  const path=!h.portable&&sector?.anchor&&A.family_pages?.[sector.anchor];
+  const li=el('li',undefined,'atlas-family-entry'),title=el('h4');
+  function visit(pid,text){
+   if(!h.portable&&h.links[pid])return anchor(h.links[pid],text);
+   const pick=action(text,()=>select(pid,{centre:true,focus:true}));
+   pick.classList.add('atlas-person-link');return pick;
   }
-  matches.append(title,more);append();li.append(matches);
+  const subtitle=person?'Public profile':(year?year+' onwards':'Recorded family context')+' · '+h.plural(count,'person');
+  title.append(!person&&path?anchor(h.prefix+path,label):visit(id,person&&year?label+' · '+year:label));
+  li.append(el('span',subtitle,'eyebrow'),title,el('p',description,'meta'));
+  const controls=el('div',undefined,'atlas-family-actions'),detail=el('div',undefined,'atlas-household');
+  detail.hidden=true;detail.id=uid+'-household-'+index;
+  const read=action('Read the household',()=>{
+   if(!detail.hasChildNodes()){
+    detail.append(household(h,id,{parents,children,partners},visit));
+    if(!h.portable){
+     const links=el('div',undefined,'reader-links');
+     if(h.links[id])links.append(anchor(h.links[id],'Read the dossier →'));
+     if(person&&path)links.append(anchor(h.prefix+path,'Full family group →'));
+     links.append(anchor(h.prefix+'connections.html?a='+encodeURIComponent(id),'Trace a connection →'));
+     detail.append(links);
+    }
+   }
+   detail.hidden=!detail.hidden;
+   read.setAttribute('aria-expanded',String(!detail.hidden));
+  });
+  read.setAttribute('aria-controls',detail.id);read.setAttribute('aria-expanded','false');
+  const locate=action('Locate on canvas',()=>{
+   if(person){select(id,{centre:true});focusLine('descendants');}
+   else focusFamily(sector,true);
+  });
+  locate.classList.add('atlas-directory-focus');
+  controls.append(read,locate);li.append(controls,detail);
+  return li;
  }
  function drawDirectory(){
-  const start=page*12,terms=fold(directorySearch.value).trim().split(/\s+/).filter(Boolean);
-  list.replaceChildren(...selectedRows.slice(start,start+12).map(row=>{
+  const limit=kind==='families'?20:12,start=page*limit;
+  list.replaceChildren(...selectedRows.slice(start,start+limit).map((row,index)=>{
+   if(kind==='families')return familyCard(row,index);
    const li=el('li');
    const open=action(row.label,()=>{
     closeDirectory(false);select(row.id,{centre:true,focus:true});changed();
@@ -842,34 +893,25 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    }
    const url=h.links[row.id];
    if(url)li.append(anchor(url,'Profile'));
-   if(url&&kind!=='families'&&savePerson)li.append(savePerson(row.id));
-   const sector=nodes.get(row.id)?.sector;
-   if(kind==='families')familyMatches(li,sector,terms);
-   if(kind==='families'&&sector?.anchor){
-    const path=!h.portable&&A.family_pages?.[sector.anchor];
-    if(path){
-     const read=anchor(h.prefix+path,'Read the household','atlas-household');
-     read.setAttribute('aria-label','Read the household · '+row.label);
-     li.append(read);
-    }
-    const group=action('Show family',()=>focusFamily(sector,true));
-    group.classList.add('atlas-directory-focus');group.setAttribute('aria-label','Show family · '+row.label);
-    li.append(group);
-   }
+   if(url&&savePerson)li.append(savePerson(row.id));
    return li;
   }));
-  nav.update(page,Math.ceil(selectedRows.length/12));
+  nav.update(page,Math.ceil(selectedRows.length/limit));
  }
  function filterDirectory(){
   const words=fold(directorySearch.value).trim().split(/\s+/).filter(Boolean);
-  const records=kind==='families'?familyRows():peopleRows();
-  selectedRows=records.filter(r=>(!country.value||nodes.get(r.id).country===country.value)&&
+  const families=kind==='families',records=families?familyResults(words):peopleRows();
+  selectedRows=families?records.slice():records.filter(r=>(!country.value||nodes.get(r.id).country===country.value)&&
     (!savedOnly.checked||hasSavedPerson(r.id))&&words.every(w=>r.search.includes(w)));
   selectedRows.sort(sortBy.value==='early'?byYear:sortBy.value==='large'?(a,b)=>b.count-a.count||byYear(a,b):
     sortBy.value==='id'?(a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}):(a,b)=>a.label.localeCompare(b.label)||byYear(a,b));
   for(const b of familyOrder.children)b.setAttribute('aria-pressed',String(sortBy.value===b.dataset.order));
-  summary.textContent=selectedRows.length.toLocaleString()+' of '+records.length.toLocaleString()+
-   (kind==='families'?' family groups':kind==='visible'?' people in this frame':' people');
+  const total=selectedRows.length.toLocaleString();
+  if(families){
+   summary.textContent=!selectedRows.length?'No matching public profiles.':selectedRows[0].person?
+    h.plural(selectedRows.length,'matching public profile')+'.':
+    h.plural(selectedRows.length,'connected family starting point')+'. Search also reaches individual profiles, including singletons.';
+  }else summary.textContent=total+' of '+records.length.toLocaleString()+(kind==='visible'?' people in this frame':' people');
   csvRows.disabled=saveRows.disabled=!selectedRows.length;page=0;drawDirectory();
  }
  directorySearch.oninput=sortBy.onchange=country.onchange=savedOnly.onchange=filterDirectory;
@@ -889,6 +931,9 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    opener=b;kind=key;directoryTitle.textContent=heading;directorySearch.value='';
    const families=kind==='families';
    directoryLabel(families);
+   directoryKicker.hidden=!families;
+   searchField.firstChild.textContent=families?'Find a family or person':'Search this list';
+   returnToMap.textContent=families?'Return to the canvas':'Return to atlas';
    directory.classList.toggle('family-index',families);
    directorySearch.placeholder=families?'Name, place or ID…':kind==='dna'?'Person, branch, placement note or ID':'Person, family, place or ID';
    if(state.tools){state.tools=false;sync();}
