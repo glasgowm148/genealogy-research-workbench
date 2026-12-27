@@ -13,6 +13,7 @@ from genealogy.case import ResearchCase, validate_case
 from genealogy.config import ProjectConfig
 from genealogy.models import (AccessLevel as A, Confidence as C, Event, ExternalIdentifier, LivingStatus as L, Name, Person,
                               Relationship)
+from genealogy.reader import family_path
 from genealogy.site import ATLAS_LIST_LIMIT, build_site
 from genealogy.sitecheck import check_site
 
@@ -152,7 +153,7 @@ class AtlasPageTests(unittest.TestCase):
         section = re.search(r'<section class="atlas-families".*?</section>', self.tree, re.S)[0]
         self.assertIn('<h2 id="atlas-families-heading">Readable family list</h2>', section)
         groups = re.findall(r"<h3>(.*?)</h3>", section)
-        self.assertEqual(["Group of 6 people around Bram Fable", "No recorded relatives (1 person)"], groups)
+        self.assertEqual([f'<a href="{family_path("p0002")}">Group of 6 people around Bram Fable</a>', "No recorded relatives (1 person)"], groups)
         # Bram (the elder) heads the family with Ada beside him; Corin and Dora under him, Cora beside Corin, Eli under Corin.
         bram = re.search(r'<li data-person-id="p0002">(.*)</li></ul></li><li><h3>', section, re.S)[1]
         self.assertRegex(bram, r'^<a [^>]*>Bram Fable</a> <span class="meta">b\. 1799</span> <span class="meta">with</span> <a [^>]*>Ada Fable</a>')
@@ -168,6 +169,8 @@ class AtlasPageTests(unittest.TestCase):
         atlas = shared_data(self.out)["site"]["atlas"]
         self.assertEqual([["Group of 6 people around Bram Fable", ["p0002"], 6, "p0002"], ["No recorded relatives (1 person)", ["p0007"], 1]],
                          atlas["groups"])
+        self.assertEqual({"p0002": family_path("p0002")}, atlas["family_pages"])
+        self.assertTrue((self.out / atlas["family_pages"]["p0002"]).is_file())
         self.assertEqual({"p0002": ["p0003", "p0004"], "p0003": ["p0006"]}, atlas["kids"])
         self.assertEqual({"p0002": ["p0001"], "p0003": ["p0005"]}, atlas["beside"])
         # Only a web address is offered as a profile link.

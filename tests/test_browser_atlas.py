@@ -242,6 +242,19 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
         self.assertEqual([download.as_uri()], requested)
 
+    def test_phone_directory_opens_the_matching_household(self):
+        page = self.open('atlas/tree.html', 390)
+        directory = page.locator('.atlas-directory')
+        household = directory.get_by_role('link', name='Read the household')
+        self.assertEqual(1, household.count())  # No page for the unconnected person.
+        directory.get_by_label('Search this list').fill('Fable-20')
+        self.assertTrue(household.is_visible())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+        household.click()
+        page.wait_for_url('**/branches/g-*.html')
+        self.assertEqual('Group of 6 people around Bram Fable', page.locator('h1').inner_text())
+        self.assertTrue(page.get_by_role('link', name='Ada Fable', exact=True).first.is_visible())
+
     def test_readable_phone_entry_and_primary_atlas_views(self):
         page = self.open('atlas/tree.html', 390)
         directory = page.locator('.atlas-directory')
@@ -544,6 +557,9 @@ class AtlasBrowserTests(unittest.TestCase):
         self.assertEqual(['Group of 6 people around Bram Fable', 'No recorded relatives (1 person)'], families.locator('h3').all_inner_texts())
         self.assertIn('Bram Fable b. 1799 with Ada Fable b. 1801', families.locator('li[data-person-id="p0002"]').first.inner_text())
         self.assertEqual(0, page.locator('canvas').count())
+        families.locator('h3 a').click()
+        page.wait_for_url('**/branches/g-*.html')
+        self.assertEqual('Group of 6 people around Bram Fable', page.locator('h1').inner_text())
 
     def test_dossier_atlas_link_opens_the_person(self):
         page = self.open('atlas/catalogue.html')

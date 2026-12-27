@@ -846,6 +846,12 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    const sector=nodes.get(row.id)?.sector;
    if(kind==='families')familyMatches(li,sector,terms);
    if(kind==='families'&&sector?.anchor){
+    const path=!h.portable&&A.family_pages?.[sector.anchor];
+    if(path){
+     const read=anchor(h.prefix+path,'Read the household','atlas-household');
+     read.setAttribute('aria-label','Read the household · '+row.label);
+     li.append(read);
+    }
     const group=action('Show family',()=>focusFamily(sector,true));
     group.classList.add('atlas-directory-focus');group.setAttribute('aria-label','Show family · '+row.label);
     li.append(group);

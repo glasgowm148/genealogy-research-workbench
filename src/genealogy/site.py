@@ -4289,8 +4289,16 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             if hidden:
                 inner.append(f'<li class="meta">{plural(hidden, "more descendant")} not listed here</li>')
             return line + (f'<ul>{"".join(inner)}</ul>' if inner else "") + "</li>"
-        body = "".join(f'<li><h3>{_text(title)}</h3><ul class="atlas-tree">' + "".join(item(pid, frozenset()) for pid in roots if pid in shown) + "</ul></li>"
-                       for title, roots, _ in groups if any(pid in shown for pid in roots))
+        rows = []
+        for index, (title, roots, _) in enumerate(groups):
+            branches = "".join(item(pid, frozenset()) for pid in roots if pid in shown)
+            if not branches:
+                continue
+            heading = _text(title)
+            if index < len(atlas_anchors):
+                heading = f'<a href="{family_path(atlas_anchors[index])}">{heading}</a>'
+            rows.append(f'<li><h3>{heading}</h3><ul class="atlas-tree">{branches}</ul></li>')
+        body = "".join(rows)
         total = len(shown) + sum(len(beside[pid]) for pid in shown)
         note = (f' This list names {total:,} of the {len(people):,} people, the nearer generations of each group first; '
                 'everyone is in the <a href="catalogue.html">people catalogue</a>.' if total < len(people) else "")
@@ -4326,7 +4334,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             for pid in ids:
                 recorded[pid].update(reader.record_locations[cid])
         # Each connected group also carries its earliest-born person, whom the atlas names on the rim.
-        shared["site"]["atlas"] = {"groups": [[*group, earliest_of(members)] for group, members in zip(groups, connected)] + [list(group) for group in groups[len(connected):]],
+        shared["site"]["atlas"] = {"groups": [[*group, root] for group, root in zip(groups, atlas_anchors)] + [list(group) for group in groups[len(connected):]],
+                                   "family_pages": {root: family_path(root) for root in atlas_anchors},
                                    "kids": {pid: row for pid, row in kids.items() if row}, "beside": {pid: row for pid, row in beside.items() if row},
                                    "research": research,
                                    "record_places": {pid: sorted(ids) for pid, ids in recorded.items() if ids},
@@ -4340,6 +4349,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return '<dl class="tree-metrics">' + "".join(f'<div><dt>{one if n == 1 else many}</dt><dd>{n:,}</dd></div>' for n, one, many in rows) + "</dl>"
 
     atlas_layout = atlas_forest()
+    atlas_anchors = [earliest_of(members) for members in connected]
     if heads:
         birth_regions, birth_years, links = {}, {}, defaultdict(list)
         for pid in people:
