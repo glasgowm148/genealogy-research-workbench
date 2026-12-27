@@ -190,7 +190,7 @@ def build(reader: Reader, parent_links, sex, rejected):
                 ("roots", "Find a family"), ("compare", "Compare two lines"),
             ], 1)
         ) + '</aside></div><section class="line-clades" id="branch-evidence" data-line-clades hidden>'
-        '<h2>Branch evidence</h2><p>Follow the reported line to see where family records enter the model.</p>'
+        '<h2>01 · The genetic structure</h2><p>Choose a branch to see its documentary lines and historical interpretation.</p>'
         '</section>' + totals + '</header>'
     )
     short_labels = {"overview": "The story", "origins": "Origins", "mutation-tree": "Branch tree",
@@ -278,7 +278,7 @@ def build(reader: Reader, parent_links, sex, rejected):
     # The continuous edition shares every chapter, filter and source with the guided one.
     # Keep the two views addressable without requiring JavaScript to follow the links.
     clades = ('<section class="line-clades" id="branch-evidence" data-line-clades hidden>'
-              '<h2>Branch evidence</h2></section>')
+              '<h2>01 · The genetic structure</h2></section>')
     evidence = "".join((clades if key == "mutation-tree" else "") + sections[key] for key in EVIDENCE_ORDER)
     reader.pages["paternal-evidence.html"] = (
         '<div class="line-reader line-continuous"><div class="line-bar"><strong><a href="index.html">'

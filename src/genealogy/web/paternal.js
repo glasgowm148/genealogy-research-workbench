@@ -98,6 +98,55 @@
       branches, studies, parents,
     }, null, 2));
   }
+  // Public branches are in depth-first order. Keep a large model navigable with
+  // its path and immediate children instead of drawing thousands of controls.
+  function cladeDiagram(track,jump){
+    if(!branches.length||branches.length>32)return null;
+    const tree=node('div',null,'clade-tree'),rows=new Map(),buttons=new Map();
+    const w=138,h=68,step=170;
+    let leaves=0;
+    for(const b of branches)if(!children.has(b.id)){
+      rows.set(b.id,leaves+.5);leaves++;
+    }
+    for(const b of branches.slice().reverse()){
+      const below=children.get(b.id);
+      if(below)rows.set(b.id,(rows.get(below[0].id)+rows.get(below.at(-1).id))/2);
+    }
+    tree.style.width=(Math.max(...branches.map(b=>b.depth))*step+w)+'px';
+    tree.style.height=leaves*h+'px';
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('aria-hidden','true');
+    tree.append(svg);
+    for(const b of branches){
+      const x=b.depth*step,y=rows.get(b.id)*h;
+      if(rows.has(b.parent)){
+        const path=document.createElementNS(svg.namespaceURI,'path');
+        path.setAttribute('d',`M${x-step+w},${rows.get(b.parent)*h}h${(step-w)/2}V${y}H${x}`);
+        svg.append(path);
+      }
+      const button=node('button');button.type='button';
+      button.append(node('strong',b.name),node('small',b.date||'Date unknown'));
+      button.title=[b.name,b.date].filter(Boolean).join(' · ');
+      button.style.left=x+'px';button.style.top=y+'px';button.style.width=w+'px';
+      button.onclick=()=>jump(b);tree.append(button);buttons.set(b.id,button);
+    }
+    track.classList.add('clade-diagram');
+    track.setAttribute('aria-label','Published paternal branches');
+    track.tabIndex=0;track.append(tree);
+    return row=>{
+      for(const [id,button] of buttons){
+        const selected=id===row?.id;
+        button.setAttribute('aria-pressed',String(selected));
+        if(selected)button.setAttribute('aria-current','step');
+        else button.removeAttribute('aria-current');
+      }
+      const active=buttons.get(row?.id);
+      if(!active)return;
+      track.scrollLeft=active.offsetLeft-(track.clientWidth-w)/2;
+      track.scrollTop=active.offsetTop-track.clientHeight/2;
+    };
+  }
+
   function branchEvidence() {
     const box=get('clades');
     const key=query.get('clade')||'';
@@ -112,6 +161,65 @@
     const current=node('p',null,'reader-count');current.setAttribute('role','status');
     controls.append(field('Select a reported branch',menu),back,next);
     box.append(track,controls,current,body);box.hidden=false;
+    const diagram=cladeDiagram(track,b=>show(b,true));
+    // Each subtree occupies one contiguous interval. Page through it without
+    // copying the same people onto each of their ancestral branches.
+    const ordered=[],offset=new Map();
+    for(const branch of branches){
+      offset.set(branch.id,ordered.length);
+      for(const person of branch.people)ordered.push(person);
+    }
+    function documentaryLines(area,row){
+      const start=offset.get(row.id),total=beneath.get(row.id),size=8;
+      const list=node('div',null,'clade-placements');
+      const nav=pager('Documentary lines',page=>{render(page);list.querySelector('summary')?.focus();});
+      if(!total){
+        area.append(node('p','No person is placed on this branch or the branches below it.','meta'));return;
+      }
+      function render(page){
+        const first=page*size;
+        list.replaceChildren();
+        for(const [pid,label,url,reason,,places] of ordered.slice(start+first,start+Math.min(total,first+size))){
+          const branch=placements.get(pid),card=node('details'),title=node('summary',label);
+          title.append(node('span',branch.name,'clade-origin'));
+          card.append(title,node('p',branch===row?'Direct placement':'Downstream placement','meta'));
+          if(reason)card.append(node('p',reason));
+          if(places)card.append(node('p',places,'meta'));
+          card.append(links([[url,'Read the profile'],[branch.url,branch.name]]));
+          list.append(card);
+        }
+        nav.update(page,Math.ceil(total/size));
+      }
+      area.append(list,nav.element);render(0);
+    }
+    function interpretation(area,row){
+      area.append(node('p','03 · Historical interpretation','eyebrow'),node('h3','What the studies say'));
+      if(row.note)area.append(node('p',row.note));
+      const targets=new Set([row.url,...row.people.map(p=>p[2])]);
+      const relevant=studies.filter(s=>s.references.some(r=>targets.has(r.url)));
+      for(const point of row.anchors||[]){
+        const item=node('p','Place study · ');
+        item.append(anchor(point.url,point.place));
+        if(point.summary)item.append(' · '+point.summary);
+        area.append(item);
+      }
+      for(const paper of relevant){
+        const card=node('details');
+        card.append(node('summary',paper.title),node('p',[paper.status,paper.updated_on].filter(Boolean).join(' · '),'meta'));
+        for(const text of [paper.summary,paper.rationale,paper.conclusion])if(text)card.append(node('p',text));
+        if(paper.limitations)card.append(node('p',paper.limitations,'line-limit'));
+        if(paper.next_records.length){
+          const next=node('ul');
+          for(const item of paper.next_records)next.append(node('li',item));
+          card.append(node('h4','What to check next'),next);
+        }
+        card.append(anchor(paper.url,'Read the study →'));
+        area.append(card);
+      }
+      if(!row.note&&!row.anchors?.length&&!relevant.length){
+        area.append(node('p','No published interpretation is linked to this branch or its direct placements.','meta'));
+      }
+    }
     function jump(row,active){
       const button=node('button',row.name);
       button.type='button';
@@ -122,7 +230,8 @@
     function show(row,save){
       menu.value=row?.id||'';
       if(save)saveQuery({clade:menu.value});
-      track.replaceChildren();body.replaceChildren();
+      if(diagram)diagram(row);else track.replaceChildren();
+      body.replaceChildren();
       const parent=branchById.get(row?.parent),lower=children.get(row?.id)||[];
       back.disabled=!parent;next.disabled=!lower.length;
       back.onclick=()=>{if(parent)show(parent,true);};
@@ -132,53 +241,33 @@
         return;
       }
       const n=beneath.get(row.id);
-      current.textContent=row.name+' · '+row.people.length+' direct placements · '+n+' including branches below';
-      const path=node('div'),fork=node('div');
-      for(const b of chain(row.id).reverse()){
-        if(path.childNodes.length)path.append(node('span','→'));
-        path.append(jump(b,row));
-      }
-      track.append(path);
-      if(lower.length){
-        fork.append(node('span','Branches below'));
-        for(const b of lower)fork.append(jump(b,row));
-        track.append(fork);
+      const direct=row.people.length;
+      current.textContent=row.name+' · '+direct+' direct placement'+(direct===1?'':'s')+' · '+n+' including branches below';
+      if(!diagram){
+        const path=node('div'),fork=node('div');
+        for(const b of chain(row.id).reverse()){
+          if(path.childNodes.length)path.append(node('span','→'));
+          path.append(jump(b,row));
+        }
+        track.append(path);
+        if(lower.length){
+          fork.append(node('span','Branches below'));
+          for(const b of lower)fork.append(jump(b,row));
+          track.append(fork);
+        }
       }
       const left=node('div'),right=node('div');
       const heading=node('h3');heading.append(anchor(row.url,row.name));
-      left.append(heading);
+      left.append(node('p','02 · Documentary lines','eyebrow'),heading);
       if(row.date)left.append(node('p',row.date,'clade-date'));
-      if(row.note)left.append(node('p',row.note));
+      documentaryLines(left,row);
       left.append(links([
         ['paternal-timeline.html?branch='+encodeURIComponent(row.id),'Trace the timeline'],
         ['ydna.html?focus='+encodeURIComponent(row.id)+'#mutation-tree','See the tree'],
         ['ydna.html?branch='+encodeURIComponent(row.id)+'#roots','Explore placements'],
       ]));
       if(parent||lower.length)left.append(linkToPair(row.id,(parent||lower[0]).id));
-      right.append(node('h3','Family evidence'));
-      if(!row.people.length)right.append(node('p','No person is placed directly on this branch.','meta'));
-      for(const [,label,url,reason,,places] of row.people.slice(0,8)){
-        const card=node('details'),title=node('summary',label);
-        card.append(title,anchor(url,'Read the profile'));
-        if(reason)card.append(node('p',reason));
-        if(places)card.append(node('p',places,'meta'));
-        right.append(card);
-      }
-      if(row.people.length>8)right.append(anchor(row.url+'#people','All '+row.people.length+' placements'));
-      const seen=new Set();
-      for(const point of row.anchors||[]){
-        const item=node('p','Place study · ');
-        item.append(anchor(point.url,point.place));
-        seen.add(point.url);
-        if(point.summary)item.append(' · '+point.summary);
-        right.append(item);
-      }
-      const targets=new Set([row.url,...row.people.map(p=>p[2])]);
-      for(const paper of studies.filter(s=>s.references.some(r=>targets.has(r.url))&&!seen.has(s.url)).slice(0,6)){
-        const item=node('p');item.append(anchor(paper.url,paper.title));
-        if(paper.status)item.append(' · '+paper.status);
-        right.append(item);
-      }
+      interpretation(right,row);
       body.append(left,right);
     }
     menu.onchange=()=>show(branchById.get(menu.value),true);

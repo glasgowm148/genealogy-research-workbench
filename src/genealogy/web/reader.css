@@ -3519,6 +3519,18 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
  .line-clades h2 {font:400 28px/1.2 var(--serif)}
  .line-clades h2+p {margin:0 0 8px}
  .line-clades .clade-summary {margin:20px 0 0}
+ .line-clades .clade-track.clade-diagram {display:block;position:relative;overflow:auto;max-height:360px;padding:0;margin:18px 0;overscroll-behavior:contain}
+ .clade-track>.clade-tree {position:relative;display:block;margin-inline:auto}
+ .clade-tree svg {display:block;position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--muted);stroke-width:1.2;pointer-events:none}
+ .line-clades .clade-track.clade-diagram button {position:absolute;transform:translateY(-50%);display:grid;gap:3px;align-content:center;text-align:left;min-width:0;height:58px;padding:6px 10px;border-radius:6px}
+ .clade-tree button :is(strong,small) {font:500 12px/1.35 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .clade-tree button strong {font:400 17px/1.2 var(--serif)}
+ .clade-summary>div {min-width:0;overflow-wrap:anywhere}
+ .clade-summary .eyebrow {margin:0 0 10px}
+ .clade-summary details {padding:10px 0;border-top:1px solid var(--line)}
+ .clade-summary .clade-origin {display:inline-block;margin-left:8px;font-size:12px;color:var(--muted)}
+ .clade-summary .reader-links {margin:12px 0}
+ .clade-summary .reader-pager {gap:8px;flex-wrap:wrap}
  .line-reader:not(.line-continuous) .line-chapter {scroll-margin-top:65px}
  .line-continuous,.lineage-presentation {--gutter:max(clamp(18px,4vw,46px),(100% - 1180px)/2);max-width:none}
  body:is([data-view=paternal-evidence],[data-view=paternal-lineage]).reader-ready .site-shell {display:block}

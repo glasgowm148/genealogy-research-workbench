@@ -12,10 +12,10 @@ import unittest
 from urllib.parse import urlsplit
 
 from genealogy.config import ProjectConfig
-from genealogy.models import AccessLevel, ExternalIdentifier, Finding, Person, Study
+from genealogy.models import AccessLevel, ExternalIdentifier, Finding, Haplogroup, Person, Study
 from genealogy.site import _key, build_site
 from test_browser_site import QuietHandler  # tests/ is on the path under unittest discovery
-from test_dna_page import dna_case
+from test_dna_page import dna_case, person
 
 
 @unittest.skipUnless(os.environ.get('GENEALOGY_BROWSER_TESTS') == '1',
@@ -201,7 +201,7 @@ class BrowserDnaPageTests(unittest.TestCase):
         board.get_by_role("button", name="Parent branch").click()
         self.assertIn("clade=h-root", page.url)
         page.reload()
-        self.assertEqual("R-FABLE1", board.locator('[aria-current="step"]').inner_text())
+        self.assertEqual("R-FABLE1", board.locator('[aria-current="step"] strong').inner_text())
         board.get_by_role("button", name="R-FABLE2").click()
         board.get_by_role("combobox").select_option('h-tip')
         self.assertEqual(0, board.locator('.clade-date').count())
@@ -211,6 +211,63 @@ class BrowserDnaPageTests(unittest.TestCase):
         page.goto(self.base + "ydna.html?clade=absent#v3-dna-board")
         self.assertIn("missing or ambiguous", board.locator('[role=status]').inner_text())
         self.assertEqual(0, board.locator('.clade-summary a').count())
+
+    def test_overview_diagram_keeps_downstream_placements_on_their_recorded_branches(self):
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.goto(self.base + 'ydna.html?clade=h-root')
+        board = page.locator('.line-clades')
+        chart = board.locator('.clade-diagram')
+        chart.wait_for()
+        self.assertEqual(3, chart.locator('svg path').count())
+        self.assertEqual(4, chart.get_by_role('button').count())
+        self.assertIn('0 direct placements · 3 including branches below', board.get_by_role('status').inner_text())
+        cards = board.locator('.clade-placements details')
+        self.assertEqual(3, cards.count())
+        ada = cards.filter(has_text='Ada Fable')
+        self.assertEqual('R-FABLE3', ada.locator('.clade-origin').inner_text())
+        ada.locator('summary').click()
+        self.assertIn('Downstream placement', ada.inner_text())
+        self.assertIn('reported root', ada.inner_text())
+        self.assertEqual('dna/r-fable3.html', ada.get_by_role('link', name='R-FABLE3').get_attribute('href'))
+        chart.get_by_role('button', name='R-FABLE2').click()
+        self.assertIn('clade=h-mid', page.url)
+        self.assertIn('1 direct placement', board.get_by_role('status').inner_text())
+        board.locator('summary').filter(has_text='Reading the Fable branches').click()
+        self.assertIn('How the two tested lines meet.', board.inner_text())
+        chart.get_by_role('button', name='R-FABLE4').click()
+        self.assertEqual(0, cards.count())
+        self.assertIn('No person is placed', board.inner_text())
+        self.assertNotIn('How the two tested lines meet.', board.inner_text())
+        self.assertNotIn('SECRET', board.text_content())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+
+    def test_large_overview_pages_only_the_selected_line_and_keeps_the_research_context(self):
+        wide = dna_case()
+        wide.add_many([Haplogroup(f'extra-{i}', f'Side {i}', parent_id='h-root', sensitivity=AccessLevel.PUBLIC)
+                       for i in range(31)])
+        wide.add_many([person(f'added-{i}', f'Zed Fable {i}', 'h-tip') for i in range(7)])
+        wide.add(person('sibling', 'Lara Side', 'h-side'))
+        paper = next(s for s in wide.records(Study) if s.id == 's-dna')
+        paper.limitations = 'One source is missing.'
+        paper.next_records = ['Check the earlier register.']
+        build_site(wide, ProjectConfig(name='Wide tree'), self.root / 'wide')
+        page = self.page
+        page.goto(self.base + 'wide/ydna.html?clade=h-mid')
+        board = page.locator('.line-clades')
+        self.assertEqual(0, board.locator('.clade-diagram').count())
+        cards = board.locator('.clade-placements summary')
+        self.assertEqual(8, cards.count())
+        page.get_by_role('navigation', name='Documentary lines').get_by_role('button', name='Next').click()
+        self.assertEqual(2, cards.count())
+        self.assertNotIn('Lara Side', board.locator('.clade-placements').text_content())
+        board.locator('summary').filter(has_text='Reading the Fable branches').click()
+        self.assertIn('One source is missing.', board.inner_text())
+        self.assertIn('Check the earlier register.', board.inner_text())
+        board.get_by_role('combobox').select_option('h-side')
+        self.assertEqual(1, cards.count())
+        self.assertIn('Lara Side', cards.inner_text())
+        self.assertNotIn('One source is missing.', board.inner_text())
 
     def test_branch_diagram_and_hypothetical_split_restore_from_the_address(self):
         page = self.page

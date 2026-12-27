@@ -61,7 +61,7 @@ The screenshots show the earlier layout of the [fully fictional Alderwick demo](
 | People | Catalogue, dossiers, saved searches, early records, notables, parent candidates, external profile checks and optional duplicate review |
 | Families & places | Surname and family groups, regional studies, place pages, maps of records and journeys, interactive statistics |
 | Family tree | Atlas, whole tree, family, branches, hourglass, sun, lanes, timeline, readable lists, comparison and connection paths |
-| DNA | Public branch model, documentary placements, comparison, paternal timeline and priorities, when supplied |
+| DNA | Choose a branch to read direct and downstream placements, linked studies and their limitations. Explore comparisons, the paternal timeline and research priorities when supplied. |
 | Records & sources | Record search, source collections, citations, transcriptions, evidence assessments, approved copies and archive enquiries |
 | Research | Studies, subjects, questions, hypotheses, review drafts and relationship changes |
 | Latest findings | Dated discoveries, a feed and progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles, feed and DNA documentary register. |
