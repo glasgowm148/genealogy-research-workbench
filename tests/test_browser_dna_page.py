@@ -347,16 +347,17 @@ class BrowserDnaPageTests(unittest.TestCase):
             page.get_by_role("button", name="Compare this line", exact=True).click()
             page.wait_for_url("**/" + route + "?*#compare")
             chapter = page.locator("#compare")
-            chapter.locator(".branch-pair").wait_for()
-            self.assertEqual("ada", chapter.get_by_label("First branch", exact=True).input_value())
-            self.assertEqual("cora", chapter.get_by_label("Second branch", exact=True).input_value())
-            self.assertIn("R-FABLE2", chapter.locator(".branch-result").inner_text())
-            self.assertIn("line=Cora", page.url)
-            page.reload()
-            chapter.locator(".branch-pair").wait_for()
-            self.assertEqual("ada", chapter.get_by_label("First branch", exact=True).input_value())
-            self.assertEqual("cora", chapter.get_by_label("Second branch", exact=True).input_value())
-            self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+            left = chapter.get_by_role("combobox", name="First branch", exact=True)
+            right = chapter.get_by_role("combobox", name="Second branch", exact=True)
+            for reload in (False, True):
+                if reload:
+                    page.reload()
+                chapter.locator(".branch-pair").wait_for()
+                self.assertEqual("ada", left.input_value())
+                self.assertEqual("cora", right.input_value())
+                self.assertIn("R-FABLE2", chapter.locator(".branch-result").inner_text())
+                self.assertIn("line=Cora", page.url)
+                self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth"))
 
     def test_reported_network_keeps_zero_distances_and_links_to_the_pair(self):
         page = self.page
