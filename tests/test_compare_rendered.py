@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
+from tools.compare_reader import compare
+from tools.compare_review import review
 from tools.compare_rendered import comparison_suite, differences, fragment_owner, local_file, local_reader, page_url, sample_pairs
 
 
@@ -145,6 +147,43 @@ class RenderedTests(unittest.TestCase):
         (self.new / "people/p-B.html").write_text(
             '<details data-notebook="b"><section class="notebook-account">Biography</section></details>')
         self.assertIn((group, relative, "people/p-B.html"), list(sample_pairs(self.old, self.new)))
+
+    def test_local_review_links_the_compared_profile_and_requires_both_widths_and_a_complete_receipt(self):
+        folder = self.old / "assets/research/fragments"
+        folder.mkdir(parents=True)
+        (folder / "live-0123456789abcdef.html").write_text('<details class="source-notebook">Family</details>')
+        (self.new / "people/p-A.html").write_text('<details data-notebook="a" id="source-notebook">Study</details>')
+        (self.new / "people/index.html").write_text("<h1>Directory</h1>")
+        inventory, layout, receipt, output = (self.root / f for f in ("files.json", "layout.json", "test.json", "review.html"))
+        inventory.write_text(json.dumps(compare(self.old, self.new)))
+        args = self.old, self.new, inventory, layout, output
+        item = {"reference": {"counts": {}, "heading": {"size": 24, "width": 300, "font": "<unsafe>"}},
+                "reader": {"counts": {"button": 3}, "heading": {"size": 32, "width": 340}, "overflow": 0}}
+        panels = {key: {"1440": item} for key, _, _ in sample_pairs(self.old, self.new)}
+        layout.write_text(json.dumps(panels))
+        with self.assertRaisesRegex(ValueError, "both viewport"):
+            review(*args)
+        for pair in panels.values():
+            pair["390"] = item
+        layout.write_text(json.dumps(panels))
+        checks = {"complete": True, "passed_test_ids": ["test_focus"]}
+        receipt.write_text(json.dumps(checks))
+        with self.assertRaisesRegex(ValueError, "Browser receipt"):
+            review(*args, receipt=receipt)
+        checks["passed_test_ids"].extend(f"test_rendered_reader.{key}.{width}" for key in panels for width in panels[key])
+        receipt.write_text(json.dumps(checks))
+        review(*args, receipt=receipt, name="Example & study")
+        doc = output.read_text()
+        self.assertIn('href="new/people/p-A.html#source-notebook"', doc)
+        self.assertIn("Example &amp; study", doc)
+        self.assertIn("Type · Width", doc)
+        self.assertIn("&lt;unsafe&gt;", doc)
+        self.assertIn("<b>1</b>Browser tests passed", doc)
+        for value in ("<unsafe>", "Invented-A", str(self.root)):
+            self.assertNotIn(value, doc)
+        for directory in (self.old, self.new):
+            with self.assertRaisesRegex(ValueError, "outside both"):
+                review(*args[:-1], directory / output.name)
 
     def test_retained_finding_uses_the_current_profile_only_when_the_entry_is_present(self):
         fragment = "assets/research/fragments/harbour-0123456789abcdef.html"

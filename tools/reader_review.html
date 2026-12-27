@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glasgow and $name · Page comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ed;color:#263f35;font:15px/1.55 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{max-width:1150px;padding:2.5rem clamp(1rem,4vw,3rem);margin:auto}
+small,.columns{font-weight:650;color:#516452;text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+h1,h2,b{font:400 clamp(2.2rem,4vw,3.7rem)/1.08 Georgia,serif;margin:.5rem 0}
+h2{font-size:29px}a{color:#20523f;text-underline-offset:3px}
+p{max-width:81ch}code{overflow-wrap:anywhere}
+.stats{padding:22px 26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1.5rem;background:#203e34;color:#f5f4ed;border-radius:8px;margin:24px 0}
+.stats b{display:block;color:#f5e4af;font-size:32px}
+.tools,nav{display:flex;gap:12px 24px;flex-wrap:wrap;align-items:center;margin:24px 0}
+input,select{font:inherit;padding:8px;border:1px solid #93a28f;border-radius:5px;max-width:100%;background:#fffefa;color:inherit}
+label{display:grid;gap:4px;font-size:14px}.tools label:first-child{flex:auto}
+article,.columns{position:relative;border-top:1px solid #ccd6cc}
+article>a{position:absolute;right:8px;top:13px}
+summary,.columns{padding:13px 78px 13px 8px;display:grid;grid-template-columns:2.1fr .6fr 1fr 1fr;gap:12px}
+summary{cursor:pointer;background:#fffefa}summary:hover,details[open] summary{background:#e6eddc}
+summary span:first-child{font-weight:600;overflow-wrap:anywhere}
+summary span:first-child:before{content:"＋";margin-right:5px}
+details[open] summary span:first-child:before{content:"−"}
+.grid{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));font-size:14px}
+table{table-layout:fixed;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right}
+th,td{overflow-wrap:anywhere;padding:5px;border-bottom:1px solid #ccd6cc}th:first-child,td:first-child{text-align:left}
+@media(max-width:690px){summary,.columns{grid-template-columns:1fr 1fr;font-size:13px;gap:6px}summary span:first-child,.columns span:first-child{grid-column:1/-1}.columns span:nth-child(2){display:none}summary span:nth-child(2){grid-column:1/-1}summary span:nth-child(2):after{content:" files"}.stats{grid-template-columns:1fr 1fr}}
+</style><main>
+<small>Genealogy Research Workbench · Local comparison</small>
+<h1>Glasgow and $name</h1>
+<p>Each row covers one route or a group of pages built from one template. File counts cover both builds.
+The desktop and phone checks use one example per group. Each View link opens the local workbench example.
+Record lengths, available data and open sections can affect the readings.</p>
+<div class="stats">$cards</div>
+<nav>$links</nav>
+<h2>Page by page</h2>
+<p>Expand a row to compare changes in pixels, type and colour. <strong>Width</strong> covers the header,
+reading area, title or selected panel. <strong>Type</strong> covers the font and size of the title,
+introductory text or section heading. A dash marks a missing measurement. A negative top position puts
+an element above the visible area at that bookmark.</p>
+<p>Maximum horizontal overflow in the workbench was <strong>$overflow px</strong>. These measurements
+help locate differences. Matching measurements alone cannot establish identical appearance or behavior.</p>
+<div class="tools"><label>Find a page<input type="search" placeholder="Search by route or template"></label><label>Review<select><option value="">All groups</option><option value="width">Width differences</option><option value="type">Type differences</option></select></label><output aria-live="polite"></output></div>
+<div class="columns"><span>Page group</span><span>Files</span><span>1440 × 960</span><span>390 × 844</span></div>
+$rows
+</main><script>
+const items=[...document.querySelectorAll('article')];
+function update(){
+ const q=document.querySelector('input').value.trim().toLowerCase(),key=document.querySelector('select').value;
+ let n=0;
+ for(const el of items){
+  const text=el.querySelector('summary span').textContent+' '+el.querySelector('code').textContent;
+  el.hidden=!text.toLowerCase().includes(q)||!el.dataset.match.includes(key);
+  if(!el.hidden)n++;
+ }
+ document.querySelector('output').textContent=n+' of '+items.length;
+}
+document.addEventListener('input',update);update();
+</script></html>

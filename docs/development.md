@@ -49,9 +49,14 @@ Use public builds from the same point in the investigation where possible. Gener
 python tools/compare_reader.py --reference "$REFERENCE" --site "$SITE" --output output/sections.json
 python tools/browser_check.py --compare "$REFERENCE" "$SITE" output/layout.json \
   --screenshots output/local-views --receipt output/checked.json
+python tools/compare_review.py --reference "$REFERENCE" --site "$SITE" --name Alderwick \
+  --inventory output/sections.json --layout output/layout.json --receipt output/checked.json \
+  --output output/parity-review.html
 ```
 
 The first command inventories every public HTML document and checks for a matching page or template. The second runs the browser suite and opens a deterministic example of each page type at 1440 and 390 pixels. The same working tab visits both sites. It serves files from the two local roots and blocks external requests. Use `--comparison-only` to limit a run to the paired pages. Add `--collect-failures` to record more than the first problem in one session. Each failure triggers a resource check. Elevated memory pressure or a disconnected browser still stops the run.
+
+The final command builds a searchable local index of the two viewport readings without opening a browser. Use it before either build changes, since the View links are calculated from the current files. The report links to individual workbench examples, including bookmarked profile sections. Keep it with the local measurements. The optional `--archive` argument adds a link to an existing offline ZIP. Omit `--receipt` to review a complete set of viewport readings without a browser test count.
 
 For large profile sections the comparison opens a linked disclosure inside its original profile whenever possible. The matching workbench profile must have the corresponding section. The report labels a fragment with no current link as a detached fragment. Its shape is useful for inspecting controls, but it lacks the surrounding page and styles.
 
