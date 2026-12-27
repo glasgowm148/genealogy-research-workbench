@@ -69,7 +69,7 @@ class Reader:
     indexes: Directories
     similar: dict[str, list[tuple[str, duplicates.Comparison]]] = field(default_factory=dict)
     area_members: dict[str, tuple[str, list[str]]] = field(default_factory=dict)
-    notebook_guides: dict[str, str] = field(default_factory=dict)
+    notebook_guides: dict[str, list[str]] = field(default_factory=dict)
 
     def __post_init__(self):
         self.source_groups = set()
@@ -1119,13 +1119,23 @@ class Reader:
 
     def source_notebook(self, pid, citations):
         """Only the people who open a notebook need the source readings."""
-        guide = self.notebook_guides.get(pid, "")
+        accounts = self.notebook_guides.get(pid, [])
+        guide = "".join(accounts)
         if not self.publish_readings or (not guide and len(citations) <= 24 and not any(cid in self.reading_targets for cid in citations)):
             return ""
-        heading = '<h3 class="notebook-heading">Source notebook</h3>'
+        heading = ('<h3 class="notebook-heading">Source notebook</h3>'
+                   '<p class="notebook-guide">Check the account above against the original wording, '
+                   'record details and citations collected here.</p>')
+        counts = []
+        if guide:
+            studies = len(accounts)
+            counts.append(f"{studies:,} studies" if studies != 1 else "1 study")
+        if citations:
+            counts.append(f"{len(citations):,} records" if len(citations) != 1 else "1 record")
+        summary = '<summary>Read the complete source notebook <span>' + ' · '.join(counts) + '</span></summary>'
         if not citations:
             return (heading + '<details class="source-notebook" id="source-notebook">'
-                    '<summary>Read the complete source notebook</summary>' + guide + '</details>')
+                    + summary + guide + '</details>')
         rows = []
         for cid in citations:
             record = self.citations[cid]
@@ -1160,7 +1170,7 @@ class Reader:
         self.files[f"data/notebooks/{key}.js"] = "window.GENEALOGY_NOTEBOOK_" + key.replace('-', '_') + "=" + script_data(rows) + ";\n"
         return (
             heading + f'<details class="source-notebook" id="source-notebook" data-notebook="{key}">'
-            f'<summary>Read the complete source notebook <span>({len(rows):,})</span></summary>'
+            + summary
             + guide + '<p class="meta">Read the linked records here or open a source for its full evidence and citations.</p>'
             '<div data-notebook-body></div></details>'
         )

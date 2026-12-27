@@ -1013,6 +1013,7 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .profile-tools :is(button,a) {font-size:14px;line-height:1.4;padding:7px 10px}
 .profile-tools+.hint textarea {width:100%;min-height:130px}
 .notebook-heading {font:400 clamp(29px,2.85vw,38px)/1.18 var(--serif);margin:28px 0 12px}
+.notebook-guide {margin:0 0 18px;max-width:72ch;font-size:16px;line-height:1.6;color:var(--muted)}
 .notebook-account {background:var(--surface);padding:clamp(14px,2.1vw,28px);border:1px solid var(--line);border-top:0}
 .notebook-account h4 {font:400 clamp(25px,2.6vw,34px)/1.16 var(--serif);margin:0 0 12px}
 .notebook-account h5 {font:400 clamp(21px,2.1vw,27px)/1.24 var(--serif);margin:22px 0 10px}
@@ -1025,7 +1026,7 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .notebook-evidence {display:grid;gap:4px;border-top:1px solid var(--line);padding:12px 0 4px;margin-top:12px}
 .notebook-group {font:400 24px/1.25 var(--serif);margin:16px 0 6px}
 .source-notebook details[open] {padding:0 12px 12px;background:var(--surface);border-radius:6px}
-.source-notebook>summary span {font-weight:400}
+.source-notebook>summary span {display:block;margin:3px 0 0 1.1em;font-weight:400;font-size:14px;color:var(--muted)}
 .source-notebook li details[open]>summary {font:500 1.3rem/1.3 var(--serif)}
 .source-notebook summary {font-weight:600;color:var(--forest);cursor:pointer;padding:5px 0;overflow-wrap:anywhere}
 .source-notebook>summary {padding:16px;background:#eaf0e4;border:1px solid #d1ddc9;border-radius:6px}
@@ -2887,6 +2888,14 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
 .dossier-fact dt {font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .dossier-fact dd {margin:4px 0 0;font:400 16px/1.5 var(--serif)}
 .dossier-fact:nth-last-child(-n+2) {border:0}
+.archive-heading .reader-links {margin:0}
+.archive-heading ~ .reading-disclosure {background:#edf1e7;padding:0 18px 14px;margin:18px 0;border:1px solid #d4decf}
+.archive-heading ~ .reading-disclosure:not([open]) {padding-bottom:0}
+.archive-heading ~ .reading-disclosure>summary {padding:15px 0}
+.archive-heading ~ .reading-disclosure .archive-note {margin:0 0 12px;border-top:1px solid var(--line);padding:18px 0 0;font-size:14px;color:var(--muted)}
+.archive-heading ~ .reading-disclosure .archive-section>summary h2 {font:600 15px/1.5 var(--sans)}
+.archive-heading ~ .reading-disclosure .archive-section {padding:14px 0}
+.archive-heading ~ .reading-disclosure .reading-prose {font:14px/1.6 ui-monospace,monospace;max-width:88ch}
 .reading-disclosure {margin:26px 0;padding:18px 22px;background:#eef2e9;border-radius:6px}
 .reading-disclosure>summary {cursor:pointer;font-weight:650;color:var(--forest)}
 .reading-disclosure h2 {font:400 25px/1.28 var(--serif);margin:24px 0 12px}

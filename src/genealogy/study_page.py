@@ -12,7 +12,7 @@ def _kind(row: dict) -> str:
     return " ".join(str(row.get("kind") or "").lower().replace("_", " ").replace("-", " ").split())
 
 
-def notebook_guides(studies, people, urls, prose, locator) -> dict[str, str]:
+def notebook_guides(studies, people, urls, prose, locator) -> dict[str, list[str]]:
     """Keep the author's reading with a single subject, ahead of the original records."""
     accounts = defaultdict(list)
     for sid, row in studies.items():
@@ -37,7 +37,7 @@ def notebook_guides(studies, people, urls, prose, locator) -> dict[str, str]:
                             + (f' · {text(status)}' if status else "") + '</p>'
                             + prose(row["body"], "../", target, heading_offset=4)
                             + (places if not sections else "") + '</section>')
-        guides[pid] = "".join(sections)
+        guides[pid] = sections
     return guides
 
 

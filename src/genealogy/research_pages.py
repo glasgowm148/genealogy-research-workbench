@@ -255,11 +255,13 @@ def archive(reader: Reader, pid, groups, originals, downloads: str) -> str:
     )
     path = "subjects/notes-" + profile.removeprefix("people/p-")
     title = reader.label(pid)
-    lead = ('<p class="reader-links">' + link("../" + profile, "Back to biography") + "</p>"
-            + header("Research material", title, "These public notes preserve the wording of earlier research. "
-                     "Check the current profile and its sources before relying on a conclusion."))
+    lead = (f'<header class="archive-heading" id="archive-tools" data-archive-person="{text(pid)}">'
+            + '<span id="review-provenance"></span><span id="research-tools"></span>'
+            + f'<h1>{text(title)}</h1><p class="reader-links">' + link("../" + profile, "Back to biography") + "</p></header>")
+    sections.insert(0, ("", ['<p class="archive-note">These public notes preserve the wording of earlier research. '
+                             'Check the current profile and its sources before relying on a conclusion.</p>']))
     sections.append(("Research data and downloads", [downloads]))
-    reader.indexes.article(path, "subjects", title, lead, sections, disclosure="Original notes and downloads",
+    reader.indexes.article(path, "person", title, lead, sections, disclosure="Original notes and downloads",
                            fold_sections=True)
     return path
 

@@ -362,7 +362,7 @@
     const filters = node('span', null, 'selection-filters');
     const overviewList = group?.area ? 'branches.html' : group?.place ? 'place-index.html' : 'family-groups.html';
     const all = anchor(root + (profile ? 'catalogue.html' : group?.overview ? overviewList : current),
-      group?.area ? 'Clear selection & show all' : 'Show everyone', 'button');
+      group?.area || profile?.article ? 'Clear selection & show all' : 'Show everyone', 'button');
     const tabs = node('nav');
     const scope = select([['','Just this person'],['family','Immediate family']]);
     scope.setAttribute('aria-label','People to include');
@@ -382,7 +382,8 @@
       if (filters.textContent) label.append(filters);
       else filters.remove();
       if (profile) terms.set('fromPerson',profile.origin);
-      const article = group ? group.url : profile ? '' : source.site.people_urls[person.id] + (scope.value ? '?scope=family' : '');
+      const target = !group && (profile ? profile.article : source.site.people_urls[person.id]);
+      const article = group ? group.url : target ? target + (scope.value ? '?scope=family' : '') : '';
       const tree = 'tree.html' + (profile ? '?fromPerson=' + profile.origin : '');
       const entries = [[article+'#main-content','Overview']];
       if (!group) entries.push([article+'#family-heading','Family']);
@@ -596,7 +597,8 @@
   }
 
   function selectedPerson() {
-    const id = document.body.dataset.personId;
+    const archive = document.querySelector('.archive-heading[data-archive-person]');
+    const id = document.body.dataset.personId || archive?.dataset.archivePerson;
     const previous = storage.key('previous-profile');
     let from = new URLSearchParams(location.search).get('fromPerson');
     // Preserve existing bookmarks and the original browser back stack. A
@@ -618,7 +620,9 @@
     }
     if (!id) return;
     const title = document.querySelector('main h1').textContent;
-    const origin = current.slice('people/p-'.length, -5);
+    // A detached archive belongs to a biography, including its paginated continuations.
+    const article = archive?.querySelector('.reader-links a').getAttribute('href').slice(root.length);
+    const origin = (article || current).slice('people/p-'.length, -5);
     document.querySelector('main').addEventListener('click',e=>{
       const a=e.target.closest('a[href]');
       if (!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||a.download||a.target) return;
@@ -628,7 +632,8 @@
       try {sessionStorage.setItem(previous,JSON.stringify({path:url.pathname.slice(base.pathname.length),time:Date.now(),id:origin}));}
       catch { /* Optional navigation history. */ }
     });
-    selection(null, {id,title,origin});
+    selection(null, {id,title,origin,article});
+    if (archive) archive.querySelector('h1').classList.add('sr-only');
   }
 
   // Each group reuses the public list's links, dates and evidence. Inferred

@@ -595,6 +595,11 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual("Harbour <notes>\nSee two entries.", inline["person"]["notes"])
             self.assertIn("Entry under a variant.", str(inline["excerpts"]))
             self.assertIn("Original notes and downloads", page)
+            self.assertIn('data-archive-person="a"', page)
+            self.assertIn('id="archive-tools"', page)
+            self.assertIn('id="review-provenance"', page)
+            self.assertIn('id="research-tools"', page)
+            self.assertIn('Back to biography', page)
             self.assertEqual(3, page.count('<details class="archive-section" open>'))
             for heading in ("Research notes as originally written", "Search history", "Research data and downloads"):
                 self.assertIn(f'<summary><h2>{heading}</h2></summary>', page)
@@ -1418,6 +1423,7 @@ class ReaderTests(unittest.TestCase):
             notes = html.split('id="source-notebook"', 1)[1].split('data-notebook-body', 1)[0]
             self.assertFalse(Targets(paths[profile]).duplicates)
             self.assertEqual(2, notes.count('class="notebook-account"'))
+            self.assertIn('2 studies · ', notes)
             self.assertLess(notes.index("Family &amp; work"), notes.index("Other records"))
             self.assertEqual(1, notes.count('id="notebook-places"'))
             self.assertIn("Fiction Quay", notes)
@@ -1444,6 +1450,7 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(2, len(pages))
             profile, = [html for html in pages if 'id="source-notebook"' in html]
             self.assertIn("The one-person account.", profile)
+            self.assertIn("<span>1 study</span>", profile)
             self.assertNotIn("Two families shared the bridge.", profile)
             self.assertNotIn("data-notebook-body", profile)
             self.assertNotIn("assets/study-map.js", profile)
@@ -1456,6 +1463,7 @@ class ReaderTests(unittest.TestCase):
             profile, = [p for p in paths if p.startswith("people/p-") and p.endswith(".html")]
             html = paths[profile].read_text()
             self.assertEqual(24, html.count('class="profile-date"'))
+            self.assertIn('<span>25 records</span>', html)
             self.assertIn('id="source-notebook"', html)
             index = "data/notebooks/" + Path(profile).stem + ".js"
             rows = script(paths[index])
