@@ -351,7 +351,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         for cid in [*row.get("citation_ids", []), *(e["citation_id"] for e in evidence_by_claim[row["id"]])]:
             claims_by_citation[cid][row["id"]] = row
     findings_by_citation: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for row in project["findings"]:
+    latest_first = editorial.findings_newest_first(project["findings"])
+    for row in latest_first:
         for cid in dict.fromkeys(row.get("citation_ids", [])):
             findings_by_citation[cid].append(row)
     relationships_by_claim: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -378,8 +379,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         for rid in dict.fromkeys(pid for g in row.get("groups", []) for pid in g.get("member_ids", [])):
             if not studies_by_subject[rid] or studies_by_subject[rid][-1] is not row:
                 studies_by_subject[rid].append(row)
-    for collection in ("questions", "findings", "hypotheses"):
-        for row in project[collection]:
+    for collection in (project["questions"], latest_first, project["hypotheses"]):
+        for row in collection:
             for rid in set(row.get("related_ids", [])):
                 research_by_subject[rid].append(row)
     # The findings that reassessed each relationship or claim, oldest first
@@ -392,8 +393,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             changes_of[change["record_id"]].append((row, change))
     # A long findings log keeps each finding on a stable archive page, numbered
     # from the earliest; on a large site that page, not the notebook, is its address.
-    dated = sorted((f for f in project["findings"] if f.get("recorded_on")), key=lambda f: (f["recorded_on"], f["id"]), reverse=True)
-    undated = [f for f in project["findings"] if not f.get("recorded_on")]
+    dated = [f for f in latest_first if f.get("recorded_on")]
+    undated = [f for f in latest_first if not f.get("recorded_on")]
     archive_page = ({row["id"]: (len(dated) - 1 - index) // FINDINGS_PER_PAGE + 1 for index, row in enumerate(dated)}
                     if len(dated) > LATEST_FINDINGS else {})
     compact_findings = len(project["findings"]) > INLINE_LIMIT
@@ -2079,7 +2080,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     newest_finding: dict[str, dict[str, Any]] = {}
     subject_rows = defaultdict(list)
     subject_paths = {}
-    for row in (*dated, *undated):
+    for row in latest_first:
         for key, subjects in finding_subjects[row["id"]].items():
             finding_groups[key].update(subjects)
             for subject in subjects:
@@ -2442,11 +2443,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
 
     def latest_finding(pid: str) -> str:
         """The newest dated public finding about a person, and when research on them was last recorded."""
-        found = [f for f in research_by_subject[pid] if f["id"] in finding_ids and f.get("recorded_on")]
-        if not found:
+        newest = next((f for f in research_by_subject[pid] if f["id"] in finding_ids and f.get("recorded_on")), None)
+        if not newest:
             return ""
-        newest = max(found, key=lambda f: (f["recorded_on"], f["id"]))
-        last = max([f["recorded_on"] for f in found] + [s["updated_on"] for s in studies_by_subject[pid] if s.get("updated_on")])
+        last = max([newest["recorded_on"]] + [s["updated_on"] for s in studies_by_subject[pid] if s.get("updated_on")])
         return ('<aside class="latest-finding" aria-labelledby="latest-finding-heading"><h2 id="latest-finding-heading">Latest finding</h2>'
                 f'<p>{ref(newest["id"], "../", newest["conclusion"])}{metadata(newest, "../")}</p><p class="meta">Recorded {when(newest["recorded_on"])}</p>'
                 f'<p class="meta research-date">Research last recorded {when(last)}</p></aside>')
@@ -3408,7 +3408,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                  "On a person's page, read the summary first: dates, family and the label on each family link. Each fact lists the records behind it.",
                  'A label such as “Documented” or “Possible” says how well the records support a link or claim. <a href="evidence.html">Reading the evidence</a> explains every label; <a href="about-data.html">About the data</a> says where the records came from, and the <a href="changes.html">change log</a> what has changed since.',
                  last_step)
-        newest = sorted(project["findings"], key=lambda f: (str(f.get("recorded_on") or ""), f["id"]), reverse=True)[:10]
+        newest = latest_first[:10]
         guide = ('<aside class="reader-start"><h2>Reading a biography</h2>'
                  '<p>Follow the citations to check a date or family link. An unassessed link still needs checking against a record. '
                  '<a href="evidence.html">How to read the evidence</a></p>'
@@ -3819,7 +3819,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     def findings_index() -> list[dict[str, Any]]:
         """Every finding in brief, newest first, for a long log's filters: what its row is filtered on, and its badge as the row words it."""
         entries = []
-        for f in [*dated, *undated]:
+        for f in latest_first:
             badge = re.search(r'href="evidence\.html#([^"]*)"[^>]*>(?:<span[^>]*>[^<]*</span>)?([^<]*)</a>', metadata(f))
             entry = {"i": f["id"], "d": f.get("recorded_on"), "c": f["conclusion"], "x": f.get("limitations"), "k": f.get("kind"), "s": f.get("status"),
                      "a": unescape(badge[1]) if badge else None, "b": unescape(badge[2]) if badge else None, "u": record_routes[f["id"]],

@@ -14,7 +14,7 @@ from genealogy.cli import main
 from genealogy.config import ProjectConfig
 from genealogy.models import (AccessLevel as A, Citation, Finding, LivingStatus as L, Name, Person, Source,
                               record_from_dict)
-from genealogy.site import FINDINGS_PER_PAGE, LATEST_FINDINGS, build_site
+from genealogy.site import FINDINGS_PER_PAGE, INLINE_LIMIT, LATEST_FINDINGS, build_site
 from genealogy.sitecheck import check_site
 
 
@@ -109,6 +109,38 @@ class ArchiveTests(unittest.TestCase):
             self.assertIn("Conclusion number 0.", (out / "findings/page-1.html").read_text())
             self.assertIn("Conclusion number 99.", (out / "findings/page-2.html").read_text())
             self.assertIn("Conclusion number 100.", (out / "findings/page-3.html").read_text())
+
+    def test_same_day_additions_lead_the_feed_and_profile_without_moving_archive_links(self):
+        # Fill the last page, then append a finding whose ID sorts before every existing ID.
+        count = (INLINE_LIMIT // FINDINGS_PER_PAGE + 1) * FINDINGS_PER_PAGE
+        findings = [Finding(f"z{n:04d}", f"Conclusion {n}.", related_ids=["ada"], recorded_on="2026-10-22",
+                            sensitivity=A.PUBLIC) for n in range(count)]
+        config = ProjectConfig(name="Fictional", raw={"site": {"base_url": "https://example.invalid/"}})
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+
+            def publish():
+                build_site(case(findings), config, out, directory_urls=True)
+                return json.loads((out / "data/latest-findings-index.json").read_text())
+
+            previous = publish()
+            findings.append(Finding("a-new", "Fresh evidence.", related_ids=["ada"], recorded_on="2026-10-22",
+                                    sensitivity=A.PUBLIC))
+            current = publish()
+            self.assertEqual(previous, current[1:])
+            latest = current[0]
+            self.assertEqual("a-new", latest["id"])
+            self.assertTrue(latest["url"].startswith(f"findings/page-{count // FINDINGS_PER_PAGE + 1}.html#"))
+            subjects = json.loads((out / "data/findings-by-subject.json").read_text())["subjects"]
+            self.assertEqual([row["id"] for row in current], subjects["ada"])
+            profile = next((out / "people").glob("p-*.html")).read_text()
+            panel = profile.split('<aside class="latest-finding"', 1)[1].split("</aside>", 1)[0]
+            self.assertIn(f'href="../{latest["url"]}"', panel)
+            self.assertIn("Fresh evidence.", panel)
+            for file in ("index.html", "findings.html", "findings.xml"):
+                text = (out / file).read_text()
+                self.assertLess(text.index("Fresh evidence."), text.index(f"Conclusion {count - 1}."), file)
+            self.assertEqual([], check_site(out)["missing_anchors"])
 
     def test_archive_pages_no_longer_needed_are_removed(self):
         with tempfile.TemporaryDirectory() as directory:

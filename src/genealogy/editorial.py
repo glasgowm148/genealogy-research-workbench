@@ -9,6 +9,13 @@ from .directories import Entry, link, short, text
 from .shell import icon
 
 
+def findings_newest_first(rows):
+    """Within a day, show the last public addition first. Keep undated notes in case order."""
+    dated = sorted((row for row in rows if row.get("recorded_on")), key=lambda row: row["recorded_on"])
+    dated.reverse()
+    return dated + [row for row in rows if not row.get("recorded_on")]
+
+
 def recent_research(findings, studies, people, places, subjects, ref, person_name, lifespan, metadata):
     """Combine the two newest-first public lists without expanding the whole archive."""
     updates = [(f["recorded_on"], f) for f in findings]

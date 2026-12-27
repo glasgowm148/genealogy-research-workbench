@@ -538,7 +538,13 @@ def public_case(project: Project, *, build_year: int | None = None,
                                 supports=[s for s in (row["supports"] or "").split("\n") if s.strip()],
                                 objections=[s for s in (row["objections"] or "").split("\n") if s.strip()]))
             visible.add(row["id"])
-    for row in store.all("SELECT * FROM finding ORDER BY id"):
+    # Match case append order for same-day discoveries and reassessments.
+    # Editing an existing finding must not make it the most recent addition.
+    for row in store.all("""
+        SELECT f.* FROM finding AS f
+        ORDER BY (SELECT MAX(a.seq) FROM audit_log AS a
+                  WHERE a.table_name='finding' AND a.row_id=f.id AND a.action='insert'), f.id
+    """):
         links = related(row["id"])
         if not allowed(row, "finding", links):
             continue

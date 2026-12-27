@@ -305,6 +305,16 @@ class ResearchSemantics(unittest.TestCase):
     def tearDown(self) -> None:
         self.fx.close()
 
+    def test_projection_preserves_same_day_finding_order_after_an_edit(self) -> None:
+        with self.fx.write() as tx:
+            for key in ("z-first", "a-last"):
+                self.r.add_finding(tx, id=key, statement=key, recorded_on="2026-10-22",
+                                   access="public", publication_status="approved")
+        with self.fx.write() as tx:
+            tx.update("finding", "z-first", {"statement": "Corrected spelling"})
+        projected, _ = public_case(self.fx.project)
+        self.assertEqual(["z-first", "a-last"], projected.finding_ids)
+
     def test_reassessment_keeps_history_and_both_views_derive_from_it(self) -> None:
         """The fictional analogue of the 95%/44% regression."""
         child, father = self.fx.person("Isaac Harrow"), self.fx.person("Wren Harrow")
