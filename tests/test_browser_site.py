@@ -1630,14 +1630,43 @@ class BrowserSiteTests(unittest.TestCase):
         tally = page.locator('.record-map-summary strong')
         self.assertIn('matching records', tally.inner_text())
         self.assertGreater(listed.count(), 0)
+        pins = page.locator('.map-marker[data-links]:visible')
+        def links():
+            return pins.evaluate_all("items => items.reduce((sum,el) => sum + Number(el.dataset.links), 0)")
+
+        expected = page.evaluate("""() => {
+          const {places,events} = GENEALOGY_SITE_DATA;
+          const located = new Set(places.filter(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)).map(p => p.id));
+          return events.filter(e => located.has(e.place_id)).length + GENEALOGY_RECORD_PLACES.filter(r => located.has(r.p)).length;
+        }""")
+        self.assertEqual(expected, links())
+        page.locator('[data-map-world]').click()
+        self.assertEqual(expected, links())
+        self.assertIn('record links', pins.first.locator('circle[role=button]').get_attribute('aria-label'))
+        page.locator('#r-map-fit').click()
+        self.assertEqual(expected, links())
         place = listed.first.locator('strong').inner_text()
         listed.first.click()
         self.assertEqual(place, page.locator('.place-inspector h2').inner_text())
+        labels = page.locator('.map-place-labels rect')
+        self.assertGreater(labels.count(), 0)
+        self.assertTrue(labels.evaluate_all("""rects => {
+          const box = el => el.getBoundingClientRect();
+          const frame = box(rects[0].ownerSVGElement);
+          const points = [...document.querySelectorAll('.map-marker circle[role=button]')].map(box).filter(p => p.width);
+          const outside = (a,b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+          return rects.map(box).every((r,i,all) => r.left >= frame.left && r.right <= frame.right &&
+            r.top >= frame.top && r.bottom <= frame.bottom && all.slice(i+1).every(b => outside(r,b)) &&
+            points.every(p => outside(p,r)));
+        }"""))
         page.get_by_role('button', name='Close place').click()
         self.assertTrue(page.locator('.place-inspector').is_hidden())
         page.locator('#r-map-fit').click()
         page.locator('#r-map-q').fill('nonexistent test name')
         self.assertEqual(0, listed.count())
+        self.assertEqual(0, links())
+        self.assertEqual(0, labels.count())
+        self.assertTrue(page.locator('.record-region-key').is_hidden())
         self.assertEqual(0, page.locator('#country-totals tbody tr').count())
         self.assertEqual('0 matching records', tally.inner_text())
         page.locator('#r-map-clear').click()

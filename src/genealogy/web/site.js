@@ -1593,7 +1593,7 @@ function map(){
  const areaMap=geography?.dataset.geography==='families';
  const familyMap=geography?.dataset.geography==='advanced-map';
  const recordMap=geography?.dataset.geography==='map';
- let spread;
+ let spread,recordPins;
  const startGeography=(draw,fitPlaces)=>window.GenealogyGeography?.({geography,host,draw,fitPlaces,broad:BROAD,people,personBy,places,placeBy,
   events,relationships,links,name,personId,personIdentifiers,year,pe,lifespan,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,surnameFacets,svgEl});
  if(!located.length){if(geography)startGeography(null);return;}
@@ -1617,17 +1617,18 @@ function map(){
   for(const m of shown){if(m.taken)continue;const g=[],gx=Math.floor(m.x/reach),gy=Math.floor(m.y/reach);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const o of cells.get(`${gx+i},${gy+j}`)||[])if(!o.taken&&Math.hypot(o.x-m.x,o.y-m.y)<reach){o.taken=true;g.push(o);}groups.push(g);}
   // Markers that would still overlap on screen merge too, so no badge hides another.
   let gs=groups.map(g=>({g,x:g.reduce((s,m)=>s+m.x,0)/g.length,y:g.reduce((s,m)=>s+m.y,0)/g.length}));
-  for(let pass=0;pass<8;pass++){const span=30*factor,grid=new Map;let changed=false;gs.forEach(a=>{const k=`${Math.floor(a.x/span)},${Math.floor(a.y/span)}`;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(a);});
+  for(let pass=0;pass<8;pass++){const span=(recordPins?50:30)*factor,grid=new Map;let changed=false;gs.forEach(a=>{const k=`${Math.floor(a.x/span)},${Math.floor(a.y/span)}`;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(a);});
    for(const a of gs){if(a.dead)continue;const ax=Math.floor(a.x/span),ay=Math.floor(a.y/span);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const b of grid.get(`${ax+i},${ay+j}`)||[])if(b!==a&&!b.dead&&Math.hypot(a.x-b.x,a.y-b.y)<(markerRadius(a.g)+markerRadius(b.g))*factor){a.x=(a.x*a.g.length+b.x*b.g.length)/(a.g.length+b.g.length);a.y=(a.y*a.g.length+b.y*b.g.length)/(a.g.length+b.g.length);a.g.push(...b.g);b.dead=true;changed=true;}}
    gs=gs.filter(a=>!a.dead);if(!changed)break;}
   markers.forEach(m=>{m.group.style.display=m.on?'':'none';});
-  const merged=gs.filter(a=>a.g.length>1);layer.replaceChildren(...merged.map(a=>{a.g.forEach(m=>{m.group.style.display='none';});return clusterMarker(a,factor);}));
+  const merged=gs.filter(a=>a.g.length>1);layer.replaceChildren(...merged.map(a=>{a.g.forEach(m=>{m.group.style.display='none';});a.marker=clusterMarker(a,factor);return a.marker;}));
+  recordPins?.prepare(gs,factor);
   // The place list describes one cluster; once that cluster has split or changed it is withdrawn.
   if(listed&&!merged.some(a=>JSON.stringify(a.g.map(m=>m.p.id).sort())===listed)){listed='';list.hidden=true;list.replaceChildren();info.textContent='Select a marker to inspect its recorded place.';}
   // A marker that merges or is filtered away while focused hands focus back to the map.
   if(inside&&(!active.isConnected||active.closest('.map-marker')?.style.display==='none'))svg.focus();}
  // Screen radius in pixels: a place's own marker, or a cluster's badge growing slowly with its count.
- const markerRadius=g=>g.length>1?9+Math.min(6,Math.log2(g.length)*1.5):areaMap?12:g[0].node.classList.contains('broad')?10:5;
+ const markerRadius=g=>recordPins?recordPins.groupRadius(g):g.length>1?9+Math.min(6,Math.log2(g.length)*1.5):areaMap?12:g[0].node.classList.contains('broad')?10:5;
  function mapLayers(group,node,label,rows){
   const early=rows.some(r=>r.overlay==='early'), timeline=rows.some(r=>r.overlay==='timeline');
   const key=early&&timeline?'both':early?'early':timeline?'timeline':'';
@@ -1651,7 +1652,7 @@ function map(){
   const expand=()=>{inspect();spread?.(sorted,node,cx,cy,factor);};
   group.addEventListener('click',expand);node.addEventListener('focus',inspect);
   node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();expand();}});
-  group.append(hit,node,badge);return group;}
+  group.append(hit,node);if(!recordPins)group.append(badge);return group;}
  // Filters: a place stays on the map while one of its events falls in the year range, is of the chosen type and names someone of the chosen surname.
  const search=el('input'),from=el('input'),to=el('input');search.type='search';search.placeholder='Place name';for(const [n,hint] of [[from,'e.g. 1750'],[to,'e.g. 1900']]){n.type='number';n.min='1';n.max='9999';n.placeholder=hint;}
  const kinds=[...new Set([...atPlace.values()].flat().map(r=>r.e.kind).filter(Boolean))].sort(),kind=select([['','All event types'],...kinds.map(k=>[k,k])]);
@@ -1669,13 +1670,14 @@ function map(){
    const height=box.w*aspect();box.y+=(box.h-height)/2;box.h=height;
    host.dispatchEvent(new CustomEvent('mapviewport',{detail:{...box}}));
   }
-  svg.setAttribute('viewBox',`${box.x} ${box.y} ${box.w} ${box.h}`);const factor=box.w/(svg.clientWidth||900);markers.forEach(({node,hit,rank})=>{
-   node.setAttribute('r',(areaMap?12:node.classList.contains('broad')?10:5)*factor);
-   node.style.strokeWidth=String(1.5*factor);
+  svg.setAttribute('viewBox',`${box.x} ${box.y} ${box.w} ${box.h}`);const factor=box.w/(svg.clientWidth||900);markers.forEach(({node,hit,rank,matched})=>{
+   node.setAttribute('r',(recordPins?recordPins.radius(matched.length):areaMap?12:node.classList.contains('broad')?10:5)*factor);
+   node.style.strokeWidth=String(recordPins?1.5:1.5*factor);
    hit.setAttribute('r',12*factor);
    if(rank)rank.setAttribute('font-size',Math.min(12,34/rank.textContent.length)*factor);
   });
   cluster(factor);
+  recordPins?.position(box,factor);
  }
  const point=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=svg.getScreenCTM();return matrix?p.matrixTransform(matrix.inverse()):{x:box.x+box.w/2,y:box.y+box.h/2};};
  function zoom(factor,center={x:box.x+box.w/2,y:box.y+box.h/2}){const w=Math.min(1800,Math.max(familyMap||recordMap ? .0025 : areaMap? .5 : 12.5,box.w*factor)),ratio=w/box.w;box={x:center.x-(center.x-box.x)*ratio,y:center.y-(center.y-box.y)*ratio,w,h:box.h*ratio};render();}
@@ -1700,6 +1702,7 @@ function map(){
  if(geography){
   if(familyMap)instructions.textContent='Drag or use the arrow keys to pan. Zoom with + and −. Home returns to the world. Choose a counted pin to inspect nearby places. Fit places frames all visible pins.';
   host.replaceChildren(controls,panel,instructions);
+  if(recordMap)recordPins=window.GenealogyRecordMap.pins({svg,svgEl});
   const routes=svgEl('g',{'pointer-events':'none'});svg.insertBefore(routes,markers[0].group);
   const basemap=el('button','Base map');basemap.type='button';basemap.setAttribute('aria-pressed','true');
   basemap.onclick=()=>{

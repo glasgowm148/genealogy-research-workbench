@@ -2933,13 +2933,26 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
 .record-map-key span {display:inline-flex;align-items:center;gap:6px}
 .record-map-key span:before {content:"";width:10px;height:10px;border:2px solid var(--forest);background:var(--forest);border-radius:50%}
 .record-map-key span+span:before {background:transparent;border-style:dashed}
+.record-map-key small {font-size:12px;align-self:center}
+.record-region-key {display:flex;align-items:center;flex-wrap:wrap;gap:4px 15px;padding:8px 12px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+.record-region-key span {overflow-wrap:anywhere}
+.record-region-key span:before {content:"";display:inline-block;background:var(--pin);width:9px;height:9px;border-radius:50%;margin-right:6px}
+.record-map-layout .map-marker circle[role=button] {fill:var(--pin);stroke:#fffffa;vector-effect:non-scaling-stroke}
+.record-map-layout .map-marker.all-broad circle[role=button],.map-broad-ring {stroke:#796446;stroke-dasharray:3 3;stroke-width:1.5}
+.map-broad-ring {fill:none}
+.record-map-layout .all-broad .map-cluster-count {fill:#59482e}
+.record-map-layout .map-marker:is(:hover,:focus-within) circle[role=button] {stroke:#1e3528;stroke-dasharray:none}
+.map-place-labels rect {fill:#f7f9f2ee}
+.map-place-labels text {font:11px sans-serif;text-anchor:middle;fill:#3d5837}
 .record-map-layout {display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
 .record-map-layout[hidden] {display:none}
 .record-map-layout #map-output {min-width:0;position:relative}
 .record-map-layout .map-controls {margin:0 0 10px}
 .record-map-layout .map-controls button {font-size:13px;min-height:34px}
 .record-map-layout .map-panel {background:var(--surface);margin:0}
-.record-map-layout #map-output .map-panel>svg {display:block;width:100%;height:clamp(415px,61vh,620px);aspect-ratio:auto;background:#edf1eb}
+.record-map-layout #map-output .map-panel>svg {display:block;width:100%;height:clamp(415px,61vh,620px);aspect-ratio:auto;background:#eff3ed}
+.record-map-layout .map-panel>svg>image {opacity:.6}
+.record-map-layout .map-panel .map-grid {stroke:#e2e9df}
 .record-map-layout .map-caption {padding:12px;margin:0}
 .record-map-layout .hint {font-size:12px;margin:8px 0;line-height:1.5;color:var(--muted)}
 .record-map-panel {padding:18px;background:var(--surface);border:1px solid var(--line);overflow:auto;max-height:clamp(530px,76vh,775px)}
