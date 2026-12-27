@@ -13,7 +13,7 @@ p{max-width:81ch}code{overflow-wrap:anywhere}
 input,select{font:inherit;padding:8px;border:1px solid #93a28f;border-radius:5px;max-width:100%;background:#fffefa;color:inherit}
 label{display:grid;gap:4px;font-size:14px}.tools label:first-child{flex:auto}
 article,.columns{position:relative;border-top:1px solid #ccd6cc}
-article>a{position:absolute;right:8px;top:13px}
+
 summary,.columns{padding:13px 78px 13px 8px;display:grid;grid-template-columns:2.1fr .6fr 1fr 1fr;gap:12px}
 summary{cursor:pointer;background:#fffefa}summary:hover,details[open] summary{background:#e6eddc}
 summary span:first-child{font-weight:600;overflow-wrap:anywhere}
@@ -23,6 +23,38 @@ details[open] summary span:first-child:before{content:"−"}
 table{table-layout:fixed;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right}
 th,td{overflow-wrap:anywhere;padding:5px;border-bottom:1px solid #ccd6cc}th:first-child,td:first-child{text-align:left}
 @media(max-width:690px){summary,.columns{grid-template-columns:1fr 1fr;font-size:13px;gap:6px}summary span:first-child,.columns span:first-child{grid-column:1/-1}.columns span:nth-child(2){display:none}summary span:nth-child(2){grid-column:1/-1}summary span:nth-child(2):after{content:" files"}.stats{grid-template-columns:1fr 1fr}}
+.actions{display:flex;align-items:center;gap:12px;position:absolute;right:8px;top:8px;min-height:34px}
+main:has(.compare) :is(summary,.columns){padding-right:178px}
+button{font:inherit;font-size:14px;font-weight:600;line-height:1.3;color:#234631;padding:7px 13px;border-radius:5px;border:1px solid #8a9d88;background:#fafaf3;cursor:pointer}
+button:hover{background:#e6eddc}
+button[aria-pressed=true],button.compare{background:#224b3c;color:#fffefa}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #956027;outline-offset:3px}
+dialog{width:min(97vw,2950px);max-width:none;max-height:96dvh;padding:15px clamp(10px,1.6vw,27px);color:inherit;background:#f5f4ed;border:1px solid #adbaaa;border-radius:10px}
+dialog::backdrop{background:#14281fe0}
+body:has(dialog[open]){overflow:hidden}
+dialog header,.choices,.choices div,.labels{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+dialog header{justify-content:space-between}
+dialog h2{font-size:clamp(19px,2vw,29px);overflow-wrap:anywhere;flex:1}
+.choices{margin:10px 0;gap:8px 22px}
+.choices input{width:min(40vw,360px);accent-color:#245342;padding:0}
+.shots{max-width:2880px;margin:auto}
+.shots[data-width="390"]{max-width:796px}
+.labels{justify-content:space-between;margin-bottom:5px;font-size:14px;font-weight:600}
+.panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;position:relative}
+.panes img{width:100%;height:auto;display:block;box-shadow:0 0 0 1px #c1cbbb}
+.slider .panes{display:block}
+.shots.slider{max-width:1440px}
+.shots.slider[data-width="390"]{max-width:390px}
+.slider img:last-child{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split,50%))}
+.slider .panes:after{content:"";position:absolute;width:3px;top:0;bottom:0;left:var(--split,50%);background:#963710;box-shadow:0 0 0 1px white;transform:translateX(-50%)}
+@media(max-width:690px){
+ .actions{position:static;justify-content:flex-end;padding:6px}
+ main:has(.compare) :is(summary,.columns){padding-right:8px}
+ .choices{gap:6px 10px}.choices input{width:90%}
+ dialog button{padding:7px;font-size:13px}
+ dialog header h2{flex-basis:100%}
+}
 </style><main>
 <small>Genealogy Research Workbench · Local comparison</small>
 <h1>Glasgow and $name</h1>
@@ -32,6 +64,7 @@ Record lengths, available data and open sections can affect the readings.</p>
 <div class="stats">$cards</div>
 <nav>$links</nav>
 <h2>Page by page</h2>
+$instructions
 <p>Expand a row to compare changes in pixels, type and colour. <strong>Width</strong> covers the header,
 reading area, title or selected panel. <strong>Type</strong> covers the font and size of the title,
 introductory text or section heading. A dash marks a missing measurement. A negative top position puts
@@ -41,6 +74,16 @@ help locate differences. Matching measurements alone cannot establish identical 
 <div class="tools"><label>Find a page<input type="search" placeholder="Search by route or template"></label><label>Review<select><option value="">All groups</option><option value="width">Width differences</option><option value="type">Type differences</option></select></label><output aria-live="polite"></output></div>
 <div class="columns"><span>Page group</span><span>Files</span><span>1440 × 960</span><span>390 × 844</span></div>
 $rows
+<dialog id="viewer" aria-labelledby="pair-title">
+<header><h2 id="pair-title" aria-live="polite"></h2><button id="prev">← Previous</button><button id="next">Next →</button><button id="dismiss" autofocus>Close</button></header>
+<div class="choices">
+<div role="group" aria-label="Screen size"><button data-size="1440">Desktop · 1440</button><button data-size="390">Phone · 390</button></div>
+<div role="group" aria-label="Comparison mode"><button data-mode="pair">Side by side</button><button data-mode="slider">Slider</button></div>
+<input type="range" min="0" max="100" value="50" id="split" aria-label="Percentage of Glasgow screenshot shown" hidden>
+</div>
+<div class="shots"><div class="labels"><span>Glasgow</span><span>$name</span></div>
+<div class="panes"><img alt="Glasgow screenshot"><img alt="$name screenshot"></div></div>
+</dialog>
 </main><script>
 const items=[...document.querySelectorAll('article')];
 function update(){
@@ -53,5 +96,45 @@ function update(){
  }
  document.querySelector('output').textContent=n+' of '+items.length;
 }
-document.addEventListener('input',update);update();
+document.querySelector('.tools').addEventListener('input',update);update();
+const dialog=document.getElementById('viewer'),shots=dialog.querySelector('.shots'),split=document.getElementById('split');
+const previous=document.getElementById('prev'),next=document.getElementById('next');
+let current,width=innerWidth<=690?'390':'1440';
+function show(item){
+ current=item;
+ const group=items.filter(el=>!el.hidden),index=group.indexOf(item);
+ const title=item.querySelector('summary span').textContent;
+ dialog.querySelector('h2').textContent=title+' · '+(index+1)+' of '+group.length;
+ previous.disabled=index===0;
+ next.disabled=index===group.length-1;
+ previous.onclick=()=>show(group[index-1]);
+ next.onclick=()=>show(group[index+1]);
+ const images=JSON.parse(item.querySelector('.compare').dataset.images);
+ shots.dataset.width=width;
+ for(const button of dialog.querySelectorAll('[data-size]'))button.setAttribute('aria-pressed',button.dataset.size===width);
+ dialog.querySelectorAll('img').forEach((img,i)=>{
+  img.width=Number(width);
+  img.height=width==='1440'?960:844;
+  img.src=images[(i?'reader':'reference')+width];
+ });
+ dialog.scrollTop=0;
+}
+function setMode(mode){
+ shots.classList.toggle('slider',mode==='slider');
+ split.hidden=mode!=='slider';
+ for(const button of dialog.querySelectorAll('[data-mode]'))button.setAttribute('aria-pressed',button.dataset.mode===mode);
+}
+for(const item of items){
+ const action=item.querySelector('.compare');
+ if(action)action.onclick=()=>{show(item);dialog.showModal();};
+}
+for(const button of dialog.querySelectorAll('[data-size]'))button.onclick=()=>{width=button.dataset.size;show(current);};
+for(const button of dialog.querySelectorAll('[data-mode]'))button.onclick=()=>setMode(button.dataset.mode);
+split.oninput=()=>shots.style.setProperty('--split',split.value+'%');
+document.getElementById('dismiss').onclick=()=>dialog.close();
+dialog.onclose=()=>{
+ for(const img of dialog.querySelectorAll('img'))img.removeAttribute('src');
+ current=null;
+};
+setMode(innerWidth<=690?'slider':'pair');
 </script></html>

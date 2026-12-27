@@ -9,7 +9,34 @@ from unittest.mock import Mock
 
 from tools.compare_reader import compare
 from tools.compare_review import review
-from tools.compare_rendered import comparison_suite, differences, fragment_owner, local_file, local_reader, page_url, sample_pairs
+from tools.compare_rendered import SIZES, capture_name, comparison_suite, differences, fragment_owner, local_file, local_reader, page_url, sample_pairs
+
+
+def captured_review(root, jpeg):
+    old, new, shots = (root / name for name in ("old", "new", "local views"))
+    for folder in (old, new, shots):
+        folder.mkdir(parents=True)
+    (old / "people").mkdir()
+    (new / "people").mkdir()
+    (new / "people/index.html").write_text("<h1>People</h1>")
+    (new / "data").mkdir()
+    (new / "data/entry-points.json").write_text('{"people/":"catalogue.html"}')
+    for file in (old / "index.html", new / "index.html", old / "people/index.html", new / "catalogue.html"):
+        file.write_text("<h1>Invented reader</h1>")
+    files, layout, page = (root / name for name in ("files.json", "layout.json", "index.html"))
+    files.write_text(json.dumps(compare(old, new)))
+    views = {}
+    for section, _, _ in sample_pairs(old, new):
+        views[section] = {}
+        for width, _ in SIZES:
+            pair = views[section][str(width)] = {}
+            for side in ("reference", "reader"):
+                filename = capture_name(section, width, side)
+                (shots / filename).write_bytes(jpeg)
+                pair[side] = {"counts": {}, "overflow": 0, "viewport": filename}
+    layout.write_text(json.dumps(views))
+    review(old, new, files, layout, page, screenshots=shots)
+    return (old, new, files, layout, page), shots
 
 
 class RenderedTests(unittest.TestCase):
@@ -28,6 +55,26 @@ class RenderedTests(unittest.TestCase):
         for key in ("B", "A"):
             (self.old / f"people/Invented-{key}.html").write_text("<h1>Person</h1>")
             (self.new / f"people/p-{key}.html").write_text("<h1>Person</h1>")
+
+    def test_captures_stay_local_and_must_match_the_selected_pair(self):
+        args, shots = captured_review(self.root / "sample", b"jpeg")
+        layout, output = args[-2:]
+        html = output.read_text()
+        self.assertIn("local%20views/", html)
+        self.assertIn('class="compare"', html)
+        self.assertNotIn('<img src=', html)
+        with self.assertRaisesRegex(ValueError, "outside both"):
+            review(*args, screenshots=args[0])
+        file = next(shots.glob("*.jpg"))
+        file.unlink()
+        file.symlink_to(output)
+        with self.assertRaisesRegex(ValueError, "Unexpected capture"):
+            review(*args, screenshots=shots)
+        file.unlink()
+        file.write_bytes(b"jpeg")
+        layout.write_text(layout.read_text().replace(file.name, "../outside.jpg"))
+        with self.assertRaisesRegex(ValueError, "Unexpected capture"):
+            review(*args, screenshots=shots)
 
     def test_only_local_public_files_may_be_served(self):
         roots = {"reference.invalid": self.old}

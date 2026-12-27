@@ -163,6 +163,35 @@ class BrowserSiteTests(unittest.TestCase):
         finally:
             nojs.close()
 
+    def test_comparison_viewer_loads_only_the_open_pair_and_switches_dimensions(self):
+        from test_compare_rendered import captured_review
+
+        page = self.page
+        with tempfile.TemporaryDirectory(dir=self.root) as folder:
+            root = Path(folder)
+            captured_review(root, page.screenshot(type="jpeg", clip={"x": 0, "y": 0, "width": 30, "height": 20}))
+            page.goto(urljoin(self.base, f"../{root.name}/index.html"))
+            dialog = page.locator("#viewer")
+            images = dialog.locator("img[src]")
+            self.assertEqual(0, images.count())
+            page.locator(".compare").first.click()
+            self.assertEqual(2, images.count())
+            self.assertIn("-1440-reference.jpg", images.first.get_attribute("src"))
+            page.locator("#next").click()
+            self.assertTrue(page.locator("#next").is_disabled())
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.locator('[data-size="390"]').click()
+            page.locator('[data-mode="slider"]').click()
+            page.locator("#split").press("ArrowRight")
+            self.assertEqual("51%", dialog.locator(".shots").evaluate("el => el.style.getPropertyValue('--split')"))
+            self.assertIn("-390-reader.jpg", images.last.get_attribute("src"))
+            page.wait_for_function("Array.from(document.images).every(img => img.complete && img.naturalWidth)")
+            self.assertTrue(dialog.evaluate("el => el.scrollWidth <= el.clientWidth"))
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#viewer img[src]", state="detached")
+            self.assertEqual(0, images.count())
+            self.assertTrue(page.locator(".compare").first.evaluate("el=>document.activeElement===el"))
+
     def test_layout_comparison_measures_the_reading_width_at_both_breakpoints(self):
         from tools.compare_rendered import MEASURE
 

@@ -212,6 +212,12 @@ MEASURE = """async selector => {
 }"""
 
 
+def capture_name(section, width, side):
+    """Stable across runs, including when a group is added during a resumed comparison."""
+    token = sha256(section.encode()).hexdigest()[:16]
+    return f"{token}-{width}-{side}.jpg"
+
+
 def differences(reference, reader):
     """Flag layout and type changes for review without treating content lengths as errors."""
     result = {}
@@ -344,10 +350,7 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                 if focus:
                     result[side]["scope"] = "profile" if parent or side == "reader" else "detached fragment"
                 if screenshots is not None:
-                    # Adding another group during a resumed comparison must not
-                    # overwrite an earlier section's viewport capture.
-                    token = sha256(self.section.encode()).hexdigest()[:16]
-                    filename = f"{token}-{width}-{side}.jpg"
+                    filename = capture_name(self.section, width, side)
                     image = page.screenshot(type="jpeg", quality=87, animations="disabled", timeout=10000)
                     # Replace the file atomically. Never follow a pre-existing capture symlink.
                     with NamedTemporaryFile(dir=screenshots, delete=False) as temp:

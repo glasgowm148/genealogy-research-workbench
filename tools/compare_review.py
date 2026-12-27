@@ -16,7 +16,7 @@ if __name__ == "__main__":
     sys.path[:0] = [str(root), str(root / "src")]
 
 from tools.compare_reader import PROFILE_FOCUS
-from tools.compare_rendered import SIZES, differences, sample_pairs
+from tools.compare_rendered import SIZES, capture_name, differences, sample_pairs
 
 LABELS = {"x": "left", "y": "top", "line": "line height", "size": "font size", "visibility": "visible"}
 
@@ -55,7 +55,7 @@ def viewport(width, item):
     return caption, f"<section><h3>{width} px</h3>{body}</section>"
 
 
-def review(reference, site, inventory, layout, output, *, receipt=None, archive=None, name="the workbench"):
+def review(reference, site, inventory, layout, output, *, receipt=None, archive=None, screenshots=None, name="the workbench"):
     reference, site = reference.resolve(), site.resolve()
     if (output.suffix != ".html" or output.is_symlink()
             or any(output.resolve().is_relative_to(p) for p in (reference, site))):
@@ -93,6 +93,10 @@ def review(reference, site, inventory, layout, output, *, receipt=None, archive=
     examples = {key: path for key, _, path in sample_pairs(reference, site)}
     if examples.keys() != views.keys():
         raise ValueError("Page groups have changed since the browser comparison")
+    if screenshots is not None:
+        if screenshots.is_symlink() or any(screenshots.resolve().is_relative_to(p) for p in (reference, site)):
+            raise ValueError("Keep local captures outside both public readers")
+        screenshots = screenshots.resolve()
     rows = []
     for group in groups:
         key = group["section"]
@@ -103,16 +107,31 @@ def review(reference, site, inventory, layout, output, *, receipt=None, archive=
         captions, panels = zip(*(viewport(w, views[key][w]) for w in widths))
         tags = " ".join(captions).lower()
         headings = "".join(f"<span>{caption}</span>" for caption in captions)
+        controls = ""
+        if screenshots is not None:
+            images = {}
+            for w in widths:
+                for side in ("reference", "reader"):
+                    filename = capture_name(key, w, side)
+                    image = screenshots / filename
+                    if views[key][w][side].get("viewport") != filename or image.is_symlink():
+                        raise ValueError(f"Unexpected capture for {key} at {w} px")
+                    images[f"{side}{w}"] = href(image)
+            controls = (f'<button class="compare" data-images="{escape(json.dumps(images))}" '
+                        f'aria-label="Compare {escape(key)} screenshots" aria-haspopup="dialog">Compare</button>')
         rows.append(
             f'<article data-match="{tags}"><details><summary><span>{escape(key)}</span>'
             f'<span>{group["reference"]["files"]:,}</span>{headings}</summary>'
             f'<p>Workbench template <code>{escape(group["target"])}</code></p>'
             f'<div class="grid">{"".join(panels)}</div></details>'
-            f'<a href="{url}" aria-label="View the {escape(key)} example">View ↗</a></article>'
+            f'<div class="actions">{controls}<a href="{url}" aria-label="View the {escape(key)} example">View ↗</a></div></article>'
         )
     template = Template(Path(__file__).with_name("reader_review.html").read_text(encoding="utf-8"))
     html = template.substitute(
         name=escape(name), rows="\n".join(rows),
+        instructions=('<p>Choose <strong>Compare</strong> to see the local screenshots side by side or use the slider '
+                      'to compare the same area. Only the selected pair loads. Keep these captures private.</p>'
+                      if screenshots is not None else ""),
         cards="".join(f"<div><b>{value:,}</b>{label}</div>" for label, value in cards.items()),
         links="".join(f'<a href="{href(p)}">{escape(label)}</a>' for label, p in links.items()),
         overflow=max(int(item["reader"]["overflow"]) for pair in views.values() for item in pair.values()),
@@ -123,8 +142,8 @@ def review(reference, site, inventory, layout, output, *, receipt=None, archive=
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for arg in ("reference", "site", "inventory", "layout", "output", "receipt", "archive"):
-        parser.add_argument("--" + arg, type=Path, required=arg not in {"receipt", "archive"})
+    for arg in ("reference", "site", "inventory", "layout", "output", "receipt", "archive", "screenshots"):
+        parser.add_argument("--" + arg, type=Path, required=arg not in {"receipt", "archive", "screenshots"})
     parser.add_argument("--name", default="the workbench")
     args = parser.parse_args()
     try:
