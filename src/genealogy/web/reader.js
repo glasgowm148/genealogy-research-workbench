@@ -1444,10 +1444,10 @@
     layout.append(nav,reading);
     stats.after(layout);
     // Older reading links used a bare topic or a topic with underscores.
-    function revealHeading(){
-      if(!location.hash)return;
+    function revealHeading(hash){
+      if(!hash)return;
       let fragment;
-      try {fragment=decodeURIComponent(location.hash.slice(1));}catch(_){return;}
+      try {fragment=decodeURIComponent(hash.slice(1));}catch(_){return;}
       const key=fragment.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'');
       const aliases={'study-hero':'.study-opening','study-story':'.study-body','study-question':'.study-question',
         'study-families':'.study-groups,.study-links','county-sources':'.study-links','study-map':'.study-locator'};
@@ -1463,8 +1463,15 @@
         target.scrollIntoView({block:'start'});
       }
     }
-    revealHeading();
-    window.addEventListener('hashchange',revealHeading);
+    // Open the disclosure before native anchor navigation, including when
+    // the reader has closed the section and clicks the same link again.
+    main.addEventListener('click',event=>{
+      const link=event.target.closest('a[href^="#"]');
+      if(!link||event.defaultPrevented||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+      if(!link.target&&!link.hasAttribute('download'))revealHeading(link.hash);
+    });
+    revealHeading(location.hash);
+    window.addEventListener('hashchange',()=>revealHeading(location.hash));
   }
   function textActions(reading, label, filename, type='text/plain'){
     const actions=node('div',null,'reader-links');
