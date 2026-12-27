@@ -1037,7 +1037,7 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .profile-tools {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .profile-tools :is(button,a) {font-size:14px;line-height:1.4;padding:7px 10px}
 .profile-tools+.hint textarea {width:100%;min-height:130px}
-/* A biography with an authored source notebook uses a full-width reading column. */
+/* A biography with a narrative source notebook uses the full reading width. */
 @media screen {
  main:has(.notebook-account) .dossier-hero {background:#213e33;box-shadow:0 12px 26px #203e3012}
  main:has(.notebook-account) .dossier-hero h1 {
