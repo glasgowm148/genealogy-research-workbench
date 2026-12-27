@@ -3694,6 +3694,12 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             c, out = r["c"], {}
             if r["year"]:
                 out["y"] = r["year"]
+                # One citation keeps one position in the chronology. A search for
+                # a particular year can also find its other written dates.
+                extra = sorted({int(y) for y in RECORD_YEAR.findall(str(c.get("record_date") or ""))} - {r["year"]})
+                if extra:
+                    out["ys"] = extra
+                    out["d"] = display_date(c["record_date"])
             if r["people"]:
                 out["p"] = [[person_name(pid), people_urls[pid]] for pid in r["people"][:RECORDS_PEOPLE]]
                 # Keep the compact display capped, while retaining every public
@@ -4415,7 +4421,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if path == "records.html":
             data_script += '<script defer src="data/record-facets.js"></script>'
         if "data-references=" in content:
-            data_script += (f'<script defer src="{prefix}data/references-directory.js"></script>'
+            data_script += (f'<link rel="preload" as="script" href="{prefix}data/references-directory.js">'
                             f'<script defer src="{prefix}assets/references.js"></script>')
         narratives = {"ydna.html", "paternal-evidence.html"}
         timelines = {"paternal-timeline.html", "paternal-lineage.html"}

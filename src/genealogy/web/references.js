@@ -1,12 +1,33 @@
 /* One public reference index feeds both the complete library and the subset
    with no person attached. Preserve ordinary source anchors further down. */
-(() => {
+(async () => {
   'use strict';
   const box=document.querySelector('[data-references]');
-  const data=window.GENEALOGY_DIRECTORY;
-  if (!box||!data?.rows?.length) return;
-  const {node,field,select,anchor,fold,saveQuery,download,root}=window.GenealogyReader;
+  if(!box)return;
+  const {node,field,select,anchor,fold,saveQuery,download,root,loadScript}=window.GenealogyReader;
   const other=box.dataset.references==='other';
+  // The records page may have changed its filters while the reference index
+  // was loading. Keep only the most recent selection, including across a retry.
+  let pending,data;
+  if(other)window.GenealogyReader.filterReferences=(...args)=>{pending=args;};
+  const loading=node('p',null,'reference-loading');
+  loading.setAttribute('role','status');box.append(loading);
+  while(!data){
+    loading.textContent='Loading the source list…';
+    box.setAttribute('aria-busy','true');
+    try{
+      data=await loadScript('data/references-directory','GENEALOGY_DIRECTORY',
+        value=>Array.isArray(value?.rows)&&value.facets,15000);
+    }catch{
+      box.removeAttribute('aria-busy');
+      const retry=node('button','Try again');retry.type='button';
+      loading.replaceChildren('The interactive list could not be loaded. ',
+        anchor(root+'references.html','Browse the reference index'),' ',retry);
+      await new Promise(resolve=>retry.addEventListener('click',resolve,{once:true}));
+    }
+  }
+  box.removeAttribute('aria-busy');loading.remove();
+  if(!data.rows.length)return;
   const group=box.dataset.collection;
   const rows=data.rows.filter(r=>(!other||r.tags.use!=='Linked to people')&&(!group||r.collection===group));
   const params=new URLSearchParams(location.search);
@@ -54,6 +75,7 @@
     const periods=new Map([['before-1800',['','1799']],['1800-1849',['1800','1849']],['1850-1899',['1850','1899']],
       ['1900-1949',['1900','1949']],['1950-onwards',['1950','']]]);
     let range=periods.get(params.get('period'));
+    if(params.get('period')==='undated')translate('dated','Undated');
     for(const [key,length] of [['century',100],['decade',10],['year',1]]){
       const value=params.get(key);
       if(key==='year'&&value==='undated')translate('dated','Undated');
@@ -71,7 +93,12 @@
     if(key==='quality')return row.tags[key]||'Not assessed';
     return row.tags[key]||'';
   }
-  const search=new Map(rows.map(r=>[r,fold([r.title,r.detail,r.year,r.terms,r.record_id,r.record_place?.[1],...Object.values(r.tags||{})].join(' '))]));
+  const search=new WeakMap();
+  function searchable(r){
+    if(!search.has(r))search.set(r,fold([r.title,r.detail,r.year,r.terms,r.record_id,r.record_place?.[1],
+      r.source?.[1],...(r.links||[]).map(link=>link[1]),...Object.values(r.tags||{})].join(' ')));
+    return search.get(r);
+  }
   const controls=node('form',null,'reader-filters reference-search'), filters=new Map(),labels=new Map();
   controls.setAttribute('role','search');
   controls.setAttribute('aria-label',other?'Find other references':'Find a collected reference');
@@ -102,7 +129,7 @@
   for (const n of [low,high]) {n.type='number';n.min=1;n.max=9999;}
   const order=add('sort','Reference order',select([
     ['','Oldest first'],['-date','Newest first'],['name','Record A–Z'],['-name','Record Z–A'],
-    ['place','Place A–Z'],['-place','Place Z–A'],['collection','Collection A–Z'],['-collection','Collection Z–A'],['people','People A–Z'],['-people','People Z–A']
+    ['place','Place A–Z'],['-place','Place Z–A'],['collection','Collection A–Z'],['-collection','Collection Z–A'],['people','Surname A–Z'],['-people','Surname Z–A']
   ]));
   const active=node('div',null,'reference-active');
   const showFilters=()=>{
@@ -159,9 +186,9 @@
       shared=r=>{
         const f=facts.get(r.url);
         return (!selection||selection.matches(f?.[3],f?.[5]||[]))&&(!place||f?.[5]?.includes(place))&&
-          (from==null||r.year>=from)&&(to==null||r.year<=to)&&
+          ((from==null||r.year>=from)&&(to==null||r.year<=to)||from!=null&&from===to&&r.other_years?.includes(from))&&
           (!locations.length||places.get(r).some(name=>locations.every(term=>name.includes(term))))&&
-          words.every(term=>search.get(r).includes(term)||places.get(r).some(p=>p.includes(term)));
+          words.every(term=>searchable(r).includes(term)||places.get(r).some(p=>p.includes(term)));
       };
       refresh(false);
     };
@@ -169,7 +196,7 @@
   function item(r) {
     const tr=body.insertRow();
     const cell=(label)=>{const td=tr.insertCell();td.setAttribute('data-label',label);return td;};
-    cell('Year').append(r.year||'—');
+    cell('Year').append(r.dates||r.year||'—');
     const title=cell('Record');title.append(anchor(root+r.url,r.title));
     if (r.url.startsWith('references/r-')) title.append(window.GenealogyReader.peek('record',r.url,r.title));
     if (r.detail) title.append(node('p',r.detail,'meta'));
@@ -327,7 +354,7 @@
     // the reader has narrowed the results to undated records.
     const datedAlternatives=dateFilter?.value==='Undated'?[]:null;
     for(const row of rows){
-      if (!shared(row)||!tokens.every(t=>search.get(row).includes(t))) continue;
+      if (!shared(row)||!tokens.every(t=>searchable(row).includes(t))) continue;
       if(record?.value && record.value!==row.record_id && record.value!==row.url)continue;
       const miss=chosen.filter(([k,input])=>facet(row,k)!==input.value);
       if (!miss.length)eligible.push(row);
@@ -355,14 +382,16 @@
         a.setAttribute('href',root+path+(query.size?'?'+query:''));
       }
     }
-    found=eligible.filter(r=>(!low.value&&!high.value)||(Number.isFinite(r.year)&&
+    const exact=low.value&&low.value===high.value?Number(low.value):null;
+    found=eligible.filter(r=>(!low.value&&!high.value)||r.other_years?.includes(exact)||(Number.isFinite(r.year)&&
       (!low.value||r.year>=+low.value)&&(!high.value||r.year<=+high.value)));
-    const word=r=>key==='name'?r.title:key==='people'?r.links?.[0]?.[1]||'':
+    const word=r=>key==='name'?r.title:key==='people'?r.sort_name||r.links?.[0]?.[1]||'':
       key==='place'?r.record_place?.[1]||r.tags.area||'':r.source?.[1]||r.tags.type||'';
+    const byYear=(a,b,direction=1)=>Number(!a.year)-Number(!b.year)||direction*((a.year||0)-(b.year||0));
     if (order.value) found.sort((a,b)=>{
-      if (key==='date') return Number(!a.year)-Number(!b.year)||dir*((a.year||0)-(b.year||0));
+      if (key==='date') return byYear(a,b,dir);
       const x=word(a),y=word(b);
-      return Number(!x)-Number(!y)||dir*x.localeCompare(y);
+      return Number(!x)-Number(!y)||dir*x.localeCompare(y)||byYear(a,b);
     });
     for (const [name,th] of sorters) {
       if (name===key) th.setAttribute('aria-sort',dir===1?'ascending':'descending');
@@ -385,8 +414,8 @@
     const target=other?compact.children[start]:body.rows[start];
     target?.querySelector('a')?.focus();
   };
-  save.onclick=()=>download('references.json',JSON.stringify(found.map(({title,detail,url,tags,year,links,record_id,record_place,source})=>
-    ({title,detail,url,tags,year,links,record_id,record_place,source})),null,2)+'\n');
+  save.onclick=()=>download('references.json',JSON.stringify(found.map(({title,detail,url,tags,year,dates,other_years,links,record_id,record_place,source})=>
+    ({title,detail,url,tags,year,dates,other_years,links,record_id,record_place,source})),null,2)+'\n');
   if(other){
     const details=node('details'),summary=node('summary','Refine or export these references');
     details.open=!document.querySelector('[data-records-filters]')||[...filters.values()].some(input=>input.value);
@@ -400,5 +429,9 @@
     details.append(node('summary','Filters'),controls);
     box.append(chart,details,active,cross,status,wrap,more);
   }
-  refresh(false);
+  if(pending){
+    window.GenealogyReader.filterReferences(...pending);
+    pending=null;
+  }else refresh(false);
+  if(record?.value&&location.hash==='#source-list')body.rows[0]?.scrollIntoView({block:'start'});
 })();

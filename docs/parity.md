@@ -32,6 +32,7 @@ The first column uses the reference site's paths. The second names the portable 
 
 ## Reading the results
 
+- In **Sources**, an exact year search matches each year explicitly given in a record date. For example, a single citation dated “1841 and 1911” is available by either year. The chronology and period totals count it once under 1841. The surname sort uses the recorded surname of the first linked person where available.
 - The family graph counts each reachable descendant once, even when recorded links overlap. The **working pairs** column counts pairs of people who would lose their connection if a named link were removed. If a second route exists, that count is zero. The potential gain from documenting a link between two groups is the product of their sizes. A link inside one group adds no connected pairs. This ranks the effect of a proposed link on the graph. It cannot establish parentage.
 - In **Latest findings → Research progress**, choose **Changes per day** or select a bar to see the findings and the people involved. A replacement counts once when a single published finding rules out one birth parent and records a new one in the same role. Both assessments must pass the current filters. Separate findings and ambiguous alternatives stay separate.
 - On the advanced map, all person filters apply to one participant. For example, to find people named Ada with a partner named Bram, enter Ada as the given name and Bram as the partner. Group rows by individual to export one line per matching person, including results beyond the first page.

@@ -2158,7 +2158,7 @@ function records(){
  async function start(index){
   const selection=await window.GenealogyReader.readSelection();
   const types=index.types||{},size=50,shown=3;let page=0;
-  const rows=index.rows.map((r,i)=>({...r,i,who:norm(r.p?.[0]?.[0]||''),kind:types[r.k]||r.k||'',h:fold([r.y,r.q,...(r.p||[]).map(p=>p[0]),types[r.k],r.l?.[0],r.s,r.c,r.a,r.title].filter(v=>v!=null).join(' '))}));
+  const rows=index.rows.map((r,i)=>({...r,i,who:norm(r.p?.[0]?.[0]||''),kind:types[r.k]||r.k||'',h:fold([r.y,r.d,r.q,...(r.p||[]).map(p=>p[0]),types[r.k],r.l?.[0],r.s,r.c,r.a,r.title].filter(v=>v!=null).join(' '))}));
   const f=form.elements,controls=[['q',f.q],['type',f.type],['year_from',f.year_from],['year_to',f.year_to],['evidence',f.evidence],['sort',$('[data-records-sort]',bar)]];
   const facets=window.GENEALOGY_RECORD_FACETS||{};
   const extra=[];
@@ -2184,7 +2184,7 @@ function records(){
    const details=[link(r.s+(r.c?` (${r.c})`:''),r.u)];if(r.a)details.push(el('p',r.a,'records-abstract'));
    if(r.title)details.push(el('p',r.title));
    if(facets[r.u]?.[4]){const read=link('Read record',facets[r.u][4]);read.className='read-record';details.push(read,peek('record',facets[r.u][4],r.title||r.s));}
-   tr.append(cell('Year',String(r.y||'Undated')),cell('People',...(who.length?who:['—'])),cell('Record type',r.kind),cell('Place',r.l?link(r.l[0],r.l[1]):'—'),cell('Evidence',...evidence),cell('Details',...details));return tr;};
+   tr.append(cell('Year',String(r.d||r.y||'Undated')),cell('People',...(who.length?who:['—'])),cell('Record type',r.kind),cell('Place',r.l?link(r.l[0],r.l[1]):'—'),cell('Evidence',...evidence),cell('Details',...details));return tr;};
   // Undated records stay last whichever way the years run; ties keep the page's own order.
   const by={year:(a,b)=>(a.y??Infinity)-(b.y??Infinity),'year-desc':(a,b)=>(a.y==null)-(b.y==null)||(b.y??0)-(a.y??0),person:(a,b)=>(!a.who)-(!b.who)||a.who.localeCompare(b.who),type:(a,b)=>a.kind.localeCompare(b.kind)};
   const pager=el('div',undefined,'pagination'),info=el('span'),buttons=el('div'),prev=el('button','← Previous'),next=el('button','Next →');prev.type=next.type='button';buttons.append(prev,next);pager.append(info,buttons);host.after(pager);
@@ -2197,7 +2197,8 @@ function records(){
     const f=facets[r.u]||[];
     if(loc.length&&!(f[7]||[r.l?.[0]]).some(p=>loc.every(t=>fold(p).includes(t))))return false;
     if(citation.value&&!(citation.value==='unattached'?f[2]==='Unattached':f[6]?.includes(citation.value)))return false;
-    return (!placeID.value||facets[r.u]?.[5]?.includes(placeID.value))&&(!selection||selection.matches(f[3],f[5]||[]))&&extra.every(([menu,i])=>!menu.value||facets[r.u]?.[i]===menu.value)&&words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi))&&(!e||(e==='assessed')===!!r.e);});
+    const dated=lo!==null&&lo===hi&&r.ys?.includes(lo)||r.y!=null&&(lo===null||r.y>=lo)&&(hi===null||r.y<=hi);
+    return (!placeID.value||facets[r.u]?.[5]?.includes(placeID.value))&&(!selection||selection.matches(f[3],f[5]||[]))&&extra.every(([menu,i])=>!menu.value||facets[r.u]?.[i]===menu.value)&&words.every(w=>r.h.includes(w))&&(!c.type.value||r.k===c.type.value)&&(lo===null&&hi===null||dated)&&(!e||(e==='assessed')===!!r.e);});
    const order=by[c.sort.value]||by.year;found.sort((a,b)=>order(a,b)||a.i-b.i);
    const pages=Math.max(1,Math.ceil(found.length/size));page=Math.min(page,pages-1);const first=page*size,current=found.slice(first,first+size);
    tbody.replaceChildren(...current.map(rowFor));host.hidden=!found.length;

@@ -1585,6 +1585,13 @@ class Reader:
         locations = {self.urls[pid]: p for pid, p in self.places.items()}
         transcripts, early, events, enquiries, references = [], [], [], [], []
         proposed = {pid for pid, _ in self.proposals.values()}
+
+        def sort_name(pid):
+            """Prefer the recorded family name, including any particles or multiple words."""
+            label = self.label(pid)
+            surname = next((n["surname"] for n in self.people[pid].get("names", []) if n.get("surname")), "")
+            return (surname or label.rpartition(" ")[2]) + " " + label
+
         self.dated_mentions = []
         record_facets = {}
         evidence_urls = defaultdict(set)
@@ -1669,6 +1676,8 @@ class Reader:
                      "reading": "Transcribed" if row.get("transcription") else "",
                      "copy": "Published copy" if self.copies[cid] else "", "held": held, "profile": profiles},
                     record_id=cid, source=(row["source_id"], source["title"]),
+                    sort_name=sort_name(name_ids[0]) if name_ids else "",
+                    other_years=tuple(record.get("ys", ())), dates=record.get("d", ""),
                     record_place=(self.urls[place["id"]], place["name"]) if place else None,
                     collection=self.collection_by_source[row["source_id"]].key if self.collections else "",
                     links=participants, year=year, terms=joined(names, source.get("author"), source.get("publication"), row.get("record_date")),
@@ -1855,7 +1864,7 @@ class Reader:
         transcripts.sort(key=lambda r: (r.tags["collection"].casefold(), r.tags["stage"] != "Transcribed", r.year or 10000, r.title.casefold()))
         references.sort(key=lambda e: (e.year is None, e.year or 0, e.title.casefold(), e.url))
         if self.collections:
-            self.source_groups = {(row.collection, row.tags.get("area") or "", row.year, row.source[0])
+            self.source_groups = {(row.collection, row.tags.get("area") or "", row.year, row.source[0], row.other_years)
                                   for row in references}
             source_collections.publish(self, references, self.collections)
         add(

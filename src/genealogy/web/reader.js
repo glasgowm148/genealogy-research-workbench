@@ -78,18 +78,29 @@
   // The notebook and offline search reuse an in-flight script. A failed
   // request is removed so the next attempt can recover a missing file.
   const requests = new Map();
-  function loadScript(name, property, valid = Array.isArray) {
+  function loadScript(name, property, valid = Array.isArray, timeout = 0) {
     if (valid(window[property])) return Promise.resolve(window[property]);
     if (!requests.has(name)) requests.set(name, new Promise((resolve, reject) => {
       const script = node('script');
+      let timer;
+      const finish = () => {
+        clearTimeout(timer);
+        script.onload = script.onerror = null;
+      };
       const fail = () => {
+        finish();
         script.remove();
         requests.delete(name);
         reject(new Error('Unable to load ' + name));
       };
       script.src = root + name + '.js';
-      script.onload = () => valid(window[property]) ? resolve(window[property]) : fail();
+      script.onload = () => {
+        if (!valid(window[property])) return fail();
+        finish();
+        resolve(window[property]);
+      };
       script.onerror = fail;
+      if (timeout) timer = setTimeout(fail,timeout);
       document.head.append(script);
     }));
     return requests.get(name);

@@ -130,10 +130,10 @@ def _names(values, reserved=()):
 
 def _source_filters(groups):
     """Create bookmarks only for combinations present in the public index."""
-    regions = {area: slug for slug, area in _names({area for _, area, _, _ in groups if area},
+    regions = {area: slug for slug, area in _names({area for _, area, _, _, _ in groups if area},
                                                   {"unresolved", "supplied-clippings", "published"})}
     regions[""] = "unresolved"
-    for kind, area, year, source in sorted(groups, key=lambda g: (g[0], g[1], g[2] or 0, g[3])):
+    for kind, area, year, source, extra in sorted(groups, key=lambda g: (g[0], g[1], g[2] or 0, g[3], g[4])):
         if not re.fullmatch(r"[a-z0-9-]+", kind):
             continue
         prefix = f"sources/{kind}/{regions[area]}/"
@@ -150,7 +150,8 @@ def _source_filters(groups):
         if not year:
             yield prefix + "undated/", target(year="undated")
         else:
-            yield f"{prefix}{year}/", target(year=year)
+            for written in (year, *extra):
+                yield f"{prefix}{written}/", target(year=written)
             period = ("before-1800" if year < 1800 else "1800-1849" if year < 1850 else
                       "1850-1899" if year < 1900 else "1900-1949" if year < 1950 else "1950-onwards")
             yield f"{prefix}{period}/", target(period=period)

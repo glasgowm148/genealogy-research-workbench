@@ -147,6 +147,8 @@ class Entry:
     caution: tuple[str, str] | None = None  # challenge or documented limitation
     review_context: dict = field(default_factory=dict)  # public values behind a staged edit
     reviewed_on: str = ""  # retain the date precision supplied in the finding
+    sort_name: str = ""  # surname and display name of the first person on a source entry
+    other_years: tuple[int, ...] = ()  # additional years written in the same record date
 
     def public(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v or v == 0}

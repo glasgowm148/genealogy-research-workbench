@@ -360,6 +360,73 @@ class RecordsBrowserTests(unittest.TestCase):
         self.assertEqual(0, rows.count())
         self.assertIn('No references', page.locator('.collected .reader-count').inner_text())
 
+    def test_year_links_match_each_explicit_year_without_inventing_intervening_records(self):
+        from genealogy.models import Citation
+        from test_records_page import CONFIG, case
+
+        sample = case()
+        next(c for c in sample.records(Citation) if c.id == "c2").record_date = "1841 and 1911"
+        build_site(sample, CONFIG, self.root / "returns")
+        page = self.page
+        page.goto(self.base + "returns/sources.html?year=1911#source-list")
+        rows = page.locator(".reference-table tbody tr")
+        self.assertEqual(1, rows.count())
+        self.assertIn("1841 and 1911", rows.first.inner_text())
+        page.get_by_role("link", name="Search records and references together").click()
+        page.locator("[data-records-count]").wait_for()
+        self.assertEqual(["1841 and 1911"], self.years())
+        page.goto(self.base + "returns/sources.html?year=1901#source-list")
+        self.assertIn("No references", page.locator(".collected .reader-count").inner_text())
+        page.goto(self.base + "returns/sources.html?period=1900-1949#source-list")
+        self.assertIn("No references", page.locator(".collected .reader-count").inner_text())
+
+    def test_reference_index_retry_reuses_the_address_and_the_latest_record_filters(self):
+        page = self.page
+        endpoint = "**/data/references-directory.js"
+        for path in ("sources.html?period=undated&coll=s2#source-list", "records.html"):
+            with self.subTest(path=path):
+                page.route(endpoint, lambda route: route.abort())
+                page.goto(self.base + "small/" + path)
+                warning = page.locator(".reference-loading")
+                warning.get_by_role("link", name="Browse the reference index").wait_for()
+                if path.startswith("records"):
+                    page.locator("[data-records-filters] input[name=q]").first.fill("no-possible-reference")
+                page.unroute(endpoint)
+                warning.get_by_role("button", name="Try again").click()
+                page.locator(".reference-search").wait_for(state="attached")
+                self.assertEqual(0, warning.count())
+                if path.startswith("sources"):
+                    rows = page.locator(".reference-table tbody tr")
+                    self.assertEqual(2, rows.count())
+                    entries = " ".join(rows.all_inner_texts())
+                    self.assertIn("folio 9", entries)
+                    self.assertIn("folio 12", entries)
+                    self.assertEqual("Undated", page.locator("[name=ref_dated]").input_value())
+                else:
+                    self.assertEqual("0", page.locator("#other-refs span").inner_text())
+                    page.locator("[data-records-filters] input[name=q]").first.fill("")
+                    self.assertIn("folio 9", page.locator(".reference-summary").inner_text())
+
+    def test_reference_name_order_uses_recorded_surnames_and_places_unnamed_rows_last(self):
+        from genealogy.models import Name, Person
+        from test_records_page import CONFIG, case
+
+        sample = case()
+        for person in sample.records(Person):
+            if person.id == "p0001":
+                person.names = [Name("Ada Gale", surname="Gale")]
+            if person.id == "p0003":
+                person.names = [Name("Cora de Lo", surname="de Lo")]
+        build_site(sample, CONFIG, self.root / "surname")
+        page = self.page
+        page.goto(self.base + "surname/sources.html?sort=name")
+        cells = page.locator(".reference-table tbody td[data-label=People]")
+        self.assertIn("Cora de Lo", cells.first.inner_text())
+        self.assertIn("No person linked", cells.last.inner_text())
+        page.locator("[name=ref_sort]").select_option("-people")
+        self.assertIn("Ada Gale", cells.first.inner_text())
+        self.assertIn("No person linked", cells.last.inner_text())
+
     def test_library_search_sort_more_and_export_include_all_matching_references(self):
         import json
         page = self.page

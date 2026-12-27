@@ -1120,6 +1120,26 @@ class ReaderTests(unittest.TestCase):
             self.assertFalse(_owned("browse/editor.html"))
             self.assertFalse(_owned("data/dossiers/my-notes.json"))
 
+    def test_multi_year_citation_has_a_bookmark_for_each_stated_year_and_one_chronology_entry(self):
+        case = ResearchCase("dual", "A pair of returns")
+        case.add_many([
+            Source("roll", "The two rolls", "census", sensitivity=A.PUBLIC),
+            Citation("a", "roll", record_date="1841 and 1911", sensitivity=A.PUBLIC),
+            Citation("b", "roll", record_date="1890 and 1892", sensitivity=A.PRIVATE),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
+            row, = script(paths["data/references-directory.js"])["rows"]
+            self.assertEqual((1841, [1911], "1841 and 1911"), (row["year"], row["other_years"], row["dates"]))
+            item, = script(paths["data/records-index.js"])["rows"]
+            self.assertEqual((1841, [1911]), (item["y"], item["ys"]))
+            aliases = json.loads(paths["data/entry-points.json"].read_text())
+            prefix = "sources/census/unresolved/"
+            for year in (1841, 1911):
+                self.assertIn(f"&year={year}#source-list", aliases[f"{prefix}{year}/"])
+            for key in ("1842", "1892", "1900-1949"):
+                self.assertNotIn(f"{prefix}{key}/", aliases)
+
     def test_collected_references_include_unattached_and_uncited_sources_once(self):
         case = ResearchCase("fictional-references", "Fictional reference library")
         case.add(Source("book", "Public book", "accounts", sensitivity=A.PUBLIC))

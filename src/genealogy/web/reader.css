@@ -1447,6 +1447,9 @@ body[data-view=sources] main .collection-hero h1 {font:400 clamp(33px,3.4vw,48px
 .collection-sources li {padding:10px 0;border-bottom:1px solid var(--line)}
 .collection-sources p {margin:4px 0 0;font-size:14px}
 .collected[data-references=collection] {margin:2rem 0}
+.reference-loading {padding:12px 0;font-size:15px}
+.reference-loading button {margin:6px 0 6px 5px;font-size:14px}
+#source-list .reference-table tr {scroll-margin-top:94px}
 .collected .cross-search {margin:0 0 15px}
 .reference-periods:not(:empty) {padding:.85rem 1rem .6rem;margin:.8rem 0 .4rem;background:#fff;overflow:auto;border:1px solid var(--line)}
 .reference-periods p {margin:0;font-size:13px}
