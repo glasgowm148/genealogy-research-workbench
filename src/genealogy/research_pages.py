@@ -14,6 +14,20 @@ if TYPE_CHECKING:
     from .reader import Reader
 
 
+def candidate_summary(entries, similar, duplicates_enabled):
+    """Keep computed scores, supplied estimates and distinct pairs separate."""
+    early = sum(1 for row in entries if row.year and row.year < 1800 and (row.score or 0) >= 40)
+    pairs = {(match.left, match.right) for group in similar.values() for _, match in group
+             if match.label == "Possible duplicate"}
+    metrics = [
+        f'<div><dt>Parentage leads matching the filters</dt><dd data-lead-count>{len(entries):,}</dd></div>',
+        f'<div><dt>Leads scoring 40+ for people born before 1800</dt><dd>{early:,}</dd></div>',
+    ]
+    if duplicates_enabled:
+        metrics.append(f'<div><dt><a href="#duplicate-matches">Unique possible duplicate pairs</a></dt><dd>{len(pairs):,}</dd></div>')
+    return '<dl class="cohort-metrics candidate-totals">' + "".join(metrics) + "</dl>"
+
+
 def topics(entries: list[tuple[str, str]]) -> str:
     """Give long profile readings a local index independent of the site navigation."""
     if len(entries) <= 4:

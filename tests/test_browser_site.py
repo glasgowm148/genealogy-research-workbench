@@ -1847,6 +1847,32 @@ class BrowserSiteTests(unittest.TestCase):
         page.locator('.geo-refine [name=dateMode]').select_option('only')
         self.assertTrue(page.locator('.geography-filters [name=from]').is_disabled())
 
+    def test_candidate_address_distinguishes_a_place_seen_only_on_the_child(self):
+        from test_candidates import CONFIG, candidate_case
+
+        case = candidate_case(2)
+        case.add(Event("move", "residence", date="1840", place_id="ford", participant_ids=["junior-1"],
+                       sensitivity=AccessLevel.PUBLIC))
+        build_site(case, CONFIG, self.root / "locations")
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(urljoin(self.base, "../locations/candidate-matches.html?candidateLocation=Pebbleford&parentRole=father"))
+        count = page.locator("[data-lead-count]")
+        self.assertEqual("0", count.inner_text())
+        scope = page.get_by_label("Candidate location only")
+        self.assertTrue(scope.is_checked())
+        scope.uncheck()
+        self.assertEqual("1", count.inner_text())
+        self.assertIn("location=Pebbleford", page.url)
+        page.get_by_label("Male subjects only").check()
+        self.assertEqual("0", count.inner_text())
+        page.reload()
+        self.assertTrue(page.get_by_label("Male subjects only").is_checked())
+        self.assertEqual("0", count.inner_text())
+        page.locator(".reader-filters [type=reset]").click()
+        self.assertEqual("2", count.inner_text())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+
     def test_calculated_parentage_leads_filter_export_and_open_the_evidence(self):
         from test_candidates import CONFIG, candidate_case
 

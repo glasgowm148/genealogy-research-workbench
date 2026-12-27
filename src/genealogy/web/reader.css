@@ -1712,6 +1712,28 @@ body[data-view=research-tools] .editorial-hero .eyebrow {margin:6px 0 12px}
 #duplicate-matches details,#lead-method,.match-overflow {border-block:1px solid var(--line);margin:20px 0;padding:12px 0}
 #duplicate-matches summary,#lead-method summary,.match-overflow>summary {color:var(--forest);font-weight:600;cursor:pointer}
 #lead-method p {max-width:76ch}
+.match-filter-bar {margin:24px 0;padding:20px 24px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.match-filter-bar .eyebrow {margin:0}
+.match-filter-bar #candidate-filter-heading {font:400 clamp(24px,2.2vw,32px)/1.14 var(--serif);margin:6px 0 12px}
+.match-filter-bar form {margin:0;align-items:center}
+.match-filter-bar form>div.reader-filters {flex:1 1 100%;align-items:end;margin:0;gap:10px}
+.match-filter-bar form>div.reader-filters>label {flex:1 1 112px;line-height:1.35}
+.match-filter-bar form>div.reader-filters>label:has(input[type=search]) {flex:1.5 1 132px}
+.match-filter-bar form>div.reader-filters input[type=number] {width:100%}
+.match-filter-bar .browse-options {min-width:0;margin:0}
+.match-filter-bar .browse-options[open] {flex-basis:100%}
+.match-filter-bar .match-checks label {display:flex;flex-direction:row-reverse;justify-content:end;align-items:center;font-size:13px;gap:6px}
+.match-filter-bar .match-checks input {margin:0;min-height:16px;width:16px;height:16px;accent-color:var(--forest)}
+.match-filter-bar .match-checks {display:grid;gap:7px;padding:5px 0}
+.match-filter-bar button[type=button] {padding:4px 0;min-height:28px;border:0;color:var(--forest);text-decoration:underline;margin-left:auto}
+.candidate-totals>div {padding:16px 20px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.candidate-totals dd {color:var(--forest);font-weight:600}
+@media(max-width:700px){
+  .candidate-totals {grid-template-columns:1fr;gap:8px}
+  .candidate-totals>div {padding:10px 14px;flex-direction:row-reverse;justify-content:start;align-items:center;gap:14px}
+  .candidate-totals dd {font-size:26px;margin:0}
+  .match-filter-bar {padding:16px}
+}
 [data-directory=candidate-matches] .research-table ul {padding-left:18px}
 [data-directory=candidate-matches] .research-table details {margin-top:6px}
 [data-directory=candidate-matches] .research-table details summary {font-size:13px;cursor:pointer;color:var(--forest)}

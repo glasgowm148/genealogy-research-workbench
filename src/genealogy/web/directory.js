@@ -111,6 +111,8 @@
     controls.append(field(label, input));
     return input;
   }
+  const candidates = view === 'candidate-matches';
+  if (candidates) data.facets.sex ||= 'Recorded sex';
   const chronology=view==='events';
   const references=view==='references';
   const eventModes=[
@@ -134,6 +136,10 @@
       continue;
     }
     const unique = [...new Set(data.rows.map(r => r.tags?.[key]).filter(Boolean))];
+    if (candidates && key==='role') {
+      for (const role of ['Father','Mother']) if (!unique.includes(role)) unique.push(role);
+    }
+    if (candidates && key==='sex' && !unique.includes('Male')) unique.push('Male');
     unique.sort((a,b) => a.localeCompare(b, undefined, {numeric: true}));
     const groups = view==='review' && key==='kind' ? [
       ['', 'All review items'], ['Maintained conclusion','Maintained conclusions'], ['Date/role conflict','Date and role conflicts']
@@ -148,12 +154,18 @@
       input.max = '9999';
     }
   }
-  const candidates = view === 'candidate-matches';
+  let candidateOnly, maleOnly;
   const automatic = candidates && data.rows.some(r => Number.isFinite(r.score));
   if (candidates) {
     const local = add('location', 'Place in either profile', node('input'));
     local.type = 'search';
     local.placeholder = 'Town, parish or county';
+    candidateOnly=node('input'); candidateOnly.type='checkbox';
+    maleOnly=node('input'); maleOnly.type='checkbox';
+    if (params.has('candidateLocation')) {
+      params.set('location',params.get('candidateLocation'));
+      candidateOnly.checked=true;
+    }
     if (automatic) {
       const score = add('score', 'Minimum search priority (0–100)', node('input'));
       score.type='number';score.min='0';score.max='100';score.defaultValue='40';
@@ -696,7 +708,8 @@
       } else if (candidates) {
         cell(String(start + index + 1));
         cell(related(0), node('p', [row.year, tags.area].filter(Boolean).join(' · '), 'meta'));
-        cell(related(1), node('p', tags.role, 'meta'),node('p',row.detail,'meta'));
+        cell(related(1), node('p', tags.role, 'meta'),node('p',row.detail,'meta'),
+          ...(row.candidate_location?[node('p',row.candidate_location,'meta')]:[]));
         const calculated=Number.isFinite(row.score);
         if(calculated)cell(row.score+'/100',node('p','Search priority','meta'));
         else cell(Number.isFinite(row.estimate) ? row.estimate + '%' : 'Unrated', node('p', tags.confidence, 'meta'));
@@ -775,7 +788,7 @@
     const found = rows.filter(r => (!selection || selection.matches(r.ids)) && (!selected || r.key === selected) &&
       (!query.person || r.people?.some(([id])=>id===query.person)) && terms.every(t => r.search.includes(t)) &&
       active.every(k => matchesFacet(r,k)) &&
-      locations.every(term => fold(r.terms).includes(term)) &&
+      locations.every(term => fold(candidateOnly?.checked?r.candidate_location:r.terms).includes(term)) &&
       (!query.draft || (!r.closed && drafts.has(r.key) === (query.draft === 'staged'))) &&
       (!automatic || !Number.isFinite(r.score) || r.score >= Number(query.score)) &&
       (!query.minimum || (Number.isFinite(r.estimate) && r.estimate >= +query.minimum)) &&
@@ -855,6 +868,10 @@
     }
     summary.textContent = found.length ? `${found.length.toLocaleString()} of ${rows.length.toLocaleString()} entries` :
       query.from && query.to && +query.from > +query.to ? 'The start year is later than the end year.' : 'No entries match these filters.';
+    if (candidates) {
+      document.querySelector('[data-lead-count]').textContent=found.length.toLocaleString();
+      maleOnly.checked=query.sex==='Male';
+    }
     if(candidates && found.length) {
       const people=new Set(found.map(row=>row.links?.[0]?.[0])).size;
       const assessed=found.filter(row=>Number.isFinite(row.estimate)).length;
@@ -873,7 +890,9 @@
       ...(view === 'candidate-matches' ? {malesOnly:'',males_only:'',leadPage:overflow.open?offset+2:''} : {}),
       ...(data.review ? {item:selected} : {}), ...(view === 'queue' ? {review:''} : {}), ...query, ...(view==='library'?{topic:'',category:'',view:'',display:'list'}:{}),
       ...(['library','notables'].includes(view)?{sort:''}:{}),
-      ...(chronology?{mode:eventModes.find(([,v])=>v===query.mode)?.[0]||'all'}:{}), page: page ? page + 1 : ''});
+      ...(chronology?{mode:eventModes.find(([,v])=>v===query.mode)?.[0]||'all'}:{}),
+      ...(candidates?{location:candidateOnly.checked?'':query.location,candidateLocation:candidateOnly.checked?query.location:''}:{}),
+      page: page ? page + 1 : ''});
     if (browse) {
       if (found.length) summary.append(' · Page '+(page+1)+' of '+count);
       numberLinks(count);
@@ -891,11 +910,41 @@
     selected='';libraryList=false;
     fields.forEach(input => {input.value = '';});
     if(automatic)fields.get('score').value='40';
+    if (candidates) candidateOnly.checked=false;
     if(overflow)overflow.open=false;
     page = 0; render(true); search.focus();
   });
   box.querySelector(':scope > .reader-pager')?.remove();
-  if (chronology) {
+  if (candidates) {
+    const bar=node('section',null,'match-filter-bar');
+    const title=node('h2','Filter parentage leads');
+    title.id='candidate-filter-heading';
+    bar.setAttribute('aria-labelledby',title.id);
+    const first=['to',automatic?'score':'minimum','role','location'].filter(k=>fields.has(k));
+    const main=node('div',null,'reader-filters');
+    for (const key of first) main.append(fields.get(key).parentElement);
+    fields.get('to').parentElement.firstChild.textContent='Maximum year';
+    const more=node('details',null,'browse-options');
+    const additional=node('div',null,'reader-filters');
+    for (const control of fields.values()) {
+      if (!main.contains(control)) additional.append(control.parentElement);
+    }
+    more.append(node('summary','More filters'),additional);
+    more.open=[...fields].some(([key,input])=>!first.includes(key) && input.value &&
+      !(key==='sex' && input.value==='Male'));
+    candidateOnly.onchange=()=>{page=0;render(true);};
+    maleOnly.onchange=()=>{
+      fields.get('sex').value=maleOnly.checked?'Male':'';
+      page=0;render(true);
+    };
+    const checks=node('div',null,'match-checks');
+    checks.append(field('Candidate location only',candidateOnly),field('Male subjects only',maleOnly));
+    main.append(checks,reset);
+    controls.replaceChildren(main,more,exportRows);
+    bar.append(node('p','Limit the worklist','eyebrow'),title,controls);
+    document.querySelector('.candidate-totals').before(bar);
+    box.prepend(summary);
+  } else if (chronology) {
     const options=node('details',null,'browse-options');
     const filters=node('div',null,'reader-filters');
     options.append(node('summary','More filters and export'),filters);

@@ -293,6 +293,7 @@ class Reader:
                     year=year,
                     key=opaque("link", row["id"]),
                     estimate=row.get("estimate"),
+                    candidate_location=joined(*(self.label(pl) for pl in sorted(self.event_places[row["object_id"]]))),
                     clue=clue, caution=caution,
                     terms=" ".join(self.label(p) for p in places),
                 )
@@ -371,6 +372,7 @@ class Reader:
                 year=year_of(self.births[child].get("date")), key=key, score=lead.score, reasons=lead.reasons,
                 clue=(self.urls.get(lead.event, ""), lead.reasons[0]),
                 caution=("", lead.caution), terms=" ".join(self.label(p) for p in places),
+                candidate_location=joined(*(self.label(pl) for pl in sorted(self.event_places[parent]))),
             )
             matches.append(entry)
             self.parent_candidates[child].append((parent, f"Search priority {lead.score}/100", compare, entry))
@@ -421,17 +423,19 @@ class Reader:
             ),
             review=bool(pending), closed=closed,
         )
+        duplicates_enabled = "duplicates.html" in self.routes
+        parent_summary = research_pages.candidate_summary(matches, self.similar, duplicates_enabled)
         add(
             "candidate-matches",
-            "People",
-            "Candidate matches",
+            "Ranked research worklist",
+            "Strong candidate matches" if automatic else "Candidate matches",
             "Check the evidence for each possible parent. Years and recorded sex refer to the child. "
             "Percentages are the researcher’s own estimates. A lead alone cannot establish parentage.",
             matches,
             {"role": "Parent role", "confidence": "Confidence", "area": "Birth region", "sex": "Recorded sex",
              "origin": "Lead type"},
-            before=shortcuts + ('<a href="#duplicate-matches">Possible duplicates ↓</a>' if "duplicates.html" in self.routes else "")
-            + (candidates.METHOD if automatic else "") + '<h2 id="parent-matches">Potential parentage</h2>',
+            before=parent_summary + '<h2 id="parent-matches">Potential parentage</h2>'
+            + (candidates.METHOD if automatic else ""), after=shortcuts,
             years=True,
             empty="There are no unresolved public parent links.",
         )
