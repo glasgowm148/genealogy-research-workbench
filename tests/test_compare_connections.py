@@ -248,7 +248,7 @@ class FormBrowserTests(unittest.TestCase):
             page.goto(self.base + route)
             first, second = (page.get_by_role('combobox', name=f'Find the {n} person') for n in ('first', 'second'))
             self.assertEqual('e.g. Ada Fable', first.get_attribute('placeholder'))
-            self.assertFalse(page.locator('[data-person-swap]').is_visible())
+            self.assertEqual(route == 'connections.html', page.locator('[data-person-swap]').is_visible())
             if route == 'connections.html':
                 self.assertFalse(page.locator('#connection-result').is_visible())
             self.assertEqual('e.g. Bram Fable', second.get_attribute('placeholder'))
@@ -268,6 +268,27 @@ class FormBrowserTests(unittest.TestCase):
         page.locator('.preset-pairs a').first.click()
         page.wait_for_url('**/connections.html?a=p0007&b=p0005')
         self.assertIn('are connected in 5 steps', page.locator('.connection-summary').inner_text())
+
+    def test_edit_and_swap_remove_stale_people_and_keep_the_remaining_choice(self):
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        for route in ('compare.html', 'connections.html'):
+            page.goto(self.base + route + '?a=p0001&b=p0004')
+            first, second = (page.get_by_role('combobox', name=f'Find the {n} person') for n in ('first', 'second'))
+            second.fill('bram')
+            self.assertNotIn('p0004', page.url)
+            self.assertFalse(page.locator('.connection-summary, .pair-tools').is_visible())
+            swap = page.get_by_role('button', name='Swap the two people')
+            if route == 'connections.html':
+                self.assertGreater(swap.bounding_box()['x'], first.bounding_box()['x'] + first.bounding_box()['width'])
+            swap.click()
+            self.assertEqual('bram', first.input_value())
+            self.assertEqual('Ada Fable', second.input_value())
+            self.assertIn('?b=p0001', page.url)
+            page.reload()
+            self.assertEqual('', first.input_value())
+            self.assertEqual('Ada Fable', second.input_value())
+            self.assertFalse(page.evaluate('document.documentElement.scrollWidth > innerWidth'))
 
     def test_compare_marks_shared_values_and_links_places_and_relatives(self):
         page = self.page

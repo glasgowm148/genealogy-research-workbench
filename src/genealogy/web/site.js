@@ -276,7 +276,8 @@ function picker(menu,label,{hide=false,placeholder='Type a name or ID'}={}){
  // Names, the ID and each name's canonical surname, folded, so any listed spelling finds the person.
  let index,matches=[],active=-1;
  const entries=()=>index||(index=[...people].sort((x,y)=>name(x).localeCompare(name(y))||x.id.localeCompare(y.id)).map(p=>({p,first:fold(name(p)),text:fold([...(p.names||[]).map(x=>x.value),name(p),...personIdentifiers(p),...(p.names||[]).map(x=>canonical(x.surname))].join(' '))})));
- const sync=()=>{const p=personBy.get(menu.value);input.value=p?name(p):'';};
+ let editing=false;
+ const sync=()=>{if(!editing){const p=personBy.get(menu.value);input.value=p?name(p):'';status.textContent='';}};
  pickerSync.set(menu,sync);
  const close=()=>{list.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1;};
  const move=i=>{active=i;[...list.children].forEach((li,j)=>li.setAttribute('aria-selected',String(j===i)));const li=list.children[i];if(li){input.setAttribute('aria-activedescendant',li.id);li.scrollIntoView?.({block:'nearest'});}};
@@ -291,7 +292,15 @@ function picker(menu,label,{hide=false,placeholder='Type a name or ID'}={}){
    li.addEventListener('mousedown',ev=>ev.preventDefault());li.addEventListener('click',()=>choose(e.p));return li;}));
   if(matches.length){list.hidden=false;input.setAttribute('aria-expanded','true');move(0);}else close();
   status.textContent=!found.length?'No public person matches.':`${found.length.toLocaleString()} match${found.length===1?'':'es'}${found.length>matches.length?`, the first ${matches.length} shown; keep typing to narrow`:''}. Up and down arrows to move, Enter to choose.`;}
- input.addEventListener('input',search);input.addEventListener('blur',close);
+ input.addEventListener('input',()=>{
+  // Editing a chosen name invalidates the old comparison while the new search is in progress.
+  if(menu.value&&menu.form?.matches('[data-person-form]')){
+   menu.value='';editing=true;
+   try{menu.dispatchEvent(new Event('change',{bubbles:true}));}finally{editing=false;}
+  }
+  search();
+ });
+ input.addEventListener('blur',close);
  input.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(list.hidden){search();return;}if(matches.length)move((active+(e.key==='ArrowDown'?1:-1)+matches.length)%matches.length);}
   else if(e.key==='Enter'&&!list.hidden&&matches[active]){e.preventDefault();choose(matches[active].p);}
   else if(e.key==='Escape'&&!list.hidden){e.preventDefault();close();}});
@@ -1379,6 +1388,7 @@ function comparison(){
   out.replaceChildren();
   const pa=personBy.get(a.value),pb=personBy.get(b.value);
   form.classList.toggle('empty-pair',!pa&&!pb);
+  keepAddress([['a',pa?.id],['b',pb?.id],['person','']]);
   if(current)current.setAttribute('href',editionLink('shared'));
   if(!pa||!pb){
    form.append(out);
@@ -1431,7 +1441,7 @@ function comparison(){
    const cs=claimsByPerson.get(p.id)||[];add('Claims',`${cs.length} recorded · ${cs.filter(c=>c.status==='supported').length} supported`);card.append(dl);grid.append(card);}
   grid.append(contrasts(pa,pb,fa,shared));
   out.append(grid,el('p','Similar details are research leads. Comparison does not establish identity or authorize a merge.','note'));
-  keepAddress([['a',pa.id],['b',pb.id],['person','']]);pairTools(out,pa,pb);
+  pairTools(out,pa,pb);
   if(edition!=='advanced')out.querySelector('.pair-tools').append(lookup(editionLink('advanced'),'Open the published comparison'));
  }
  a.addEventListener('change',draw);b.addEventListener('change',draw);draw();
@@ -1482,12 +1492,12 @@ function connections(){
   const queue=[from],seen=new Map([[from,null]]);for(let i=0;i<queue.length&&!seen.has(to);i++)for(const n of adjacency.get(queue[i])||[])if(!seen.has(n.id)){seen.set(n.id,{previous:queue[i],relation:n.relation});queue.push(n.id);}
   if(!seen.has(to))return null;const path=[];for(let id=to;seen.get(id);id=seen.get(id).previous)path.unshift({from:seen.get(id).previous,to:id,relation:seen.get(id).relation});return path;}
  function draw(){out.replaceChildren();const pa=personBy.get(a.value),pb=personBy.get(b.value);
-  a.form?.classList.toggle('empty-pair',!pa&&!pb);
+  const s=settings(),changed=s.level!=='any'||!s.partners||s.uncertain;
+  keepAddress([['a',pa?.id],['b',pb?.id],['evidence',changed?s.level:''],['partners',changed&&s.partners?'1':''],['uncertain',changed&&s.uncertain?'1':''],['policy',''],['proposed',''],['person','']]);
   if(!pa&&!pb)return;
   if(!pa||!pb){out.append(empty('Choose a second person to find the connection.'));return;}
   if(pa===pb){out.append(empty('Choose two different people.'));return;}
-  const s=settings(),path=route(pa.id,pb.id,s),changed=s.level!=='any'||!s.partners||s.uncertain;
-  keepAddress([['a',pa.id],['b',pb.id],['evidence',changed?s.level:''],['partners',changed&&s.partners?'1':''],['uncertain',changed&&s.uncertain?'1':''],['policy',''],['proposed',''],['person','']]);
+  const path=route(pa.id,pb.id,s);
   if(!path){const loose=route(pa.id,pb.id,{level:'any',partners:true,uncertain:true});out.append(empty(loose?`No connection with these settings. A ${loose.length}-step route exists if you lower the evidence threshold or include partnerships or uncertain relationships.`:'No connection found in the public records in this project. This does not establish that the people are unrelated.'));return;}
   const steps=path.map(st=>({...st,...stepWords(st.relation,st.from)})),line=steps.every(x=>x.dir===1)||steps.every(x=>x.dir===-1);
   // Up to parents and then down to children: the turning point is an ancestor they share.
@@ -1507,7 +1517,13 @@ function connections(){
 function personForms(){
  for(const form of $$('[data-person-form]')){const a=$('select[name=a]',form),b=$('select[name=b]',form),swap=$('[data-person-swap]',form);if(!a||!b)continue;
   const box=menu=>menu.closest('.person-picker')?.querySelector('[role=combobox]')||menu;
-  if(swap){swap.hidden=false;swap.addEventListener('click',()=>{const x=a.value;selectPerson(a,b.value);selectPerson(b,x);a.dispatchEvent(new Event('change',{bubbles:true}));});}
+  if(swap){swap.hidden=false;swap.addEventListener('click',()=>{
+   const x=a.value,left=box(a).value,right=box(b).value;
+   selectPerson(a,b.value);selectPerson(b,x);a.dispatchEvent(new Event('change',{bubbles:true}));
+   if(!a.value)box(a).value=right;
+   if(!b.value)box(b).value=left;
+   if(!a.value||!b.value)box(a.value?b:a).focus();
+  });}
   form.addEventListener('submit',e=>{e.preventDefault();a.dispatchEvent(new Event('change',{bubbles:true}));if(!a.value||!b.value)box(a.value?b:a).focus();});}
 }
 async function timeline(){

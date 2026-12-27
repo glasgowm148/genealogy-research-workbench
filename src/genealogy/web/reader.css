@@ -2637,7 +2637,8 @@ body[data-view=compare] .comparison-note p:last-child {margin:0}
 body[data-view=connections] .person-form {padding:25px;background:#e9eddf;border-color:#d3dbc6}
 body[data-view=connections] .person-form-pair {gap:16px}
 body[data-view=connections] .tool-intro {max-width:85ch;font-size:15px;margin-bottom:20px}
-body[data-view=connections] .empty-pair .person-swap {display:none}
+body[data-view=connections] .person-swap {padding:6px;min-width:32px;min-height:36px;background:transparent;border:0;color:var(--forest)}
+body[data-view=connections] .person-swap:hover {background:var(--surface)}
 body[data-view=connections] #connection-result:empty {display:none}
 body[data-view=connections] .person-form-pair input {padding:10px 12px;color:#263f35;background:#fffdf7;border:1px solid #ccd3c2;border-radius:4px}
 body[data-view=connections] .person-form-options {gap:15px 28px}
@@ -2649,7 +2650,9 @@ body[data-view=connections] main>h2 {font:400 29px/1.28 var(--serif);margin:24px
 .connection-review button:hover {border-color:var(--forest)}
 @media(max-width:760px) {
  body[data-view=connections] .person-form {padding:16px}
- body[data-view=connections] .person-form-pair {gap:12px}
+ body[data-view=connections] .person-form-pair {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 8px}
+ body[data-view=connections] .person-swap {grid-area:1/2/3/3;align-self:center;margin:0}
+ body[data-view=connections] .person-form-pair .button {grid-column:1/-1;margin-top:0}
  body[data-view=connections] .person-form-options {display:grid;gap:8px}
  body[data-view=connections] .person-form-options select {max-width:100%;font-size:14px}
  body[data-view=connections] main>h2 {font-size:27px}
