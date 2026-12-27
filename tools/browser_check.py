@@ -456,6 +456,8 @@ def supervise(args):
                 except (OSError, ValueError):
                     state = {'stage': 'starting', 'time': time.time()}
                 limit = 300 if state['stage'].startswith('fixture setup ') else 60
+                if state['stage'] == 'loading large reference table':
+                    limit = 100  # Allow the paired reader's bounded 90-second load.
                 if state['stage'] in ('cleanup', 'after cleanup'):
                     limit = 20
                 if time.time() - state['time'] > limit:

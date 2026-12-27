@@ -297,8 +297,16 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                     url += "#" + focus
                 # Some reference tables contain several megabytes of unpaged
                 # markup. Keep the normal reader navigation budget unchanged.
-                large = side == "reference" and (reference / (parent or name)).stat().st_size > 512 * 1024
-                response = page.goto(url, wait_until="load", timeout=45000 if large else 15000)
+                size = (reference / (parent or name)).stat().st_size if side == "reference" else 0
+                if size > 2 * 1024 * 1024:
+                    # Separate the local response from the cost of laying out
+                    # the largest tables. Never reload or open a second tab.
+                    response = page.goto(url, wait_until="commit", timeout=15000)
+                    owner.snapshot("loading large reference table")
+                    page.wait_for_load_state("load", timeout=90000)
+                    owner.snapshot("loaded reference table")
+                else:
+                    response = page.goto(url, wait_until="load", timeout=45000 if size > 512 * 1024 else 15000)
                 self.assertTrue(response and response.ok, "Local page did not load")
                 # A legacy entry can finish loading before its meta refresh
                 # replaces the document. Wait on the destination, in the same

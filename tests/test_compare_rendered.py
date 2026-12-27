@@ -82,6 +82,7 @@ class RenderedTests(unittest.TestCase):
 
         page.goto.side_effect = visit
         captures = self.root / "local-views"
+        (self.old / "index.html").write_bytes(b"z" * (2 * 1024 * 1024 + 1))
         (self.old / "people/index.html").write_bytes(b"a" * 600000)
         (self.new / "catalogue.html").write_bytes(b"b" * 600000)
         suite = comparison_suite(owner, [self.old, self.new, output], screenshots=captures)
@@ -95,6 +96,12 @@ class RenderedTests(unittest.TestCase):
         budgets = [call.kwargs["timeout"] for call in page.goto.call_args_list]
         self.assertEqual([45000, 15000, 45000, 15000], budgets[-4:])
         self.assertEqual([15000] * 8, budgets[:-4])
+        self.assertEqual(["commit", "load", "commit", "load"],
+                         [call.kwargs["wait_until"] for call in page.goto.call_args_list[:4]])
+        self.assertEqual(2, page.wait_for_load_state.call_count)
+        page.wait_for_load_state.assert_called_with("load", timeout=90000)
+        self.assertEqual(["loading large reference table", "loaded reference table"] * 2,
+                         [call.args[0] for call in owner.snapshot.call_args_list])
         self.assertEqual(12, page.wait_for_function.call_count)
         self.assertIn('http-equiv="refresh"', page.wait_for_function.call_args.args[0])
         self.assertEqual({"390", "1440"}, set(json.loads(output.read_text())["People"]))
