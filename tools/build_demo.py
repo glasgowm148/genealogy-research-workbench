@@ -192,6 +192,18 @@ def add_example(project):
             tx, id="cite:plates", source_id=source, record_id=record, copy_id=copy, locator="entry 16", access="public"
         )
         research.add_transcription(tx, id="reading:plates", record_id=record, text=READING, access="public")
+        work = research.create_claim(
+            tx, id="claim:engraving", kind="other", event_id="event:iona:occupation",
+            extra={"subject_id": "event:iona:occupation"}, predicate="occupation",
+            proposition="Iona worked as an engraver in 1822.", value_text="Engraver", access="public",
+        )
+        research.add_evidence(
+            tx, id="evidence:engraving", claim_id=work, citation_id=citation,
+            interpretation="The entry names Iona as the engraver of both plates.",
+            limitation="The account records one commission and gives no dates for her apprenticeship.",
+        )
+        research.assess(tx, work, new=True, status="documented", confidence="documented",
+                        assessed_on="2026-10-30", reasoning="The account names the worker and the work.")
         earlier = research.register_source(
             tx, id="src:earlier-profile", title="Fennwick family notes (invented)", kind="publication-snapshot",
             access="public",

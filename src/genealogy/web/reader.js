@@ -962,7 +962,7 @@
     const canonical=document.querySelector('link[rel=canonical]')?.href;
     add('Copy profile link',()=>copy(canonical||location.href.split(/[?#]/)[0],'Profile link'));
     if (records.length) {
-      const reading=records.map(item=>[...item.querySelectorAll('.profile-date,strong,p')].map(n=>n.textContent).join(' · '));
+      const reading=records.map(item=>[...item.querySelectorAll('.profile-date,h3,p')].map(n=>n.textContent).join(' · '));
       add('Copy listed citations',()=>copy([title,...reading].join('\n'),'Citations'));
     }
     add('Print biography',()=>window.print());
@@ -1046,7 +1046,7 @@
       research:['research-findings','overview'], 'research-findings':['overview'],
       'parents-account':['family-heading'],
       'full-research':['source-notebook','research-findings','overview'], 'imported-identity':[outline.some(([id])=>id==='family')?'family':'overview'],
-      sources:['source-reading'], 'source-register':['source-notebook'], about:['overview'],
+      sources:['source-reading'], 'source-register':['sources','source-notebook'], about:['overview'],
       'review-provenance':['archive-tools'], 'research-tools':['archive-tools'], 'original-notes':['archive-tools']
     };
     const move=()=>{

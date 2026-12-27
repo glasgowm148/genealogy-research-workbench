@@ -1155,10 +1155,17 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .notebook-passage {position:relative;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:var(--surface);border:1px solid var(--line);max-height:42vh;overflow:auto;font:18px/1.6 var(--serif)}
 .notebook-passage mark {background:#fbe793;color:#332606}
 .notebook-passage.notebook-large {font-size:25px;max-height:66vh}
-.profile-records {list-style:none;padding:0}
-.profile-records li {display:grid;grid-template-columns:minmax(90px,22%) minmax(0,1fr);gap:16px;padding:16px 4px;border-top:1px solid var(--line)}
+.register-heading {background:var(--soft);padding:12px 14px;margin:14px 0 0;border-radius:6px}
+.register-heading a {font-weight:650}
+.register-heading small {display:block;color:var(--muted);margin-top:4px}
+.profile-records {list-style:none;counter-reset:entry;padding:0;margin:12px 0;scroll-margin-top:calc(var(--bar-height) + 70px)}
+.profile-records li {counter-increment:entry;position:relative;padding:14px 0 14px 35px;border-top:1px solid var(--line);
+ scroll-margin-top:calc(var(--bar-height) + 70px);overflow-wrap:anywhere}
+.profile-records li::before {content:counter(entry);position:absolute;left:0;top:15px;font-weight:750;color:#53694c}
+.profile-records li h3 {margin:0 0 4px;font:650 1rem/1.45 var(--sans)}
 .profile-records .profile-date {font-variant-numeric:tabular-nums;font-size:14px;color:#52614e}
-.profile-records p {margin:4px 0 0}
+.profile-records p {font-size:.88rem;max-width:76ch;margin:4px 0 0}
+.register-actions {margin-top:8px;font-size:13px;line-height:1.75}
 .profile-section#timeline li[data-event-id] {position:relative;padding:0 0 18px 22px;margin:0;border:0;border-left:2px solid #c3ceba}
 .profile-section#timeline li[data-event-id]::before {position:absolute;content:"";width:10px;height:10px;background:#38634c;border:3px solid var(--paper);border-radius:50%;top:4px;left:-9px}
 .profile-section#timeline :is(time,.date) {font-weight:650;letter-spacing:.02em;color:#375742}
@@ -1194,7 +1201,7 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
  .dossier-hero h1 {font-size:2rem}
  .dossier-hero .vitals {grid-template-columns:minmax(0,1fr)}
  .profile-section {padding:20px 0}
- .profile-records li {grid-template-columns:1fr;gap:5px}
+ .profile-records li {padding-left:27px}
  .profile-tools :is(a,button) {min-height:40px}
 }
 @media print {

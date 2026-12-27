@@ -62,6 +62,14 @@ class DemoTests(unittest.TestCase):
             reading = root / "data/readings" / f"{notice['passage']}.json"
             self.assertEqual(json.loads(reading.read_text(encoding="utf-8"))["citation"]["transcription"], NOTICE)
             self.assertIn("engraved plates", payment["title"])
+            profile = next(p.read_text() for p in (root / "people").glob("p-*.html")
+                           if 'data-person-id="person:iona"' in p.read_text())
+            register = profile.split('id="source-register"', 1)[1].split("</ol>", 1)[0]
+            self.assertEqual(1, register.count("Chronology · Occupation"))
+            self.assertIn("Evidence · Occupation", register)
+            self.assertIn("Read transcription", register)
+            self.assertIn("Open published copy", register)
+            self.assertIn("Finding · Iona was paid", register)
             finding, = notice["findings"]
             self.assertIn(finding, payment["findings"])
             self.assertIn("Iona was paid", finding[1])

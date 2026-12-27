@@ -375,6 +375,18 @@ class ReaderTests(unittest.TestCase):
         self.assertIn('../references/r-', sources)
         self.assertIn('../records.html?person=person%3A05', sources)
 
+    def test_a_shared_record_year_does_not_create_a_chronology_link(self):
+        case = chronology_case()
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
+            profile = next(path.read_text() for key, path in paths.items()
+                           if key.startswith("people/p-") and key.endswith(".html")
+                           and 'data-person-id="ada"' in path.read_text())
+            register = profile.split('id="source-register"', 1)[1].split('</ol>', 1)[0]
+            self.assertIn("Evidence · Birth", register)
+            self.assertNotIn("Chronology ·", register)
+            self.assertNotIn("HIDDEN-DNA", register)
+
     def test_research_tools_link_to_available_evidence_and_keep_the_notebook_order(self):
         aliases = json.loads(self.paths["data/entry-points.json"].read_text())
         self.assertEqual("research-tools.html", aliases["research/tools.html"])

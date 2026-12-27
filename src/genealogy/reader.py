@@ -107,12 +107,14 @@ class Reader:
             for rid in sorted(refs):
                 self.cited_by[rid].append(cid)
         self.findings = defaultdict(list)
+        self.finding_citations = {}
         for finding in self.project["findings"]:
             cited = [
                 *finding.get("citation_ids", []),
                 *(self.evidence[e]["citation_id"] for e in finding.get("evidence_ids", []) if e in self.evidence),
             ]
-            for cid in dict.fromkeys(cited):
+            self.finding_citations[finding["id"]] = list(dict.fromkeys(cited))
+            for cid in self.finding_citations[finding["id"]]:
                 self.findings[cid].append(finding["id"])
         self.study_people = {
             sid: list(
@@ -1202,6 +1204,31 @@ class Reader:
             '<div data-notebook-body></div></details>'
         )
 
+    def profile_record_actions(self, cid, claims, findings):
+        """Offer the public reading and the assessments that actually cite this entry."""
+        actions = []
+        target = self.reading_targets.get(cid)
+        if target and target != self.references[cid]:
+            actions.append(link("../" + target, "Read transcription" if cid in self.transcription_paths else "Record description"))
+        if self.copies[cid]:
+            if len(self.copies[cid]) == 1:
+                actions.append(link("../" + self.copies[cid][0][0], "Open published copy"))
+            else:
+                actions.append(link("../" + self.references[cid], f"Published copies ({len(self.copies[cid])})"))
+        source = self.sources[self.citations[cid]["source_id"]]
+        if url := external_url(source.get("url")):
+            actions.append(f'<a href="{text(url)}" target="_blank" rel="noopener noreferrer">Original archive ↗</a>')
+        # Event and claim anchors are local to this dossier. A matching
+        # year or place on its own cannot establish a link to an event.
+        events = dict.fromkeys(row["subject_id"] for row in claims if row["subject_id"] in self.events)
+        for eid in list(events)[:3]:
+            actions.append(link("#r-" + opaque(eid), "Chronology · " + words(self.events[eid]["kind"])))
+        for row in claims[:3]:
+            actions.append(link("#r-" + opaque(row["id"]), "Evidence · " + short(words(row["predicate"]), 64)))
+        for fid in findings[:2]:
+            actions.append(link("../" + self.urls[fid], "Finding · " + short(self.label(fid), 80)))
+        return ('<div class="register-actions">' + " · ".join(actions) + '</div>') if actions else ""
+
     def profile_records(self, pid: str, groups) -> str:
         """Show a dated source separately from an event inferred from it."""
         def order(cid):
@@ -1213,6 +1240,14 @@ class Reader:
                 return ""
             return ('<section id="sources" aria-labelledby="profile-source-heading">'
                     '<h2 id="profile-source-heading">Sources</h2>' + self.source_notebook(pid, citations) + '</section>')
+        cited = defaultdict(list)
+        findings = defaultdict(list)
+        for key in groups.get("claims", []):
+            for cid in self.claim_citations[key]:
+                cited[cid].append(self.claims[key])
+        for fid in groups.get("findings", []):
+            for cid in self.finding_citations[fid]:
+                findings[cid].append(fid)
         items = []
         for cid in citations[:24]:
             row = self.citations[cid]
@@ -1226,22 +1261,27 @@ class Reader:
             research = len(self.findings[cid])
             context = joined(("1 assessment or claim" if evidence == 1 else f"{evidence:,} assessments or claims") if evidence else "",
                              ("1 finding" if research == 1 else f"{research:,} findings") if research else "")
+            note = short(row.get("abstract"), 200)
             items.append(
-                f'<li><span class="profile-date">{text(date or "Date unrecorded")}</span><div>'
-                f'<strong>{link("../" + self.references[cid], short(title, 150))}</strong>'
+                f'<li id="source-{opaque(cid)}"><div>'
+                f'<h3>{link("../" + self.references[cid], short(title, 150))}</h3>'
+                f'<span class="profile-date">{text(date or "Date unrecorded")}</span>'
                 f'<p class="meta">{text(caption)}</p>'
+                + (f'<p>{text(note)}</p>' if note and note != title else "")
                 + (f'<p class="meta">{text(context)}</p>' if context else "")
+                + self.profile_record_actions(cid, cited[cid], findings[cid])
                 + '</div></li>'
             )
         count = len(citations)
         return (
             '<section id="sources" aria-labelledby="profile-source-heading">'
             '<h2 id="profile-source-heading">Sources</h2>'
-            '<p>These records are cited for the person, their family or a finding about them. '
-            'The dates below belong to the records and can differ from the dates of life events.</p>'
+            + '<div class="register-heading">'
+            + link("../records.html?person=" + quote(pid, safe=""), f"Browse all source records ({count:,})")
+            + '<small>Dates refer to records and may differ from life event dates.</small></div>'
             + ('<p><a href="#source-notebook">Read the source notebook</a></p>' if pid in self.notebook_guides else "")
-            + '<ol class="profile-records">' + "".join(items) + '</ol>'
-            + f'<p>{link("../records.html?person=" + quote(pid, safe=""), f"See all linked records ({count:,})")}</p>'
+            + '<ol id="source-register" class="profile-records" role="list">' + "".join(items) + '</ol>'
+            + (f'<p>{link("../records.html?person=" + quote(pid, safe=""), f"See all {count:,} records")}</p>' if count > len(items) else "")
             + self.source_notebook(pid, citations) + '</section>'
         )
 

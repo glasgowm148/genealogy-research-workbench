@@ -80,6 +80,32 @@ class RecordsBrowserTests(unittest.TestCase):
             "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations.map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`)")
         self.assertEqual([], violations)
 
+    def test_source_register_links_the_cited_event_and_its_evidence(self):
+        from genealogy.models import Citation
+        from genealogy.site import _key
+        from test_place_cards import case
+
+        sample = case()
+        record = next(row for row in sample.records(Citation) if row.id == 'register-1')
+        record.record_date = '1830'
+        record.transcription = 'Invented marriage of Ada and Bram.'
+        build_site(sample, ProjectConfig(), self.root / 'register', directory_urls=True)
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.goto(self.base + 'register/people/p-' + _key('ada') + '.html#source-register')
+        register = page.locator('#source-register')
+        self.assertEqual('1830', register.locator('.profile-date').inner_text())
+        register.get_by_role('link', name='Chronology · Marriage').click()
+        target = page.locator('#events ~ details[open] [data-event-id="ada-m"]')
+        target.wait_for()
+        self.assertIn('1820', target.inner_text())
+        register.get_by_role('link', name='Evidence ·').click()
+        self.assertTrue(page.locator('article:target .evidence-table').is_visible())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+        register.get_by_role('link', name='Read transcription').click()
+        self.assertIn('/readings/', page.url)
+        self.assertIn('Invented marriage of Ada and Bram.', page.locator('main').inner_text())
+
     def test_profile_draft_opens_from_a_bookmark_and_downloads_only_the_biography(self):
         from test_reader import profile_edition_case
 
