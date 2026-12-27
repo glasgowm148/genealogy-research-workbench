@@ -378,8 +378,9 @@ window.GenealogyGeography = async api => {
         options.append(field(label,range));
       }
     }
-    for (const [text,lo,hi] of [['Before 1700',null,1699],['1700–1799',1700,1799],['1800–1899',1800,1899],
-                             ['1900 onwards',1900,null],['Full range',null,null]]) {
+    const end=advanced?1900:1899;
+    for (const [text,lo,hi] of [['Before 1700',null,1699],['1700–1799',1700,1799],['1800–'+end,1800,end],
+                             [(end+1)+' onwards',end+1,null],['Full range',null,null]]) {
       if (lo > max || (hi != null && hi < min)) continue;
       const b = node('button', text); b.type = 'button';
       b.onclick = () => {from.value = lo || ''; to.value = hi || ''; filter();};
@@ -476,6 +477,9 @@ window.GenealogyGeography = async api => {
   const layers = node('section', null, 'geo-layers');
   const context = node('div', null, 'geo-context');
   const modeButtons = node('div', null, 'geo-switch');
+  const pinButtons = node('div', null, 'geo-switch geo-pin-switch');
+  const pinCaption = node('p',null,'meta');
+  const panelTotal = node('p',null,'geo-panel-total');
   const legend = node('div', null, 'geo-line-key');
   const firstYear = years.reduce((min, y) => Math.min(min, y), Infinity);
   const cutoff = firstYear < 1700 ? 1699 : firstYear + 49;
@@ -591,7 +595,11 @@ window.GenealogyGeography = async api => {
     const shade = node('div',null,'geo-shade');
     shade.setAttribute('aria-hidden','true');
     const displayGroup = node('div',null,'geo-display-group');
-    displayGroup.append(node('p','Display','eyebrow'));
+    const modes=node('div');
+    const pins=node('div',null,'geo-pin-group');
+    pins.append(node('p','View','eyebrow'),pinButtons,pinCaption);
+    displayGroup.append(node('p','Display','eyebrow'),modes,pins);
+    if (draw && !params.size) display.value='map';
     function adaptPanel(){
       const overlay=narrow.matches && !panel.hidden;
       primary.inert=overlay;
@@ -606,7 +614,7 @@ window.GenealogyGeography = async api => {
       panel.hidden= !show; open.hidden=show;
       explorer.classList.toggle('geo-wide', !show);
       displayGroup.hidden=!show || !draw;
-      if(show)displayGroup.append(modeButtons);
+      if(show)modes.append(modeButtons);
       else top.insertBefore(modeButtons,summary);
       adaptPanel();
       for (const button of [open,close]) button.setAttribute('aria-expanded',String(show));
@@ -629,9 +637,15 @@ window.GenealogyGeography = async api => {
       };
       modeButtons.append(button);
     }
+    pinButtons.setAttribute('role','group'); pinButtons.setAttribute('aria-label','Pin grouping');
+    for (const [key,title] of [['','Locations'],['people','Individuals']]) {
+      const button=node('button',title);button.type='button';button.dataset.pins=key;
+      button.onclick=()=>{pinMode.value=key;filter();};
+      pinButtons.append(button);
+    }
     modeButtons.hidden= !draw;
     top.append(open,modeButtons,summary);
-    const panelTitle=node('div',null,'geo-bar');panelTitle.append(node('h2','Family map'),close);
+    const panelTitle=node('div',null,'geo-bar');panelTitle.append(node('h2','Family map'),close,panelTotal);
     locationList=window.GenealogyLocationList({
       host,detail,personBy,personLink,vitalPlaces,
       relatives:id=>{familyIndex ||= relativeIndex();return familyIndex.relatives(id,false);}
@@ -645,6 +659,7 @@ window.GenealogyGeography = async api => {
     if(intro)panelTitle.querySelector('h2').before(intro);
     heading?.classList.add('sr-only');
     if(regionPanel)pinMode.closest('label').after(regionPanel);
+    views.prepend(pinMode.closest('label'));
     panel.append(panelTitle,displayGroup,layers,guide,locationList.menu,node('h3','Search and dates'),tools,options,refinements,
       node('h3','People and movements'),origins,legend,
       node('p','The first line is green and the second is purple. Descendant groups include uncertain parent links. Each journey connects one person’s dated events.','hint'),
@@ -839,7 +854,7 @@ window.GenealogyGeography = async api => {
       if (a.pathname===path) a.setAttribute('href',link);
     }
   }
-  function filter(save = true) {
+  function filter(save = true, resetView = false) {
     const terms=fold(q.value.trim()).split(/\s+/);
     if (advanced && first.picker.value !== selection.id) selection.pick(first.picker.value);
     selection.update({from:from.value,to:to.value,country:region.value});
@@ -945,6 +960,9 @@ window.GenealogyGeography = async api => {
     if (advanced) {
       if (traces.size) summary.textContent+=' · '+journeysShown+' movement paths with two or more dated places.';
       if (individuals) summary.textContent += ' · ' + pinned.size + ' people at their earliest matching mapped place.';
+      panelTotal.textContent=count(found.length,'matching record')+' · '+count(byPlace.size,'mapped place');
+      pinCaption.textContent=individuals?'One pin at each person’s earliest matching place.':'One pin per mapped location.';
+      for (const button of pinButtons.children) button.setAttribute('aria-pressed',String(button.dataset.pins===pinMode.value));
       legend.hidden=lines.value!=='family';
       context.hidden=host.hidden;
       for (const button of modeButtons.children) button.setAttribute('aria-pressed',String(button.dataset.view===display.value));
@@ -961,6 +979,7 @@ window.GenealogyGeography = async api => {
     exportButton.disabled=!found.length;
     csvButton.disabled=!tableData.length;
     if (save) saveQuery({...replaced,country:'',hideColumns:'',...(hierarchy?hierarchy.settings():{}),...Object.fromEntries([...fields].map(([key,f])=>[key,f.type==='checkbox'?(f.checked?'1':''):f.value])),
+      view:resetView ? '' : advanced && !display.value ? 'both' : display.value,
       paths:advanced&&(individualPath.picker.value||familyPath.picker.value)?(connect.checked?'1':'0'):connect?.checked?'1':'',
       columns:advanced&&visibleColumns().length<personColumns.length?visibleColumns().map(([key])=>key).join(','):'',
       ...Object.fromEntries(Object.entries({regions,groups,clusters,evidence,precisions})
@@ -1002,8 +1021,11 @@ window.GenealogyGeography = async api => {
     fields.forEach(f=>{if (f.type==='checkbox') f.checked=false;else f.value='';});
     for (const {entries} of collectionChoices.values()) for (const el of entries.values()) el.checked=true;
     selection.clear();
-    if (advanced) {first.reset(); other.reset(); individualPath.reset(); familyPath.reset(); chooseColumns(null); hierarchy.reset();}
-    filter();
+    if (advanced) {
+      first.reset(); other.reset(); individualPath.reset(); familyPath.reset(); chooseColumns(null); hierarchy.reset();
+      if (draw) display.value='map';
+    }
+    filter(true,true);
   };
   filter(false);
 };

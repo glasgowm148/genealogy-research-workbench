@@ -1716,6 +1716,14 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertTrue(panel.is_visible())
         self.assertLess(panel.bounding_box()['width'], 390)
         self.assertTrue(panel.get_by_role('button', name='Fit visible').is_enabled())
+        self.assertIn('mapped place', panel.locator('.geo-panel-total').inner_text())
+        pins = panel.get_by_role("group", name="Pin grouping")
+        pins.get_by_role("button", name="Individuals").click()
+        self.assertEqual("people", panel.locator("[name=pins]").input_value())
+        self.assertIn("pins=people", page.url)
+        self.assertEqual("true", pins.get_by_role("button", name="Individuals").get_attribute("aria-pressed"))
+        pins.get_by_role("button", name="Locations").click()
+        self.assertNotIn("pins=people", page.url)
         panel.get_by_role('button', name='Table', exact=True).click()
         self.assertTrue(panel.is_hidden())
         self.assertTrue(page.locator('.journey-table').is_visible())
@@ -1729,6 +1737,13 @@ class BrowserSiteTests(unittest.TestCase):
         show.click()
         self.assertFalse(page.locator('.geo-primary').evaluate('el=>el.inert'))
         self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),1441)
+        panel.get_by_role('button', name='Both', exact=True).click()
+        page.reload()
+        self.assertTrue(page.locator('#map-output').is_visible())
+        self.assertTrue(page.locator('.journey-table').is_visible())
+        page.locator('.geography-filters button[type=reset]').click()
+        self.assertFalse(urlsplit(page.url).query)
+        self.assertFalse(page.locator('.journey-table').is_visible())
 
     def test_journey_overlays_cluster_choices_and_profile_audits_share_the_map(self):
         page = self.page
