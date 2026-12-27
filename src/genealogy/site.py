@@ -1989,7 +1989,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
 
     changes_by_finding = {f["id"]: finding_changes(f) for f in project["findings"] if f.get("changes")}
 
-    def finding_item(row: dict[str, Any], prefix: str = "") -> str:
+    def finding_item(row: dict[str, Any], prefix: str = "", *, subject: bool = False) -> str:
         """One row of the findings table; below 640px its cells stack into a card, each with its column's name."""
         # data-ref-id names a linked record, so an archive page (without the shared data) can label its filters.
         groups = finding_subjects[row["id"]]
@@ -2006,17 +2006,20 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         listed = lambda ids: _text(json.dumps(ids, ensure_ascii=False, separators=(",", ":")))
         changes = changes_by_finding.get(row["id"])
         flags = f' data-changes="{listed(changes)}"' if changes else ""
+        assessment = metadata(row, prefix) + finding_details({**row, "citation_ids": []}, prefix)
+        assessment = assessment or '<span class="meta">Not assessed</span>'
+        assessment_label = "Revised assessment" if subject else "Finding assessment"
         return (f'<tr class="finding-entry" id="{_anchor(row["id"])}" data-finding-id="{_text(row["id"])}" data-recorded-on="{_text(row.get("recorded_on") or "")}"'
                 f' data-kind="{_text(row.get("kind") or "")}" data-status="{_text(row.get("status") or "")}" data-people="{listed(named)}"'
                 f' data-studies="{listed(groups["study"])}" data-places="{listed(groups["place"])}"{flags}>'
-                + f'<td data-label="Date">{when(row.get("recorded_on"), missing="Undated")}</td>'
-                + f'<td data-label="Finding"><p class="finding-conclusion"><a href="{prefix}{record_routes[row["id"]]}">{_text(row["conclusion"])}</a></p>'
-                # Limits and changes chips; the records it cites have their own column.
-                + finding_details({**row, "citation_ids": []}, prefix) + (f'<p>About: {subjects}</p>' if subjects else "") + (f'<p>Studies: {in_studies}</p>' if in_studies else "") + "</td>"
+                + f'<td data-label="Found">{when(row.get("recorded_on"), missing="Undated")}</td>'
                 + '<td data-label="People">' + ('<ul class="finding-people">' + "".join(f"<li>{tagged(rid, ref(rid, prefix))}</li>" for rid in named) + "</ul>" if named else '<span class="meta">None named</span>') + "</td>"
-                + f'<td data-label="Records">{records}</td><td data-label="Status and kind" class="finding-status">{metadata(row, prefix)}{finding_kind(row, prefix)}</td></tr>')
+                + f'<td data-label="Finding">{finding_kind(row, prefix)}<p class="finding-conclusion"><a href="{prefix}{record_routes[row["id"]]}">{_text(row["conclusion"])}</a></p>'
+                + (f'<p>About: {subjects}</p>' if subjects else "") + (f'<p>Studies: {in_studies}</p>' if in_studies else "") + "</td>"
+                + f'<td data-label="{assessment_label}" class="finding-status">{assessment}</td>'
+                + f'<td data-label="Evidence">{records}</td></tr>')
 
-    def by_month(rows: list[dict[str, Any]], prefix: str = "") -> str:
+    def by_month(rows: list[dict[str, Any]], prefix: str = "", *, subject: bool = False) -> str:
         """One table body per month, its label a row header, so the log still reads as dated groups."""
         out, current = [], None
         for row in rows:
@@ -2024,7 +2027,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             if month != current:
                 out.append(("</tbody>" if current else "") + f'<tbody id="month-{_text(month)}"><tr class="findings-month"><th colspan="5" scope="rowgroup">{month_label(month)}</th></tr>')
                 current = month
-            out.append(finding_item(row, prefix))
+            out.append(finding_item(row, prefix, subject=subject))
         return "".join(out) + ("</tbody>" if current else "")
 
     month_label = lambda month: (months[int(month[5:7]) - 1] + " " if len(month) == 7 else "") + _text(month[:4])
@@ -2047,9 +2050,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return (f'<nav class="findings-months" aria-label="Months" data-findings-months><ul>{"".join(item(m, month_label(m), counts[m]) for m in recent)}{earlier}{undated}</ul></nav>'
                 if ordered or undated else "")
 
-    def findings_table(body: str, total: int, index: bool = False) -> str:
+    def findings_table(body: str, total: int, index: bool = False, *, subject: bool = False) -> str:
         """The log as a 5-column table. data-total and data-index tell the filters when the page holds only some findings."""
-        heads = "".join(f'<th scope="col">{name}</th>' for name in ("Date", "Finding", "People", "Records", "Status and kind"))
+        assessment = "Revised assessment" if subject else "Finding assessment"
+        heads = "".join(f'<th scope="col">{name}</th>' for name in ("Found", "People", "Finding", assessment, "Evidence"))
         return (f'<div class="table-wrap findings-log" id="lf-feed-title" data-findings data-total="{total}"' + (' data-index="data/findings-index.js"' if index else "")
                 + f'><table class="evidence-table findings-table"><caption class="sr-only">Findings, newest first</caption><thead><tr>{heads}</tr></thead>{body}</table></div>')
 
@@ -2118,6 +2122,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                  '<path d="M1 7a8 8 0 0 1 8 8h-2.5A5.5 5.5 0 0 0 1 9.5zM1 1.5A13.5 13.5 0 0 1 14.5 15H12A11 11 0 0 0 1 4z"/></svg>')
     quick = ([f'{feed_icon}<a href="findings.xml" type="application/atom+xml">Follow new findings (Atom feed)</a>'] if base_url else []) + (
         ['<a href="#by-study">Findings by study</a>'] if by_study else []) + (['<a href="#by-place">Findings by place</a>'] if by_place else [])
+    if directory_urls and dated:
+        quick.append(directories.link(archive_url(max(archive, default=1)), "Dated archive"))
     log = ['<p class="eyebrow">What the research has found</p><h1>Latest findings</h1><p class="lead">New evidence, how it changes each family’s story and where to find the current account.</p>',
            (f'<p class="findings-links">{" · ".join(quick)}</p>' if quick else "")]
     shown = dated[:LATEST_FINDINGS] if archive else dated
@@ -2130,11 +2136,17 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     else:
         log.append('<p class="empty-state">No public findings recorded yet.</p>')
     pages["findings.html"] = "".join(log)
+    # Even a small directory edition has a numbered, printable log without
+    # the dashboard. Each row still links to the full research record.
+    if directory_urls and dated and not archive:
+        archive[1] = dated
     for number, rows in archive.items():
         newer = f'<a href="{archive_url(number + 1).split("/")[1]}">← Newer</a>' if number + 1 in archive else '<a href="../findings.html">← Latest findings</a>'
         older = f'<a href="{archive_url(number - 1).split("/")[1]}">Older →</a>' if number - 1 in archive else ""
-        pages[archive_url(number)] = (f'<h1>Findings, page {number} of {len(archive)}</h1><p>Archive pages are numbered from the earliest finding, so a finding keeps its page. <a href="../findings.html">Latest findings</a>.</p>'
-                                      + f'<div class="findings-summary" data-findings-summary><p class="result-count">{len(rows):,} findings, {_text(rows[-1]["recorded_on"])} to {_text(rows[0]["recorded_on"])}.</p>{findings_legend("../")}</div>' + months_nav(rows)
+        pages[archive_url(number)] = (f'<p class="eyebrow">Dated archive · Page {number} of {len(archive)}</p><h1>Latest findings</h1>'
+                                      '<p class="lead">New findings and records on this page, newest first.</p>'
+                                      '<p class="findings-links"><a href="../findings.html">Research progress and the complete log →</a></p>'
+                                      + f'<div class="findings-summary" data-findings-summary><p class="result-count">{plural(len(rows), "finding")}, {_text(rows[-1]["recorded_on"])} to {_text(rows[0]["recorded_on"])}.</p>{findings_legend("../")}</div>' + months_nav(rows)
                                       + findings_table(by_month(rows, "../"), len(project["findings"])) + f'<nav class="pagination" aria-label="Finding pages"><div>{newer}{older}</div></nav>' + archive_nav("../"))
         extra_titles[archive_url(number)] = ("findings", f"Findings, page {number}")
 
@@ -2160,10 +2172,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                      f'<span>Page {index+1} of {len(chunks)}</span>{more}</nav>') if len(chunks) > 1 else ""
             recent = [r for r in rows if r.get("recorded_on")]
             rest = [r for r in rows if not r.get("recorded_on")]
-            body = by_month(recent, "../")
+            body = by_month(recent, "../", subject=True)
             if rest:
                 body += ('<tbody id="month-undated"><tr class="findings-month"><th colspan="5" scope="rowgroup">'
-                         'Undated findings</th></tr>' + "".join(finding_item(r, "../") for r in rest) + "</tbody>")
+                         'Undated findings</th></tr>' + "".join(finding_item(r, "../", subject=True) for r in rest) + "</tbody>")
             scope = f" · {len(rows):,} on this page" if pager else ""
             pages[address] = (
                 f'<header class="subject-findings" data-findings-summary><p class="eyebrow">{heading}</p>'
@@ -2173,7 +2185,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 + directories.link(f"../findings-by-{key}.html", "Other studies" if key == "study" else "Other places")
                 + directories.link("../" + query, "Filter the complete log")
                 + feed + '</nav></header>' + pager
-                + months_nav(recent, len(rest)) + findings_table(body, len(rows)) + pager
+                + months_nav(recent, len(rest)) + findings_table(body, len(rows), subject=True) + pager
             )
             extra_titles[address] = ("findings", f"{heading} · {name}" + (f", page {index+1}" if index else ""))
 
@@ -4404,7 +4416,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         outputs["data/source-index.js"] = "window.GENEALOGY_SOURCE_INDEX=" + _json(source_index) + ";\n"
     outputs["data/records-index.js"] = "window.GENEALOGY_RECORDS_INDEX=" + json.dumps(records_index, ensure_ascii=False, separators=(",", ":")) + ";\n"
     outputs["data/routes.json"] = json.dumps(sorted(pages), indent=2) + "\n"
-    if archive:
+    if archive_page:
         outputs["data/findings-index.js"] = "window.GENEALOGY_FINDINGS=" + _json(findings_index()) + ";\n"
     if progress_history:
         outputs["data/progress-history.json"] = progress_history

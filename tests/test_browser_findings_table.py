@@ -110,6 +110,9 @@ class FindingsTableBrowserTests(unittest.TestCase):
         self.assertEqual('Numbered conclusion 1.', older.locator('.finding-conclusion').inner_text())
         self.assertTrue(older.locator('a', has_text='Numbered conclusion 1.').get_attribute('href').startswith('research.html#'))
         self.assertEqual('Bram Fable', older.locator('td[data-label="People"]').inner_text())
+        self.assertEqual('2 Jan 2025', older.locator('time').inner_text())
+        self.assertEqual(['Found', 'People', 'Finding', 'Finding assessment', 'Evidence'],
+                         older.locator("td").evaluate_all("cells => cells.map(td => td.dataset.label)"))
         self.axe()
         # Words, order and status together; the address keeps them all.
         page.get_by_label('Person').select_option('')
@@ -209,7 +212,7 @@ class FindingsTableBrowserTests(unittest.TestCase):
         self.assertEqual(31, page.locator('tr.finding-entry').count())
         self.assertEqual(0, page.locator('.findings-filters').count())
         self.assertTrue(page.get_by_role('link', name='Follow new findings (Atom feed)').is_visible())
-        self.assertTrue(page.get_by_role('columnheader', name='Status and kind').is_visible())
+        self.assertTrue(page.get_by_role('columnheader', name='Finding assessment').is_visible())
         context.close()
 
 

@@ -2328,15 +2328,17 @@ function findingsTable(){
  // A finding not on this page, from the index: its row links to the page that shows its records and changes.
  function build(e){
   const tr=el('tr',undefined,'finding-entry');tr.dataset.findingId=e.i;
-  const date=e.d?el('time',e.d):document.createTextNode('Undated');if(e.d)date.dateTime=e.d;
-  const what=el('p',undefined,'finding-conclusion');what.append(anchor(root+e.u,e.c));const finding=[what];
-  if(e.x){const p=el('p',undefined,'finding-limitations');p.append(el('strong','Limits:'),` ${e.x}`);finding.push(p);}
+  const date=e.d?el('time',showDate(e.d)):document.createTextNode('Undated');if(e.d)date.dateTime=e.d;
+  const what=el('p',undefined,'finding-conclusion');what.append(anchor(root+e.u,e.c));const finding=[what],assessment=[];
+  if(e.x){const p=el('p',undefined,'finding-limitations');p.append(el('strong','Limits:'),` ${e.x}`);assessment.push(p);}
   let named=el('span','None named','meta');if(e.p?.length){named=el('ul',undefined,'finding-people');for(const id of e.p){const li=el('li');li.append(linkTo(id,label(id)));named.append(li);}}
   // The same badge system as the page's own rows: family from the guide anchor, glyph for evidence strength only.
   const famOf=a=>{const [kind,...rest]=String(a).split('-'),v=rest.join('-');return a==='confidence-tree-link'?'unassessed':kind==='confidence'?FAMILY[v]||'unassessed':kind==='grade'?FAMILY[data.site?.grade_confidence?.[v]]||'unassessed':kind==='status'?FAMILY[v]||'status':'status';};
-  const badges=[];if(e.b){const a=badgeEl(e.b,e.a||'',famOf(e.a||''));if(e.s)a.dataset.status=e.s;badges.push(a);}
-  if(e.k){const k=badgeEl(kindLabel(e.k),'finding-kind','kind');k.classList.add('finding-kind');k.dataset.kind=e.k;badges.push(k);}
-  tr.append(cell('Date',date),cell('Finding',...finding),cell('People',named),cell('Records',anchor(root+e.u,'On the finding’s page')),cell('Status and kind',...badges));
+  if(e.b){const a=badgeEl(e.b,e.a||'',famOf(e.a||''));if(e.s)a.dataset.status=e.s;assessment.unshift(a);}
+  if(!assessment.length)assessment.push(el('span','Not assessed','meta'));
+  if(e.k){const k=badgeEl(kindLabel(e.k),'finding-kind','kind');k.classList.add('finding-kind');k.dataset.kind=e.k;finding.unshift(k);}
+  const status=cell('Finding assessment',...assessment);status.className='finding-status';
+  tr.append(cell('Found',date),cell('People',named),cell('Finding',...finding),status,cell('Evidence',anchor(root+e.u,'On the finding’s page')));
   return tr;}
  let loaded=false,loading=false;const index=host.dataset.index,total=Number(host.dataset.total||0);
  function render(){

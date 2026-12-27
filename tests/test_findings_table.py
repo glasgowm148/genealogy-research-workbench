@@ -83,11 +83,11 @@ class FindingsTableTests(unittest.TestCase):
             out = build(case(), directory)
             log = main((out / "findings.html").read_text())
             heads = re.findall(r'<th scope="col">([^<]+)</th>', log)
-            self.assertEqual(["Date", "Finding", "People", "Records", "Status and kind"], heads)
+            self.assertEqual(["Found", "People", "Finding", "Finding assessment", "Evidence"], heads)
             self.assertEqual(3, log.count('class="finding-entry"'))
             row = log[log.index(f'id="{_anchor("f-baptism")}"'):]
             row = row[:row.index("</tr>")]
-            for label in ("Date", "Finding", "People", "Records", "Status and kind"):
+            for label in ("Found", "People", "Finding", "Finding assessment", "Evidence"):
                 self.assertIn(f'<td data-label="{label}"', row)
             self.assertIn('data-kind="vital"', row)
             self.assertIn('data-people="[&quot;ada&quot;]"', row)
@@ -121,6 +121,24 @@ class FindingsTableTests(unittest.TestCase):
             # A short log needs no index: every finding is on the page.
             self.assertFalse((out / "data/findings-index.js").exists())
 
+    def test_short_directory_log_has_a_dated_archive_without_the_dashboard(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = build_site(case(), ProjectConfig(), root, directory_urls=True)
+            entries = json.loads(paths["data/entry-points.json"].read_text())
+            self.assertEqual("findings/page-1.html", entries["latest-findings/page/1/"])
+            archive = paths["findings/page-1.html"].read_text()
+            self.assertIn('<h1>Latest findings</h1>', archive)
+            self.assertIn('href="findings/page-1.html">Dated archive</a>', paths["findings.html"].read_text())
+            self.assertEqual(["f-baptism", "f-brother"], re.findall(r'data-finding-id="([^"]+)"', archive))
+            self.assertIn('href="../research.html#' + _anchor("f-baptism") + '"', archive)
+            self.assertNotIn("data/site-data.js", archive)
+            self.assertNotIn("data/findings-index.js", paths)
+            self.assertNotIn('id="research-progress"', archive)
+            self.assertEqual([], check_site(root)["broken"])
+            build_site(ResearchCase("blank", "No records"), ProjectConfig(), root, directory_urls=True)
+            self.assertFalse((root / "findings/page-1.html").exists())
+
     def test_printable_subject_archives_keep_pagination_and_associated_findings(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -134,6 +152,8 @@ class FindingsTableTests(unittest.TestCase):
                 self.assertTrue(page.startswith("findings/"))
                 html = paths[page].read_text()
                 self.assertIn('class="subject-findings"', html)
+                self.assertIn('<th scope="col">Revised assessment</th>', html)
+                self.assertIn('data-label="Revised assessment"', html)
                 self.assertIn(' · Latest findings</h1>', html)
                 self.assertIn("Read the study →" if group == "studies" else "Explore the place →", html)
                 self.assertIn("newest first" if group == "studies" else "1 dated finding linked to this place", html)
@@ -210,7 +230,7 @@ class FindingsTableTests(unittest.TestCase):
             self.assertIn('<script defer src="data/site-data.js"></script>', log)  # person names for the filter
             first = (out / "findings/page-1.html").read_text()
             self.assertEqual(FINDINGS_PER_PAGE, first.count('class="finding-entry"'))
-            self.assertIn('<th scope="col">Status and kind</th>', first)
+            self.assertIn('<th scope="col">Finding assessment</th>', first)
             self.assertIn('<td data-label="Finding">', first)
             self.assertIn('href="../evidence.html#status-final" data-status="final">Final</a>', first)  # the legend
             self.assertNotIn("data-index", first)

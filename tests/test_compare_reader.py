@@ -49,6 +49,7 @@ class CompareReaderTests(unittest.TestCase):
             ):
                 path.write_text(f'<main><div class="{marker}"></div></main>')
                 self.assertEqual((section, page), classify("branches/invented/index.html", {}, path))
+        self.assertEqual(("Finding pages", "findings/page-*.html"), classify("latest-findings/page/1/index.html", {}))
         self.assertEqual("collections/t-*.html", classify("sources/records/index.html", {})[1])
         self.assertEqual("references/r-*.html", classify("sources/s-1234abcd/index.html", {})[1])
         self.assertEqual("readings/families.html", classify("research/transcriptions/early-families/index.html", {})[1])

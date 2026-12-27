@@ -62,7 +62,7 @@ TEMPLATES = [
     (r"research/transcriptions/[^/]+/index\.html", "Transcription reviews", "readings/r-*.html"),
     (r"research/subjects/[^/]+/index\.html", "Research by person", "subjects/s-*.html"),
     (r"free-space/[^/]+/index\.html", "Studies", "studies/s-*.html"),
-    (r"latest-findings/page/[^/]+/index\.html", "Finding pages", "findings.html"),
+    (r"latest-findings/page/[^/]+/index\.html", "Finding pages", "findings/page-*.html"),
     (r"latest-findings/studies/[^/]+/index\.html", "Findings by study", "findings/s-*.html"),
     (r"latest-findings/places/[^/]+/index\.html", "Findings by place", "findings/pl-*.html"),
     (r"dna/[^/]+/index\.html", "Public branches", "dna/*.html"),
