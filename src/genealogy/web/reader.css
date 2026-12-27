@@ -2415,6 +2415,29 @@ body[data-portable] .atlas-workspace:fullscreen .atlas-stage {height:calc(100dvh
 body[data-portable] .atlas-workspace .atlas-bar .tree-modes {margin-right:auto}
 body[data-portable] .atlas-workspace .atlas-bar .portable-pins {font:15px var(--sans)}
 body[data-portable] .portable-pins span {font-size:12px}
+.atlas-workspace .atlas-bar .portable-placements,.atlas-placements {display:none}
+@media(min-width:1180px){
+ body[data-portable] .atlas-workspace .atlas-bar .portable-placements {
+  display:inline-flex;align-items:center;background:#f6eaf2;color:#643459;border-color:#d2b7cc
+ }
+ .atlas-workspace .atlas-layout:has(>.atlas-placements:not([hidden])) {grid-template-columns:minmax(0,1fr) 278px;gap:0}
+ .atlas-placements:not([hidden]) {
+  display:block;contain:size;overflow:auto;overscroll-behavior:contain;border-left:1px solid var(--line);
+  background:var(--surface);padding:16px;font:13px/1.45 var(--sans)
+ }
+ .atlas-placements h3 {margin:0;font:400 21px/1.2 var(--serif)}
+ .atlas-placements label {display:block;margin:15px 0 4px}
+ .atlas-placements input,.atlas-placements>button {width:100%;min-width:0;margin:0 0 6px}
+ .atlas-placements .hint {margin:3px 0 12px}
+ .atlas-placements ol {list-style:none;padding:0;margin:0}
+ .atlas-placements li {margin:0;border-top:1px solid var(--line)}
+ .atlas-placements li button {display:block;text-align:left;width:100%;padding:12px 6px;border:none;background:transparent;
+  color:var(--ink);white-space:normal;overflow-wrap:anywhere;font:600 14px/1.4 var(--sans)}
+ .atlas-placements li button:is(:hover,:focus-visible) {background:var(--soft)}
+ .atlas-placements li small {display:block;font:12px/1.45 var(--sans);color:var(--muted);margin-top:4px}
+ .atlas-placements li span {display:inline-block;margin:6px 0 2px;padding:3px 6px;background:#f6eaf2;color:#643459;
+  border:1px solid #d2b7cc;border-radius:4px;font:600 11px/1.3 var(--sans)}
+}
 body[data-portable] .portable-pins[aria-pressed=true] {background:var(--soft);border-color:var(--forest)}
 body[data-portable] .atlas-workspace .atlas-bar .portable-fullscreen {padding:3px 8px;font:20px/1 var(--sans)}
 body[data-portable] .atlas-stage .atlas-intro {top:18px;left:16px;width:min(314px,42%)}

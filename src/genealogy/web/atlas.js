@@ -362,7 +362,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    for(const {id} of partners.get(n.id)||[])if(id>=n.id&&on.has(id))couples.push([n,nodes.get(id)]);
   }
  }
- function view(){width=stage.clientWidth||800;height=stage.clientHeight||560;const fitScale=Math.min(width,height)/(2*(R1+RIM+70));scale=fitScale*state.k;tx=width/2-state.cx*scale;ty=height/2-state.cy*scale;}
+ function view(){width=stage.clientWidth||800;height=stage.clientHeight||560;scale=fitScale()*state.k;tx=width/2-state.cx*scale;ty=height/2-state.cy*scale;}
  const step=hi-lo>300?100:hi-lo>120?50:hi-lo>50?25:10;
  function paint(){frame=0;if(dead)return;view();const dpr=Math.min(window.devicePixelRatio||1,2);if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);ctx.save();ctx.translate(tx,ty);ctx.scale(scale,scale);const px=1/scale;
@@ -431,8 +431,9 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   if(sel&&on.has(sel.id)){const near=[sel,...[...parents.get(sel.id)||[],...children.get(sel.id)||[],...partners.get(sel.id)||[]].map(x=>nodes.get(x.id)).filter(n=>n&&on.has(n.id))];for(const n of near)personLabel(n,n===sel);}
   for(const s of sectors){if(!counts.has(s))continue;const mid=(s.a0+s.a1)/2,r=(R1+RIM+8)*scale,x=cx+Math.cos(mid)*r,y=cy+Math.sin(mid)*r;if((s.a1-s.a0)*r<14&&s.gi>12)continue;label(rimText(s),x+(Math.cos(mid)<0?-4:4),y,{align:Math.cos(mid)<0?'right':'left',colour:'#193e32',weight:'600 '});}
   if(matches)for(const id of [...matches].slice(0,40)){const n=nodes.get(id);if(n&&on.has(id))personLabel(n);}
-  // Names fill in as the zoom gives them room.
-  if(state.k>=2.2){let drawn=0;for(const n of shown){if(drawn>260)break;const x=n.x*scale+tx,y=n.y*scale+ty;if(x<0||y<0||x>width||y>height)continue;if(personLabel(n))drawn++;}}
+  // Sparse trees can show some names before zooming. Keep the rim and selection legible.
+  const limit=state.k>=2.2?260:width>=620&&state.k>=1&&shown.length<=100?16:0;
+  if(limit){let drawn=0;for(const n of shown){if(drawn>=limit)break;const x=n.x*scale+tx,y=n.y*scale+ty;if(x<0||y<0||x>width||y>height)continue;if(personLabel(n))drawn++;}}
   function personLabel(n,strong){const x=n.x*scale+tx,y=n.y*scale+ty,right=Math.cos(n.angle)>=0||n.r<R0*1.2;return label(`${name(n.p)}${n.year!==null?` · ${n.est?'c. ':''}${n.year}`:''}`,x+(right?9:-9),y,{align:right?'left':'right',weight:strong?'700 ':'',force:strong});}
   drawMini();}
  function curve(a,b){const m=(a.r+b.r)/2;ctx.moveTo(a.x,a.y);ctx.bezierCurveTo(Math.cos(a.angle)*m,Math.sin(a.angle)*m,Math.cos(b.angle)*m,Math.sin(b.angle)*m,b.x,b.y);}
@@ -448,7 +449,11 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const schedule=()=>{if(!frame&&!dead)frame=requestAnimationFrame(paint);};
 
  // ---- Moving about.
- const fitScale=()=>Math.min(width||stage.clientWidth||800,height||stage.clientHeight||560)/(2*(R1+RIM+70));
+ function fitScale(){
+  // Leave space outside the rim for family names, including beside the portable list.
+  const diameter=width>=620?Math.min(width-180,Math.max(height*.82,height-110)):Math.min(width,height);
+  return diameter/(2*(R1+RIM+70));
+ }
  function zoom(factor,sx=width/2,sy=height/2){view();const k=Math.min(40,Math.max(.5,state.k*factor)),wx=(sx-tx)/scale,wy=(sy-ty)/scale,next=fitScale()*k;state.k=k;state.cx=wx-(sx-width/2)/next;state.cy=wy-(sy-height/2)/next;changed();}
  function pan(dx,dy){view();state.cx-=dx/scale;state.cy-=dy/scale;changed();}
  function fit(){state.k=1;state.cx=state.cy=0;changed();}
@@ -534,7 +539,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  function fill(n){personPanel(panel,n.id,h,{uid:`${uid}-person`,tab:()=>state.tab,setTab:key=>{state.tab=key;},select:id=>select(id,{centre:true,focus:true}),selectLabel:who=>`Select ${who} in the atlas`,close:clear,explore:id=>h.open('branches',id)});}
 
  // ---- Controls and the address.
- function sync(){syncScope();updateDirectory();markFamily();
+ function sync(){syncScope();updateDirectory();markFamily();syncPlacements?.();
   for(const [key,b] of placeOptions)b.setAttribute('aria-pressed',String(state.region===key));
   for(const key of Object.keys(choices))for(const [value,b] of choices[key])b.setAttribute('aria-pressed',String(state[key]===value));
   if(h.portable){
@@ -897,7 +902,50 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    earlyActions.append(focusEarly,listEarly);intro.append(earlyActions);
   }else shortcuts.append(focusEarly);
  }
- if(dna.size)directoryButton('DNA placements','dna','Documentary placements on the atlas');
+ const dnaDirectory=dna.size&&directoryButton('DNA placements','dna','Documentary placements on the atlas');
+ let syncPlacements,toggleList;
+ if(h.portable&&dnaDirectory){
+  // The portable file has no server. Use only the placements already published in it.
+  const placed=[...dna.keys()].map(id=>nodes.get(id)).filter(Boolean);
+  const side=el('aside',undefined,'atlas-placements'),heading=el('h3','Y-DNA placements');
+  side.id='atlas-placements';heading.id=side.id+'-heading';side.setAttribute('aria-labelledby',heading.id);
+  toggleList=action(`Y-DNA list · ${placed.length}`,()=>{
+   if(!panel.hidden){clear();state.hidePlacements=false;}
+   else state.hidePlacements=!state.hidePlacements;
+   syncPlacements();
+  });
+  toggleList.className='portable-placements';toggleList.setAttribute('aria-controls',side.id);
+  const close=action('×',()=>{toggleList.click();toggleList.focus();});
+  close.className='atlas-close';close.setAttribute('aria-label','Hide Y-DNA placements');
+  const head=el('div',undefined,'atlas-panel-head');head.append(heading,close);
+  const query=el('input'),label=el('label','Person, branch or ID');
+  query.id=side.id+'-query';query.type='search';label.htmlFor=query.id;
+  const total=el('p',undefined,'hint'),list=el('ol');
+  total.setAttribute('role','status');
+  const browse=action('Browse all placements',()=>dnaDirectory.click());
+  side.append(head,label,query,browse,total,list);layout.append(side);
+  let previous=[];
+  syncPlacements=()=>{
+   side.hidden=!!state.hidePlacements||!panel.hidden;
+   toggleList.setAttribute('aria-expanded',String(!side.hidden));
+   if(side.hidden)return;
+   const words=h.fold(query.value).split(/\s+/).filter(Boolean);
+   const rows=placed.filter(n=>on.has(n.id)&&words.every(t=>searchText.get(n.id).includes(t)||h.fold(placementNotes.get(n.id)||'').includes(t)));
+   total.textContent=`${rows.length} of ${placed.length} placements`+(rows.length>50?' · first 50 shown':'');
+   const visible=rows.slice(0,50);
+   if(previous.length===visible.length&&visible.every((n,i)=>n===previous[i]))return;
+   previous=visible;
+   list.replaceChildren(...visible.map(n=>{
+    const {branch,branchPath,note}=placement(n.id);
+    const item=el('li'),person=action(name(n.p),()=>select(n.id,{centre:true,focus:true}));
+    const tag=el('span',branch);tag.title=branchPath;
+    person.append(el('small',[n.p.external_id||n.id,n.year].filter(Boolean).join(' · ')),tag);
+    if(note)person.append(el('small',note));
+    item.append(person);return item;
+   }));
+  };
+  query.oninput=syncPlacements;
+ }
  const research=window.GenealogyAtlasResearch.controls({
   all,parents,children,partners,dna,h,hash,state,shortcuts,action,refresh,closeDirectory,
   focus:()=>canvas.focus(),show:()=>shown,
@@ -957,7 +1005,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
    if(pins){
     pins.className='portable-pins';pins.textContent='◇';
     pins.append(el('span',' Pins'));pins.setAttribute('aria-label','Y-DNA pins');
-    pins.title='Y-DNA pins';more.before(pins);
+    pins.title='Y-DNA pins';more.before(pins,toggleList);
    }
    if(fullscreen.parentNode){
     fullscreen.className='portable-fullscreen';
