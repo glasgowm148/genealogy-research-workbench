@@ -949,7 +949,9 @@
     const filters=node('div',null,'reader-filters');
     options.append(node('summary','More filters and export'),filters);
     const first=[search,fields.get('mode')].map(input=>input.parentElement);
-    options.open=[...fields].some(([key,input])=>!['mode','q'].includes(key)&&input.value);
+    // Group views share date and place filters with the records and map links.
+    const groupSelected=selection?.members&&!selection.id;
+    options.open=groupSelected||[...fields].some(([key,input])=>!['mode','q'].includes(key)&&input.value);
     for (const control of [...controls.children]) if (!first.includes(control)) filters.append(control);
     controls.append(options);
     const help=node('p','Personal events describe the person’s life. A record can also mention a witness or relative. '+

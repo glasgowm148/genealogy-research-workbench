@@ -341,10 +341,22 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const cut=()=>state.born===null?hi:state.born;
  // A pan or zoom changes the camera, not the people or the links between them.
  const counts=new Map(),on=new Set(),solid=new Map(),dotted=new Map(),couples=[],miniDots=new Map();
+ let overviewNames=[];
  function positions(){
   clearHover();
   for(const n of all){const r=radius(n);n.r=r;n.x=Math.cos(n.angle)*r;n.y=Math.sin(n.angle)*r;}
   shown=all.filter(visible);
+  // Interleave the families so the first large group cannot take every label.
+  overviewNames=[];
+  if(shown.length<=100){
+   const order=new Map(),rounds=[];
+   for(const n of shown){
+    const index=order.get(n.sector)||0;
+    (rounds[index]??=[]).push(n);
+    order.set(n.sector,index+1);
+   }
+   overviewNames=rounds.flat();
+  }
   counts.clear();on.clear();solid.clear();dotted.clear();couples.length=0;miniDots.clear();
   for(const n of shown){
    counts.set(n.sector,(counts.get(n.sector)||0)+1);
@@ -432,8 +444,9 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   for(const s of sectors){if(!counts.has(s))continue;const mid=(s.a0+s.a1)/2,r=(R1+RIM+8)*scale,x=cx+Math.cos(mid)*r,y=cy+Math.sin(mid)*r;if((s.a1-s.a0)*r<14&&s.gi>12)continue;label(rimText(s),x+(Math.cos(mid)<0?-4:4),y,{align:Math.cos(mid)<0?'right':'left',colour:'#193e32',weight:'600 '});}
   if(matches)for(const id of [...matches].slice(0,40)){const n=nodes.get(id);if(n&&on.has(id))personLabel(n);}
   // Sparse trees can show some names before zooming. Keep the rim and selection legible.
-  const limit=state.k>=2.2?260:width>=620&&state.k>=1&&shown.length<=100?16:0;
-  if(limit){let drawn=0;for(const n of shown){if(drawn>=limit)break;const x=n.x*scale+tx,y=n.y*scale+ty;if(x<0||y<0||x>width||y>height)continue;if(personLabel(n))drawn++;}}
+  const names=state.k>=2.2?shown:width>=620&&state.k>=1?overviewNames:[];
+  const limit=state.k>=2.2?260:16;
+  if(names.length){let drawn=0;for(const n of names){if(drawn>=limit)break;const x=n.x*scale+tx,y=n.y*scale+ty;if(x<0||y<0||x>width||y>height)continue;if(personLabel(n))drawn++;}}
   function personLabel(n,strong){const x=n.x*scale+tx,y=n.y*scale+ty,right=Math.cos(n.angle)>=0||n.r<R0*1.2;return label(`${name(n.p)}${n.year!==null?` · ${n.est?'c. ':''}${n.year}`:''}`,x+(right?9:-9),y,{align:right?'left':'right',weight:strong?'700 ':'',force:strong});}
   drawMini();}
  function curve(a,b){const m=(a.r+b.r)/2;ctx.moveTo(a.x,a.y);ctx.bezierCurveTo(Math.cos(a.angle)*m,Math.sin(a.angle)*m,Math.cos(b.angle)*m,Math.sin(b.angle)*m,b.x,b.y);}
@@ -554,7 +567,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   }
   syncCriteria();region.value=state.region;slider.value=String(cut());sliderValue.textContent=state.born===null?'all years':String(state.born);allYears.disabled=state.born===null&&state.minimum===null;
   toolsButton.setAttribute('aria-expanded',String(state.tools));tools.hidden=!state.tools;
-  quickTime.hidden=state.tools;
+  quickTime.hidden=state.tools||!!h.portable;
   if(state.tools&&lowerRow.parentNode!==tools)tools.prepend(lowerRow,yearRow);
   if(!state.tools&&lowerRow.parentNode!==quickTime)quickTime.append(lowerRow,yearRow);
   const split=journeys&&state.split;
