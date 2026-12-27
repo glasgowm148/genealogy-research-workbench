@@ -207,6 +207,8 @@ class BrowserSiteTests(unittest.TestCase):
             }""")
             self.assertAlmostEqual(expected, measured["content"]["width"], delta=1)
             self.assertGreater(measured["main"]["width"], measured["content"]["width"])
+            self.assertEqual(15 if width == 1440 else 14, measured["main"]["size"])
+            self.assertAlmostEqual(24 if width == 1440 else 22.4, measured["main"]["line"], places=1)
             self.assertEqual(width == 1440, measured["rail"] is not None)
             if measured["rail"]:
                 self.assertEqual(13, measured["rail"]["size"])

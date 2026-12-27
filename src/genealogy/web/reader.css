@@ -182,6 +182,7 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
   .site-header .build-stamp,.site-header .site-search-key {display:none}
   .search-scopes {padding:6px;gap:2px}
   .search-scopes button {padding:6px;font-size:11px}
+  .site-content {font-size:14px}
   #main-content {padding:25px var(--inset) 40px}
 }
 @media screen {
@@ -195,7 +196,7 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
   body[data-view=compare] #main-content:not(:has(>.comparison-note)),
   body[data-view=family-groups] #main-content:not(:has(.family-overview)),
   #main-content:has(>.early-bearers,>.transcription-hero,>.reference-overview) {
-    font-size:15px;line-height:1.6;color:var(--ink)
+    font-size:inherit;line-height:1.6;color:var(--ink)
   }
   body:is([data-view^=findings],[data-view=progress]) #main-content {color:#27372c}
   body[data-view=statistics] #main-content {color:#304b3a}
@@ -233,6 +234,10 @@ body:is([data-view=candidate-matches],[data-view=changes],[data-view=map],[data-
 .publication-note {padding:21px 26px;border-left:3px solid #84a175;background:#edf1e5;margin:24px 0 32px}
 body[data-view=privacy] .publication-note h2 {font:600 17px/1.4 var(--serif);margin:0 0 8px}
 .publication-note p {margin:0;max-width:76ch}
+.findings-chart-link {display:block;background:#e9efdc;border:1px solid #b6c8a5;border-left:4px solid #52744e;color:#294b36;
+ font-weight:650;padding:14px 18px;margin:18px 0;text-decoration:none}
+.findings-chart-link:hover {text-decoration:underline}
+.findings-context {font-size:14px;line-height:1.75;max-width:74ch;color:var(--muted)}
 .subject-findings .reader-links {margin:8px 0}
 .subject-tools {margin:8px 0}
 .subject-tools summary {width:fit-content;font-size:14px;font-weight:500;color:var(--forest);cursor:pointer}
@@ -241,8 +246,8 @@ body[data-view^=findings] main>.lead,.subject-findings .lead {max-width:790px;fo
 body[data-view=about] main>.lead,body[data-view=evidence] main>h1+p,
 body[data-view=research-tools] .editorial-hero .lead {max-width:760px;font-size:15px;line-height:1.9}
 body[data-view=corrections] main>h1+p {max-width:820px;font-size:15px;line-height:1.8}
-body[data-view=privacy] main>h1+p {max-width:43em;font-size:1.02rem;line-height:1.75}
-body[data-view=record-map] main>.lead {max-width:38em;font-size:13px;line-height:1.6}
+body[data-view=privacy] :is(main>h1+p,.publication-note p) {max-width:43em;font-size:1.02rem;line-height:1.75}
+body[data-view=record-map] main .lead {max-width:38em;font-size:13px;line-height:1.6}
 body[data-view=subjects] main>.lead {max-width:none;font-size:14px;line-height:1.65}
 @media screen and (max-width:760px) {
   body:is([data-view=early-records],[data-view=notables],[data-view=references],[data-view=review]) main>.lead,
@@ -250,6 +255,7 @@ body[data-view=subjects] main>.lead {max-width:none;font-size:14px;line-height:1
   body:is([data-view=candidate-matches],[data-view=changes],[data-view=map],[data-view=person-index],[data-view=status]) main>.lead,
   .place-hero .lead,.early-bearers .lead {font-size:13px}
   body[data-view^=findings] main>.lead,.subject-findings .lead {font-size:17px}
+  .home-intro p.lead {font-size:15px}
   body[data-view=about] main>.lead,body:is([data-view=evidence],[data-view=corrections]) main>h1+p,
   body[data-view=research-tools] .editorial-hero .lead,.catalogue-intro p.lede {font-size:13px}
 }
@@ -372,14 +378,16 @@ body[data-view=subjects] main>.lead {max-width:none;font-size:14px;line-height:1
   body[data-view=records] main:has(.transcription-hero) {--page-measure:1390px}
   body[data-view=early-records] main:has(.early-bearers) h1 {font:400 clamp(34px,4vw,54px)/1.08 var(--serif)}
   body[data-view=records] main:has(.transcription-hero) h1 {font-weight:500;max-width:900px;font-size:clamp(34px,4.2vw,53px);line-height:1.04;margin:10px 0 21px}
-  body[data-view=records] main:has(.kinship-hero) h1 {font-size:clamp(42px,5vw,70px);max-width:644px;line-height:1.03}
+  body[data-view=records] main:has(.kinship-hero) h1 {font-weight:400;font-size:clamp(42px,5vw,70px);max-width:644px;line-height:1.03}
   body[data-view=transcriptions] main h1 {font:500 clamp(44px,5.2vw,76px)/1.02 var(--serif);letter-spacing:-.045em}
   .tree-intro h1 {font:400 25px/1.15 var(--serif);letter-spacing:0}
   body[data-portable] .tree-intro h1 {font:400 36px/1.18 var(--serif);letter-spacing:-.9px;margin:9px 0 7px}
 }
 @media screen and (max-width:760px) {
   #main-content {--page-measure:100%}
-  main>h1,.research-head h1 {font-size:35px;line-height:1.2}
+  main>h1,.research-head h1 {font-size:35px}
+  main>h1 {line-height:1.2}
+  body:is([data-view=connections],[data-view=early-records],[data-view=notables],[data-view=review],[data-view=sources]) main>h1 {line-height:1.18}
   body[data-view=record-map] #main-content {padding:20px 15px}
   body[data-view=record-map] main h1 {font-size:23px;margin:0}
   body[data-view=family-groups] main:has(.family-overview) h1 {font-size:35px;line-height:1.2}
@@ -469,6 +477,7 @@ body[data-view=subjects] main>.lead {max-width:none;font-size:14px;line-height:1
 }
 .reader-list .eyebrow {color:#715827;font-size:11px;letter-spacing:.09em}
 .browse-summary,.browse-options,.browse-pages {margin:12px 0;font-size:14px}
+.browse-summary {font-size:inherit}
 .browse-options summary {cursor:pointer;color:var(--forest);text-decoration:underline;text-underline-offset:3px}
 .browse-options:not([open]) {display:inline-block;margin:0}
 .browse-pages {display:flex;flex-wrap:wrap;gap:2px 9px;align-items:baseline}
@@ -754,7 +763,6 @@ body[data-view=records] main:has(.reference-overview)>.lead {font-size:12px;line
 @media screen and (max-width:760px) {
  body[data-view=records] main:has(.reference-overview)>.lead {font-size:11px}
  .reference-overview {grid-template-columns:minmax(0,1fr);gap:12px}
- .reference-overview h2 {font-size:23px}
 }
 .reference-facts {display:grid;grid-template-columns:minmax(80px,auto) 1fr;column-gap:1.25rem;max-width:54rem}
 .reference-facts :is(dd,dt) {padding:.5rem 0;border-bottom:1px solid #d4ddcd;margin:0;overflow-wrap:anywhere}
@@ -997,10 +1005,10 @@ body[data-view=paternal-timeline] .stage-card:first-child .reader-links {justify
 .dossier-hero .dossier-actions {margin-top:18px;gap:8px}
 .profile-heading .eyebrow {margin:0 0 7px;font-size:11px;line-height:1.5;letter-spacing:.1em}
 .profile-heading .lifespan {font:400 1.02rem/1.55 var(--serif)}
-main:has(.notebook-account) .profile-heading .lifespan {font-size:.99rem;line-height:1.6}
+main:has(.notebook-account) .profile-heading :is(.lifespan,.intro) {font-size:.99rem;line-height:1.6}
 @media (max-width:760px) {
  .profile-heading .lifespan {font-size:.94rem}
- main:has(.notebook-account) .profile-heading .lifespan {font-size:.87rem}
+ main:has(.notebook-account) .profile-heading :is(.lifespan,.intro) {font-size:.87rem}
 }
 .profile-heading .profile-locality {margin:9px 0 0;font-size:16px}
 .profile-heading .profile-locality a {color:inherit;text-decoration:none}
@@ -1238,6 +1246,7 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 }
 .library-hero>div :is(h1,p,a) {color:inherit}
 .library-hero>div h1 {font:400 clamp(33px,3.4vw,48px)/1.18 var(--serif);letter-spacing:0;margin:10px 0 18px}
+.library-hero>div>p:not(.eyebrow) {line-height:1.8}
 .library-hero>div .eyebrow {color:#e7ce96}
 .library-hero>div span {display:inline-block;font-size:14px;margin-left:16px}
 .library-hero aside {align-self:center;background:#faf7e9;color:var(--ink);padding:25px 28px;box-shadow:8px 8px 0 #0d2b2140}
@@ -1314,6 +1323,7 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 }
 @media(max-width:900px) {
   .library-hero {display:block;padding:24px 22px}
+  .library-hero>div>p:not(.eyebrow) {font-size:13px;line-height:1.75}
   .library-hero>div h1 {font-size:35px;line-height:1.2}
   .library-hero aside {margin-top:25px;padding:20px}
   .library-hero aside h2 {font-size:25px}
@@ -1336,7 +1346,14 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .study-opening {min-width:0;overflow-wrap:anywhere}
 .study-opening .back-link,.study-opening .study-meta {font-size:14px;margin:10px 0}
 .study-opening .eyebrow {margin:0 0 12px}
-.study-opening#county-study h1 {font:400 clamp(37px,2.97vw,48px)/1.08 var(--serif);letter-spacing:-.02em}
+.study-opening#document-study h1 {color:inherit}
+.study-question h2 {font-size:30px}
+#place-study~.study-header .study-question h2 {font-size:36px}
+#county-study~.study-header .study-question h2 {font-size:clamp(28px,2.69vw,39px)}
+@media (max-width:760px) {
+ .study-question h2,#place-study~.study-header .study-question h2 {font-size:26px}
+}
+.study-opening#county-study h1 {font:400 clamp(37px,2.96875vw,48px)/1.08 var(--serif);letter-spacing:-.02em}
 .study-opening#place-study h1 {max-width:850px}
 @media(max-width:760px) {
  .study-opening h1 {font-size:35px;line-height:1.2}
@@ -1548,6 +1565,10 @@ body[data-view=family-groups] main .family-context h2 {font:700 11px/1.5 var(--s
 .records-head {gap:32px;padding-bottom:26px}
 .records-head .eyebrow,.research-head .eyebrow {margin:0 0 6px}
 .records-head h1 {margin:0 0 12px}
+.records-head>div>p:not(.eyebrow,.reader-links) {font-size:15px}
+@media screen and (max-width:760px) {
+ .records-head>div>p:not(.eyebrow,.reader-links) {font-size:13px}
+}
 .records-status {margin:0;padding:16px 0 24px;gap:12px 28px;font-size:12px}
 .records-filters {padding:22px 24px 0;background:#fffef9;border-radius:6px}
 .records-query input[type=search] {padding:10px 12px;border-radius:4px;border:1px solid #ccd3c2;font-size:16px}
@@ -1656,7 +1677,7 @@ body[data-view=sources] main .collection-hero h1 {font:400 clamp(33px,3.4vw,48px
 .reference-bars button[aria-pressed=true] span {background:var(--forest);color:var(--surface)}
 .reference-bars button[aria-pressed=true] small {font-weight:bold;text-decoration:underline}
 @media(max-width:640px) {
- body[data-view=sources] main .collection-hero h1 {font-size:35px}
+ body[data-view=sources] main .collection-hero h1 {font-size:35px;line-height:1.2}
  body[data-view=sources] #main-content:has(.collection-hero,.published-copy) {padding-inline:clamp(18px,8.7vw,34px)}
  .collection-hero {padding:8px 0 20px}
  .reference-scale {justify-content:start}
@@ -1830,7 +1851,7 @@ body[data-view=research-tools] .editorial-hero .eyebrow {margin:6px 0 12px}
 #lead-method p {max-width:76ch}
 .match-filter-bar {margin:24px 0;padding:20px 24px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .match-filter-bar .eyebrow {margin:0}
-.match-filter-bar #candidate-filter-heading {font:400 clamp(24px,2.2vw,32px)/1.14 var(--serif);margin:6px 0 12px}
+.match-filter-bar #candidate-filter-heading {font:600 24px/normal var(--serif);margin:6px 0 12px}
 .match-filter-bar form {margin:0;align-items:center}
 .match-filter-bar form>div.reader-filters {flex:1 1 100%;align-items:end;margin:0;gap:10px}
 .match-filter-bar form>div.reader-filters>label {flex:1 1 112px;line-height:1.35}
@@ -1915,7 +1936,7 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .daily-entries tr>:first-child {text-align:left}
 .daily-entries button {font-weight:500;white-space:nowrap;background:none;border:0;color:var(--forest);text-decoration:underline}
 .daily-detail:focus-visible {outline:2px solid var(--forest);outline-offset:3px}
-[data-cohorts=findings]>.cohort-panel>summary {font-size:clamp(1.2rem,2.5vw,1.65rem);padding-block:18px;border-block:1px solid var(--line)}
+[data-cohorts=findings]>.cohort-panel>summary {font:700 clamp(1.2rem,2.5vw,1.65rem)/1.6 var(--sans);padding-block:18px;border-block:1px solid var(--line)}
 .publication-history {border-top:1px solid var(--line);margin-top:18px;padding:18px 0}
 .publication-history>summary {font:normal 21px/1.3 var(--serif)}
 .publication-history .reader-filters label:has(input[type=checkbox]) {flex-direction:row;gap:6px;align-items:center;cursor:pointer;min-height:42px}
@@ -1936,7 +1957,7 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .cohort-panel>.reader-filters a:first-of-type {margin-inline-start:auto}
 .progress-intro .eyebrow {font-size:11px}
 .progress-intro p {margin:10px 0;display:flex;flex-wrap:wrap;gap:14px}
-[data-cohorts=findings]>.cohort-panel>summary,[data-cohorts=findings] .progress-section>summary {
+[data-cohorts=findings] .progress-section>summary {
   font-family:inherit;font-size:clamp(18px,1.5vw,23px);font-weight:600}
 [data-cohorts=findings] .progress-section {padding-block:24px}
 .daily-explanation,.daily-key,.daily-pager {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -2358,6 +2379,7 @@ body[data-view=changes] .latest-research h2 {margin:0 0 12px;font:600 26px/1.2 v
 
 /* Manuscript reading controls */
 .transcription-hero {padding:3px 0 18px;border-bottom:1px solid var(--line)}
+.kinship-hero .lead {font-size:17px;line-height:1.65}
 .transcription-hero:not(.kinship-hero) .lead {max-width:680px;font-size:14px;line-height:1.65}
 .transcription-hero .reader-links {font-size:12px;margin-bottom:0}
 .reading-spellings {padding:25px;background:linear-gradient(120deg,#f5f7ec,#eeefdf)}
@@ -2525,9 +2547,10 @@ body[data-view=changes] .latest-research h2 {margin:0 0 12px;font:600 26px/1.2 v
 .portable-shell {display:grid;grid-template-columns:minmax(0,1fr);min-height:100dvh}
 .portable-shell.rail-open {grid-template-columns:250px minmax(0,1fr)}
 .portable-page {min-width:0}
+body[data-portable] :is(.site-content,#main-content) {font-size:13px;line-height:1.5;color:#243f35}
 body[data-portable] #main-content {max-width:1800px;margin:auto;padding:24px 29px}
 body[data-portable] #main-content>.eyebrow {margin:0 0 7px}
-body[data-portable] .tree-intro h1 {margin:0;color:var(--ink)}
+body[data-portable] .tree-intro h1 {margin:0;color:#243f35}
 body[data-portable] .tree-stage {overflow:visible;background:transparent;border:0}
 body[data-portable] .atlas-workspace {background:var(--surface);border:1px solid var(--line);border-radius:9px}
 body[data-portable] .atlas-workspace .atlas-stage {height:clamp(450px,calc(100dvh - 350px),900px)}
@@ -2693,13 +2716,17 @@ body[data-view=compare] .comparison-note p:last-child {margin:0}
  body[data-view=compare] .person-form-pair .button {grid-area:2/2}
  body[data-view=compare] .empty-pair .button {grid-column:1/-1}
  body[data-view=compare] main>h1 {font-size:34px}
+ body[data-view=compare] main:has(>.comparison-note)>h1 {line-height:1.2}
  body[data-view=compare] main:has(.comparison-edition)>h1 {font-size:37px}
  body[data-view=compare] main>.eyebrow:first-child {margin:8px 0 12px}
  body[data-view=compare] .tool-intro {font-size:13px}
 }
 body[data-view=connections] .person-form {padding:25px;background:#e9eddf;border-color:#d3dbc6}
 body[data-view=connections] .person-form-pair {gap:16px}
-body[data-view=connections] .tool-intro {max-width:85ch;font-size:15px;margin-bottom:20px}
+body[data-view=connections] .tool-intro {max-width:85ch;margin-bottom:20px}
+@media screen and (max-width:760px) {
+ body[data-view=connections] .tool-intro {font-size:14px;line-height:1.8}
+}
 body[data-view=connections] .person-swap {padding:6px;min-width:32px;min-height:36px;background:transparent;border:0;color:var(--forest)}
 body[data-view=connections] .person-swap:hover {background:var(--surface)}
 body[data-view=connections] #connection-result:empty {display:none}
@@ -3409,7 +3436,7 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
 
 /* Branch pages keep their reported dates and the documentary evidence distinct. */
 .branch-identity {margin:22px 0;padding:20px 24px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
-.branch-identity h2 {margin:8px 0;font:400 34px/1.12 var(--serif);overflow-wrap:anywhere}
+.branch-identity h2 {margin:8px 0;font:400 clamp(27px,2.1vw,29px)/1.28 var(--serif);overflow-wrap:anywhere}
 .branch-identity p {margin:6px 0}
 .line-totals li a {display:flex;align-items:center;gap:8px;text-decoration:none}
 .line-totals li a:hover {text-decoration:underline}
@@ -3450,7 +3477,9 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
  .line-reader:not(.line-continuous) .line-chapter {scroll-margin-top:65px}
  .line-continuous,.lineage-presentation {--gutter:max(clamp(18px,4vw,46px),(100% - 1180px)/2);max-width:none}
  body:is([data-view=paternal-evidence],[data-view=paternal-lineage]).reader-ready .site-shell {display:block}
+ body:is([data-view=paternal-evidence],[data-view=paternal-lineage]) :is(.site-content,#main-content) {font-size:16px;line-height:1.58}
  body:is([data-view=paternal-evidence],[data-view=paternal-lineage]) #main-content {max-width:none;padding:0}
+ body[data-view=paternal-lineage] #main-content {line-height:1.8}
  .site-header .line-bar {flex:1 1 auto;min-width:0;padding:0;background:none;flex-wrap:nowrap}
  .site-header .line-bar strong {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .site-header .line-bar strong a {text-decoration:none}
@@ -3476,11 +3505,17 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
  .lineage-presentation :is(#lineage-trace,#all-branches) {margin-inline:var(--gutter)}
  .lineage-presentation .lineage-cover {padding:calc(176px - var(--bar-height)) 24px 48px;min-height:calc(100svh - var(--bar-height));text-align:center}
  .lineage-presentation :is(h1,h2,h3,h4,.lead,strong,summary) {color:var(--ink)}
- .lineage-presentation h1 {font:700 clamp(40px,7vw,88px)/1 var(--serif);text-transform:uppercase;letter-spacing:.01em;
-   margin:0 auto 8px;overflow-wrap:anywhere}
+ .lineage-presentation .lineage-cover h1 {font:700 clamp(40px,7vw,88px)/1 "Cinzel",serif;text-transform:uppercase;
+   letter-spacing:-.02em;margin:0 auto 8px;overflow-wrap:anywhere;color:#e6edf3}
+ @supports (background-clip:text) {
+  @media (forced-colors:none) {
+   .lineage-presentation .lineage-cover h1 {background:linear-gradient(#fff,#949494);background-clip:text;
+    -webkit-text-fill-color:transparent;text-shadow:0 10px 30px #0008}
+  }
+ }
  .lineage-cover .eyebrow {font:500 13.6px/1.65 ui-monospace,monospace;color:#e7ce79;letter-spacing:.3em;margin:0 auto 48px}
  .lineage-intro {max-width:700px;margin:0 auto 80px;padding:0 20px;border-inline:1px solid #2d2c35}
- .lineage-presentation .lead {margin:0 auto 32px;max-width:none;font:400 17.6px/1.7 var(--sans)}
+ .lineage-presentation .lead {margin:0 auto 32px;max-width:none;font:400 1.05rem/1.8 var(--sans)}
  .lineage-cover .line-boundary {margin:20px auto;padding:14px 16px;color:#ced3e2;background:#101013;border:1px solid #33333b;
    border-radius:6px;font:400 15px/1.7 var(--sans)}
  .lineage-cover .lineage-key {padding-top:24px;border-top:1px solid #2d2c35}

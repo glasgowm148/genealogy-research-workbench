@@ -2125,7 +2125,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         ['<a href="#by-study">Findings by study</a>'] if by_study else []) + (['<a href="#by-place">Findings by place</a>'] if by_place else [])
     if directory_urls and dated:
         quick.append(directories.link(archive_url(max(archive, default=1)), "Dated archive"))
-    log = ['<p class="eyebrow">What the research has found</p><h1>Latest findings</h1><p class="lead">New evidence, how it changes each family’s story and where to find the current account.</p>',
+    findings_intro = ('<h1>Latest findings</h1><p class="lead">New evidence, how it changes each family’s story '
+                      'and where to find the current account.</p>')
+    log = ['<p class="eyebrow">What the research has found</p>' + findings_intro,
            (f'<p class="findings-links">{" · ".join(quick)}</p>' if quick else "")]
     shown = dated[:LATEST_FINDINGS] if archive else dated
     count = (f'The newest {LATEST_FINDINGS} of {len(dated):,} dated findings' if archive else f'{len(dated):,} dated finding{"" if len(dated) == 1 else "s"}') + (f', and {len(undated):,} undated' if undated else "")
@@ -2141,12 +2143,22 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     # the dashboard. Each row still links to the full research record.
     if directory_urls and dated and not archive:
         archive[1] = dated
+    chart = "../findings.html#research-progress" if people else "../progress.html"
+    shortcuts = [directories.link("../findings.html", "All findings")]
+    if base_url:
+        shortcuts.append(f'{feed_icon}<a href="../findings.xml" type="application/atom+xml">Follow new findings (Atom feed)</a>')
+    if by_study:
+        shortcuts.append(directories.link("../findings-by-study.html", "Findings by study"))
+    if by_place:
+        shortcuts.append(directories.link("../findings-by-place.html", "Findings by place"))
+    archive_intro = (findings_intro + f'<a class="findings-chart-link" href="{chart}">Research progress charts →</a>'
+                     '<p class="findings-context">Each entry links to the people and evidence behind the finding. '
+                     'See how the assessment changed in the <a href="../relationship-audit.html">relationship audit</a>.</p>'
+                     + f'<p class="findings-links">{" · ".join(shortcuts)}</p>')
     for number, rows in archive.items():
         newer = f'<a href="{archive_url(number + 1).split("/")[1]}">← Newer</a>' if number + 1 in archive else '<a href="../findings.html">← Latest findings</a>'
         older = f'<a href="{archive_url(number - 1).split("/")[1]}">Older →</a>' if number - 1 in archive else ""
-        pages[archive_url(number)] = (f'<p class="eyebrow">Dated archive · Page {number} of {len(archive)}</p><h1>Latest findings</h1>'
-                                      '<p class="lead">New findings and records on this page, newest first.</p>'
-                                      '<p class="findings-links"><a href="../findings.html">Research progress and the complete log →</a></p>'
+        pages[archive_url(number)] = (f'<p class="eyebrow">Dated archive · Page {number} of {len(archive)}</p>' + archive_intro
                                       + f'<div class="findings-summary" data-findings-summary><p class="result-count">{plural(len(rows), "finding")}, {_text(rows[-1]["recorded_on"])} to {_text(rows[0]["recorded_on"])}.</p>{findings_legend("../")}</div>' + months_nav(rows)
                                       + findings_table(by_month(rows, "../"), len(project["findings"])) + f'<nav class="pagination" aria-label="Finding pages"><div>{newer}{older}</div></nav>' + archive_nav("../"))
         extra_titles[archive_url(number)] = ("findings", f"Findings, page {number}")

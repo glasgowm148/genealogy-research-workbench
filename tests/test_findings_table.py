@@ -135,6 +135,10 @@ class FindingsTableTests(unittest.TestCase):
             self.assertNotIn("data/site-data.js", archive)
             self.assertNotIn("data/findings-index.js", paths)
             self.assertNotIn('id="research-progress"', archive)
+            self.assertIn('href="../findings.html#research-progress"', archive)
+            for link in ("relationship-audit", "findings-by-study", "findings-by-place"):
+                self.assertIn(f'href="../{link}.html"', main(archive))
+            self.assertNotIn('href="../findings.xml"', archive)
             self.assertEqual([], check_site(root)["broken"])
             build_site(ResearchCase("blank", "No records"), ProjectConfig(), root, directory_urls=True)
             self.assertFalse((root / "findings/page-1.html").exists())
@@ -234,6 +238,7 @@ class FindingsTableTests(unittest.TestCase):
             self.assertIn('<td data-label="Finding">', first)
             self.assertIn('href="../evidence.html#status-final" data-status="final">Final</a>', first)  # the legend
             self.assertNotIn("data-index", first)
+            self.assertIn('href="../findings.xml" type="application/atom+xml"', first)
             script = (out / "data/findings-index.js").read_text()
             self.assertTrue(script.startswith("window.GENEALOGY_FINDINGS=") and script.endswith(";\n"))
             index = json.loads(script[len("window.GENEALOGY_FINDINGS="):-2])
