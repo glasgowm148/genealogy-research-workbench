@@ -377,6 +377,11 @@ class BrowserDnaPageTests(unittest.TestCase):
         links = page.get_by_role('navigation', name='Lineage navigation')
         self.assertEqual('index.html', links.get_by_role('link', name='Project home').get_attribute('href'))
         self.assertEqual('map.html', links.get_by_role('link', name='Family map').get_attribute('href'))
+        page.set_viewport_size({'width': 390, 'height': 844})
+        for name in ('Project home', 'Family map', 'Timeline'):
+            self.assertTrue(links.get_by_role('link', name=name).is_visible())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+        page.set_viewport_size({'width': 1440, 'height': 960})
         self.assertTrue(page.locator('.lineage-cover').evaluate(
             'el=>el.offsetHeight+document.querySelector(".site-header").offsetHeight>=innerHeight'))
         self.assertEqual('h-tip', page.get_by_label('Trace one branch').input_value())

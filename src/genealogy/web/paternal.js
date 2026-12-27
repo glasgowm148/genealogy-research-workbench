@@ -794,11 +794,19 @@
     // Keep the same chapter links and reading position as the header changes size.
     const narrow=matchMedia('(max-width:760px)'), wide=matchMedia('(min-width:1100px)');
     function arrange() {
-      const focused=index.contains(document.activeElement) && document.activeElement;
-      if (wide.matches) toggle.before(index);
-      else if (narrow.matches) mast.after(index);
-      else mast.before(index);
-      if (focused) focused.focus({preventScroll:true});
+      const parent=wide.matches?toggle.parentElement:root;
+      const next=wide.matches?toggle:narrow.matches?bar:mast;
+      if (index.parentElement===parent && index.nextSibling===next) return;
+      // A single resize can cross both breakpoints. Move only once and
+      // preserve keyboard focus and the strip's horizontal scroll position.
+      if (parent.moveBefore) parent.moveBefore(index,next);
+      else {
+        const focused=index.contains(document.activeElement) && document.activeElement;
+        const offset=index.scrollLeft;
+        parent.insertBefore(index,next);
+        index.scrollLeft=offset;
+        if (focused) focused.focus({preventScroll:true});
+      }
     }
     arrange();
     narrow.addEventListener('change',arrange);

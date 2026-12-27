@@ -2189,7 +2189,7 @@ body[data-view=changes] .latest-research h2 {margin:0 0 12px;font:600 26px/1.2 v
 .placement-link {margin-right:12px;font-size:14px}
 @media screen and (max-width:860px) {
   .line-bar {gap:8px;padding-inline:12px}
-  .line-bar a {display:none}
+  .line-bar>strong a {display:none}
   .line-reader .line-nav {padding:7px 10px;flex-wrap:nowrap;overflow-x:auto}
   .line-reader .line-nav a {padding:11px 9px}
 }
@@ -3414,7 +3414,8 @@ button.preview-action,.research-preview button:not(.preview-icon) {padding:6px 1
  .lineage-presentation .stage-card:nth-child(2) h3 {color:#f0aace}
  .lineage-presentation :is(.stage-card,.reader-filters,#all-branches) {overflow-wrap:anywhere}
  body:is([data-view=paternal-lineage],.evidence-dark) .site-header {background:#090f10;color:#f2f5f4;border-color:#364443}
- body:is([data-view=paternal-lineage],.evidence-dark) .site-header :is(.line-bar a,#menu-toggle) {color:#e1eee9}
+ body:is([data-view=paternal-lineage],.evidence-dark) .site-header .line-bar a,
+ body:is([data-view=paternal-lineage],.evidence-dark) .site-header #menu-toggle {color:#e1eee9}
 }
 .lineage-links,.site-header .lineage-links {justify-content:center;gap:8px;background:transparent}
 .lineage-links a,.site-header .lineage-links a {
@@ -3447,7 +3448,7 @@ body[data-view=paternal-lineage] .site-header {background:#030304;border-color:#
 @media screen and (max-width:760px) {
  .site-header .lineage-links a span {display:none}
  .site-header .line-bar.lineage-links {gap:4px}
- .site-header .lineage-links a {font-size:10px;letter-spacing:0;padding:8px 5px}
+ .site-header .line-bar.lineage-links a {font-size:11px;letter-spacing:0;padding:9px clamp(2px,calc(5vw - 14px),6px)}
 }
 @media screen and (min-width:761px) {
  body.reader-ready:is([data-view=paternal-lineage],[data-view=paternal-evidence]) .site-sidebar {
