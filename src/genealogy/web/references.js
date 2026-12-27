@@ -131,7 +131,7 @@
     ['','Oldest first'],['-date','Newest first'],['name','Record A–Z'],['-name','Record Z–A'],
     ['place','Place A–Z'],['-place','Place Z–A'],['collection','Collection A–Z'],['-collection','Collection Z–A'],['people','Surname A–Z'],['-people','Surname Z–A']
   ]));
-  const active=node('div',null,'reference-active');
+  const active=node('div',null,'reference-active'), filterTitle=node('summary','Filters');
   const showFilters=()=>{
     const visible=[];
     for(const [key,input] of filters) {
@@ -143,11 +143,11 @@
         input.value='';refresh();
         const target=active.querySelector('button');
         if(target)target.focus();
-        else if(!other&&!controls.closest('details').open)controls.closest('details').querySelector('summary').focus();
         else q.focus();
       };
       visible.push(button);
     }
+    filterTitle.textContent=visible.length?'Filters · '+visible.length+' active':'Filters';
     active.replaceChildren(...visible);
     active.hidden=!visible.length;
   };
@@ -242,12 +242,13 @@
   let scale=scales.has(params.get('ref_scale'))?params.get('ref_scale'):'sqrt';
   const dateFilter=filters.get('dated');
   const periods=[], palette=[], zoom=node('div'), note=node('p'), noDate=node('button');
-  let zoomKey='', overview=0, decadeRange=null;
-  function bars(first,last,step) {
+  let zoomKey='', overview=0;
+  function bars(first,last,step,include) {
     const strip=node('div',null,'reference-bars');
     strip.setAttribute('role','group');
     strip.setAttribute('aria-label',step===100?'Centuries':step===10?'Decades':'Years');
     for(let start=Math.floor(first/step)*step;start<=last;start+=step){
+      if(include&&!include.has(start))continue;
       const from=Math.max(1,start),to=start+step-1;
       const label=step===1?String(from):step===10||step===100?start+'s':from+'–'+to;
       const button=node('button');button.type='button';
@@ -270,7 +271,6 @@
       first=Math.min(first,year);
       last=Math.max(last,year);
     }
-    if(!Number.isFinite(first))return;
     const head=node('div',null,'reference-scale');
     head.append(node('p','Timeline','eyebrow'));
     for(const [key,text] of scales){
@@ -288,10 +288,9 @@
       refresh();
     };
     head.append(reset);
-    const years=last-first+1;
-    const step=years>160?100:years>24?10:1;
-    if(step===100 && years<=500) decadeRange=[first,last];
-    chart.append(head,bars(first,last,step),zoom);
+    chart.append(head);
+    if(Number.isFinite(first)&&Math.floor(first/100)!==Math.floor(last/100))chart.append(bars(first,last,100));
+    chart.append(zoom);
     overview=periods.length;
     const foot=node('div',null,'reference-chart-footer');
     foot.append(note);
@@ -307,24 +306,39 @@
     chart.append(foot);
   }
   function updateChart(eligible,undated){
-    if(!periods.length)return;
     const first=+low.value,last=+high.value;
-    // Keep the overview in place while drilling down into a selected century or decade.
-    const key=first&&last>first&&last-first<100?first+'-'+last:decadeRange?'decades':'';
-    if(key!==zoomKey){
+    const counts=new Map();
+    for(const {year} of eligible)if(Number.isFinite(year))counts.set(year,(counts.get(year)||0)+1);
+    const years=[...counts.keys()].sort((a,b)=>a-b),lo=years[0],hi=years.at(-1);
+    const decades=new Set(years.map(y=>Math.floor(y/10)*10));
+    const sparse=hi-lo>=24&&(years.length<=8||decades.size<=2);
+    // Keep the century strip, then show the selected century's decades or the
+    // selected decade's years. Sparse series need no intervening empty bars.
+    const detail=first>0&&last>first&&last-first<100;
+    const key=detail?[first,last].join(':'):sparse?years.join(','):[lo,hi].join('-');
+    if(counts.size&&key!==zoomKey){
+      const focused=periods.find(item=>item.button===document.activeElement);
       zoomKey=key;
       periods.length=overview;
       zoom.replaceChildren();
-      if(key==='decades')zoom.append(bars(...decadeRange,10));
-      else if(key)zoom.append(bars(first,last,last-first<25?1:10));
+      if(detail)zoom.append(bars(first,last,last-first<24?1:10));
+      else if(sparse){
+        const shortcuts=bars(lo,hi,10,decades);
+        shortcuts.classList.add('reference-shortcuts');
+        zoom.append(shortcuts,bars(lo,hi,1,counts));
+      }else zoom.append(bars(lo,hi,hi-lo<24?1:10));
+      if(focused&&!focused.button.isConnected){
+        const current=periods.find(item=>item.from===focused.from&&item.to===focused.to);
+        (current?.button||palette.find(([value])=>value===scale)[1]).focus({preventScroll:true});
+      }
     }
     const height=scale==='linear'?n=>n:scale==='log'?Math.log1p:Math.sqrt;
     for(const [s,b] of palette)b.setAttribute('aria-pressed',String(s===scale));
     note.textContent='Select a period to filter the list. Bars use a '+scales.get(scale).replace('√ ','').toLowerCase()+' scale.';
     noDate.textContent='Undated · '+undated.toLocaleString();
     noDate.setAttribute('aria-pressed',String(dateFilter?.value==='Undated'));
-    const counts=new Map();
-    for(const {year} of eligible)if(Number.isFinite(year))counts.set(year,(counts.get(year)||0)+1);
+    if(sparse&&!detail)note.textContent+=' Only years with references are shown.';
+    if(counts.size===1)note.textContent='All dated references are from '+lo+'.';
     if(!counts.size)note.textContent=undated?'The matching references have no recorded year.':'No dated references match these filters.';
     const max=new Map();
     for(const item of periods){
@@ -339,7 +353,7 @@
       button.setAttribute('aria-pressed',String(pressed));
       button.title=label+' · '+total.toLocaleString()+(total===1?' reference':' references');
       button.setAttribute('aria-label',button.title);
-      bar.style.height=(60*height(total)/height(max.get(strip)))+'px';
+      bar.style.height=((strip.getAttribute('aria-label')==='Centuries'?34:72)*height(total)/height(max.get(strip)))+'px';
       bar.textContent=total?total.toLocaleString():'';
     }
   }
@@ -426,8 +440,14 @@
     if(!group)all.remove();
     const details=node('details',null,'reference-filters');
     details.open=true;
-    details.append(node('summary','Filters'),controls);
-    box.append(chart,details,active,cross,status,wrap,more);
+    const main=node('div',null,'reader-filters reference-query');
+    main.append(q.parentElement,order.parentElement,clear);
+    const facets=node('div',null,'reader-filters reference-facets');
+    facets.append(...controls.children);
+    details.append(filterTitle,facets);
+    controls.classList.remove('reader-filters');
+    controls.append(main,cross,details);
+    box.append(chart,controls,active,status,wrap,more);
   }
   if(pending){
     window.GenealogyReader.filterReferences(...pending);

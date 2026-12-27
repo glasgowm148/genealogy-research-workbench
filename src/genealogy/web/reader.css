@@ -1566,6 +1566,26 @@ body[data-view=sources] main .collection-hero h1 {font:400 clamp(33px,3.4vw,48px
 .reference-bars {display:flex;gap:4px;align-items:flex-end;overflow-x:auto;padding:5px 3px;width:100%;min-height:108px}
 .reference-bars[hidden] {display:none}
 .reference-bars[aria-label=Decades] button {min-width:36px}
+.reference-bars[aria-label=Centuries] {min-height:66px;gap:0;margin-top:5px}
+.reference-bars[aria-label=Centuries] button {
+ min-height:66px;border:1px solid var(--line);border-radius:5px;padding:6px 8px 3px;min-width:74px
+}
+.reference-bars[aria-label=Centuries] span {width:70%;max-width:none}
+.reference-shortcuts {min-height:auto;gap:8px;flex-wrap:wrap;justify-content:center}
+.reference-bars.reference-shortcuts button {flex:none;min-height:30px;padding:3px 8px;border:1px solid var(--line);border-radius:4px}
+.reference-bars.reference-shortcuts span {display:none}
+.reference-query {gap:10px;margin:10px 0 4px}
+.reference-query label:has(input[type=search]) {flex:1 1 55%}
+.reference-facets {margin-top:0}
+.reference-filters {border-radius:8px;border:1px solid var(--line);background:#f9f8f2;padding:0 14px}
+@media(min-width:850px){
+ .reference-facets {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(178px,100%),1fr));gap:10px 14px}
+ .reference-facets :is(label,select,input[type=number]) {min-width:0;max-width:none;width:100%}
+}
+@media(max-width:640px) {
+ .reference-query label:has(input[type=search]) {flex-basis:100%}
+ .reference-filters {padding:0 10px}
+}
 .reference-bars button:focus-visible {outline-offset:-3px}
 .reference-bars button {display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;padding:0;border:0;border-radius:0;flex:1 0 auto;background:transparent;color:var(--ink);min-width:42px;min-height:95px}
 .reference-bars span {display:flex;align-items:flex-end;justify-content:center;width:72%;max-width:82px;color:var(--ink);
