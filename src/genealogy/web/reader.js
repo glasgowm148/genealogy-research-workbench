@@ -441,7 +441,15 @@
         if (person.external_id || person.id) label.append(' · ' + (person.external_id || person.id));
         links();
       }
-      if (!band.isConnected) document.querySelector('.site-header').after(band);
+      if (!band.isConnected) {
+        const notebook = profile && document.querySelector('.notebook-account')?.closest('.dossier-layout');
+        if (notebook) {
+          const more = node('details',null,'profile-views');
+          more.append(node('summary','Explore this person and their family'),band);
+          more.open = Boolean(scope.value || filters.textContent);
+          notebook.before(more);
+        } else document.querySelector('.site-header').after(band);
+      }
     }
     const api = {
       get id() {return person?.id || '';},
@@ -1006,6 +1014,8 @@
       facts.append(locality,latest);
       const lead=hero?.querySelector('.lead.intro');
       if (lead) overview.querySelector('h2').after(lead,facts);else overview.querySelector('h2').after(facts);
+      const update=hero?.querySelector('.latest-finding');
+      if (update && hero.querySelector('.profile-document')) facts.after(update);
       const suggestions=sidebar?.querySelectorAll('.correction-link,.suggest-correction');
       if (suggestions?.length) {
         const links=node('div',null,'profile-corrections');

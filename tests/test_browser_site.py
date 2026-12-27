@@ -324,7 +324,16 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertEqual("At", page.locator(".passage mark").inner_text())
         page.get_by_role("link", name="Source record").first.click()
         self.assertIn("/references/r-", page.url)
-        page.locator(".source-workshop[open]").wait_for()
+        workshop = page.locator(".source-workshop[open]")
+        workshop.wait_for()
+        evidence = page.get_by_role("heading", name="Published source evidence")
+        assessments = page.get_by_role("heading", name="Assertions and assessments")
+        page.set_viewport_size({"width": 1440, "height": 960})
+        self.assertGreater(assessments.bounding_box()["x"], evidence.bounding_box()["x"])
+        self.assertLess(assessments.bounding_box()["y"], workshop.bounding_box()["y"])
+        page.set_viewport_size({"width": 390, "height": 844})
+        self.assertGreater(assessments.bounding_box()["y"], evidence.bounding_box()["y"])
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
 
     def test_offline_file_navigation_surname_filter_and_family_dossier(self):
         site = self.root / 'nested'

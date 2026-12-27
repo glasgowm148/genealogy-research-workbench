@@ -12,6 +12,7 @@ from urllib.parse import quote
 from . import browse as catalogue_indexes, candidates, duplicates, family_page, research_pages, source_collections, study_editions
 from .editorial import collection_status, correction_link, explore, maintainer, record_groups, research_tools, resources, study_library, transcription_guide
 from .transcription import family_guide, guided_reading
+from .study_page import Notebook
 from .shell import ICONS, latest_date, readable_date
 from .config import ProjectConfig, home_settings
 from .dates import display_date, vital_year, year_of
@@ -69,7 +70,7 @@ class Reader:
     indexes: Directories
     similar: dict[str, list[tuple[str, duplicates.Comparison]]] = field(default_factory=dict)
     area_members: dict[str, tuple[str, list[str]]] = field(default_factory=dict)
-    notebook_guides: dict[str, list[str]] = field(default_factory=dict)
+    notebook_guides: dict[str, Notebook] = field(default_factory=dict)
 
     def __post_init__(self):
         self.source_groups = set()
@@ -1122,9 +1123,28 @@ class Reader:
                 + "".join(body) + '</tbody></table></div>'
                 '<a href="../candidate-matches.html#duplicate-matches">All ranked duplicate comparisons →</a></section>')
 
+    def notebook_image(self, pid: str) -> str:
+        """Show a single approved record image explicitly linked from this person's account."""
+        notebook = self.notebook_guides.get(pid)
+        if not notebook or not self.publish_readings:
+            return ""
+        images = {
+            (cid, url) for cid in notebook.related_ids if cid in self.references
+            for url, name in self.copies.get(cid, []) if PurePosixPath(name).suffix.lower() not in {".txt", ".pdf"}
+        }
+        if len(images) != 1:
+            return ""
+        cid, url = images.pop()
+        row = self.citations[cid]
+        title = row.get("record_title") or self.sources[row["source_id"]]["title"]
+        caption = joined(short(title, 96), display_date(row.get("record_date")))
+        return (f'<figure class="profile-document"><a href="../{text(self.references[cid])}">'
+                f'<img src="../{text(url)}" alt=""><span>View the record · {text(caption)}</span></a></figure>')
+
     def source_notebook(self, pid, citations):
         """Only the people who open a notebook need the source readings."""
-        accounts = self.notebook_guides.get(pid, [])
+        notebook = self.notebook_guides.get(pid)
+        accounts = notebook.sections if notebook else []
         guide = "".join(accounts)
         if not self.publish_readings or (not guide and len(citations) <= 24 and not any(cid in self.reading_targets for cid in citations)):
             return ""
@@ -1260,7 +1280,10 @@ class Reader:
                 page = self.pages[person_url]
                 pos = next((page.index(mark) for mark in ('<h2 id="claims">', '<h2 id="studies">', '<h2 id="research">',
                            '<h2 id="relationships">', '<h2 id="connected">') if mark in page), page.rfind("</div></div>"))
-                self.pages[person_url] = page[:pos] + records + page[pos:]
+                page = page[:pos] + records + page[pos:]
+                if image := self.notebook_image(pid):
+                    page = page.replace("</header>", image + "</header>", 1)
+                self.pages[person_url] = page
             actions = ""
             if profiles:
                 path = "data/dossiers/" + person_url.split("/")[1].removesuffix(".html") + ".json"
@@ -1473,11 +1496,9 @@ class Reader:
             ("Recorded place", place and place["name"] if row.get("place_id") else None),
             ("Accessed", row.get("accessed_on")),
         ]
-        parts.append(
-            '<dl class="reference-facts">'
-            + "".join(f"<dt>{label}</dt><dd>{text(value)}</dd>" for label, value in facts if value)
-            + "</dl>"
-        )
+        details = '<dl class="reference-facts">' + "".join(
+            f"<dt>{label}</dt><dd>{text(value)}</dd>" for label, value in facts if value
+        ) + "</dl>"
         options = []
         if url := external_url(source.get("url")):
             options.append(f'<a rel="noopener noreferrer" target="_blank" href="{text(url)}">Original archive ↗</a>')
@@ -1534,18 +1555,20 @@ class Reader:
         ids = self.record_people[cid]
         locations = self.record_locations[cid]
         related = ids + locations
-        sections.append(
-            (
-                "Linked people and places",
-                [
-                    "<p>" + " · ".join(
-                        f'<a data-source-person="{text(rid)}" href="../{text(self.urls[rid])}">{text(self.label(rid))}</a>'
-                        if rid in self.people else ref(rid) for rid in related[start : start + 20]
-                    ) + "</p>"
-                    for start in range(0, len(related), 20)
-                ],
-            )
-        )
+
+        def linked_people_and_places(records):
+            return "<p>" + " · ".join(
+                f'<a data-source-person="{text(rid)}" href="../{text(self.urls[rid])}">{text(self.label(rid))}</a>'
+                if rid in self.people else ref(rid) for rid in records
+            ) + "</p>"
+
+        if related:
+            details += "<h3>Linked people and places</h3>" + linked_people_and_places(related[:6])
+        if len(related) > 6:
+            details += f'<p class="meta">Showing 6 of {len(related):,} links. The rest follow the record.</p>'
+            sections.append(("More linked people and places", [
+                linked_people_and_places(related[start:start + 20]) for start in range(6, len(related), 20)
+            ]))
         uses = []
         assessed = defaultdict(list)
         for e in self.assessments.get(cid, ()):
@@ -1567,7 +1590,22 @@ class Reader:
         uses.extend("<p>" + ref(fid) + "</p>" for fid in self.findings[cid])
         if not uses:
             uses.append('<p class="meta">No public claim or finding cites this record yet.</p>')
-        sections.append(("How the record is used", uses))
+        # Keep a bounded reading beside the citation even for sources shared
+        # by many people. Long assessments stay intact in the paginated body.
+        shown = 0
+        summary = ""
+        for entry in uses[:3]:
+            if len(summary) + len(entry) > 4000:
+                break
+            summary += entry
+            shown += 1
+        if shown < len(uses):
+            heading = "Further assessments and findings" if shown else "Assessments and findings"
+            summary += f'<p class="meta">{heading} follow the record.</p>'
+            sections.append((heading, uses[shown:]))
+        parts.insert(1, '<div class="reference-overview"><section><h2>Published source evidence</h2>'
+                     + details + '</section><section><h2>Assertions and assessments</h2>'
+                     + summary + '</section></div>')
         self.indexes.article(path, "records", title, "".join(parts), sections)
         if reading and reading != path:
             blocks = next(items for title_, items in sections if title_ == "Transcription")

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import dataclass
 
 from .directories import link, short, text
 from .editorial import correction_link
@@ -12,7 +13,13 @@ def _kind(row: dict) -> str:
     return " ".join(str(row.get("kind") or "").lower().replace("_", " ").replace("-", " ").split())
 
 
-def notebook_guides(studies, people, urls, prose, locator) -> dict[str, list[str]]:
+@dataclass
+class Notebook:
+    sections: list[str]
+    related_ids: list[str]
+
+
+def notebook_guides(studies, people, urls, prose, locator) -> dict[str, Notebook]:
     """Keep the author's reading with a single subject, ahead of the original records."""
     accounts = defaultdict(list)
     for sid, row in studies.items():
@@ -37,7 +44,7 @@ def notebook_guides(studies, people, urls, prose, locator) -> dict[str, list[str
                             + (f' · {text(status)}' if status else "") + '</p>'
                             + prose(row["body"], "../", target, heading_offset=4)
                             + (places if not sections else "") + '</section>')
-        guides[pid] = sections
+        guides[pid] = Notebook(sections, linked)
     return guides
 
 

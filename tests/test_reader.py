@@ -1430,6 +1430,10 @@ class ReaderTests(unittest.TestCase):
             source = paths[record].read_text()
             self.assertIn(f'href="../{url}"', source)
             self.assertIn('data-annotation-source="r1" data-expanded', source)
+            self.assertIn('<h2>Published source evidence</h2>', source)
+            self.assertIn('<h2>Assertions and assessments</h2>', source)
+            self.assertIn('data-source-person="a"', source)
+            self.assertLess(source.index('class="reference-assessment"'), source.index("data-annotation-source"))
             alias = "research/transcriptions/" + Path(url).stem + "/"
             self.assertIn("../../../" + url, paths[alias + "index.html"].read_text())
             self.assertIn('data-copy href="../images/A%20%26%20B.png"', html)
@@ -1460,6 +1464,10 @@ class ReaderTests(unittest.TestCase):
             paths, _ = manuscript_example(root, authored=True)
             profile, = [p for p in paths if p.startswith("people/p-") and p.endswith(".html")]
             html = paths[profile].read_text()
+            image = html.split('<header class="dossier-hero">', 1)[1].split('</header>', 1)[0]
+            self.assertIn('class="profile-document"', image)
+            self.assertIn('src="../images/A%20%26%20B.png"', image)
+            self.assertIn("View the record · A fictional register", image)
             notes = html.split('id="source-notebook"', 1)[1].split('data-notebook-body', 1)[0]
             self.assertFalse(Targets(paths[profile]).duplicates)
             self.assertEqual(2, notes.count('class="notebook-account"'))
@@ -1473,6 +1481,22 @@ class ReaderTests(unittest.TestCase):
             self.assertNotIn("Withheld biography", html)
             self.assertNotIn("Withheld reading", html)
             self.assertFalse(check_site(root)["broken"])
+
+    def test_biography_image_requires_one_approved_copy_linked_from_the_account(self):
+        case = ResearchCase("previews", "Fictional record previews")
+        case.add_many([
+            Person("a", names=[Name("Arda")], living=L.DECEASED, sensitivity=A.PUBLIC),
+            Source("book", "Register", "register", sensitivity=A.PUBLIC),
+            Citation("r1", "book", locator="page 1", sensitivity=A.PUBLIC),
+            Citation("r2", "book", locator="page 2", sensitivity=A.PUBLIC),
+            Study("work", "Work", kind="biography", related_ids=["a", "r1"], body="A note.", sensitivity=A.PUBLIC),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            for files in ({}, {"other.png": ("r2",)}, {"copy.pdf": ("r1",)},
+                          {"one.jpg": ("r1",), "two.png": ("r1",)}):
+                paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True, published_files=files)
+                profile, = [p for p in paths if p.startswith("people/p-") and p.endswith(".html")]
+                self.assertNotIn('class="profile-document"', paths[profile].read_text())
 
     def test_only_a_single_named_subject_inherits_a_notebook_without_citations(self):
         case = ResearchCase("accounts", "Fictional biographies")
@@ -1527,10 +1551,21 @@ class ReaderTests(unittest.TestCase):
         body = ("Paper & ink.\n" * 4800) + "The final line."
         case.add(Source("s", "Fictional ledger", sensitivity=A.PUBLIC))
         case.add(Citation("c", "s", transcription=body, sensitivity=A.PUBLIC))
+        for n in range(8):
+            pid = f"p{n}"
+            case.add(Person(pid, names=[Name(f"Reader {n}")], living=L.DECEASED, sensitivity=A.PUBLIC))
+            case.add(Claim(f"claim{n}", pid, "occupation", "scribe", citation_ids=["c"],
+                           status=ClaimStatus.SUPPORTED, sensitivity=A.PUBLIC))
         with tempfile.TemporaryDirectory() as tmp:
             paths = build_site(case, ProjectConfig(), Path(tmp))
             pages = [v for k, v in paths.items() if k.startswith("references/")]
             self.assertGreater(len(pages), 1)
+            first = next(p for p in pages if "Page 1 of " in p.read_text())
+            self.assertIn("Showing 6 of 8 links", first.read_text())
+            self.assertEqual(3, first.read_text().count('class="reference-assessment"'))
+            last = next(p for p in pages if "<h2>More linked people and places" in p.read_text())
+            self.assertIn('data-source-person="p7"', last.read_text())
+            self.assertIn("<h2>Further assessments and findings", last.read_text())
             item, = [k for k in paths if k.startswith("data/readings/") and k.endswith(".js")]
             self.assertEqual(body, script(paths[item]))
             self.assertTrue(_owned(item))
