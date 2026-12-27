@@ -28,6 +28,7 @@ from genealogy.models import (
     Event,
     Evidence,
     ExternalIdentifier,
+    Finding,
     LivingStatus as L,
     Name,
     Person,
@@ -151,6 +152,26 @@ def manuscript_example(root, extra=0, *, authored=False):
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
     ))
     return paths, body
+
+
+def chronology_case():
+    sample = ResearchCase("chronology", "Fictional chronology")
+    sample.add_many([
+        Person("ada", names=[Name("Ada Fable")], event_ids=["born", "will"],
+               living=L.DECEASED, sensitivity=A.PUBLIC),
+        Person("father", names=[Name("Tobin Fable")], living=L.DECEASED, sensitivity=A.PUBLIC),
+        Event("born", "birth", date="1791", participant_ids=["ada"]),
+        Event("will", "will", participant_ids=["ada"], description="The will has no surviving date."),
+        Event("test", "dna-test", date="2022", participant_ids=["ada"]),
+        Relationship("family", "ada", "father", "father", sensitivity=A.PUBLIC),
+        Source("book", "Parish record", "register", sensitivity=A.PUBLIC),
+        Citation("entry", "book", locator="Page 17", record_date="1791", sensitivity=A.PUBLIC),
+        Claim("claim", "ada", "birth", "1791", citation_ids=["entry"], sensitivity=A.PUBLIC),
+        Finding("review", "A later assessment of Ada.", related_ids=["ada"], recorded_on="2023-01-01",
+                kind="research assessment", sensitivity=A.PUBLIC),
+        Finding("private", "HIDDEN-DNA", related_ids=["ada"], kind="dna"),
+    ])
+    return sample
 
 
 class ReaderScriptTests(unittest.TestCase):
@@ -324,6 +345,23 @@ class ReaderTests(unittest.TestCase):
             if row["tags"]["mode"] == "Record mentions":
                 self.assertEqual(ids, facets[row["url"]])
         self.assertEqual(modes, {"Life events", "Record mentions", "Family evidence"})
+
+    def test_chronology_separates_life_events_review_dates_and_research(self):
+        with tempfile.TemporaryDirectory() as temp:
+            paths = build_site(chronology_case(), ProjectConfig(), Path(temp), directory_urls=True)
+            rows = script(paths["data/events-directory.js"])["rows"]
+            self.assertEqual(["Life events", "Record mentions"], sorted(row["tags"]["mode"]
+                             for row in rows if row.get("year") == 1791))
+            self.assertEqual(["Dates needing review", "Family evidence"], sorted(row["tags"]["mode"]
+                             for row in rows if not row.get("year")))
+            later = [row for row in rows if row["tags"]["mode"] == "Later research & DNA"]
+            self.assertEqual([2022, 2023], [row["year"] for row in later])
+            self.assertEqual(["ada"], later[-1]["ids"])
+            self.assertNotIn("HIDDEN-DNA", str(rows))
+            self.assertNotIn("2022", paths["data/early-records-directory.js"].read_text())
+            self.assertEqual(6, paths["events.html"].read_text().count('class="dated-entry"'))
+            self.assertIn('class="dated-entry"', paths["references.html"].read_text())
+            self.assertFalse(check_site(Path(temp))["broken"])
 
     def test_source_links_in_the_biography_use_record_dates_and_preserve_the_citation(self):
         profile = next(path for key, path in self.paths.items()

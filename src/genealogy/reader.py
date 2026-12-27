@@ -95,6 +95,7 @@ class Reader:
         self.claims = {row["id"]: row for row in self.project["claims"]}
         self.claim_citations = {cid: set(c.get("citation_ids", [])) for cid, c in self.claims.items()}
         self.evidence = {e["id"]: e for e in self.project["evidence"]}
+        self.disputes = conflicts(self.project, self.config.grades)
         self.assessments = defaultdict(list)
         for evidence in self.project["evidence"]:
             self.assessments[evidence["citation_id"]].append(evidence)
@@ -145,7 +146,7 @@ class Reader:
         return {subject} if subject in self.people else set()
 
     def review_conflicts(self, grades):
-        for rid, conflict in conflicts(self.project, grades).items():
+        for rid, conflict in self.disputes.items():
             pid, other, reason = conflict
             if rid in self.events:
                 table, row = "event", self.events[rid]
@@ -1780,6 +1781,10 @@ class Reader:
             )
         self.files["data/record-facets.js"] = "window.GENEALOGY_RECORD_FACETS=" + script_data(record_facets) + ";\n"
         self.files["data/record-places.js"] = "window.GENEALOGY_RECORD_PLACES=" + script_data(locations_index) + ";\n"
+        # Research activity is not a personal milestone. Keep unplaced
+        # dates and explicit contradictions available for a separate reading.
+        research_kinds = {"research", "research assessment", "dna", "dna test", "genetic test", "dna evidence",
+                          "y dna", "y dna test", "genetic genealogy"}
         for eid, row in self.events.items():
             place = self.places.get(row.get("place_id"))
             area = self.region(place) if place else ""
@@ -1792,11 +1797,18 @@ class Reader:
             linked = {label for _, label in links}
             names = " ".join(name for name in map(self.label, who) if name not in linked)
             detail = short(joined(display_date(row.get("date"), row.get("date_precision")), row.get("description")))
+            mode = "Life events"
+            if kind.casefold() in research_kinds:
+                mode = "Later research & DNA"
+            elif not year or eid in self.disputes:
+                mode = "Dates needing review"
+                if eid in self.disputes:
+                    detail = joined(detail, self.disputes[eid][2])
             entry = Entry(
                 short(self.label(eid), 170),
                 self.urls[eid],
                 detail,
-                {"mode": "Life events", "type": kind, "region": area},
+                {"mode": mode, "type": kind, "region": area},
                 links,
                 year,
                 terms=names,
@@ -1804,7 +1816,7 @@ class Reader:
                 evidence_urls=sorted(evidence_urls[eid]),
             )
             events.append(entry)
-            if year:
+            if year and mode == "Life events":
                 early.append(
                     Entry(
                         entry.title,
@@ -1831,6 +1843,19 @@ class Reader:
                     evidence_urls=sorted(evidence_urls[rid]),
                 )
             )
+        for row in self.project["findings"]:
+            kind = words(row.get("kind"))
+            if kind.casefold() not in research_kinds:
+                continue
+            subjects = [*row.get("related_ids", []), *(c["record_id"] for c in row.get("changes", []))]
+            who = sorted({pid for rid in subjects for pid in self.subjects(rid)} & self.people.keys())
+            if who:
+                events.append(Entry(
+                    short(row["conclusion"], 170), self.urls[row["id"]],
+                    short(joined(display_date(row.get("recorded_on")), row.get("limitations"))),
+                    {"mode": "Later research & DNA", "type": kind}, self.links(who), year_of(row.get("recorded_on")),
+                    ids=who, terms=" ".join(map(self.label, who)),
+                ))
         events.sort(key=lambda e: (e.year is None, e.year, e.title.casefold()))
         early.sort(key=lambda e: (e.year, e.title.casefold()))
         sources = []

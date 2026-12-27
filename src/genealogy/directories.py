@@ -153,7 +153,7 @@ class Entry:
     def public(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v or v == 0}
 
-    def render(self, prefix: str, *, notable: bool = False) -> str:
+    def render(self, prefix: str, *, notable: bool = False, index: str = "") -> str:
         portrait = ""
         if self.portrait:
             image, caption, source = self.portrait
@@ -180,6 +180,16 @@ class Entry:
             related = f'<p class="meta">{related}</p>'
             if notable:
                 related = '<details><summary>Sources &amp; evidence</summary>' + related + '</details>'
+        if index in ("events", "references"):
+            date = self.dates or str(self.year or "Undated")
+            area = self.tags.get("area" if index == "references" else "region")
+            dateline = text(date) + (f'<small>{text(area)}</small>' if area else "")
+            tag = self.tags.get("type")
+            heading = f'<p class="eyebrow">{text(tag)}</p>' if tag else ""
+            status = self.tags.get("held") or self.tags.get("mode")
+            badge = f'<span class="entry-status">{text(status)}</span>' if status else ""
+            return (f'<li class="dated-entry"><div>{dateline}</div><div>{heading}'
+                    f'<h2>{link(prefix + self.url, self.title)}</h2>{detail}{related}</div>{badge}</li>')
         return (
             f"<li>{portrait}{kicker}<h2>{link(prefix + self.url if self.url else '', self.title)}</h2>{detail}"
             + related + "</li>"
@@ -301,7 +311,7 @@ class Directories:
     ) -> None:
         route = view + ".html"
         compact = view in {"person-index", "family-groups"}
-        size = BROWSE_SIZE if compact else 12 if view == "review" else PAGE_SIZE
+        size = BROWSE_SIZE if compact or view == "references" else 12 if view == "review" else PAGE_SIZE
         intro = (opening or header(section, headline or heading, lead)) + before
         if not entries:
             self.pages[route] = intro + f'<p class="empty-state">{text(empty)}</p>' + after
@@ -364,7 +374,7 @@ class Directories:
                 if last > 1
                 else ""
             )
-            body = '<ol class="reader-list" role="list">' + "".join(e.render(prefix, notable=view == 'notables') for e in batch) + "</ol>" + nav
+            body = '<ol class="reader-list" role="list">' + "".join(e.render(prefix, notable=view == 'notables', index=view) for e in batch) + "</ol>" + nav
             if i:
                 self.titles[path(n)] = (view, f"{heading}, page {n}")
                 self.pages[path(n)] = (

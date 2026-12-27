@@ -785,6 +785,36 @@ class BrowserSiteTests(unittest.TestCase):
         bar.get_by_role('link', name='Show everyone').click()
         self.assertIn('2 of 2', status.inner_text())
 
+    def test_chronology_links_select_the_right_reading_and_keep_extra_filters(self):
+        from test_reader import chronology_case
+        build_site(chronology_case(), ProjectConfig(), self.root / "chronology", directory_urls=True)
+        page = self.page
+        base = urljoin(self.base, "../chronology/")
+        page.set_viewport_size({"width": 390, "height": 844})
+        for mode, tag, total in [
+            ("life", "Life events", 1), ("mention", "Record mentions", 1), ("family", "Family evidence", 1),
+            ("unresolved", "Dates needing review", 1), ("research", "Later research & DNA", 2),
+        ]:
+            page.goto(base + "events.html?person=ada&mode=" + mode)
+            self.assertEqual(tag, page.locator("select[name=mode]").input_value())
+            self.assertEqual(total, page.locator(".dated-entry").count())
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        page.get_by_text("More filters and export").click()
+        page.locator("input[name=from]").fill("2023")
+        page.reload()
+        self.assertTrue(page.locator("input[name=from]").is_visible())
+        self.assertEqual(1, page.locator(".dated-entry").count())
+        self.assertIn("A later assessment", page.locator(".dated-entry").inner_text())
+        page.goto(base + "references.html")
+        options = page.locator(".browse-options")
+        self.assertFalse(options.evaluate("el => el.open"))
+        options.locator("summary").click()
+        options.locator("input[name=q]").fill("parish")
+        page.reload()
+        self.assertTrue(options.locator("input[name=q]").is_visible())
+        self.assertEqual(1, page.locator(".dated-entry").count())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+
     def test_record_preview_keeps_focus_while_reading_assessments_and_relatives(self):
         page = self.page
         page.set_viewport_size({'width': 390, 'height': 810})

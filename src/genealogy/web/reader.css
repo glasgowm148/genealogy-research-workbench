@@ -429,6 +429,31 @@ body[data-view^=findings] main>.lead {max-width:760px;font-size:1.1rem;line-heig
 .reader-list h2 a {text-decoration:none}
 .reader-list h2 a:hover {text-decoration:underline}
 .reader-list p {max-width:74ch;margin:5px 0 0}
+.reader-list .dated-entry {display:grid;grid-template-columns:minmax(86px,13%) minmax(0,1fr) minmax(116px,17%);gap:8px 20px;align-items:start}
+.dated-entry>div {overflow-wrap:anywhere}
+.dated-entry>div:first-child {font-size:14px;font-weight:600;line-height:1.5}
+.dated-entry small {display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:4px}
+.dated-entry .entry-status {font-size:13px;color:var(--forest);background:var(--soft);border-radius:5px;padding:6px 10px;justify-self:end;text-align:center}
+.reader-list .dated-entry .eyebrow {margin:0;font-size:11px;line-height:1.5}
+.reader-list .dated-entry h2 {font-size:clamp(19px,1.65vw,24px);line-height:1.22}
+.reader-list .dated-entry h2 a {text-decoration:underline;text-decoration-thickness:1px}
+.reader-list .dated-entry p:not(.eyebrow) {font-size:14px;line-height:1.55}
+[data-directory=events]>.reader-filters {background:var(--soft);border:1px solid var(--line);border-radius:10px;gap:8px 14px;padding:16px 18px}
+[data-directory=events]>.reader-filters>label {font-size:14px}
+[data-directory=events] .browse-options {flex-basis:100%;margin:0}
+[data-directory=events] .browse-options[open] {min-width:0}
+[data-directory=events] .browse-options .reader-filters {margin-bottom:0}
+[data-directory=events]>.meta {font-size:14px;line-height:1.6;max-width:83ch}
+[data-view=events] .dated-entry h2 {font:600 17px/1.4 var(--sans)}
+[data-view=references] .reader-links a:first-child {display:inline-block;padding:8px 14px;border-radius:6px;background:var(--soft);font-weight:600}
+@media(max-width:760px){
+  .reader-list .dated-entry {grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .dated-entry small {display:inline;margin-inline-start:8px}
+  .dated-entry>div:nth-child(2) {grid-column:1/-1;grid-row:2}
+  .dated-entry .entry-status {grid-column:2;grid-row:1;font-size:12px;padding:3px 7px}
+  [data-directory=events]>.reader-filters>label {flex:1 1 100%}
+  [data-directory=events]>.reader-filters>label select {max-width:100%}
+}
 .reader-list .eyebrow {color:#715827;font-size:11px;letter-spacing:.09em}
 .browse-summary,.browse-options,.browse-pages {margin:12px 0;font-size:14px}
 .browse-options summary {cursor:pointer;color:var(--forest);text-decoration:underline;text-underline-offset:3px}

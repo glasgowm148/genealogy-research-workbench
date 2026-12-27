@@ -111,10 +111,28 @@
     controls.append(field(label, input));
     return input;
   }
-  const search = add('q', 'Search', node('input'));
+  const chronology=view==='events';
+  const references=view==='references';
+  const eventModes=[
+    ['life','Life events','Personal events'],['mention','Record mentions','Records mentioning people'],
+    ['family','Family evidence','Wider family evidence'],['unresolved','Dates needing review','Dates needing review'],
+    ['research','Later research & DNA','Later research & DNA']
+  ];
+  const search = add('q', chronology?'Search the chronology':'Search', node('input'));
   search.type = 'search';
   search.placeholder = embedded?'Person, place, profile or question':'Name, place or words';
   for (const [key, label] of Object.entries(data.facets)) {
+    if (chronology && key==='mode') {
+      const menu=add(key,'Show',select([...eventModes.map(([,value,title])=>[value,title]),['','All entries']]));
+      // Keep existing selection links inclusive. The unfiltered chronology
+      // opens on personal events when this edition has them.
+      const alias=eventModes.find(([id])=>id===params.get('mode'));
+      const filtered=selection?.members || selection?.place || [...params.keys()].length;
+      if (alias) params.set(key,alias[1]);
+      else if (params.get(key)==='all') params.set(key,'');
+      menu.value=!filtered && data.rows.some(row=>row.tags.mode==='Life events')?'Life events':'';
+      continue;
+    }
     const unique = [...new Set(data.rows.map(r => r.tags?.[key]).filter(Boolean))];
     unique.sort((a,b) => a.localeCompare(b, undefined, {numeric: true}));
     const groups = view==='review' && key==='kind' ? [
@@ -576,13 +594,24 @@
     }
     const year=row.dates||row.year;
     const tags = [year, ...Object.values(row.tags || {})].filter(Boolean);
-    if (tags.length) li.append(node('p', tags.join(' · '), 'eyebrow'));
+    const indexed=chronology||references;
+    const content=indexed?node('div'):li;
+    if (indexed) {
+      li.className='dated-entry';
+      const date=node('div',year||'Undated');
+      const area=references?row.tags?.area:row.tags?.region;
+      if (area) date.append(node('small',area));
+      li.append(date,content);
+      if (row.tags?.type) content.append(node('p',row.tags.type,'eyebrow'));
+      const status=references?row.tags?.held:row.tags?.mode;
+      if (status) li.append(node('span',status,'entry-status'));
+    } else if (tags.length) li.append(node('p', tags.join(' · '), 'eyebrow'));
     const title = node('h'+level);
     title.append(anchor(row.url, row.title));
     if (view==='person-index'||view==='notables') title.append(peek('person',row.url,row.title));
-    li.append(title);
+    content.append(title);
     if(view==='review'&&row.review_context)reviewed(row,li);
-    else if (row.detail) li.append(node('p', row.detail));
+    else if (row.detail && (!chronology || row.detail!==String(year))) content.append(node('p',row.detail));
     if (row.links?.length) {
       const related = node(view==='notables'?'ul':'p', '', 'meta');
       row.links.forEach(([url, label], i) => {
@@ -598,11 +627,11 @@
         const more=node('details');
         more.append(node('summary','Sources & evidence'),related);
         li.append(more);
-      }else li.append(related);
+      }else content.append(related);
     }
     if (view==='events') {
       const source=row.tags.mode==='Record mentions';
-      li.append(source ? peek('record',row.url,row.title,'Source & detail') : peek('evidence',row,row.title,'Inspect the assertion'));
+      content.append(source ? peek('record',row.url,row.title,'Source & detail') : peek('evidence',row,row.title,'Inspect the assertion'));
     }
     if (data.review&&!row.closed) li.append(editor(row));
     if (viewer && row.tags.kind === 'Image') {
@@ -843,7 +872,8 @@
     if (save) saveQuery({...Object.fromEntries(Object.keys(aliases).map(k => [k,''])),
       ...(view === 'candidate-matches' ? {malesOnly:'',males_only:'',leadPage:overflow.open?offset+2:''} : {}),
       ...(data.review ? {item:selected} : {}), ...(view === 'queue' ? {review:''} : {}), ...query, ...(view==='library'?{topic:'',category:'',view:'',display:'list'}:{}),
-      ...(['library','notables'].includes(view)?{sort:''}:{}), page: page ? page + 1 : ''});
+      ...(['library','notables'].includes(view)?{sort:''}:{}),
+      ...(chronology?{mode:eventModes.find(([,v])=>v===query.mode)?.[0]||'all'}:{}), page: page ? page + 1 : ''});
     if (browse) {
       if (found.length) summary.append(' · Page '+(page+1)+' of '+count);
       numberLinks(count);
@@ -865,7 +895,18 @@
     page = 0; render(true); search.focus();
   });
   box.querySelector(':scope > .reader-pager')?.remove();
-  if (browse) {
+  if (chronology) {
+    const options=node('details',null,'browse-options');
+    const filters=node('div',null,'reader-filters');
+    options.append(node('summary','More filters and export'),filters);
+    const first=[search,fields.get('mode')].map(input=>input.parentElement);
+    options.open=[...fields].some(([key,input])=>!['mode','q'].includes(key)&&input.value);
+    for (const control of [...controls.children]) if (!first.includes(control)) filters.append(control);
+    controls.append(options);
+    const help=node('p','Personal events describe the person’s life. A record can also mention a witness or relative. '+
+      'Dates needing review include undated entries and conflicting vital dates. Later research is listed separately.','meta');
+    box.prepend(controls,help,summary);
+  } else if (browse || references) {
     const options=node('details',null,'browse-options');
     options.append(node('summary','Search and filter this list'),controls);
     options.open=[...fields.keys()].some(k=>params.has(k));
