@@ -313,7 +313,10 @@ class Directories:
     ) -> None:
         route = view + ".html"
         compact = view in {"person-index", "family-groups"}
-        size = BROWSE_SIZE if compact or view in ("references", "source-records") else 12 if view == "review" else PAGE_SIZE
+        if compact or view in ("references", "source-records"):
+            size = BROWSE_SIZE
+        else:
+            size = {"review": 12, "early-records": 24}.get(view, PAGE_SIZE)
         intro = (opening or header(section, headline or heading, lead)) + before
         if not entries:
             self.pages[route] = intro + f'<p class="empty-state">{text(empty)}</p>' + after

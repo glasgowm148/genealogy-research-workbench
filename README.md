@@ -57,7 +57,7 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 
 | Area | Pages |
 | --- | --- |
-| People | Catalogue, dossiers, saved searches, early records, notables, parent candidates, external profile checks and optional duplicate review |
+| People | Catalogue, dossiers, saved searches, early records by period with links to the atlas, notables, parent candidates, external profile checks and optional duplicate review |
 | Families & places | Surname and family groups, regional studies, place pages, maps of records and journeys, interactive statistics |
 | Family tree | Atlas, whole tree, family, branches, hourglass, sun, lanes, timeline, readable lists, comparison and connection paths |
 | DNA | Choose a branch to read direct and downstream placements, linked studies and their limitations. Explore comparisons, the paternal timeline and research priorities when supplied. |

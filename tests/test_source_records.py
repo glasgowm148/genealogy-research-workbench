@@ -70,6 +70,7 @@ class SourceRecordTests(unittest.TestCase):
         self.assertCountEqual(ids, [row["id"] for row in data])
         self.assertIn("101 uncited records", (site / "records.html").read_text())
         self.assertIn("Browse all 101 entries", (site / "sources.html").read_text())
+        self.assertIn("source-records.html", (site / "early-records.html").read_text())
         self.assertIn("Book &lt;100&gt;", (site / "browse/source-records-2.html").read_text())
         self.assertIn("data/source-records.json", (site / "data/manifest.json").read_text())
         self.assertNotIn("Receipt 000", (site / "data/records-index.json").read_text())
@@ -78,6 +79,7 @@ class SourceRecordTests(unittest.TestCase):
                 self.r.add_citation(tx, source_id=self.source, record_id=rid, locator="book", access="public")
         build_from_database(self.fx.project, site)
         self.assertNotIn("uncited records", (site / "records.html").read_text().lower())
+        self.assertNotIn("source-records.html", (site / "early-records.html").read_text())
         self.assertIn("Receipt 000", (site / "data/records-index.json").read_text())
         for path in ("source-records.html", "records/uncited/index.html", "data/source-records.json",
                      "data/source-records-directory.js", "browse/source-records-2.html"):

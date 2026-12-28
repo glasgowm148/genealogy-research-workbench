@@ -361,6 +361,9 @@ class ReaderTests(unittest.TestCase):
             early = script(paths["data/early-records-directory.js"])["rows"]
             self.assertEqual([(1791, "Life event"), (1791, "Record dated")],
                              sorted((row.get("year"), row["tags"]["mode"]) for row in early))
+            for row in early:
+                self.assertIn(["tree.html#view=family&person=ada", "Locate in the atlas"], row["links"])
+            self.assertIn("Source details", [label for row in early for _, label in row["links"]])
             self.assertEqual(6, paths["events.html"].read_text().count('class="dated-entry"'))
             self.assertIn('class="dated-entry"', paths["references.html"].read_text())
             self.assertFalse(check_site(Path(temp))["broken"])

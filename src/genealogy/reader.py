@@ -1663,10 +1663,12 @@ class Reader:
             key = "data/readings/" + PurePosixPath(path).stem + ".js"
             self.files[key] = "window.GENEALOGY_TRANSCRIPTION=" + script_data(row["transcription"]) + ";\n"
 
-    @staticmethod
-    def early_guide(entries: list[Entry]) -> str:
+    def early_guide(self, entries: list[Entry]) -> str:
+        uncited = ""
+        if self.project.get("source_records"):
+            uncited = '<p><a href="source-records.html">Browse uncited records separately →</a></p>'
         if not entries:
-            return ""
+            return uncited
         start, end = entries[0].year, entries[-1].year
         periods = Counter(e.year // 50 * 50 for e in entries)
         return (
@@ -1675,8 +1677,18 @@ class Reader:
             'A mention establishes a name in a record, and may leave the family connection open.</p>'
             '<p class="reader-links">' + " ".join(
                 link(f"early-records.html?from={y}&to={y + 49}", f"{y}–{y + 49} ({n:,})") for y, n in sorted(periods.items())
-            ) + '</p><a href="events.html">Include undated mentions →</a></details>'
+            ) + '</p><a href="events.html">Include undated mentions →</a></details>' + uncited
         )
+
+    @staticmethod
+    def early_links(links, people, references=()):
+        """Keep a shared occurrence distinct from an individual's family tree."""
+        result = list(links)
+        for n, target in enumerate(sorted(references)[:3], 1):
+            result.append((target, f"Record {n}"))
+        if len(people) == 1:
+            result.append(("tree.html#view=family&person=" + quote(people[0], safe=""), "Locate in the atlas"))
+        return result
 
     def uncited_records(self) -> None:
         rows = self.project.get("source_records", [])
@@ -1884,7 +1896,7 @@ class Reader:
                         detail,
                         {"era": period(year), "type": kind, "region": area,
                          "mode": "Record dated" if row.get("record_date") else "Record linked to a dated event"},
-                        participants,
+                        self.early_links([*participants, (self.urls[row["source_id"]], "Source details")], name_ids),
                         year,
                         terms=names, ids=name_ids if self.publish_readings else [],
                     )
@@ -1946,7 +1958,7 @@ class Reader:
                         entry.url,
                         detail,
                         {"era": period(year), "type": kind, "region": area, "mode": "Life event"},
-                        links,
+                        self.early_links(links, who, entry.evidence_urls),
                         year,
                         terms=names, ids=who if self.publish_readings else [],
                     )

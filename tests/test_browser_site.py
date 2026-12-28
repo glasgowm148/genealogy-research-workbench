@@ -828,6 +828,43 @@ class BrowserSiteTests(unittest.TestCase):
         bar.get_by_role('link', name='Show everyone').click()
         self.assertIn('2 of 2', status.inner_text())
 
+    def test_early_periods_keep_boundary_years_and_shared_occurrences(self):
+        from test_reader import chronology_case
+        sample = chronology_case()
+        for year in (1449, 1450, 1600, 1601, 1650, 1651):
+            people = [f"witness-{year}"]
+            if year == 1650:
+                people.append("other-witness")
+            for pid in people:
+                sample.add(Person(pid, names=[Name("Witness " + pid)], event_ids=[str(year)],
+                                  living=LivingStatus.DECEASED, sensitivity=AccessLevel.PUBLIC))
+            sample.add(Event(str(year), "residence", date=str(year), participant_ids=people))
+        build_site(sample, ProjectConfig(), self.root / "early", directory_urls=True)
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        base = urljoin(self.base, "../early/early-records/")
+        page.goto(base + "?era=all")
+        summary = page.locator("[data-directory] > .reader-count")
+        self.assertIn("5 of 8 entries", summary.inner_text())
+        era = page.locator("select[name=era]")
+        self.assertEqual("all", era.input_value())
+        for key, total in (("0-1449", 1), ("1450-1600", 2), ("1601-1650", 2)):
+            era.select_option(key)
+            self.assertIn(f"{total} of 8 entries", summary.inner_text())
+        page.reload()
+        self.assertEqual("1601-1650", era.input_value())
+        # A shared entry links both witnesses without selecting a head of the family.
+        links = page.get_by_role("link", name="Locate in the atlas")
+        self.assertEqual(1, links.count())
+        self.assertIn("person=witness-1601", links.get_attribute("href"))
+        page.locator("input[name=from]").fill("1650")
+        self.assertEqual("1650", page.locator("input[name=to]").input_value())
+        self.assertIn("1 of 8 entries", summary.inner_text())
+        self.assertEqual(0, links.count())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        page.goto(base + "?era=1651-1800&to=1790")
+        self.assertIn("1 of 8 entries", summary.inner_text())
+
     def test_chronology_links_select_the_right_reading_and_keep_extra_filters(self):
         from test_reader import chronology_case
         build_site(chronology_case(), ProjectConfig(), self.root / "chronology", directory_urls=True)

@@ -114,6 +114,27 @@
   const candidates = view === 'candidate-matches';
   if (candidates) data.facets.sex ||= 'Recorded sex';
   const chronology=view==='events';
+  const earlyPeriods = new Map();
+  if (view==='early-records') {
+    for (const [id,first,last,label] of [
+      ['all',0,1650,'All entries through 1650'], ['1450-1600',1450,1600,'1450–1600'],
+      ['0-1449',0,1449,'Before 1450'], ['1601-1650',1601,1650,'1601–1650']
+    ]) {
+      if (params.get('era')===id || data.rows.some(r=>r.year>=first && r.year<=last)) {
+        earlyPeriods.set(id,{first,last,label});
+      }
+    }
+    // Retain custom range links and let explicit year bounds override a preset.
+    const era = params.get('era');
+    if (era==='all' || /^\d{1,4}-\d{1,4}$/.test(era)) {
+      if (!earlyPeriods.has(era) || params.has('from') || params.has('to')) {
+        const [first,last] = era==='all' ? ['0','1650'] : era.split('-');
+        if (!params.has('from') && +first) params.set('from',first);
+        if (!params.has('to')) params.set('to',last);
+        params.delete('era');
+      }
+    }
+  }
   const references=view==='references';
   const eventModes=[
     ['life','Life events','Personal events'],['mention','Record mentions','Records mentioning people'],
@@ -144,6 +165,9 @@
     const groups = view==='review' && key==='kind' ? [
       ['', 'All review items'], ['Maintained conclusion','Maintained conclusions'], ['Date/role conflict','Date and role conflicts']
     ] : [['','All']];
+    if (key==='era') {
+      for (const [id,period] of earlyPeriods) groups.push([id,period.label]);
+    }
     add(key, label, select([...groups, ...unique.map(v => [v, v])]));
   }
   if (data.years) {
@@ -258,12 +282,6 @@
   }
   if (view === 'queue' && !params.has('draft') && ['pending','complete'].includes(params.get('review'))) {
     params.set('draft', params.get('review') === 'complete' ? 'staged' : 'pending');
-  }
-  if (view==='early-records'&&/^\d{1,4}-\d{1,4}$/.test(params.get('era'))) {
-    const [first,last]=params.get('era').split('-');
-    if (!params.has('from')&&+first) params.set('from',first);
-    if (!params.has('to')) params.set('to',last);
-    params.delete('era');
   }
   if(view==='library'&&!params.has('kind'))params.set('kind',params.get('topic')||params.get('category')||'');
   if (params.get('sort')==='name'&&!params.has('order')) params.set('order','title');
@@ -776,6 +794,10 @@
     const locations = fold(query.location).split(/\s+/).filter(Boolean);
     const active = Object.keys(data.facets).filter(k => query[k]);
     const matchesFacet = (row, k) => {
+      if (k==='era' && earlyPeriods.has(query[k])) {
+        const {first,last} = earlyPeriods.get(query[k]);
+        return row.year>=first && row.year<=last;
+      }
       if (view==='review' && k==='kind') {
         const conflict = ['Date conflict', 'Role conflict'].includes(row.tags.kind);
         if (query[k]==='Date/role conflict') return conflict;
@@ -901,6 +923,17 @@
   controls.addEventListener('submit', e => e.preventDefault());
   fields.forEach(input => input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {
     if(view==='library')libraryList=true;
+    if (earlyPeriods.size) {
+      const era = fields.get('era');
+      const period = earlyPeriods.get(era.value);
+      if (period && input===era) {
+        fields.get('from').value=fields.get('to').value='';
+      } else if (period && (input===fields.get('from') || input===fields.get('to'))) {
+        if (input===fields.get('from')) fields.get('to').value=period.last;
+        else fields.get('from').value=period.first||'';
+        era.value='';
+      }
+    }
     page = 0; render(true);
   }));
   if (selection) selection.onchange = () => {page=0;render(true);};
