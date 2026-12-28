@@ -82,11 +82,24 @@ class RenderedTests(unittest.TestCase):
         self.assertIn(("People", "people/Invented-A.html", "people/p-A.html"), list(sample_pairs(self.old, self.new)))
         report = compare(self.old, self.new)
         self.assertEqual(report["profiles"], {
+            "bookmarks": {"not_registered": 2},
             "matched": 2, "same_display_name": 2, "years": {"birth": {"same": 1, "different": 1}, "death": {"neither": 2}},
             "date_text": {"birth": {"different": 2}, "death": {"reference_only": 2}},
             "place_text": {"birth": {"same": 1, "reference_only": 1}, "death": {"neither": 2}},
             "parent_links": {"same": 1, "reference_only": 0, "reader_only": 0}})
         self.assertNotRegex(json.dumps(report), r"Invented-|local-[AB]|Private Example|1817|Secret Harbour")
+        routes = self.new / "data/entry-points.json"
+        links = json.loads(routes.read_text())
+        links.update({"people/Invented-A.html": "people/p-A.html", "people/Invented-B.html": "people/p-A.html"})
+        routes.write_text(json.dumps(links))
+        bookmark = self.new / "people/Invented-A.html"
+        bookmark.write_text('<script src="../assets/route.js"></script><main><a href="p-B.html">Other</a></main>')
+        self.assertEqual({"broken": 1, "different_target": 1}, compare(self.old, self.new)["profiles"]["bookmarks"])
+        bookmark.write_text('<script src="../assets/route.js"></script><main><a href="p-A.html">Current</a></main>')
+        self.assertEqual({"broken": 1, "different_target": 1}, compare(self.old, self.new)["profiles"]["bookmarks"])
+        (self.new / "assets").mkdir()
+        (self.new / "assets/route.js").write_text("/* Fictional navigation script */")
+        self.assertEqual({"redirected": 1, "different_target": 1}, compare(self.old, self.new)["profiles"]["bookmarks"])
         rows.append({**rows[0], "html_url": "people/p-C.html"})
         index.write_text(json.dumps(rows))
         self.assertEqual(compare(self.old, self.new)["profiles"]["matched"], 1)

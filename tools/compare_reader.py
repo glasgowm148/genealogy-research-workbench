@@ -329,7 +329,7 @@ def shared_profiles(reference: Path, site: Path):
             yield page, target, old, new
 
 
-def profile_counts(reference: Path, site: Path):
+def profile_counts(reference: Path, site: Path, routes):
     """Separate absent data, year disagreements and differences in the recorded wording."""
     comparisons = {field: {"birth": Counter(), "death": Counter()}
                    for field in ("years", "date_text", "place_text")}
@@ -345,8 +345,25 @@ def profile_counts(reference: Path, site: Path):
         return value if isinstance(value, str) and value.strip() else None
 
     ids, reference_links, reader_links = {}, set(), set()
+    bookmarks = Counter()
+    has_router = present(site, "assets/route.js")
     same_name = 0
-    for _, _, old, new in shared_profiles(reference, site):
+    for before, after, old, new in shared_profiles(reference, site):
+        # The manifest can name a valid page and still point to the wrong
+        # person. Check both the destination and the actual shortcut.
+        address = before.relative_to(reference).as_posix()
+        destination = after.relative_to(site).as_posix()
+        if address == destination:
+            bookmarks["direct"] += 1
+        elif address not in routes:
+            bookmarks["not_registered"] += 1
+        elif routes[address] != destination:
+            bookmarks["different_target"] += 1
+        elif (not has_router or not present(site, address)
+              or not contains(site / address, f'<a href="{after.name}"'.encode(), b'src="../assets/route.js"')):
+            bookmarks["broken"] += 1
+        else:
+            bookmarks["redirected"] += 1
         key = old["id"].casefold()
         ids[new["id"]] = key
         same_name += bool(old.get("name") and old["name"] == new.get("name"))
@@ -363,7 +380,7 @@ def profile_counts(reference: Path, site: Path):
     shared = set(ids.values())
     before = {(child, parent.casefold()) for child, parent in reference_links if parent.casefold() in shared}
     after = {(child, ids[parent]) for child, parent in reader_links if parent in ids}
-    return {"matched": len(shared), "same_display_name": same_name, **comparisons,
+    return {"matched": len(shared), "same_display_name": same_name, "bookmarks": bookmarks, **comparisons,
             "parent_links": {"same": len(before & after), "reference_only": len(before - after),
                              "reader_only": len(after - before)}}
 
@@ -419,7 +436,7 @@ def compare(reference: Path, site: Path):
     return {
         "reference_files": total,
         "workbench_files": sum(1 for _ in documents(site)),
-        "profiles": profile_counts(reference, site),
+        "profiles": profile_counts(reference, site, routes),
         "downloads": downloads(reference, site),
         "missing": [row["section"] for row in comparisons if not row["available"]],
         "comparison": comparisons,
