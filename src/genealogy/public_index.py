@@ -50,6 +50,7 @@ DISCOVERY = {
 BULK = {
     "data/site.json": "Full public research data",
     "data/site.csv": "Public records by entity type",
+    "data/source-records.json": "Uncited source records and their catalogue links",
     "data/places.geojson": "Places with supplied coordinates",
     "data/public-tree.ged": "Public tree, GEDCOM 5.5.1",
     **dict.fromkeys((portable.STANDALONE, portable.ALTERNATE), "Interactive family atlas, self-contained HTML"),

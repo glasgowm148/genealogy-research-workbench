@@ -165,6 +165,22 @@ open. A disproved or withheld event supplies no vital details. Neither that even
 nor a rejected identification can establish that a person of unknown living
 status is old enough for publication.
 
+### Records without a citation
+
+The public projection can show catalogue details from the existing `record`
+table even before a citation has been made. The record and source must be
+public. Any cited record, including one with a private citation, is excluded
+from this list. A non-public or mismatched copy, a withheld place, a private
+mention, a link to a protected person or a withheld name in the description
+also prevents publication.
+
+`SourceRecord` carries a title, source, type, locator, date and any public
+place. Abstracts, readings, identity proposals, copy details, record URLs
+and extra fields stay outside this list. Its public entries appear under
+`source_records` in the site export and in `data/source-records.json`, with
+links to the bibliography. They add nothing to citation or assessment counts.
+The separate directory is omitted when there are no eligible entries.
+
 ## Builds
 
 `genealogy build` renders into a fresh `.<output>.staging` directory from one

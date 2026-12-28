@@ -234,6 +234,19 @@ class Source(Record):
 
 
 @dataclass(slots=True)
+class SourceRecord(Record):
+    """Catalogue description of a record for which no citation has been made."""
+
+    source_id: str
+    title: str
+    category: str | None = None
+    locator: str | None = None
+    date: str | None = None
+    place_id: str | None = None
+    sensitivity: Sensitivity = Sensitivity.PRIVATE
+
+
+@dataclass(slots=True)
 class Citation(Record):
     source_id: str
     locator: str | None = None
@@ -443,7 +456,7 @@ class ImportProvenance(Record):
 
 MODEL_TYPES: dict[str, type[Record]] = {
     cls.__name__: cls
-    for cls in (Place, Event, Person, Relationship, Source, Citation, Claim,
+    for cls in (Place, Event, Person, Relationship, Source, SourceRecord, Citation, Claim,
                 Evidence, Hypothesis, ResearchQuestion, Finding, Study, Search, ImportProvenance)
 }
 MODEL_TYPES["Haplogroup"] = Haplogroup

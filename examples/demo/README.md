@@ -6,6 +6,11 @@ All people, records, research and branch labels in this example are invented. Co
 
 ## Explore the extended reader
 
+Try **Records & sources → Uncited records**. Select **Notice** and enter
+`1820` as the starting year. The ferry timetable remains, while the undated
+warehouse sale drops out. Open the timetable to see the original newspaper
+source and compare its other entries with the cited advertisement.
+
 
 From a checkout with Python 3.11 or later, run `make demo`. On systems without Make, use `PYTHONPATH=src python tools/build_demo.py` in a POSIX shell, or `python tools/build_demo.py` with the workbench installed.
 

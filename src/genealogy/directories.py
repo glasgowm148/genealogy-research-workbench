@@ -59,7 +59,7 @@ DNA_ROUTES = {
     "branch-priorities.html": ("branch-priorities", "DNA research priorities"),
 }
 
-DIRECTORY_ROUTES = (*ROUTES, *DNA_ROUTES, *FINDING_ROUTES, "documents.html")
+DIRECTORY_ROUTES = (*ROUTES, *DNA_ROUTES, *FINDING_ROUTES, "documents.html", "source-records.html")
 
 
 def external_url(value: Any) -> str | None:
@@ -312,7 +312,7 @@ class Directories:
     ) -> None:
         route = view + ".html"
         compact = view in {"person-index", "family-groups"}
-        size = BROWSE_SIZE if compact or view == "references" else 12 if view == "review" else PAGE_SIZE
+        size = BROWSE_SIZE if compact or view in ("references", "source-records") else 12 if view == "review" else PAGE_SIZE
         intro = (opening or header(section, headline or heading, lead)) + before
         if not entries:
             self.pages[route] = intro + f'<p class="empty-state">{text(empty)}</p>' + after

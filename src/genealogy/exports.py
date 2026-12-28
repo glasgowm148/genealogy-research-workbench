@@ -24,7 +24,7 @@ CASE_COLLECTIONS = {
     "ResearchQuestion": "questions", "Finding": "findings", "Study": "studies",
     "Search": "searches",
 }
-COLLECTIONS += ("haplogroups",)
+COLLECTIONS += ("haplogroups", "source_records")
 CASE_COLLECTIONS["Haplogroup"] = "haplogroups"  # DNA branches: names, reported dates and notes only
 
 
@@ -83,6 +83,10 @@ def project_for_public_export(case: ResearchCase, config: ProjectConfig) -> dict
     project: dict[str, Any] = {"project": {"title": config.name}}
     for source_kind, destination in CASE_COLLECTIONS.items():
         project[destination] = safe.get(source_kind, [])
+    # Leave existing exports byte-for-byte unchanged when there are no
+    # separately catalogued records.
+    if safe.get("SourceRecord"):
+        project["source_records"] = safe["SourceRecord"]
     # Some consumers, including GEDCOM readers, only receive the date string.
     for event in project["events"]:
         if event.get("date") and event.get("date_precision") in {"after", "before"}:

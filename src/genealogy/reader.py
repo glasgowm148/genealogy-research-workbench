@@ -1674,6 +1674,38 @@ class Reader:
             ) + '</p><a href="events.html">Include undated mentions →</a></details>'
         )
 
+    def uncited_records(self) -> None:
+        rows = self.project.get("source_records", [])
+        if not rows:
+            return
+        entries, catalogue = [], []
+        for row in rows:
+            sid = row["source_id"]
+            source = self.sources[sid]
+            pid = row.get("place_id")
+            date = row.get("date")
+            entry = Entry(
+                row["title"], self.urls[sid],
+                " · ".join(filter(None, (source["title"], row.get("locator")))),
+                {"type": words(row.get("category") or source["source_type"]), "date": "Dated" if date else "Undated"},
+                links=[(self.urls[pid], self.places[pid]["name"])] if pid else [],
+                dates=display_date(date) if date else "", year=year_of(date),
+                terms=" ".join((sid, row["id"], source.get("repository") or "")), record_id=row["id"],
+            )
+            entries.append(entry)
+            catalogue.append({**row, "source_url": self.urls[sid], "source_title": source["title"]})
+        entries.sort(key=lambda e: (e.year is None, e.year or 0, e.title.casefold(), e.record_id))
+        self.files["data/source-records.json"] = script_data(catalogue) + "\n"
+        self.indexes.add(
+            "source-records", "Records & sources", "Uncited records",
+            "These entries are listed in the sources. No citation connects them to a claim. "
+            "Choose a title to see the source and its catalogue details.",
+            entries, {"type": "Record type", "date": "Date available"}, years=True,
+            before='<p class="reader-links"><a href="records.html">Search cited records</a> · '
+            '<a href="sources.html">Sources</a> · <a href="data/source-records.json">Download catalogue (JSON)</a></p>',
+        )
+        self.pages["data.html"] += '<p><a href="data/source-records.json">Uncited source records (JSON)</a></p>'
+
     def records(self, records_index: dict[str, Any]) -> None:
         """Use the records table's dates and places, including its chronology fallback."""
         from .labels import quality_label
@@ -2683,6 +2715,7 @@ class Reader:
         self.dna(dna_branches, dna_people)
         self.profiles(profiles)
         self.download_guide(download_table, profiles)
+        self.uncited_records()
         research_pages.pair_index(self, profiles=bool(profiles))
         self.documents(published_files)
         self.search_rows.extend(

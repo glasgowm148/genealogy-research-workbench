@@ -30,7 +30,7 @@ from typing import Any
 
 from ..models import (
     Citation, Claim, Event, Evidence, Finding, Haplogroup, Hypothesis, ImportProvenance, Person, Place, Record,
-    Relationship, ResearchQuestion, Search, Source, Study,
+    Relationship, ResearchQuestion, Search, Source, SourceRecord, Study,
 )
 from .core import Tx
 from .services import NameInput, Research, stable_id
@@ -202,6 +202,13 @@ class RecordLoader:
                                       repository_id=repository_id)
         for ident in record.external_ids:
             self.research.map_external(self.tx, source_id, ident.system, ident.value, url=ident.url, status="alias")
+
+    def _SourceRecord(self, record: SourceRecord) -> None:
+        self.research.add_record(
+            self.tx, id=self.id_for(record.id), source_id=self.id_for(record.source_id),
+            title=record.title, record_type=record.category, locator=record.locator,
+            date_original=record.date, date_start=_iso(record.date),
+            place_id=self.id_for(record.place_id) if record.place_id else None, access=self._access(record))
 
     def _Citation(self, record: Citation) -> None:
         record_id = None
@@ -404,7 +411,7 @@ class RecordLoader:
 
 
 ORDER = {name: index for index, name in enumerate((
-    "ImportProvenance", "Place", "Haplogroup", "Person", "Source", "Citation", "Event", "Claim", "Relationship",
+    "ImportProvenance", "Place", "Haplogroup", "Person", "Source", "SourceRecord", "Citation", "Event", "Claim", "Relationship",
     "Evidence", "Hypothesis", "ResearchQuestion", "Finding", "Search", "Study"))}
 
 

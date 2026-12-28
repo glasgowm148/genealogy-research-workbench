@@ -52,6 +52,14 @@ def add_notice(project, research, tx, path, prepared):
     source = research.register_source(
         tx, id="src:gazette", title="The Fennwick Gazette (fictional)", kind="newspaper", access="public",
     )
+    # A catalogue entry need not be evidence for anyone in the family.
+    for key, title, kind, when, locator in (
+        ("ferry", "New ferry timetable for the East Quay", "Notice", "1821", "No. 6, p. 3"),
+        ("repairs", "Repairs to the harbour steps", "Report", "1823", "No. 29, p. 1"),
+        ("sale", "Sale of a warehouse by the quay", "Notice", None, "Loose insert"),
+    ):
+        research.add_record(tx, id=f"record:{key}", source_id=source, record_type=kind, title=title,
+                            date_original=when, locator=locator, place_id="place:quay", access="public")
     record = research.add_record(
         tx, id="record:notice", title="New Views of the East Quay", source_id=source,
         summary="A fictional advertisement names the engraver. It gives no information about her family.",

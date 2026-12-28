@@ -62,7 +62,7 @@ The screenshots show the earlier layout of the [fully fictional Alderwick demo](
 | Families & places | Surname and family groups, regional studies, place pages, maps of records and journeys, interactive statistics |
 | Family tree | Atlas, whole tree, family, branches, hourglass, sun, lanes, timeline, readable lists, comparison and connection paths |
 | DNA | Choose a branch to read direct and downstream placements, linked studies and their limitations. Explore comparisons, the paternal timeline and research priorities when supplied. |
-| Records & sources | Record search, source collections, citations, transcriptions, evidence assessments, approved copies and archive enquiries |
+| Records & sources | Cited and uncited records, source collections, transcriptions, evidence assessments, approved copies and archive enquiries |
 | Research | Studies, subjects, questions, hypotheses, review drafts and relationship changes |
 | Latest findings | Dated discoveries, a feed and progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles, feed and DNA documentary register. |
 | About | Coverage, data downloads, a public manifest with checksums, project status, changes, resources, privacy and optional corrections |
@@ -151,6 +151,8 @@ If your project already publishes an original atlas through exact-file approvals
 ## Continue the research
 
 Research lives in one SQLite database per project (`private/research.sqlite`). Every command below writes through the same audited services; nothing edits JSON files.
+
+You can catalogue a record before citing it. **Uncited records** lets readers search public entries by title, source, type, locator and year. Adding a citation removes the separate entry. The public list excludes private copies, protected people and unreviewed notes. Try searching for `ferry` in the [Alderwick example](examples/demo/README.md).
 
 ```sh
 genealogy --project my-family source add "Parish register of St Ann" --repository "County Record Office"

@@ -105,6 +105,7 @@ ROUTES.update(directories.ROUTES)
 # off, so a rebuild removes them.
 OPTIONAL_ROUTES = {**directories.DNA_ROUTES, **directories.FINDING_ROUTES, "corrections.html": ("corrections", "Corrections")}
 OPTIONAL_ROUTES["documents.html"] = ("documents", "Document viewer")
+OPTIONAL_ROUTES["source-records.html"] = ("source-records", "Uncited records")
 OPTIONAL_ROUTES["duplicates.html"] = ("duplicates", "Possible duplicates")  # [research] duplicates = true
 OPTIONAL_ROUTES["dna.html"] = ("dna", "DNA")  # built when the case has public Haplogroup records; titled by [site] dna_heading
 DATA_FILES = {"data/site.json", "data/site.csv", "data/places.geojson", "data/routes.json", "data/site-data.js",
@@ -120,6 +121,7 @@ PROGRESS_COUNTS = ("people", "with_assessed_parent", "parent_links", "assessed_p
 DATA_FILES |= {"data/search-index.json", "data/search-index.js"}  # the sidebar search: titles and one short line per record
 DATA_FILES.update({"data/portable-atlas.js", portable.STANDALONE, portable.ALTERNATE, "assets/crest.svg"})
 DATA_FILES.add("data/source-index.js")  # searchable bibliography on a paginated sources page
+DATA_FILES.add("data/source-records.json")
 DATA_FILES.add("data/records-index.js")  # the records table: one compact row per public citation
 DATA_FILES.add("data/findings-index.js")  # a long findings log's filters search every finding, not only the newest
 # The fields the browser script reads. ``data/site.json`` keeps every public
@@ -296,7 +298,7 @@ class _PackedPages(MutableMapping[str, str]):
 
 
 def _page_store(project: dict[str, Any]) -> MutableMapping[str, str]:
-    return _PackedPages() if any(len(project[key]) > INLINE_LIMIT for key in exports.COLLECTIONS) else {}
+    return _PackedPages() if any(len(project.get(key, ())) > INLINE_LIMIT for key in exports.COLLECTIONS) else {}
 
 
 def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, directory_urls: bool = False,
@@ -320,6 +322,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     published_files = {p: ids for p, ids in (published_files or {}).items() if document_target(p)}
     if published_files:
         routes["documents.html"] = OPTIONAL_ROUTES["documents.html"]
+    uncited = project.get("source_records", [])
+    by_source = defaultdict(list)
+    for record in uncited:
+        by_source[record["source_id"]].append(record)
+    if uncited:
+        routes["source-records.html"] = OPTIONAL_ROUTES["source-records.html"]
+    uncited_link = (f'<p class="reader-links"><a href="source-records.html">Browse {len(uncited):,} uncited '
+                    f'record{"" if len(uncited) == 1 else "s"}</a> catalogued in the sources.</p>' if uncited else "")
     if config.boolean("research", "duplicates", False):
         routes["duplicates.html"] = OPTIONAL_ROUTES["duplicates.html"]
     if project.get("haplogroups"):
@@ -505,6 +515,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if not isinstance(rows, list):
             continue
         for row in rows:
+            if collection == "source_records":
+                record_routes[row["id"]] = record_routes[row["source_id"]]
+                continue
             route = people_urls.get(row["id"]) or study_urls.get(row["id"]) or place_urls.get(row["id"])
             if not route:
                 route = {"events": "timeline.html", "places": "places.html", "sources": "sources.html", "citations": "sources.html", "relationships": "tree.html"}.get(collection, "research.html")
@@ -637,7 +650,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             return (f"{person_name(row['subject_id'])} — " if row.get("subject_id") in people else "") + f'{row["predicate"]}: {row.get("value", "")}'
         if collection == "evidence":
             return "Evidence assessment"
-        field = {"places": "name", "sources": "title", "studies": "title", "findings": "conclusion", "questions": "question",
+        field = {"places": "name", "sources": "title", "source_records": "title", "studies": "title", "findings": "conclusion", "questions": "question",
                  "hypotheses": "statement", "searches": "search", "haplogroups": "name"}.get(collection)
         return str(row[field]) if field and row.get(field) else "Linked record"
 
@@ -1362,6 +1375,13 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             reading = f'<p><a href="{prefix}{path}">Browse all {len(entries):,} citations</a></p>'
         else:
             reading = empty(["<li>" + citation(c, prefix) + "</li>" for c in entries])
+        if descriptions := by_source.get(src["id"]):
+            items = "".join("<li>" + _text(" · ".join(filter(None, (r.get("date"), r["title"], r.get("locator")))))
+                            + "</li>" for r in descriptions[:8])
+            reading += f'<{sub}>Uncited records</{sub}><ul>{items}</ul>'
+            if len(descriptions) > 8:
+                reading += (f'<p><a href="{prefix}source-records.html?q={quote(src["id"], safe="")}">'
+                            f'Browse all {len(descriptions):,} entries for this source</a></p>')
         return (f'<article class="record-card card" data-source-id="{_text(src["id"])}" id="{_anchor(src["id"])}"><h{level}>{_text(src["title"])}</h{level}>{fields}' + (f'<p><a href="{_text(link)}" rel="noreferrer">Open original source</a></p>' if link else "")
                 + (f'<{sub}>Cited for</{sub}><dl class="cited-for">' + "".join(uses) + "</dl>" if uses else "")
                 + f'<{sub}>Citations</{sub}>' + reading + '</article>')
@@ -1403,7 +1423,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     type_table = ('<h2>By record type</h2><p class="meta">Grouped by each source\'s recorded type. People cited: public people with a claim resting on the type\'s citations.</p>'
                   '<div class="table-wrap"><table><thead><tr><th>Record type</th><th>Sources</th><th>Citations</th><th>People cited</th></tr></thead><tbody>'
                   + "".join(type_rows) + '</tbody></table></div>') if grouped and sources else ""
-    sources_intro = '<h1>Sources and citations</h1><p>Consult original records when assessing a claim. A citation identifies the specific record or passage. Each source lists the people, findings and family links its citations support.</p>' + type_table
+    sources_intro = '<h1>Sources and citations</h1><p>Consult original records when assessing a claim. A citation identifies the specific record or passage. Each source lists the people, findings and family links its citations support.</p>' + uncited_link + type_table
     if compact_sources:
         # The first page is written out; the script searches every source from the shared data.
         chunks = [sources_ordered[i:i + SOURCES_PER_PAGE] for i in range(0, len(sources_ordered), SOURCES_PER_PAGE)]
@@ -3803,6 +3823,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         intro = ('<div class="records-head"><div><p class="eyebrow">Historical records</p><h1>Search records and references</h1>'
                  '<p>Find people, places and events in the sources. Open a record to read its citation and evidence.</p></div>'
                  f'<p class="records-total"><strong>{total:,}</strong> cited record{"" if total == 1 else "s"}</p></div>' + strip)
+        intro += uncited_link
         if not rows:
             pages["records.html"] = intro + '<p class="empty-state">No public citations recorded.</p>'
             return {"types": {}, "rows": []}

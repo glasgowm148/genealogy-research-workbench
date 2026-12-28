@@ -37,6 +37,7 @@ ENTRY_POINTS = {
     "compare/": "compare.html?edition=shared",
     "connections/": "connections.html",
     "records/": "records.html",
+    "records/uncited/": "source-records.html",
     "sources/": "sources.html",
     "sources/browse/": "references.html",
     "sources/collections/": "collections.html",

@@ -34,7 +34,7 @@ from ..case import ResearchCase
 from ..maps import boundary_error
 from ..models import (
     Citation, Claim, ClaimStatus, Confidence, Event, Evidence, ExternalIdentifier, Finding, Haplogroup, Hypothesis,
-    LivingStatus, Name, Person, Place, Relationship, ResearchQuestion, Search, Sensitivity, Source, Study,
+    LivingStatus, Name, Person, Place, Relationship, ResearchQuestion, Search, Sensitivity, Source, SourceRecord, Study,
 )
 from ..dates import qualified_date
 from ..publication import HISTORICAL_YEARS, birth_upper_year
@@ -51,7 +51,8 @@ GENERATED_ASSET_KINDS = ("derivative", "generated", "presentation")
 ITEM_TEXT = {"Finding": ("conclusion", "limitations"), "ResearchQuestion": ("question", "resolves", "next_record"),
              "Search": ("search", "result", "limitation"), "Hypothesis": ("statement", "supports", "objections"),
              "Study": ("title", "summary", "rationale", "body", "conclusion", "limitations"),
-             "Source": ("title", "author", "publication", "url")}
+             "Source": ("title", "author", "publication", "url"),
+             "SourceRecord": ("id", "title", "category", "date", "locator")}
 FACT_TEXT = {"Relationship": ("rationale",), "Claim": ("rationale", "value"), "Evidence": ("assessment", "limitation"),
              "Person": ("notes",), "Event": ("description",), "Citation": ("abstract", "quotation", "transcription", "record_title", "record_date")}
 WORD = re.compile(r"[\w-]+")
@@ -320,7 +321,12 @@ def public_case(project: Project, *, build_year: int | None = None,
     copies = {row["id"]: row for row in store.all("SELECT * FROM source_copy")}
     copy_references: dict[str, list[str]] = {}
     citations: dict[str, Citation] = {}
+    cited_records: set[str] = set()
+    citations_of_record: dict[str, list[str]] = {}
     for row in store.all("SELECT * FROM citation ORDER BY id"):
+        if row["record_id"]:
+            # A hidden citation must never reappear as an uncited record.
+            cited_records.add(row["record_id"])
         record = records.get(row["record_id"]) if row["record_id"] else None
         if not pub(row) or row["source_id"] not in sources or (record and not pub(record)):
             withhold(row, "citation", "citation, its record or its source is not public")
@@ -346,21 +352,21 @@ def public_case(project: Project, *, build_year: int | None = None,
             transcription=transcriptions.get(row["record_id"]) if row["record_id"] else None,
             accessed_on=row["accessed_on"], sensitivity=sens(row), quality=quality,
             information=(record["information"] if record and record["information"] in ("primary", "secondary", "undetermined") else None))
-    case.add_many(list(citations.values()))
-    citations_of_record: dict[str, list[str]] = {}
-    for citation_id, citation in citations.items():
-        row = store.get("citation", citation_id)
         if row["record_id"]:
-            citations_of_record.setdefault(row["record_id"], []).append(citation_id)
+            citations_of_record.setdefault(row["record_id"], []).append(row["id"])
+    case.add_many(list(citations.values()))
 
     # ------------------------------------------------------------ events
     event_ids: dict[str, list[str]] = {}
+    protected_records: set[str] = set()
     events = []
     for row in store.all("SELECT * FROM event ORDER BY id"):
         roles = store.all("SELECT person_id, role FROM event_participant WHERE event_id=? ORDER BY sort_order, person_id", (row["id"],))
         participants = list(dict.fromkeys(p["person_id"] for p in roles))
         if not pub(row) or row["id"] in rejected_events or any(p not in people for p in participants):
             withhold(row, "event", "not public, rejected, or concerns a withheld person")
+            if row["record_id"]:
+                protected_records.add(row["record_id"])
             continue
         place_id = row["place_id"] if row["place_id"] in places else None
         description = row["description"]
@@ -427,8 +433,21 @@ def public_case(project: Project, *, build_year: int | None = None,
         return list(dict.fromkeys(cited))
 
     public_claims: set[str] = set()
+    protected_claims: set[str] = set()
+    mention_records: dict[str, str] = {}
+    if records.keys() - cited_records:
+        for mention in store.all("SELECT id, record_id, access FROM mention"):
+            mention_records[mention["id"]] = mention["record_id"]
+            if not pub(mention):
+                protected_records.add(mention["record_id"])
     assertions = []
     for row in store.all("SELECT * FROM claim ORDER BY id"):
+        if (not pub(row) or withheld_status(row)
+                or any(pid and pid not in people for pid in (row["subject_person_id"], row["object_person_id"]))
+                or (row["event_id"] and row["event_id"] not in public_event_ids)):
+            protected_claims.add(row["id"])
+            if row["subject_mention_id"] in mention_records:
+                protected_records.add(mention_records[row["subject_mention_id"]])
         if not pub(row) or withheld_status(row):
             withhold(row, "claim", "claim not public or withheld")
             continue
@@ -476,6 +495,11 @@ def public_case(project: Project, *, build_year: int | None = None,
     assessments = []
     for row in store.all("SELECT * FROM claim_evidence ORDER BY id"):
         extra = _extra(row)
+        if row["claim_id"] in protected_claims or extra.get("access", "public") != "public":
+            if row["record_id"]:
+                protected_records.add(row["record_id"])
+            if row["mention_id"] in mention_records:
+                protected_records.add(mention_records[row["mention_id"]])
         if not everything and extra.get("access", "public") != "public":
             withhold(row, "evidence", "assessment not public")
             continue
@@ -499,6 +523,26 @@ def public_case(project: Project, *, build_year: int | None = None,
                               limitation=row["limitation"], confidence=confidence, grade=grade))
             public_evidence.add(row["id"])
     case.add_many(assessments)
+
+    # A source may have been catalogued without anyone citing it yet. Only
+    # describe the entry. A record is not an assessment or a person match.
+    descriptions = []
+    for rid, record in records.items():
+        if rid in cited_records:
+            continue
+        copy = copies.get(record["copy_id"])
+        if (not pub(record) or record["source_id"] not in sources
+                or (record["copy_id"] and (not copy or not pub(copy) or copy["source_id"] != record["source_id"]))
+                or (record["place_id"] and record["place_id"] not in places)
+                or (not everything and rid in protected_records)):
+            withhold(record, "record", "record or linked material is not public")
+            continue
+        descriptions.append(SourceRecord(
+            id=rid, source_id=record["source_id"], title=record["title"], category=record["record_type"],
+            date=_recorded_date(record, record=True), locator=record["locator"], place_id=record["place_id"],
+            sensitivity=sens(record)))
+    if descriptions:
+        case.add_many(descriptions)
 
     # ------------------------------------------------------------ research items
     def related(entity_id: str, role: str | None = None) -> list[str]:
@@ -654,6 +698,10 @@ def _remove_indirect_references(case: ResearchCase, omissions: Omissions) -> Non
     for kind, fields in ITEM_TEXT.items():
         kept = []
         for record in case.records(kind):
+            if kind == "SourceRecord" and record.source_id in omissions.withheld_terms:
+                omissions.add(record.id, "record", "source withheld")
+                omissions.withheld_terms.add(record.id)
+                continue
             term = next((hit for _, text in _texts(record, fields) if (hit := find(text))), None)
             if term:
                 omissions.add(record.id, kind.lower(), "its text names a withheld person or record")

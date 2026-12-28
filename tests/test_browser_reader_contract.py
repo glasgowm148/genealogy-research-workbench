@@ -1,4 +1,5 @@
 """Measure the current fictional demo against the Glasgow layout at both widths."""
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -24,7 +25,7 @@ class ReaderLayoutTests(unittest.TestCase):
         runtime = cls.enterClassContext(sync_playwright())
         browser = runtime.chromium.launch(headless=True, timeout=20000)
         cls.addClassCleanup(browser.close)
-        context = browser.new_context(service_workers="block", reduced_motion="reduce", accept_downloads=False)
+        context = browser.new_context(service_workers="block", reduced_motion="reduce", accept_downloads=True)
         cls.addClassCleanup(context.close)
 
         def local(route):
@@ -68,3 +69,26 @@ class ReaderLayoutTests(unittest.TestCase):
 
     def test_phone(self):
         self.verify(1)
+
+    def test_uncited_records_filter_export_and_return_to_the_source(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(page_url(self.host, "records.html"))
+        page.locator('main a[href="source-records.html"]').first.click()
+        section = page.locator('[data-directory="source-records"]')
+        section.locator('[name="type"]').select_option("Notice")
+        section.locator('[name="from"]').fill("1820")
+        section.locator('[name="q"]').fill("quay")
+        section.locator(".reader-count", has_text="1 of 3 entries").wait_for(timeout=5000)
+        self.assertEqual(1, section.locator(".reader-list > li").count())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+        with page.expect_download(timeout=5000) as result:
+            section.get_by_text("Export matching entries").click()
+        rows = json.loads(result.value.path().read_text())
+        self.assertEqual(["New ferry timetable for the East Quay"], [row["title"] for row in rows])
+        page.reload()
+        section.locator(".reader-count", has_text="1 of 3 entries").wait_for(timeout=5000)
+        section.get_by_text(rows[0]["title"]).click()
+        page.wait_for_url("**/sources.html#*", timeout=5000)
+        card = page.locator('article[data-source-id="src:gazette"]')
+        self.assertIn("Repairs to the harbour steps", card.inner_text())
