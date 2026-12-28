@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+from hashlib import sha256
 from html import escape
 import json
 from pathlib import Path
@@ -21,6 +22,39 @@ def require(condition, message):
 def read(path):
     require(path.is_file() and not path.is_symlink(), "Missing or linked profile file")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def profile_path(pid):
+    return "people/p-" + sha256(pid.encode("utf-8")).hexdigest() + ".html"
+
+
+def check_addresses(root, entries):
+    """Account for every generated person page, including old bookmarks after merges."""
+    current = set()
+    former = {}
+    for entry in entries:
+        path = profile_path(entry["id"])
+        require(entry["html_url"] == path, "Profile has the wrong address")
+        current.add(path)
+        for previous in entry["alternate_ids"]:
+            old = profile_path(previous)
+            require(old not in former, "Ambiguous former profile address")
+            former[old] = path
+    require(current.isdisjoint(former), "Former address belongs to an active profile")
+    pages = {"people/" + p.name for p in (root / "people").glob("p-*.html")
+             if re.fullmatch(r"p-[a-f0-9]{64}\.html", p.name)}
+    require(current.union(former) == pages, "Index and profile pages differ")
+    manifest = root / "data/redirects.json"
+    if former or manifest.exists() or manifest.is_symlink():
+        require(read(manifest) == former, "Redirect map differs from former IDs")
+    for old, target in former.items():
+        stub = root / old
+        require(stub.is_file() and not stub.is_symlink(), "Missing or linked profile redirect")
+        html = stub.read_text(encoding="utf-8")
+        destination = Path(target).name
+        require(f'<meta http-equiv="refresh" content="0; url={destination}">' in html
+                and f'<a href="{destination}">' in html, "Former profile redirects to the wrong person")
+    return len(former)
 
 
 def check_family(entry, profile, network, people):
@@ -79,13 +113,18 @@ def check_profiles(site: Path, expected: int | None = None):
         people = {row["id"]: row for row in entries}
         require(len(entries) == len(people), "Duplicate profile ID")
         require(expected is None or len(people) == expected, "Unexpected profile count")
-        pages = {p.name for p in (root / "people").glob("p-*.html") if re.fullmatch(r"p-[a-f0-9]{64}\.html", p.name)}
-        require({row["html_url"] for row in entries} == {"people/" + name for name in pages}
-                and len(pages) == len(people), "Index and profile pages differ")
+        redirects = check_addresses(root, entries)
         for entry in entries:
             stem = entry["html_url"].removesuffix(".html")
             require(entry["json_url"] == stem + ".json" and entry["network_url"] == stem + ".network.json",
                     "Unexpected profile download address")
+        # The searchable index adds fields to the downloadable directory.
+        # Compare by ID because the two lists need not have the same order.
+        directory = read(root / "data/people.json")
+        require(len(directory) == len(entries) and {row["id"] for row in directory} == people.keys()
+                and all(people[row["id"]][k] == v for row in directory for k, v in row.items()),
+                "People directory and index differ")
+        del directory
         links = derived = 0
         for pid, entry in people.items():
             page = root / entry["html_url"]
@@ -97,10 +136,12 @@ def check_profiles(site: Path, expected: int | None = None):
             require(all(entry[key] == profile[key] == network["person"][key]
                         for key in ("id", "name", "html_url", "json_url", "network_url")),
                     "Downloads and index identify different profiles")
+            require(entry["alternate_ids"] == profile["alternate_ids"], "Former IDs differ from dossier")
             total, siblings = check_family(entry, profile, network, people)
             links += total
             derived += siblings
-        return {"profiles": len(people), "relationship_rows": links, "shared_parent_links": derived}
+        return {"profiles": len(people), "former_profile_redirects": redirects,
+                "relationship_rows": links, "shared_parent_links": derived}
     except (KeyError, TypeError, AttributeError, UnicodeError, json.JSONDecodeError, OSError):
         raise ProfileError("Unreadable or incomplete public profile data") from None
 

@@ -16,6 +16,7 @@ from genealogy.importing import import_file
 from genealogy.models import AccessLevel as A, Event, Finding, LivingStatus as L, Name, Person, Study
 from genealogy.site import DATA_FILES, _owned, build_site
 from genealogy.sitecheck import check_site
+from tools.check_profiles import ProfileError, check_profiles
 
 
 def page(pid):
@@ -78,6 +79,39 @@ class ValidationTests(unittest.TestCase):
 
 
 class StubTests(unittest.TestCase):
+    def test_profile_check_distinguishes_old_addresses_from_active_people(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build_site(case(), config(), root, directory_urls=True)
+            report = check_profiles(root, expected=2)
+            self.assertEqual(2, report["former_profile_redirects"])
+            directory = root / "data/people.json"
+            entries = json.loads(directory.read_text())
+            directory.write_text(json.dumps(list(reversed(entries))))
+            self.assertEqual(report, check_profiles(root))
+            directory.write_text(json.dumps([entries[0], entries[0]]))
+            with self.assertRaisesRegex(ProfileError, "People directory and index differ"):
+                check_profiles(root)
+            directory.write_text(json.dumps(entries))
+            old = root / page("p0009")
+            html = old.read_text()
+            correct, wrong = (Path(page(pid)).name for pid in ("p0001", "p0002"))
+            for prefix in ('<a href="', 'content="0; url='):
+                with self.subTest(prefix=prefix):
+                    old.write_text(html.replace(prefix + correct, prefix + wrong))
+                    with self.assertRaisesRegex(ProfileError, "wrong person"):
+                        check_profiles(root)
+            old.write_text(html)
+            manifest = root / "data/redirects.json"
+            routes = json.loads(manifest.read_text())
+            routes[page("p0009")] = page("p0002")
+            manifest.write_text(json.dumps(routes))
+            with self.assertRaisesRegex(ProfileError, "Redirect map"):
+                check_profiles(root)
+            (root / page("unexpected")).write_text(html)
+            with self.assertRaisesRegex(ProfileError, "Index and profile pages differ"):
+                check_profiles(root)
+
     def build(self, base_url=None, built=None):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
