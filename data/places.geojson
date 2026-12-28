@@ -6,6 +6,75 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          -5.6,
+          55.1
+        ]
+      },
+      "properties": {
+        "id": "place:cross",
+        "name": "Thimble Cross, Fableland",
+        "parent_id": null,
+        "latitude": 55.1,
+        "longitude": -5.6,
+        "external_ids": [],
+        "sensitivity": "public",
+        "precision": "district",
+        "region": "Fableland",
+        "public_boundary": {
+          "coordinates": [
+            [
+              [
+                -6.07,
+                55.13
+              ],
+              [
+                -5.87,
+                54.87
+              ],
+              [
+                -5.42,
+                54.82
+              ],
+              [
+                -5.18,
+                54.99
+              ],
+              [
+                -5.29,
+                55.17
+              ],
+              [
+                -5.13,
+                55.38
+              ],
+              [
+                -5.55,
+                55.56
+              ],
+              [
+                -5.67,
+                55.35
+              ],
+              [
+                -5.94,
+                55.39
+              ],
+              [
+                -6.07,
+                55.13
+              ]
+            ]
+          ],
+          "credit": "Fictional district drawn for the Alderwick example.",
+          "type": "Polygon"
+        }
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           -4.25,
           55.86
         ]
@@ -20,6 +89,27 @@
         "sensitivity": "public",
         "precision": "settlement",
         "region": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -3.3,
+          53.4
+        ]
+      },
+      "properties": {
+        "id": "place:quay",
+        "name": "East Quay, Fennwick, Inventia",
+        "parent_id": null,
+        "latitude": 53.4,
+        "longitude": -3.3,
+        "external_ids": [],
+        "sensitivity": "public",
+        "precision": "settlement",
+        "region": "Inventia"
       }
     },
     {

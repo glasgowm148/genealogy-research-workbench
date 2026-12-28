@@ -1,18 +1,18 @@
-# The Alderwick Family — Synthetic Demo
+# Alderwick Family Study
 
 ## People
 
 - **Ada Alder** (`person:01`)
   - birth: 1754-01-01
   - death: 1808-12-31
-  - marriage: 1777-06-01
+  - mention in marriage record: 1777-06-01
 - **Arden Ember** (`person:26`)
   - birth: 1814-01-01
   - death: 1893-12-31
 - **Bram Alder** (`person:02`)
   - birth: 1755-01-01
   - death: 1810-12-31
-  - marriage: 1777-06-01
+  - mention in marriage record: 1777-06-01
 - **Briony Firth** (`person:27`)
   - birth: 1815-01-01
   - death: 1895-12-31
@@ -22,25 +22,25 @@
 - **Celia Bell** (`person:03`)
   - birth: 1756-01-01
   - death: 1812-12-31
-  - marriage: 1779-06-01
+  - mention in marriage record: 1779-06-01
 - **Delia Grove** (`person:29`)
   - birth: 1810-01-01
   - death: 1892-12-31
 - **Dorian Bell** (`person:04`)
   - birth: 1757-01-01
   - death: 1814-12-31
-  - marriage: 1779-06-01
+  - mention in marriage record: 1779-06-01
 - **Elara Cairn** (`person:05`)
   - birth: 1784-01-01
   - death: 1842-12-31
-  - marriage: 1802-06-01
+  - mention in marriage record: 1802-06-01
 - **Emil Grove** (`person:30`)
   - birth: 1811-01-01
   - death: 1865-12-31
 - **Felix Cairn** (`person:06`)
   - birth: 1785-01-01
   - death: 1844-12-31
-  - marriage: 1804-06-01
+  - mention in marriage record: 1804-06-01
 - **Flora Hale** (`person:31`)
   - birth: 1812-01-01
   - death: 1867-12-31
@@ -50,25 +50,29 @@
 - **Greta Dale** (`person:07`)
   - birth: 1786-01-01
   - death: 1846-12-31
-  - marriage: 1806-06-01
+  - mention in marriage record: 1806-06-01
 - **Hester Alder** (`person:33`)
   - birth: 1814-01-01
   - death: 1871-12-31
 - **Hugo Dale** (`person:08`)
   - birth: 1780-01-01
   - death: 1841-12-31
-  - marriage: 1808-06-01
+  - mention in marriage record: 1808-06-01
+- **Iona Harrow** (`person:iona`)
+  - birth: 1798
+  - death: 1863
+  - occupation: 1822
 - **Iris Ember** (`person:09`)
   - birth: 1781-01-01
   - death: 1843-12-31
-  - marriage: 1810-06-01
+  - mention in marriage record: 1810-06-01
 - **Ivo Alder** (`person:34`)
   - birth: 1815-01-01
   - death: 1873-12-31
 - **Jonas Ember** (`person:10`)
   - birth: 1782-01-01
   - death: 1845-12-31
-  - marriage: 1812-06-01
+  - mention in marriage record: 1812-06-01
 - **June Bell** (`person:35`)
   - birth: 1816-01-01
   - death: 1875-12-31
@@ -78,18 +82,18 @@
 - **Kezia Firth** (`person:11`)
   - birth: 1783-01-01
   - death: 1847-12-31
-  - marriage: 1814-06-01
+  - mention in marriage record: 1814-06-01
 - **Liora Cairn** (`person:37`)
   - birth: 1842-01-01
   - death: 1899-12-31
 - **Luca Firth** (`person:12`)
   - birth: 1784-01-01
   - death: 1849-12-31
-  - marriage: 1816-06-01
+  - mention in marriage record: 1816-06-01
 - **Mara Grove** (`person:13`)
   - birth: 1785-01-01
   - death: 1851-12-31
-  - marriage: 1802-06-01
+  - mention in marriage record: 1802-06-01
 - **Milo Cairn** (`person:38`)
   - birth: 1843-01-01
   - death: 1899-12-31
@@ -99,40 +103,46 @@
 - **Nico Grove** (`person:14`)
   - birth: 1786-01-01
   - death: 1853-12-31
-  - marriage: 1804-06-01
+  - mention in marriage record: 1804-06-01
 - **Oren Dale** (`person:40`)
   - birth: 1845-01-01
   - death: 1899-12-31
 - **Orla Hale** (`person:15`)
   - birth: 1780-01-01
   - death: 1848-12-31
-  - marriage: 1806-06-01
+  - mention in marriage record: 1806-06-01
+- **Otis Harrow** (`person:otis`)
+  - birth: 1767
 - **Pavel Hale** (`person:16`)
   - birth: 1781-01-01
   - death: 1850-12-31
-  - marriage: 1808-06-01
+  - mention in marriage record: 1808-06-01
 - **Petra Ember** (`person:41`)
   - birth: 1846-01-01
   - death: 1899-12-31
 - **Quill Ember** (`person:42`)
   - birth: 1847-01-01
   - death: 1899-12-31
+- **Ren A. Harrow** (`person:ren2`)
+  - birth: 1800
+- **Ren Harrow** (`person:ren`)
+  - birth: 1799
 - **Rhea Alder** (`person:17`)
   - birth: 1782-01-01
   - death: 1852-12-31
-  - marriage: 1810-06-01
+  - mention in marriage record: 1810-06-01
 - **Silas Alder** (`person:18`)
   - birth: 1783-01-01
   - death: 1854-12-31
-  - marriage: 1812-06-01
+  - mention in marriage record: 1812-06-01
 - **Talia Bell** (`person:19`)
   - birth: 1784-01-01
   - death: 1856-12-31
-  - marriage: 1814-06-01
+  - mention in marriage record: 1814-06-01
 - **Ulric Bell** (`person:20`)
   - birth: 1785-01-01
   - death: 1858-12-31
-  - marriage: 1816-06-01
+  - mention in marriage record: 1816-06-01
 - **Vera Cairn** (`person:21`)
   - birth: 1816-01-01
   - death: 1890-12-31
@@ -152,10 +162,13 @@
 ## Research questions
 
 - Which invented household return best connects the Willowmere branch to Lanternford?
+- Did Iona and Otis share a household in 1822?
 - Can the probable parent link for person 10 be distinguished from another same-named adult?
 
 ## Findings
 
 - The demo models a 42-person, four-generation Alderwick family across three fictional locations; parentage is mostly documented in the invented evidence model, with two explicitly uncertain links.
-- The invented register entry for person 10 names the household at Lanternford, so the recorded father is the likelier of the two candidates; the letter's household is not yet excluded.
 - The invented Willowmere household return names Elara Cairn beside Mara Grove, consistent with their recorded marriage; it does not by itself prove which Cairn household she came from.
+- The invented register entry for person 10 names the household at Lanternford, so the recorded father is the likelier of the two candidates; the letter's household is not yet excluded.
+- Iona was paid for engraving two views of East Quay.
+- The clerk calls Otis the engraver’s father. The link is probable pending a household record.

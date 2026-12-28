@@ -1,0 +1,1 @@
+window.GENEALOGY_NOTEBOOK_r_a18397807146082bc4d80697d97f394558c7ea2beef59b27a4afb99e91221746="Illustrative invented source reference; no quotation from a real record.";

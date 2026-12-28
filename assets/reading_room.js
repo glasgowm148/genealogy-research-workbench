@@ -7,12 +7,16 @@
 'use strict';
 const views = window.GENEALOGY_TREE_VIEWS = window.GENEALOGY_TREE_VIEWS || {};
 views.branches = api => {
- const {personBy,placeBy,relationships,links,el,svgEl,name,lifespan,pe,year,assess,empty,PARENT_KINDS,PARTNER_KINDS,SIBLING_KINDS}=api;
+ const {personBy,placeBy,relationships,links,el,svgEl,name,lifespan,preferredEvents,year,assess,empty,PARENT_KINDS,PARTNER_KINDS,SIBLING_KINDS}=api;
  // Cards are this size in both directions; CHIPS is the least room above a card for the chips of its links.
  const CW=184,CH=74,CHIPS=36,PAD=28,CAP=120,MAX_UP=8,MAX_DOWN=6,RANK={documented:4,probable:3,possible:2};
  const kind=r=>String(r.kind||'').toLowerCase(),firm=r=>['documented','probable'].includes(assess(r).level);
  const rank=r=>(RANK[assess(r).level]||1)+(Number.isInteger(r.estimate)?r.estimate/1000:0);
- const birth=p=>pe(p).find(e=>e.kind==='birth'&&e.date)||pe(p).find(e=>e.kind==='baptism'&&e.date);
+ const birth=p=>{
+  const events=preferredEvents(p);
+  return events.find(e=>['birth','birt'].includes(e.kind)&&e.date)||
+   events.find(e=>['baptism','christening'].includes(e.kind)&&e.date);
+ };
  const born=id=>year(birth(personBy.get(id))?.date);
  const order=(a,b)=>(born(a)??Infinity)-(born(b)??Infinity)||name(personBy.get(a)).localeCompare(name(personBy.get(b)))||a.localeCompare(b);
  const given=id=>{const n=personBy.get(id)?.names?.[0];return n?.given||String(name(personBy.get(id))).split(/\s+/)[0];};

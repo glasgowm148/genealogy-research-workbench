@@ -1,0 +1,1 @@
+window.GENEALOGY_NOTEBOOK_r_2cecb907b023de5c5d177ac4d86b713f3ae827c41adc28f3fec6abcb680636fa="The Harbour Book of Fennwick · entry 16\nA fictional record created for the Alderwick teaching example.\n\n12 May 1822\nPaid to Iona Harrow for the engraving of two plates of the East Quay.\nThe sum collected by her father, Otis Harrow, of Thimble Cross.\n";

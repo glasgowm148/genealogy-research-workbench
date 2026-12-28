@@ -5,7 +5,7 @@
 2 VERS 5.5.1
 2 FORM LINEAGE-LINKED
 1 CHAR UTF-8
-1 NOTE Public, privacy-filtered export of The Alderwick Family — Synthetic Demo. Relationships are recorded assertions; see the site's JSON for assessments.
+1 NOTE Public, privacy-filtered export of Alderwick Family Study. Relationships are recorded assertions; see the site's JSON for assessments.
 0 @I1@ INDI
 1 NAME Ada /Alder/
 2 TYPE birth
@@ -703,6 +703,60 @@
 4 LATI N55.86
 4 LONG W4.25
 1 FAMC @F27@
+0 @I43@ INDI
+1 NAME Iona /Harrow/
+2 TYPE birth
+1 SEX F
+1 BIRT
+2 DATE 1798
+2 PLAC Thimble Cross, Fableland
+3 MAP
+4 LATI N55.1
+4 LONG W5.6
+1 DEAT
+2 DATE 1863
+2 PLAC East Quay, Fennwick, Inventia
+3 MAP
+4 LATI N53.4
+4 LONG W3.3
+1 OCCU
+2 DATE 1822
+2 PLAC East Quay, Fennwick, Inventia
+3 MAP
+4 LATI N53.4
+4 LONG W3.3
+1 FAMC @F28@
+0 @I44@ INDI
+1 NAME Otis /Harrow/
+2 TYPE birth
+1 SEX M
+1 BIRT
+2 DATE 1767
+2 PLAC Thimble Cross, Fableland
+3 MAP
+4 LATI N55.1
+4 LONG W5.6
+1 FAMS @F28@
+0 @I45@ INDI
+1 NAME Ren /Harrow/
+2 TYPE birth
+1 SEX F
+1 BIRT
+2 DATE 1799
+2 PLAC Thimble Cross, Fableland
+3 MAP
+4 LATI N55.1
+4 LONG W5.6
+0 @I46@ INDI
+1 NAME Ren A. /Harrow/
+2 TYPE birth
+1 SEX F
+1 BIRT
+2 DATE 1800
+2 PLAC Thimble Cross, Fableland
+3 MAP
+4 LATI N55.1
+4 LONG W5.6
 0 @F1@ FAM
 1 HUSB @I1@
 1 CHIL @I5@
@@ -712,12 +766,6 @@
 0 @F2@ FAM
 1 HUSB @I1@
 1 WIFE @I2@
-1 MARR
-2 DATE 1777-06-01
-2 PLAC Willowmere (fictional)
-3 MAP
-4 LATI N55.95
-4 LONG W3.19
 0 @F3@ FAM
 1 HUSB @I3@
 1 CHIL @I9@
@@ -730,12 +778,6 @@
 0 @F5@ FAM
 1 HUSB @I3@
 1 WIFE @I4@
-1 MARR
-2 DATE 1779-06-01
-2 PLAC Reedhaven (fictional)
-3 MAP
-4 LATI N56.12
-4 LONG W4.76
 0 @F6@ FAM
 1 HUSB @I5@
 1 CHIL @I21@
@@ -743,12 +785,6 @@
 0 @F7@ FAM
 1 HUSB @I5@
 1 WIFE @I13@
-1 MARR
-2 DATE 1802-06-01
-2 PLAC Willowmere (fictional)
-3 MAP
-4 LATI N55.95
-4 LONG W3.19
 0 @F8@ FAM
 1 HUSB @I6@
 1 CHIL @I23@
@@ -756,12 +792,6 @@
 0 @F9@ FAM
 1 HUSB @I6@
 1 WIFE @I14@
-1 MARR
-2 DATE 1804-06-01
-2 PLAC Lanternford (fictional)
-3 MAP
-4 LATI N55.86
-4 LONG W4.25
 0 @F10@ FAM
 1 HUSB @I7@
 1 CHIL @I25@
@@ -769,12 +799,6 @@
 0 @F11@ FAM
 1 HUSB @I7@
 1 WIFE @I15@
-1 MARR
-2 DATE 1806-06-01
-2 PLAC Reedhaven (fictional)
-3 MAP
-4 LATI N56.12
-4 LONG W4.76
 0 @F12@ FAM
 1 HUSB @I8@
 1 CHIL @I27@
@@ -782,12 +806,6 @@
 0 @F13@ FAM
 1 HUSB @I8@
 1 WIFE @I16@
-1 MARR
-2 DATE 1808-06-01
-2 PLAC Willowmere (fictional)
-3 MAP
-4 LATI N55.95
-4 LONG W3.19
 0 @F14@ FAM
 1 HUSB @I9@
 1 CHIL @I29@
@@ -795,12 +813,6 @@
 0 @F15@ FAM
 1 HUSB @I9@
 1 WIFE @I17@
-1 MARR
-2 DATE 1810-06-01
-2 PLAC Lanternford (fictional)
-3 MAP
-4 LATI N55.86
-4 LONG W4.25
 0 @F16@ FAM
 1 HUSB @I10@
 1 CHIL @I31@
@@ -808,12 +820,6 @@
 0 @F17@ FAM
 1 HUSB @I10@
 1 WIFE @I18@
-1 MARR
-2 DATE 1812-06-01
-2 PLAC Reedhaven (fictional)
-3 MAP
-4 LATI N56.12
-4 LONG W4.76
 0 @F18@ FAM
 1 HUSB @I11@
 1 CHIL @I33@
@@ -821,12 +827,6 @@
 0 @F19@ FAM
 1 HUSB @I11@
 1 WIFE @I19@
-1 MARR
-2 DATE 1814-06-01
-2 PLAC Willowmere (fictional)
-3 MAP
-4 LATI N55.95
-4 LONG W3.19
 0 @F20@ FAM
 1 HUSB @I12@
 1 CHIL @I35@
@@ -834,12 +834,6 @@
 0 @F21@ FAM
 1 HUSB @I12@
 1 WIFE @I20@
-1 MARR
-2 DATE 1816-06-01
-2 PLAC Lanternford (fictional)
-3 MAP
-4 LATI N55.86
-4 LONG W4.25
 0 @F22@ FAM
 1 HUSB @I21@
 1 CHIL @I37@
@@ -858,13 +852,24 @@
 0 @F27@ FAM
 1 HUSB @I26@
 1 CHIL @I42@
+0 @F28@ FAM
+1 HUSB @I44@
+1 CHIL @I43@
 0 @S1@ SOUR
+1 TITL The Harbour Book of Fennwick (invented)
+0 @S2@ SOUR
+1 TITL Fennwick family notes (invented)
+0 @S3@ SOUR
+1 TITL The Fennwick Gazette (fictional)
+0 @S4@ SOUR
+1 TITL Fennwick pilot's handbook (invented)
+0 @S5@ SOUR
 1 TITL Alderwick Family Letters (invented manuscript collection)
 1 NOTE Repository: Fictional Lanternford Archive
-0 @S2@ SOUR
+0 @S6@ SOUR
 1 TITL The Lanternford Parish Register, 1750–1899 (invented)
 1 NOTE Repository: Fictional Lanternford Archive
-0 @S3@ SOUR
+0 @S7@ SOUR
 1 TITL Willowmere Household Returns, 1801–1891 (invented)
 1 NOTE Repository: Fictional Lanternford Archive
 0 TRLR

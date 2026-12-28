@@ -4,6 +4,7 @@
 - 1755-01-01: birth — Willowmere (fictional)
 - 1756-01-01: birth — Reedhaven (fictional)
 - 1757-01-01: birth — Lanternford (fictional)
+- 1767: birth — Thimble Cross, Fableland
 - 1777-06-01: marriage — Willowmere (fictional)
 - 1779-06-01: marriage — Reedhaven (fictional)
 - 1780-01-01: birth — Willowmere (fictional)
@@ -22,6 +23,9 @@
 - 1785-01-01: birth — Willowmere (fictional)
 - 1786-01-01: birth — Lanternford (fictional)
 - 1786-01-01: birth — Willowmere (fictional)
+- 1798: birth — Thimble Cross, Fableland
+- 1799: birth — Thimble Cross, Fableland
+- 1800: birth — Thimble Cross, Fableland
 - 1802-06-01: marriage — Willowmere (fictional)
 - 1804-06-01: marriage — Lanternford (fictional)
 - 1806-06-01: marriage — Reedhaven (fictional)
@@ -50,6 +54,7 @@
 - 1816-01-01: birth — Lanternford (fictional)
 - 1816-01-01: birth — Willowmere (fictional)
 - 1816-06-01: marriage — Lanternford (fictional)
+- 1822: occupation — East Quay, Fennwick, Inventia
 - 1841-12-31: death — Reedhaven (fictional)
 - 1842-01-01: birth — Lanternford (fictional)
 - 1842-12-31: death — Reedhaven (fictional)
@@ -72,6 +77,7 @@
 - 1854-12-31: death — Lanternford (fictional)
 - 1856-12-31: death — Willowmere (fictional)
 - 1858-12-31: death — Reedhaven (fictional)
+- 1863: death — East Quay, Fennwick, Inventia
 - 1865-12-31: death — Lanternford (fictional)
 - 1867-12-31: death — Willowmere (fictional)
 - 1869-12-31: death — Reedhaven (fictional)

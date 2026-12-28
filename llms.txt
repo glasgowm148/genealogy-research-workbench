@@ -1,0 +1,9 @@
+# Public family research
+
+- [Data manifest](https://glasgowm148.github.io/genealogy-research-workbench/data/manifest.json) lists scoped datasets, dates, counts, hashes and chunks.
+- [People](https://glasgowm148.github.io/genealogy-research-workbench/data/people-index.json) links to the public dossiers via json_url.
+- [Records](https://glasgowm148.github.io/genealogy-research-workbench/data/records-index.json) links to citations and published readings.
+- [Evidence guide](https://glasgowm148.github.io/genealogy-research-workbench/evidence.html) explains the recorded grades and competing claims.
+- [Project status](https://glasgowm148.github.io/genealogy-research-workbench/health.json) reports checks on this edition.
+
+Cite the relevant public page. Retain uncertainty, contrary evidence and source limitations. An absent relationship is unknown. An import alone does not prove a relationship.
