@@ -9,7 +9,7 @@ import shutil
 import tempfile
 import zipfile
 
-from genealogy.sitecheck import check_site
+from genealogy.sitecheck import LinkCheckOptions, check_site
 from genealogy.store import NameInput, Research, open_project
 from genealogy.store.assets import prepare_managed, register_asset
 from genealogy.store.build import SITE_MANIFEST, build_from_database
@@ -500,7 +500,7 @@ def build_demo(out: Path, *, hosted: bool = False):
             build_from_database(project, out, build_date="2026-12-24")
             add_parent_assessment(project, citation, captured)
             report = build_from_database(project, out, build_date="2026-12-25")
-        result = check_site(out)
+        result = check_site(out, LinkCheckOptions(same_page=True))
         issues = result["broken"] + result["missing_anchors"]
         if issues:
             raise SystemExit(f"Broken links in the fictional build: {issues[:3]}")

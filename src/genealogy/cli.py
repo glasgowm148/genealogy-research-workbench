@@ -43,11 +43,11 @@ def load_config(directory: Path) -> ProjectConfig:
 
 
 def check_links(args: argparse.Namespace) -> int:
-    from .sitecheck import check_site, pairs_of, ratchet, read_baseline, write_baseline
+    from .sitecheck import LinkCheckOptions, check_site, pairs_of, ratchet, read_baseline, write_baseline
     site = args.site or (args.project / "dist")
     if not site.is_dir():
         raise ValueError(f"site folder not found: {site}; build it first")
-    result = check_site(site)
+    result = check_site(site, LinkCheckOptions(same_page=args.same_page))
     current = pairs_of(result["broken"])
     baseline = read_baseline(args.baseline) if args.baseline else None
     new, fixed = ratchet(current, baseline)
@@ -224,6 +224,7 @@ def parser(log_search: bool = False) -> argparse.ArgumentParser:
     build_parser.add_argument("--output", type=Path, help="output folder (default: [exports] directory, normally dist)")
     links = commands.add_parser("check-links", help="report broken internal links and anchors in a built site")
     links.add_argument("site", nargs="?", type=Path, help="site folder (default: the project's dist/)")
+    links.add_argument("--same-page", action="store_true", help="also check jumps to sections of the current page")
     links.add_argument("--baseline", type=Path, help="JSON of known broken (page, target) pairs; new pairs fail")
     links.add_argument("--update-baseline", action="store_true", help="create the baseline, or remove pairs that are fixed")
     export = commands.add_parser("export", help="write a privacy-filtered machine-readable export")

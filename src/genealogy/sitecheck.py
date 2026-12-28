@@ -7,7 +7,7 @@ does: ``/x/`` needs ``x/index.html``; ``/x`` needs the file ``x`` or the
 directory ``x/`` with an ``index.html``. A link that exists only as ``x.html``
 is reported as ``html-fallback`` because many static servers do not add the
 extension. External, ``mailto:``/``tel:``/``javascript:``/``data:`` and
-same-page ``#…`` links are ignored, as are values inside scripts, styles,
+by default same-page ``#…`` links are ignored, as are values inside scripts, styles,
 text areas and comments. ``#fragment`` targets are checked against the
 target page's ``id``/``name`` attributes, except a fragment of ``key=value``
 pairs, which is an address the page's script reads
@@ -60,6 +60,7 @@ class LinkCheckOptions:
     ``base_for(relative_path, text)`` may return a different base URL for a
     page, for example a fragment inserted into another page. It must be a
     module-level function so it can be used by worker processes.
+    ``same_page`` includes local table-of-contents links in the anchor check.
     """
 
     host: str = "site.invalid"
@@ -69,6 +70,7 @@ class LinkCheckOptions:
     id_list_attributes: tuple[str, ...] = ()
     generated_prefixes: tuple[str, ...] = ()
     base_for: Callable[[str, str], str | None] | None = None
+    same_page: bool = False
     local_hosts: frozenset[str] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -168,7 +170,8 @@ def scan(relative: str, site_root: str) -> dict[str, Any]:
         for attr_name, value in links(name, attrs):
             checked += 1
             low = value.lower()
-            if not value or value.startswith("#") or low.startswith(_SKIP_SCHEMES) or any(t in value for t in _TEMPLATE):
+            if (not value or (value.startswith("#") and not options.same_page)
+                    or low.startswith(_SKIP_SCHEMES) or any(t in value for t in _TEMPLATE)):
                 continue
             try:
                 parts = urlsplit(urljoin(base, value))
@@ -187,12 +190,15 @@ def scan(relative: str, site_root: str) -> dict[str, Any]:
                 continue
             if options.generated_prefixes and target.startswith(options.generated_prefixes):
                 refs.add(target)
-            if (parts.fragment and not _STATE_FRAGMENT.fullmatch(parts.fragment) and target.endswith(".html") and target != relative
+            if (parts.fragment and not _STATE_FRAGMENT.fullmatch(parts.fragment) and target.endswith(".html")
+                    and (options.same_page or target != relative)
                     and (anchor_pages is None or anchor_pages.fullmatch(target))):
-                anchors.append((target, unquote(parts.fragment), value[:300]))
+                anchor = unquote(parts.fragment.split(":~:", 1)[0])
+                if anchor and anchor.casefold() != "top":
+                    anchors.append((target, anchor, value[:300]))
     ids = None
     if relative.endswith(".html") and (anchor_pages is None or anchor_pages.fullmatch(relative)):
-        found = set(_ID.findall(clean))
+        found = {unescape(item) for item in _ID.findall(clean)}
         for pattern in _STATE["lists"]:
             for listed in pattern.findall(clean):
                 found.update(listed.split())

@@ -318,10 +318,10 @@ If you deploy with a Content Security Policy, street detail needs `https://tile.
 ## Check the links before publishing
 
 ```sh
-genealogy --project my-family check-links
+genealogy --project my-family check-links --same-page
 ```
 
-This checks every internal link, image, script, refresh redirect and `#anchor` in `dist/` the way a plain static server resolves them, and exits non-zero when something points at nothing. A fragment of `key=value` pairs, such as a dossier's `tree.html#view=branches&person=<id>`, is an address the page's script reads, not an anchor, and is not checked against the page's ids. A link to `page` that exists only as `page.html` is reported, because many hosts do not add the extension. When you add your own hand-written pages, record any known breakage once with `--baseline known-links.json --update-baseline`. From then on only new breakage fails, and later updates only ever remove pairs. The checker is also importable as `genealogy.sitecheck` for projects with their own site builders.
+The checker follows internal links, images, scripts and refresh redirects in `dist/` using the rules of a plain static server. It checks links to sections on other pages by default. Include `--same-page` to check jumps within each page as well. Without a baseline, a broken link or missing anchor fails the check. A fragment of `key=value` pairs, such as a dossier's `tree.html#view=branches&person=<id>`, describes a view that the script restores. The checker skips such fragments. A link to `page` that exists only as `page.html` is reported, because many hosts do not add the extension. When you add your own hand-written pages, record any known breakage once with `--baseline known-links.json --update-baseline`. From then on only new breakage fails, and later updates only ever remove pairs. The checker is also importable as `genealogy.sitecheck` for projects with their own site builders.
 
 ## Rebuilds
 

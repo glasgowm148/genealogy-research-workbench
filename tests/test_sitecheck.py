@@ -18,6 +18,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class LinkCheckTests(unittest.TestCase):
+    def test_local_jumps_include_the_current_page_and_respect_browser_fragments(self):
+        with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()) as output:
+            root = Path(directory)
+            (root / "index.html").write_text(
+                '<a href="#a%26b">valid</a><h2 id="a&amp;b">Names</h2>'
+                '<a href="#top">Top</a><a href="#view=names&amp;id=1">View</a>'
+                '<a href="#:~:text=Names">Text</a><a href="#gone">Section</a>'
+                '<a href="index.html#other">Section</a>')
+            self.assertEqual([], check_site(root)["missing_anchors"])
+            checked = check_site(root, LinkCheckOptions(same_page=True))
+            self.assertEqual(3, checked["anchor_references"])
+            self.assertEqual(["gone", "other"], [r["anchor"] for r in checked["missing_anchors"]])
+            self.assertEqual(main(["--project", str(ROOT / "examples/demo"), "check-links",
+                                   str(root), "--same-page"]), 1)
+            self.assertIn("2 missing anchors", output.getvalue())
+
     def test_forward_and_backward_links_keep_order_and_optional_generated_reachability(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
