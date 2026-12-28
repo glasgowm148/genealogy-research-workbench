@@ -75,8 +75,9 @@ def vital_status(event):
 class PublicProfiles:
     """Resolve records once. Never access the store or follow a third-party URL."""
 
-    def __init__(self, reader, parent_kinds, partner_kinds, sibling_kinds, base):
+    def __init__(self, reader, parent_kinds, partner_kinds, sibling_kinds, base, shared_parents):
         self.reader = reader
+        self.shared_parents = shared_parents
         self.base = base or ""
         self.by_id = {row["id"]: row for key in ("questions", "hypotheses", "findings", "searches")
                       for row in reader.project[key]}
@@ -121,6 +122,23 @@ class PublicProfiles:
             for label in [reader.label(pid), *(n["value"] for n in person.get("names", []) if n.get("value"))]:
                 if name_key(label):
                     self.candidates[lookup_file(label)].setdefault(pid, label)
+
+    def sibling_links(self, pid):
+        """Keep recorded assessments separate from navigation via common parents."""
+        recorded = {row["id"] for row in self.related[pid]["siblings"]}
+        for other, parents in sorted(self.shared_parents(pid).items()):
+            if other in recorded:
+                continue
+            url = self.reader.urls[other]
+            yield {
+                "id": other, "name": self.reader.label(other), "relationship": "siblings",
+                "kind": "sibling", "relationship_source": "shared_parent",
+                "subject_id": pid, "object_id": other, "shared_parent_ids": sorted(parents),
+                "status": "unknown", "status_label": "No separate sibling assessment",
+                "basis": "Shares a recorded parent" if len(parents) == 1 else "Shares recorded parents",
+                "claim_ids": [], "url": url, "json_url": url.removesuffix(".html") + ".json",
+                "network_url": url.removesuffix(".html") + ".network.json",
+            }
 
     def leads(self, pid):
         reader = self.reader
@@ -171,9 +189,13 @@ class PublicProfiles:
         identity = {
             "id": pid, "name": name, "html_url": url, "json_url": stem + ".json", "network_url": stem + ".network.json",
         }
+        # Only stored relationships can supply assessments, claims and history.
         edges = [row for group in relations.values() for row in group]
+        siblings = list(self.sibling_links(pid))
+        if siblings:
+            relations = {**relations, "siblings": relations["siblings"] + siblings}
         files[identity["network_url"]] = encode({
-            "schema_version": "1.0", "person": identity, "depth": 1, "relationships": edges,
+            "schema_version": "1.0", "person": identity, "depth": 1, "relationships": edges + siblings,
         })
         self.networks[pid] = identity["network_url"]
         entry = {**identity, "catalogue_id": stem.split("/")[-1], "alternate_ids": person.get("former_ids", []),

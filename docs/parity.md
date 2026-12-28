@@ -80,6 +80,13 @@ Use `warnings` and `record_comparisons` to find conflicting dates or parental ro
 `recorded_estimate` is an authored assessment and `score` is a search priority.
 The scores leave the recorded family links unchanged.
 
+In the profile and immediate family JSON, a sibling with a direct assessment
+keeps its `relationship_id` and assessment. Where only a shared parent connects
+two people, `relationship_source` is `shared_parent` and `shared_parent_ids`
+identifies the public parents. These links have status `unknown`. They have no
+separate claim or assessment and do not establish full or half sibling status.
+The lookup skips disproved parent links.
+
 ## Comparing downloads
 
 The inventory checks 42 files at the same paths and four with portable names. Each

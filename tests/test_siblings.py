@@ -1,6 +1,7 @@
 """Recorded sibling links: the Family section, the evidence guide and the GEDCOM export."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import re
 import tempfile
@@ -108,6 +109,40 @@ class RecordedSiblingTests(unittest.TestCase):
         self.assertEqual(1, guide.count(">Recorded sibling<"))
         roles = guide.split("Relationship roles", 1)[1]
         self.assertIn('id="recorded-sibling"', roles)
+
+    def test_downloads_include_shared_parents_without_creating_assessments(self):
+        case = sibling_case()
+        case.add(Relationship("r-rejected", "p0005", "p0003", "parent",
+                              confidence=C.DISPROVED, sensitivity=A.PUBLIC))
+        case.add(Relationship("r-secret", "p0009", "p0002", "parent", sensitivity=A.PRIVATE))
+        with tempfile.TemporaryDirectory() as directory:
+            paths = build_site(case, ProjectConfig(name=case.title), Path(directory), directory_urls=True)
+            people = {p["id"]: p for p in json.loads(paths["data/people.json"].read_text())}
+
+            def siblings(pid):
+                profile = json.loads(paths[people[pid]["json_url"]].read_text())
+                network = json.loads(paths[people[pid]["network_url"]].read_text())
+                rows = profile["relationships"]["siblings"]
+                self.assertEqual(rows, [r for r in network["relationships"] if r["relationship"] == "siblings"])
+                self.assertEqual(rows, profile["presentation"]["relationships"]["siblings"])
+                self.assertEqual(len(rows), len({r["id"] for r in rows}))
+                return {r["id"]: r for r in rows}
+
+            iris = siblings("p0004")
+            self.assertEqual({"p0001", "p0008"}, set(iris))
+            self.assertEqual({"p0001", "p0008"}, set(people["p0004"]["sibling_ids"]))
+            self.assertEqual({"Ada Fable", "Pip Vale"}, set(people["p0004"]["sibling_names"]))
+            self.assertEqual("r-iris", iris["p0001"]["relationship_id"])
+            self.assertEqual("documented", iris["p0001"]["status"])
+            for link in (iris["p0008"], siblings("p0008")["p0004"]):
+                self.assertEqual("shared_parent", link["relationship_source"])
+                self.assertEqual(["p0003"], link["shared_parent_ids"])
+                self.assertEqual("unknown", link["status"])
+                self.assertEqual([], link["claim_ids"])
+                self.assertNotIn("assessment_url", link)
+                self.assertNotIn("relationship_id", link)
+            self.assertEqual("disproved", siblings("p0001")["p0006"]["status"])
+            self.assertNotIn("p0006", people["p0001"]["sibling_ids"])
 
     def test_gedcom_has_no_sibling_family(self):
         text = self.paths["data/public-tree.ged"].read_text()

@@ -982,6 +982,15 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 sorted(partners_of[pid], key=lambda item: (person_name(item[1]), item[0]["id"])),
                 sorted(children_of[pid], key=lambda r: (birth_order[r["subject_id"]], person_name(r["subject_id"]))))
 
+    def shared_parents(pid: str) -> dict[str, set[str]]:
+        """List the public parent links behind each sibling shown on a dossier."""
+        common: dict[str, set[str]] = defaultdict(set)
+        for parent in {r["object_id"] for r in parents_of[pid] if not rejected(r)}:
+            for row in children_of[parent]:
+                if row["subject_id"] != pid and not rejected(row):
+                    common[row["subject_id"]].add(parent)
+        return common
+
     def family(pid: str) -> str:
         """Parents, partners, children and siblings, each with its own recorded label.
         Rejected links leave those lists for one list of their own, kept with their reasons."""
@@ -1011,11 +1020,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         for r in all_children:
             (set_apart if rejected(r) else child_items).append(person_item(r["subject_id"], child_role(r, sex.get(r["subject_id"])), r, prefix))
         sections.append("<h3>Children</h3>" + empty(child_items, "No public children recorded."))
-        siblings: dict[str, set[str]] = defaultdict(set)
-        for parent in {r["object_id"] for r in parents}:
-            for r in children_of[parent]:
-                if r["subject_id"] != pid and not rejected(r):
-                    siblings[r["subject_id"]].add(parent)
+        siblings = shared_parents(pid)
         # A recorded sibling link is symmetric like a partner link; a rejected
         # one is set apart with the other rejected links.
         recorded: dict[str, dict[str, Any]] = {}
@@ -4560,7 +4565,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                     atlas_path=portable.ALTERNATE if portable.STANDALONE in reserved else portable.STANDALONE)
     reader.finding_indexes(finding_groups, newest_finding, subject_paths)
     reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS, rejected)
-    profiles = PublicProfiles(reader, PARENT_KINDS, PARTNER_KINDS, SIBLING_KINDS, base_url) if directory_urls else None
+    profiles = PublicProfiles(reader, PARENT_KINDS, PARTNER_KINDS, SIBLING_KINDS, base_url, shared_parents) if directory_urls else None
     reader.build(records_index=records_index, parent_kinds=PARENT_KINDS, download_table=download_table(downloads),
                  dna_branches=dna_branches, dna_people=dna_people, published_files=published_files,
                  reference_pages=reference_pages, profiles=profiles, record_locations=record_locations,
