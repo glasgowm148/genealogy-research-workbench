@@ -305,6 +305,22 @@ class ResearchSemantics(unittest.TestCase):
     def tearDown(self) -> None:
         self.fx.close()
 
+    def test_projection_keeps_public_subjects_in_order_and_checks_all_links(self) -> None:
+        first = self.fx.person("Wren Harrow")
+        second = self.fx.person("Ada Harrow")
+        private = self.fx.person("Isaac Harrow", access="private")
+        links = [(first, "subject"), second, (first, "related")]
+        with self.fx.write() as tx:
+            visible = self.r.add_finding(tx, statement="Two names in the will.", links=links,
+                                         access="public", publication_status="approved")
+            self.r.add_finding(tx, statement="Withheld witness.", links=[second, (private, "subject")],
+                               access="public", publication_status="approved")
+            self.r.add_hypothesis(tx, statement="The witnesses may be related.", links=links, access="public")
+        projected, _ = public_case(self.fx.project)
+        self.assertEqual([visible], projected.finding_ids)
+        for kind in ("Finding", "Hypothesis"):
+            self.assertEqual([[first, second]], [item.related_ids for item in projected.records(kind)])
+
     def test_projection_preserves_same_day_finding_order_after_an_edit(self) -> None:
         with self.fx.write() as tx:
             for key in ("z-first", "a-last"):

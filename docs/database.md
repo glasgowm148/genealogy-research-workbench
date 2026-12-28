@@ -68,6 +68,11 @@ mappings in `external_id`, and existing public paths are kept in `route_alias`.
 A merge (`Research.merge_people`) moves references and records them for
 `undo_merge`.
 
+For findings and hypotheses, the public reader lists both `subject` and
+`related` links in their recorded order, once per entity. Citations and
+evidence keep their own roles. A link to an unpublished entity in any role
+withholds the whole item.
+
 ## Writing safely
 
 - Foreign keys are enforced on every connection; WAL mode; `synchronous=FULL`.

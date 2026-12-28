@@ -556,12 +556,12 @@ def public_case(project: Project, *, build_year: int | None = None,
         case.add_many(descriptions)
 
     # ------------------------------------------------------------ research items
-    def related(entity_id: str, role: str | None = None) -> list[str]:
-        if role:
-            rows = store.all("SELECT to_id FROM link WHERE from_id=? AND role=? ORDER BY sort_order, to_id", (entity_id, role))
-        else:
-            rows = store.all("SELECT to_id FROM link WHERE from_id=? ORDER BY sort_order, to_id", (entity_id,))
-        return [row["to_id"] for row in rows]
+    def related(entity_id: str, *roles: str) -> list[str]:
+        query = "SELECT to_id FROM link WHERE from_id=?"
+        if roles:
+            query += " AND role IN (" + ",".join("?" for _ in roles) + ")"
+        rows = store.all(query + " ORDER BY sort_order, to_id", (entity_id, *roles))
+        return list(dict.fromkeys(row["to_id"] for row in rows))
 
     visible = set(people) | set(places) | set(sources) | set(citations) | public_claims | public_evidence | set(haplogroups) | public_event_ids
 
@@ -587,7 +587,7 @@ def public_case(project: Project, *, build_year: int | None = None,
         links = related(row["id"])
         if allowed(row, "hypothesis", links):
             confidence, grade = confidence_of(row)
-            research.append(Hypothesis(id=row["id"], statement=row["statement"], related_ids=related(row["id"], "related"),
+            research.append(Hypothesis(id=row["id"], statement=row["statement"], related_ids=related(row["id"], "related", "subject"),
                                 evidence_ids=related(row["id"], "evidence"), status=row["status"],
                                 confidence=confidence, grade=grade, sensitivity=sens(row),
                                 supports=[s for s in (row["supports"] or "").split("\n") if s.strip()],
@@ -606,7 +606,7 @@ def public_case(project: Project, *, build_year: int | None = None,
         confidence, _ = confidence_of(row)
         extra = _extra(row)
         status = row["status_original"] or row["status"]
-        research.append(Finding(id=row["id"], conclusion=row["statement"], related_ids=related(row["id"], "related"),
+        research.append(Finding(id=row["id"], conclusion=row["statement"], related_ids=related(row["id"], "related", "subject"),
                          evidence_ids=related(row["id"], "evidence"), status=status,
                          confidence=confidence, recorded_on=_iso(row["recorded_on"]),
                          limitations=row["limitations"] or row["qualification"], kind=row["kind"],
