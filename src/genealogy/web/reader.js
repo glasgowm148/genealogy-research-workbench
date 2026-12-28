@@ -1641,6 +1641,23 @@
       load();
     }
   }
+  function changeLog() {
+    if (view !== 'changes' || new URLSearchParams(location.search).get('edition') !== 'updates') return;
+    // The directory address leads with current research. Older bookmarks
+    // lead with the site's own release notes. Both include the full history.
+    const latest = document.getElementById('latest-research');
+    const releases = document.querySelector('.site-releases');
+    if (!latest || !releases) return;
+    latest.after(node('h2','Release history'),releases);
+    const lead = document.querySelector('main > .lead');
+    const findings = document.querySelector('main > .change-findings');
+    if (lead && findings) {
+      findings.classList.add('lead');
+      lead.classList.remove('lead');
+      lead.before(findings);
+    }
+  }
+
   function researchExtract() {
     const target = document.querySelector('[data-research-extract]');
     if (!target) return;
@@ -1676,6 +1693,7 @@
   selectedPerson();
   studyContents();
   studyEditions();
+  changeLog();
   researchExtract();
   homeTree();
   locators();

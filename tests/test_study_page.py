@@ -175,6 +175,15 @@ class StudyPageTests(unittest.TestCase):
             self.assertIn('href="#study-timeline"', html)
             self.assertIn('href="#study-evidence"', html)
 
+    def test_links_between_study_members_keep_their_own_assessment(self):
+        table = self.page.split('<table class="study-relationships"')[1].split("</table>")[0]
+        self.assertEqual(1, table.count('<th scope="row">'))
+        self.assertIn("are spouses", table)
+        self.assertIn("Unassessed", table)
+        self.assertIn(">View record</a>", table)
+        self.assertNotIn("Pip Vale", table)
+        self.assertNotIn("study-relationships", self.plain)
+
     def test_limits_callout_then_conclusion_then_grouped_links(self):
         limits = re.search(r'<aside class="study-limits".*?</aside>', self.page).group(0)
         self.assertIn('<h2 id="study-limits">What this does not show</h2><p>Shared places do not establish kinship.</p><p>The register is a &lt;copy&gt;.</p>', limits)

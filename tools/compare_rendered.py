@@ -119,14 +119,15 @@ def representative(site, section, target, *, authored=False):
 
     def rank(path):
         mismatch = target.startswith("people/p-") and contains(path, PROFILE_MARKERS[AUTHORED_PROFILE]) != authored
-        return mismatch, -path.stat().st_size, path.name
+        without_topics = section == "Embedded findings" and not contains(path, b'class="finding-contents"')
+        return mismatch, without_topics, -path.stat().st_size, path.name
 
     path = min(counterparts(site, target), key=rank, default=None)
     if path is None:
         return None
     entry = {"Older atlas addresses": "onetree/standalone/index.html",
              "Atlas page template": "onetree/standalone/template.html"}.get(section)
-    if target == "findings.html#research-progress" or target.startswith("compare.html?"):
+    if target == "findings.html#research-progress" or "?edition=" in target:
         entry = section + "index.html" if section.endswith("/") else section
     if entry and (site / entry).is_file() and not (site / entry).is_symlink() and (
             site / entry).resolve().is_relative_to(site.resolve()):

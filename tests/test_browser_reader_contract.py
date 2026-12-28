@@ -105,6 +105,17 @@ class ReaderLayoutTests(unittest.TestCase):
         self.assertTrue(page.url.endswith("#family-question"))
         self.assertIn("Probable (78%)", page.locator("#family-question").inner_text())
 
+    def test_change_log_bookmarks_preserve_both_reading_orders(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        for path, expected in (("changes/index.html", "latest-research"), ("changes.html", "release-history")):
+            page.goto(page_url(self.host, path))
+            first = page.locator("#release-history, #latest-research").first
+            self.assertEqual(expected, first.get_attribute("id"))
+            self.assertEqual(1, page.locator("#release-history").count())
+            page.locator('#latest-research a[href="#release-history"]').click()
+            self.assertEqual("release-history", page.locator(":target").get_attribute("id"))
+
     def test_uncited_records_filter_export_and_return_to_the_source(self):
         page = self.page
         page.set_viewport_size({"width": 390, "height": 844})

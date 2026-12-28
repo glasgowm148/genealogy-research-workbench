@@ -1410,6 +1410,18 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .study-records {border-top:1px solid var(--line);padding:12px 0;margin-top:12px}
 .study-records summary {color:var(--forest);font-weight:600;cursor:pointer}
 .study-records li {font-size:15px;line-height:1.6}
+.study-relationships {width:100%;min-width:0;table-layout:fixed;margin:0 0 24px;font-size:15px}
+.study-relationships caption {color:var(--muted);text-align:left;padding:0 0 12px;font:400 14px/1.5 var(--sans)}
+.study-relationships th,.study-relationships td {padding:12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.study-relationships thead th {background:#e6eddc;color:#263f35}
+.study-relationships thead th:first-child {width:58%}
+.study-relationships tbody th {font:inherit;letter-spacing:0;text-transform:none;background:none}
+.study-relationships .badge {white-space:normal}
+.study-relationships td div {margin-top:4px;font-size:14px}
+@media(max-width:600px) {
+ .study-relationships th,.study-relationships td {padding:9px 6px}
+ .study-relationships thead th:first-child {width:51%}
+}
 .study-ladder,#study-gaps .next-records {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px;overflow-wrap:anywhere}
 .study-ladder article {background:#f4f2ea;border-top:4px solid #8a8f86;padding:12px 14px}
 .study-ladder [data-level=documented] {border-color:#2f6b45}
@@ -2255,7 +2267,7 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .latest-research {background:linear-gradient(120deg,#f6f7ec,#ebefe1);border:1px solid var(--line);
  padding:clamp(20px,3vw,40px);border-radius:16px;margin:28px 0;overflow-wrap:anywhere}
 .latest-research>.eyebrow {margin:0 0 6px}
-body[data-view=changes] .latest-research h2 {margin:0 0 12px;color:#263f35;font:600 24px var(--serif)}
+body[data-view=changes] .latest-research h2 {margin:0 0 12px;color:#193d31;font:600 24px var(--serif)}
 .latest-research>p:not(.eyebrow) {max-width:76ch;margin:0 0 18px}
 .latest-research .reader-links {gap:10px;margin:0 0 20px}
 .latest-research .reader-links a {background:var(--surface);border:1px solid #ccd7c3;border-radius:30px;

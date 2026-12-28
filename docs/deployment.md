@@ -32,6 +32,10 @@ Either contact is enough. With `contact_email`, the person's link opens an email
 
 To publish dated notes about features of your site, add one `[[site.releases]]` block per update. Use public, plain text. Keep research and assessments in the project database. Notes appear under **Release history** on the change log, newest first. They leave finding dates, snapshots and counts unchanged.
 
+The `changes/` bookmark opens with recent research and links to the release history.
+Open `changes.html` to see the site updates first. Both addresses include the
+complete change log, including when JavaScript is unavailable.
+
 ```toml
 [[site.releases]]
 date = "2026-10-12"

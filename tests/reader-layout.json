@@ -168,7 +168,7 @@
     "catalogue/advanced.html": ["catalogue.html", 57, 58],
     "catalogue/browse/": ["person-index.html", 16, 17],
     "changes.html": ["changes.html", 55, 56],
-    "changes/": ["changes.html", 61, 62],
+    "changes/": ["changes.html?edition=updates", 61, 62],
     "compare.html": ["compare.html", 20, 63],
     "compare/": ["compare.html?edition=shared", 64, 65],
     "compare/advanced.html": ["compare.html?edition=advanced", 20, 21],

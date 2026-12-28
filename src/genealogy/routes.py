@@ -63,7 +63,7 @@ ENTRY_POINTS = {
     "coverage/": "about-data.html",
     "resources/": "resources.html",
     "privacy/": "privacy.html",
-    "changes/": "changes.html",
+    "changes/": "changes.html?edition=updates",
     "feedback/": "corrections.html",
     "sitemap/": "sitemap.html",
     "status/": "status.html",

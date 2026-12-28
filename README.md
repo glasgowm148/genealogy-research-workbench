@@ -64,7 +64,7 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 | Family tree | Atlas, whole tree, family, branches, hourglass, sun, lanes, timeline, readable lists, comparison and connection paths |
 | DNA | Choose a branch to read direct and downstream placements, linked studies and their limitations. Explore comparisons, the paternal timeline and research priorities when supplied. |
 | Records & sources | Cited and uncited records, source collections, transcriptions, evidence assessments, approved copies and archive enquiries |
-| Research | Study collections, a searchable list with topic and date filters, subjects, questions, hypotheses, review drafts and relationship changes |
+| Research | Searchable study collections, recorded family links between study members with their assessments, subjects, questions, hypotheses and review drafts |
 | Latest findings | Dated discoveries, a feed and progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles, feed and DNA documentary register. |
 | About | A reading guide, evidence notes, coverage, downloads with checksums, project status, dated release notes, research history, privacy and ways to contribute research |
 

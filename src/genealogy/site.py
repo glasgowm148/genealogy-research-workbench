@@ -1931,6 +1931,30 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 + (f"The first {STUDY_MAP_DRAWN} by name are drawn. " if len(located) > STUDY_MAP_DRAWN else "")
                 + f'<span class="study-place-names">Places: {", ".join(named)}' + (f" and {more:,} more" if more > 0 else "") + '.</span></figcaption></figure></section>')
 
+    def study_relationships(who: list[str], prefix: str) -> str:
+        """Only include links whose two endpoints are public members of this study."""
+        members = set(who)
+        if len(members) < 2:
+            return ""
+        rows = []
+        for pid in dict.fromkeys(who):
+            for rel in relationships_by_person[pid]:
+                # Each link is indexed under both people. Visit it from its subject only.
+                if rel["subject_id"] != pid or rel["object_id"] not in members:
+                    continue
+                words, a, b = relation_words(rel)
+                sentence = _text(words).replace("{a}", ref(a, prefix)).replace("{b}", ref(b, prefix))
+                rows.append(f'<tr><th scope="row">{sentence}</th><td>'
+                            + metadata(rel, prefix, relationship=True)
+                            + '<div>' + ref(rel["id"], prefix, "View record") + '</div></td></tr>')
+        if not rows:
+            return ""
+        return ('<h2 id="study-relationships">Recorded family links</h2>'
+                '<table class="study-relationships" aria-labelledby="study-relationships">'
+                '<caption>These links come from the catalogue. Appearing in the same study does not establish kinship.</caption>'
+                '<thead><tr><th scope="col">Recorded link</th><th scope="col">Assessment</th></tr></thead>'
+                '<tbody>' + "".join(rows) + '</tbody></table>')
+
     def study_limits(row: dict[str, Any]) -> str:
         paragraphs = [part.strip() for part in re.split(r"\n\s*\n", str(row.get("limitations") or "")) if part.strip()]
         return ('<aside class="study-limits" aria-labelledby="study-limits"><h2 id="study-limits">What this does not show</h2>'
@@ -1994,6 +2018,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         content += chronology(row, prefix)
         group_content, assessments = study_groups(row, prefix)
         content += group_content
+        content += study_relationships(who, prefix)
         for r in research:
             if "question" in r:
                 continue
@@ -3715,7 +3740,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                            else '<h2 id="release-history">Release history</h2>')
         return ('<p class="eyebrow">Release history</p><h1>Catalogue change log</h1>'
                 '<p class="lead">Changes to the public catalogue and its interpretation.</p>'
-                + updates + '<p>Looking for new facts? <a href="findings.html">Latest findings →</a></p>'
+                + updates + '<p class="change-findings">Looking for new facts? <a href="findings.html">Latest findings →</a></p>'
                 + recent + history_heading
                 + ('<p>The research counts update when the newest finding changes date. The monthly cards cover '
                    'the last twelve months with dated findings.</p>' if entries else "")
