@@ -82,10 +82,30 @@ jobs:
       - run: python -m pip install -e '.[browser,docs]'
       - run: python -m playwright install --with-deps chromium
       - run: npm install --no-save axe-core@4.10.2
-      - run: python tools/browser_check.py --readme
+      - run: python tools/browser_check.py --readme --collect-failures
         env:
           GENEALOGY_AXE_PATH: node_modules/axe-core/axe.min.js
           GENEALOGY_LAYOUT_DIR: ${{ runner.temp }}/alderwick-layout
+      - name: Verify all browser tests ran in one tab and the runner closed it
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path('output/browser-validation.json').read_text())
+          final = report['resource_snapshots'][-1]
+          print(f"{report['total_passed']} passed, {report['skipped']} skipped, {report['navigations']} navigations")
+          if not (report['complete'] and report['accessibility_enabled'] and report['total_passed']
+                  and not report['skipped'] and report['browser_launches'] == report['peak_open_pages'] == 1
+                  and final['reason'] == 'after cleanup' and not final['open_pages'] and not final['processes']):
+              raise SystemExit("Incomplete browser coverage or cleanup. See the browser-validation artifact.")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: browser-validation
+          path: output/browser-validation.json
+          if-no-files-found: error
+          retention-days: 5
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:

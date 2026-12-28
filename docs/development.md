@@ -106,6 +106,11 @@ An adapter returns `AdapterBatch`: typed neutral entities, private audit observa
 
 ## Release checklist
 
+The CI browser job collects failures in one run. Check the `browser-validation`
+artifact for the selected and completed tests, skipped cases and cleanup
+inventory. CI requires the complete suite with accessibility checks, one
+browser, one working tab and no remaining browser processes after cleanup.
+
 1. Set the version in `pyproject.toml` and date its `CHANGELOG.md` entry.
 2. Run the unit and browser checks (with `GENEALOGY_AXE_PATH`), then build the wheel and source distribution.
 3. Install the wheel outside the checkout and check `init → import → build → check-links`.
