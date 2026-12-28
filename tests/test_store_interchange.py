@@ -488,6 +488,28 @@ class PublicationAndBuild(unittest.TestCase):
             build_from_database(self.fx.project, other, build_date="2026-10-25")
         self.assertTrue((other / "site-2026.tar.gz").is_file())
 
+    def test_combined_name_that_would_reproduce_withheld_text_uses_the_recorded_name(self):
+        from genealogy.store import NameInput
+
+        self.fx.person("Ada (Vale) Fable", access="private")
+        with self.fx.write() as tx:
+            for given in ("Ada", "Bea"):
+                names = [NameInput(f"{given} Vale", given, "Vale", kind="birth", preferred=True),
+                         NameInput(f"{given} Fable", given, "Fable", kind="married")]
+                self.fx.research.create_person(tx, id=given.lower(), names=names, living="deceased", access="public")
+        self.fx.project.config.raw.setdefault("site", {})["name_style"] = "birth-and-married"
+        case, _ = public_case(self.fx.project)
+        self.assertEqual({"ada"}, case.recorded_name_ids)
+        self.assertNotIn("recorded_name_ids", case.to_dict())
+        out = self.fx.root / "site"
+        report = build_from_database(self.fx.project, out, build_date="2026-10-25")
+        self.assertFalse(report["leaks"])
+        data = {row["id"]: row for row in json.loads((out / "data/site.json").read_text())["people"]}
+        self.assertNotIn("display_name", data["ada"])
+        self.assertEqual(["Ada Vale", "Ada Fable"], [n["value"] for n in data["ada"]["names"]])
+        self.assertEqual("Bea (Vale) Fable", data["bea"]["display_name"])
+        self.assertNotIn("Ada (Vale) Fable", self._all_text(out))
+
     def test_profile_bookmarks_require_public_people_and_survive_only_while_eligible(self):
         from genealogy.sitecheck import LinkCheckOptions, check_site
 

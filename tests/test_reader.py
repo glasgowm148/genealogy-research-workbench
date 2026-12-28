@@ -1075,6 +1075,10 @@ class ReaderTests(unittest.TestCase):
             self.assertIsNone(birth_and_married([first, *others]))
         with self.assertRaisesRegex(ValueError, "name_style"):
             ProjectConfig(raw={"site": {"name_style": "guessed"}}).validate()
+        case.add(Person("private", names=[Name("ADA (FABLE) VALE")], sensitivity=A.PRIVATE, living=L.DECEASED))
+        public, = project_for_public_export(case, config)["people"]
+        self.assertNotIn("display_name", public)
+        self.assertEqual(["Ada Fable", "Ada Vale"], [n["value"] for n in public["names"]])
 
     def test_name_lookups_retain_distinct_candidates_and_omit_withheld_people(self):
         case = ResearchCase("fictional-names", "Fictional names")

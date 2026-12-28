@@ -35,6 +35,9 @@ class ResearchCase:
     created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     schema_version: int = CASE_SCHEMA_VERSION
+    # Public projection only. Keep the IDs that need their recorded label,
+    # never the withheld text that led to that decision. Not a stored field.
+    recorded_name_ids: set[str] = field(default_factory=set, init=False, repr=False, compare=False)
 
     def add(self, record: Record) -> None:
         self.add_many([record])

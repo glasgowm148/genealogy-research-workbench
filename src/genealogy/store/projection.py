@@ -24,13 +24,14 @@ Rules, applied before the site's own fail-closed export gate (which runs again):
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date
 import json
 import re
 from typing import Any
 
 from ..case import ResearchCase
+from ..catalogue import birth_and_married
 from ..maps import boundary_error
 from ..models import (
     Citation, Claim, ClaimStatus, Confidence, Event, Evidence, ExternalIdentifier, Finding, Haplogroup, Hypothesis,
@@ -722,6 +723,16 @@ def _texts(record: Any, fields: tuple[str, ...]) -> list[tuple[str, str]]:
 def _remove_indirect_references(case: ResearchCase, omissions: Omissions) -> None:
     """Prose naming a withheld id, name or file is not published, wherever it appears."""
     find = withheld_matcher(omissions.withheld_terms)
+    # Two individually safe names may combine into the full recorded
+    # name of a withheld person. Retain both records and skip that label.
+    withheld_labels = {term.casefold() for term in omissions.withheld_terms if " " in term}
+    for person in case.records("Person"):
+        if len(person.names) < 2:
+            continue
+        label = birth_and_married([asdict(name) for name in person.names])
+        if label and (label.casefold() in withheld_labels or find(label)):
+            case.recorded_name_ids.add(person.id)
+            omissions.add(person.id, "display_name", "combined name matches withheld text")
     for kind, fields in ITEM_TEXT.items():
         kept = []
         for record in case.records(kind):

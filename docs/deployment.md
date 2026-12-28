@@ -35,8 +35,9 @@ By default, the first recorded name labels each person. To display
 `name_style = "birth-and-married"` under `[site]`. This requires a primary
 birth name and one married name with matching structured given names.
 Conflicting entries, preferred names and names with extra wording stay as
-recorded. The workbench never assumes a partner's surname. Both forms and
-the combined label work in name lookups. The original names stay in the
+recorded. The workbench never assumes a partner's surname. When a combined
+label would repeat a withheld person's name, the reader keeps the recorded
+name as its heading. Both public names remain searchable and stay in the
 profile download and GEDCOM.
 
 To publish dated notes about features of your site, add one `[[site.releases]]` block per update. Use public, plain text. Keep research and assessments in the project database. Notes appear under **Release history** on the change log, newest first. They leave finding dates, snapshots and counts unchanged.

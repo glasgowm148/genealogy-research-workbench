@@ -84,8 +84,14 @@ def project_for_public_export(case: ResearchCase, config: ProjectConfig) -> dict
     for source_kind, destination in CASE_COLLECTIONS.items():
         project[destination] = safe.get(source_kind, [])
     if config.name_style == "birth-and-married":
+        # A case supplied directly can still contain unpublished people.
+        visible = {person["id"] for person in project["people"]}
+        withheld = {name.value.casefold() for p in case.records("Person") if p.id not in visible for name in p.names}
         for person in project["people"]:
-            if label := birth_and_married(person.get("names", [])):
+            if person["id"] in case.recorded_name_ids:
+                continue
+            label = birth_and_married(person.get("names", []))
+            if label and label.casefold() not in withheld:
                 person["display_name"] = label
     # Leave existing exports byte-for-byte unchanged when there are no
     # separately catalogued records.
