@@ -16,6 +16,22 @@ from genealogy.privacy import PrivacyViolation
 
 
 class AdapterTests(unittest.TestCase):
+    def test_wikitree_review_draft_only_uses_supplied_citation_links(self):
+        from genealogy.adapters.wikitree import draft_wikitext
+
+        source = {"a.html": "Register & index, page 2", "b.html": "Separate book"}
+        body = ('<p>In <a href="a.html">May</a> and <a href="a.html">June</a>.</p>'
+                '<p><a href="person.html">Alice</a> {{test}} [[Category:Example]] &lt;/ref&gt;</p>')
+        draft = draft_wikitext(body, source)
+        self.assertIn('May<ref name="note1">Register &amp; index, page 2</ref>', draft)
+        self.assertIn('June<ref name="note1" />', draft)
+        self.assertIn('== Sources ==\n<references />\n* Separate book', draft)
+        self.assertEqual(1, draft.count('</ref>'))
+        self.assertNotRegex(draft, r'\{\{|\[\[|\.html|href=')
+        self.assertIsNone(draft_wikitext("", source))
+        self.assertIsNone(draft_wikitext(body, {}))
+        self.assertIsNone(draft_wikitext('<span class="withheld-reference">Record</span>', source))
+
     def test_family_tree_shortcuts_do_not_guess_between_different_people(self):
         from genealogy.adapters import public_profile_links
         fs = {"system": "FamilySearch", "value": "9abc-def", "url": "https://example.invalid/notes"}

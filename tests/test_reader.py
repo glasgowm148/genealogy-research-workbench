@@ -575,6 +575,7 @@ class ReaderTests(unittest.TestCase):
                    external_ids=[ExternalIdentifier("example", "Q-103")]),
             Source("book", "Harbour book", "register", sensitivity=A.PUBLIC),
             Citation("line", "book", locator="line 7", sensitivity=A.PUBLIC),
+            Event("burial", "burial", date="1879", place_wording="Harbour Hill", participant_ids=["a"], sensitivity=A.PUBLIC),
             Search("lookup", "Names 1800 to 1810", "No match found.", ["a", "b"], outcome="negative",
                    searched_on="2026-01-09", limitation="Only the index survives.", sensitivity=A.PUBLIC),
             Search("other", "By surname", "Possible identity.", ["a"], outcome="partial", sensitivity=A.PUBLIC),
@@ -592,6 +593,8 @@ class ReaderTests(unittest.TestCase):
             paths = build_site(case, ProjectConfig(name="Fictional survey"), Path(temp), directory_urls=True)
             draft, = json.loads(paths["data/profile-suggestions.json"].read_text())["people"]
             self.assertEqual(("a", "eligible", "Alice Harbour"), (draft["id"], draft["study_id"], draft["name"]))
+            self.assertEqual("Name · Alice Harbour\nBurial · 1879 · Harbour Hill", draft["minimum_fields"])
+            self.assertNotIn("draft_wikitext", draft)  # No authored biography in this study.
             self.assertEqual("Only the index survives.", draft["duplicate_check"][0]["limitation"])
             self.assertEqual(["line"], [r["id"] for r in draft["sources"]])
             self.assertNotIn("HIDDEN CHECK", str(draft))

@@ -1,6 +1,8 @@
 """Constrained mapping for WikiTree-shaped records supplied by a caller."""
 
 from collections.abc import Mapping, Sequence
+from html import escape
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
@@ -12,6 +14,69 @@ from .base import AdapterBatch
 from .onetree import OneTreeAdapter, _profile_value, _with_living_from_death
 from ..case import CaseStore, ResearchCase
 from ..models import Person, Record, Relationship, Sensitivity
+
+
+def _literal(value: str) -> str:
+    """Allow only the adapter's own wiki links, headings and references."""
+    return escape(value, quote=False).translate(_WIKI_ESCAPES)
+
+
+_WIKI_ESCAPES = {ord(c): f"&#{ord(c)};" for c in "[]{}|=~_*#"}
+
+
+class _Biography(HTMLParser):
+    """Read the public edition's visible text and explicit citation links."""
+
+    def __init__(self, sources: Mapping[str, str]):
+        super().__init__()
+        self.sources = sources
+        self.parts: list[str] = []
+        self.cited: dict[str, int] = {}
+        self.link = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.link = dict(attrs).get("href")
+        elif tag == "br":
+            self.parts.append("\n")
+        elif tag == "li":
+            self.parts.append("* ")
+
+    def handle_data(self, data):
+        self.parts.append(_literal(data))
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            if self.link in self.sources:
+                if self.link in self.cited:
+                    self.parts.append(f'<ref name="note{self.cited[self.link]}" />')
+                else:
+                    number = self.cited[self.link] = len(self.cited) + 1
+                    self.parts.append(f'<ref name="note{number}">{_literal(self.sources[self.link])}</ref>')
+            self.link = None
+        elif tag in {"p", "ul", "ol", "blockquote", "pre", "table", "h1", "h2", "h3", "h4", "h5", "h6"}:
+            self.parts.append("\n\n")
+        elif tag in {"li", "tr"}:
+            self.parts.append("\n")
+        elif tag in {"td", "th"}:
+            self.parts.append(" ")
+
+
+def draft_wikitext(rendered: str, sources: Mapping[str, str]) -> str | None:
+    """Format an authored draft for manual review, without asserting extra facts."""
+    if not sources or not rendered.strip() or 'class="withheld-reference"' in rendered:
+        return None
+    draft = _Biography(sources)
+    draft.feed(rendered)
+    draft.close()
+    biography = re.sub(r"\n{3,}", "\n\n", "".join(draft.parts)).strip()
+    if not biography:
+        return None
+    # No supplied citation anchor means we can list a source, but cannot
+    # say which particular sentence it supports.
+    lines = ["== Biography ==", biography, "", "== Sources ==", "<references />"]
+    lines.extend("* " + _literal(label) for url, label in sources.items() if url not in draft.cited)
+    return "\n".join(lines) + "\n"
 
 
 def normalise_wikitree_profile_id(value: str, *, example: str = "Example-123") -> str:

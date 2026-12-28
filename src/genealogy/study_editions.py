@@ -6,9 +6,10 @@ from difflib import SequenceMatcher, unified_diff
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
+from .adapters import profile_draft_formats
 from .directories import link, script_data, short, text
 from .labels import OUTSTANDING
-from .markup import references
+from .markup import references, render
 
 if TYPE_CHECKING:
     from .reader import Reader
@@ -60,6 +61,7 @@ def reading(reader: Reader, sid: str) -> dict:
     body = row.get("body") or ""
     linked = dict.fromkeys([*row.get("related_ids", []), *references(body)])
     refs, copies = [], []
+    citations = {}
     for cid in linked:
         if cid not in reader.references:
             continue
@@ -69,6 +71,8 @@ def reading(reader: Reader, sid: str) -> dict:
             source["title"], citation.get("record_title"), citation.get("locator"), citation.get("record_date")
         ) if s))
         refs.append(f"- {label} [{cid}]")
+        if label and cid in reader.urls:
+            citations[reader.urls[cid]] = label
         if source.get("source_type") == "publication-snapshot" and citation.get("transcription"):
             copies.append((citation.get("accessed_on") or "", cid, label, citation["transcription"]))
     parts = ["# " + row["title"]]
@@ -79,6 +83,13 @@ def reading(reader: Reader, sid: str) -> dict:
     if refs:
         parts.append("## Sources\n\n" + "\n".join(refs))
     data = {"draft": "\n\n".join(parts) + "\n"}
+    if sid in reader.proposals and body:
+        def resolve(key):
+            return (reader.urls[key], reader.label(key)) if key in reader.urls else None
+
+        formats = profile_draft_formats(render(body, resolve), citations)
+        if formats:
+            data["formats"] = formats
     if is_profile_update(row):
         data["biography"] = body
     if copies:
@@ -98,6 +109,7 @@ def reading(reader: Reader, sid: str) -> dict:
 def publish(reader: Reader) -> dict[str, str]:
     """Reuse one lazy payload on the study, subject and proposed-profile pages."""
     actions = {}
+    reader.proposal_formats = {}
     for sid, row in reader.studies.items():
         path = reader.urls[sid]
         if not row.get("body") and sid not in reader.proposals:
@@ -106,6 +118,8 @@ def publish(reader: Reader) -> dict[str, str]:
             continue
         token = PurePosixPath(path).stem
         data = reading(reader, sid)
+        if data.get("formats"):
+            reader.proposal_formats[sid] = data["formats"]
         reader.files["data/studies/" + token + ".js"] = (
             f'window["GENEALOGY_EDITION_{token}"]=' + script_data(data) + ";\n")
         summary = "Complete sourced profile draft" if sid in reader.proposals else "Complete local study text"

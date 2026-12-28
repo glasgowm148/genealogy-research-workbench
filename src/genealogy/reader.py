@@ -135,7 +135,7 @@ class Reader:
             for sid, s in self.studies.items()
         }
         self.search_rows = []
-        births = defaultdict(list)
+        births, deaths = defaultdict(list), defaultdict(list)
         self.event_places = defaultdict(set)
         for eid, event in self.events.items():
             for pid in self.participants[eid]:
@@ -145,7 +145,10 @@ class Reader:
                     continue
                 if event["kind"].casefold() in VITAL_KINDS["birth"]:
                     births[pid].append(personal_event(event, pid, self.vital_reviews))
+                elif event["kind"].casefold() in VITAL_KINDS["death"]:
+                    deaths[pid].append(personal_event(event, pid, self.vital_reviews))
         self.births = {pid: vital_event(events, "birth") for pid, events in births.items()}
+        self.deaths = {pid: vital_event(events, "death") for pid, events in deaths.items()}
 
     def links(self, ids, limit=5) -> list[tuple[str, str]]:
         return [(self.urls[i], short(self.label(i), 78)) for i in dict.fromkeys(ids) if i in self.urls][:limit]

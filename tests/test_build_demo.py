@@ -32,6 +32,13 @@ class DemoTests(unittest.TestCase):
             rows = json.loads(script.removeprefix("window.GENEALOGY_SITE_DATA=").removesuffix(";\n"))["people"]
             otis = next(row for row in rows if row["id"] == "person:otis")
             self.assertTrue(otis["external_id"].startswith("Harrow-"))
+            proposal, = json.loads((root / "data/profile-suggestions.json").read_text())["people"]
+            draft = proposal["draft_wikitext"]
+            self.assertIn("Name · Iona Harrow", proposal["minimum_fields"])
+            self.assertIn('two plates<ref name="note1">', draft)
+            self.assertIn("entry 16", draft)
+            self.assertIn("names Iona Harrow as the engraver", draft)
+            self.assertNotRegex(draft, r"cite:|person:|\[\[|Keep the proposed father|Only indexed names")
             def dossier(pid):
                 path = next(row["json_url"] for row in index if row["id"] == pid)
                 return json.loads((root / path).read_text())

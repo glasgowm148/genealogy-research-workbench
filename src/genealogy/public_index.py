@@ -156,6 +156,8 @@ def reading_indexes(reader: Reader, records: list[dict], outputs: MutableMapping
 
 def profile_suggestions(reader: Reader, records: list[dict], outputs: MutableMapping[str, str]) -> None:
     """Keep the queue's eligibility rules and the author's wording in the downloadable drafts."""
+    from .research_pages import proposal_fields
+
     if not reader.proposals:
         return
     citations = {r["id"]: r for r in records}
@@ -166,6 +168,8 @@ def profile_suggestions(reader: Reader, records: list[dict], outputs: MutableMap
         people.append({
             "id": pid, "name": reader.label(pid), "url": reader.urls[pid],
             "study_id": sid, "review_url": reader.queue_paths[sid],
+            "minimum_fields": "\n".join(f"{k} · {v}" for k, v in proposal_fields(reader, pid)),
+            **{key: item["text"] for key, item in reader.proposal_formats.get(sid, {}).items()},
             **{k: study.get(k) for k in ("title", "summary", "body", "conclusion", "updated_on")},
             "duplicate_check": [{k: s.get(k) for k in (
                 "search", "result", "limitation", "searched_on", "outcome"

@@ -93,7 +93,7 @@ using an export with software that expects a specific schema.
 | `glasgow-newspaper-review.json` | `published-readings.json` |
 | `newspaper-targets.json` | `reading-targets.json` |
 
-The extended Alderwick example exercises all four. In a personal project, drafts
+The extended Alderwick example exercises all four. Open Iona Harrow’s proposed profile and expand **Complete sourced profile draft**. **Download WikiTree draft** saves the authored biography as a text file. An inline source gets a reference where the author used it. Other sources follow the biography. The complete Markdown version retains research instructions and limitations. The export leaves the provider’s site unchanged. In a personal project, drafts
 need a source and a negative search, and readings need an approved copy linked
 to a citation. The check counts five Glasgow supplements separately. These are
 three parish register extracts, the Irish civil death index and a set of recent
@@ -103,7 +103,7 @@ profile edits maintained outside the tree export.
 
 The comparison covers navigation, presentation and available actions in a public project. It does not reproduce the Glasgow collection, historical gazetteer, handwritten branch histories, surname-specific inference rules, provider identifiers or prior publication history. An import alone cannot generate these. Maps start with supplied coordinates and local assets. Readers on HTTP or HTTPS can request online street detail. Person and citation paths use stable project IDs.
 
-Genetic features use the published branch model, documentary placements and explicitly supplied study comparisons. They do not process raw tests, calculate STR distances, infer new SNPs, disclose kit identities or run laboratory comparisons. Provider editing, WikiTree markup and publication approvals remain separate from the public reader. The local review export never publishes a decision. Styling follows the reference layout. A pixel-for-pixel match across devices has not been verified.
+Genetic features use the published branch model, documentary placements and explicitly supplied study comparisons. They do not process raw tests, calculate STR distances, infer new SNPs, disclose kit identities or run laboratory comparisons. The WikiTree adapter prepares text for manual review. Editing a provider’s site and approving publication remain separate actions. The local review export never publishes a decision. Styling follows the reference layout. A pixel-for-pixel match across devices has not been verified.
 
 ## Verification
 

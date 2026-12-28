@@ -127,19 +127,26 @@ def suggestions(reader: Reader) -> str:
     )
 
 
-def proposal_sections(reader: Reader, sid: str):
-    pid, checks = reader.proposals[sid]
+def proposal_fields(reader: Reader, pid: str) -> list[tuple[str, str]]:
     person = reader.people[pid]
-    facts = [("Name", reader.label(pid)), ("Public ID", pid)]
+    facts = [("Name", reader.label(pid))]
     names = list(dict.fromkeys(n["value"] for n in person.get("names", []) if n["value"] != reader.label(pid)))
     if names:
         facts.append(("Other recorded names", " · ".join(names)))
-    birth = reader.births.get(pid)
-    if birth:
-        where = reader.places.get(birth.get("place_id"), {}).get("name")
-        when = display_date(birth.get("date"), birth.get("date_precision"))
+    for event in (reader.births.get(pid), reader.deaths.get(pid)):
+        if not event:
+            continue
+        where = reader.places.get(event.get("place_id"), {}).get("name") or event.get("place_wording")
+        when = display_date(event.get("date"), event.get("date_precision"))
         if when or where:
-            facts.append((birth["kind"].capitalize(), " · ".join(filter(None, (when, where)))))
+            facts.append((event["kind"].capitalize(), " · ".join(filter(None, (when, where)))))
+    return facts
+
+
+def proposal_sections(reader: Reader, sid: str):
+    pid, checks = reader.proposals[sid]
+    facts = proposal_fields(reader, pid)
+    facts.insert(1, ("Public ID", pid))
     blocks = [f"<p><strong>{text(k)}</strong> · {text(v)}</p>" for k, v in facts]
     blocks.extend(paragraphs(reader.studies[sid].get("summary")))
     yield "Proposed profile fields", blocks

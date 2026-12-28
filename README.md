@@ -70,7 +70,9 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 
 **Download a profile** to see the published aliases, occupations, locations, dates and family assessments as JSON. Each provider with one unambiguous public WikiTree or FamilySearch ID has a direct profile link. When a single published assessment identifies a birth or death record, the profile and catalogue use its date and place together. The profile links to the assessment and keeps competing accounts visible. For a smaller file, download the immediate family network.
 
-**Download source material** from Published copies and readings. One JSON file pairs each reference with the original transcription, quotation or summary and its evidence assessments. A second index lists every reading attached to the same scan. When the review queue includes new profile drafts, you can also download their sources and duplicate checks.
+**Download source material** from Published copies and readings. One JSON file pairs each reference with the original transcription, quotation or summary and its evidence assessments. A second index lists every reading attached to the same scan. When the queue includes new profile drafts, you can also download their sources and duplicate checks.
+
+**Prepare a new profile** by opening **Held & pending research** under **People**. In Alderwick, choose Iona Harrow’s proposed profile and open **Complete sourced profile draft**. Review her recorded name and dates, then copy or download the WikiTree draft. Check again for an existing profile before making any edits on WikiTree.
 
 ## Get started
 

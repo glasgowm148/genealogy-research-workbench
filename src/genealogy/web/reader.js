@@ -1623,6 +1623,9 @@
             }else area.append(node('p','No earlier biography is linked to this draft.','meta'));
             panel('Suggested biography',data.biography,'suggested biography','suggested-biography.txt');
           }else panel('Current study · Markdown',data.draft,'draft','study-draft.md','text/markdown');
+          for(const format of Object.values(data.formats||{})){
+            panel(format.label,format.text,format.label,format.filename,'text/plain');
+          }
           if(data.changes){
             const difference=node('details',null,'edition-difference');
             difference.append(node('summary',profile?'Compare the biographies line by line':'Compare the study body line by line'),

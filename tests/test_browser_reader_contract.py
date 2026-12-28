@@ -125,6 +125,22 @@ class ReaderLayoutTests(unittest.TestCase):
         finally:
             page.remove_listener("request", request)
 
+    def test_offline_profile_draft_matches_the_public_download(self):
+        entry, = load(self.extracted / "data/profile-suggestions.json")["people"]
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto((self.extracted / entry["review_url"]).as_uri())
+        page.get_by_text("Complete sourced profile draft", exact=True).click()
+        field = page.get_by_role("textbox", name="WikiTree draft")
+        field.wait_for(timeout=5000)
+        self.assertTrue(field.evaluate("e => e.readOnly"))
+        self.assertEqual(entry["draft_wikitext"], field.input_value())
+        with page.expect_download(timeout=5000) as result:
+            page.get_by_role("button", name="Download WikiTree draft").click()
+        self.assertEqual("profile-draft.txt", result.value.suggested_filename)
+        self.assertEqual(entry["draft_wikitext"], result.value.path().read_text(encoding="utf-8-sig"))
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
+
     def test_former_profile_bookmark_preserves_the_query_and_family_section(self):
         suffix = "?reading=full#family-heading"
         self.page.goto(page_url(self.host, "people/iona-harrow.html") + suffix)

@@ -55,6 +55,16 @@ def public_profile_links(identifiers: Sequence[Mapping[str, Any]]) -> dict[str, 
     return links
 
 
+def profile_draft_formats(rendered: str, sources: Mapping[str, str]) -> dict[str, dict[str, str]]:
+    """Offer local, reviewable text formats for a public new-profile draft."""
+    from .wikitree import draft_wikitext
+
+    draft = draft_wikitext(rendered, sources)
+    if not draft:
+        return {}
+    return {"draft_wikitext": {"label": "WikiTree draft", "filename": "profile-draft.txt", "text": draft}}
+
+
 def adapter_registry() -> dict[str, type[Adapter]]:
     """Return the built-in, network-free adapter types by configured name."""
     return dict(ADAPTER_TYPES)
