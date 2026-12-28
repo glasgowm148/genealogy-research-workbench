@@ -24,7 +24,9 @@ Public uncited records can show the source, title, category, date, locator and p
 
 `project_for_public_export` validates the case and applies the public gate. Default publication requires records to be explicitly public and people to be deceased. Dependencies are filtered to a fixed point: an otherwise public relationship, claim or citation cannot reveal an omitted person or source by referencing it. Raw DNA payloads are rejected from portable cases.
 
-A hand-maintained case can mark deliberately reviewed records public. Its author remains responsible for free text: a biography of a deceased person can still mention living relatives. The convenience importer therefore does not promote free-form notes or quotations. [Research recipes](research.md) explain explicit case review.
+The final site check opens the compressed portable atlas and checks its HTML for withheld terms. A damaged download or an unexpected script wrapper stops publication. Exact-file checks still use the original bytes.
+
+A hand-maintained case can mark deliberately reviewed records public. Its author remains responsible for free text. A biography of a deceased person can still mention living relatives. The convenience importer therefore does not promote free-form notes or quotations. [Research recipes](research.md) explain explicit case review.
 
 Advanced `privacy.allow_living`, `allow_restricted` and `allow_licensed` settings change the public gate. They default false. Do not enable them for a public family-history site. A private audience and a different legal right to data are separate decisions.
 

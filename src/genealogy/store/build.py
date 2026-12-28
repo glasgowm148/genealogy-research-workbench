@@ -19,6 +19,7 @@ from pathlib import Path
 import shutil
 from typing import Any
 
+from .. import portable
 from .assets import sha256_file
 from .errors import StoreError
 from .project import Project
@@ -62,7 +63,16 @@ def leak_scan(root: Path, terms: set[str], files: set[str] = frozenset()) -> lis
             continue
         scan(relative.replace("/", " "), relative)
         if suffix in TEXT_SUFFIXES:
-            scan(raw.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n"), relative)
+            text = raw.decode("utf-8", errors="replace")
+            if relative == portable.SCRIPT:
+                # Check the actual download. An opaque base64 string can both
+                # hide a disclosure and coincide with an unrelated identifier.
+                try:
+                    text = portable.atlas_document(text)
+                except ValueError:
+                    findings.append({"file": relative, "term": "unreadable portable atlas"})
+                    continue
+            scan(text.replace("\r\n", "\n").replace("\r", "\n"), relative)
     return findings
 
 

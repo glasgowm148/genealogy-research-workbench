@@ -338,6 +338,23 @@ class PublicationAndBuild(unittest.TestCase):
         self.assertEqual("Hidden Quillfeather", find("Hidden Quillfeather, 1804"))
         self.assertTrue(leak_scan(root, {"entry\nHidden"}))
 
+    def test_leak_guard_reads_the_download_and_rejects_damaged_wrappers(self):
+        from base64 import b64encode
+        import gzip
+
+        root = self.fx.root / "staging"
+        script = root / "data/portable-atlas.js"
+        script.parent.mkdir(parents=True)
+        encoded = b64encode(gzip.compress(b"<p>Hidden Quillfeather</p>")).decode("ascii")
+        wrapper = f'window.GENEALOGY_PORTABLE_ATLAS="{encoded}";\n'
+        script.write_text(wrapper)
+        self.assertEqual([{"file": "data/portable-atlas.js", "term": "Hidden Quillfeather"}],
+                         leak_scan(root, {"Hidden Quillfeather"}))
+        self.assertEqual([], leak_scan(root, {"Unrelated Name"}))
+        for invalid in (wrapper + "extra()", wrapper.replace(encoded, "YWJj"), wrapper.replace(encoded, "??")):
+            script.write_text(invalid)
+            self.assertEqual("unreadable portable atlas", leak_scan(root, set())[0]["term"])
+
     def test_leak_guard_refuses_and_keeps_the_previous_site(self) -> None:
         from genealogy.store import build as build_module
         out = self.fx.root / "site"

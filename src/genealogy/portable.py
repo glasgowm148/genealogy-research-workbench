@@ -2,18 +2,34 @@
 
 from __future__ import annotations
 
+from base64 import b64decode, b64encode
 from collections.abc import MutableMapping
-
-from base64 import b64encode
-from gzip import GzipFile
+from gzip import GzipFile, decompress
 from html import escape
 from io import BytesIO
+import zlib
 
 from .shell import CREST
 
 
 STANDALONE = "assets/unified/atlas-standalone.html"
 ALTERNATE = "assets/workbench/atlas-standalone.html"
+SCRIPT = "data/portable-atlas.js"
+_PREFIX = 'window.GENEALOGY_PORTABLE_ATLAS="'
+_SUFFIX = '";\n'
+
+
+def atlas_document(script: str) -> str:
+    """Validate the complete generated script and recover the HTML a visitor saves."""
+    if not script.startswith(_PREFIX) or not script.endswith(_SUFFIX):
+        raise ValueError("invalid portable atlas wrapper")
+    try:
+        compressed = b64decode(script[len(_PREFIX):-len(_SUFFIX)], validate=True)
+        if not compressed:
+            raise ValueError("empty portable atlas")
+        return decompress(compressed).decode("utf-8")
+    except (ValueError, OSError, EOFError, zlib.error) as error:
+        raise ValueError("unreadable portable atlas") from error
 
 
 def publish_atlas(files: MutableMapping[str, str], tree: str, title: str, *, standalone: str | None) -> None:
@@ -71,4 +87,4 @@ def publish_atlas(files: MutableMapping[str, str], tree: str, title: str, *, sta
     encoded = b64encode(stream.getvalue()).decode("ascii")
     if standalone:
         files[standalone] = "".join(parts)
-    files["data/portable-atlas.js"] = f'window.GENEALOGY_PORTABLE_ATLAS="{encoded}";\n'
+    files[SCRIPT] = f"{_PREFIX}{encoded}{_SUFFIX}"

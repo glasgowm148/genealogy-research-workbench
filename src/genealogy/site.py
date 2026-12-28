@@ -119,7 +119,7 @@ DATA_FILES.add("data/progress-history.json")  # kept between builds: the progres
 PROGRESS_COUNTS = ("people", "with_assessed_parent", "parent_links", "assessed_parent_links", "connected_groups", "family_heads",
                    "open_questions", "draft_findings")
 DATA_FILES |= {"data/search-index.json", "data/search-index.js"}  # the sidebar search: titles and one short line per record
-DATA_FILES.update({"data/portable-atlas.js", portable.STANDALONE, portable.ALTERNATE, "assets/crest.svg"})
+DATA_FILES.update({portable.SCRIPT, portable.STANDALONE, portable.ALTERNATE, "assets/crest.svg"})
 DATA_FILES.add("data/source-index.js")  # searchable bibliography on a paginated sources page
 DATA_FILES.add("data/source-records.json")
 DATA_FILES.add("data/records-index.js")  # the records table: one compact row per public citation

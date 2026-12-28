@@ -9,6 +9,7 @@ import re
 import tempfile
 import unittest
 
+from genealogy import portable
 from genealogy.cli import main
 
 GEDCOM = """0 HEAD
@@ -150,8 +151,11 @@ class PublicOutputPrivacyTests(unittest.TestCase):
             self.assertGreater(len(files), 20)
             for path in files:
                 text = path.read_text(encoding="utf-8")
+                if path == project / "dist" / portable.SCRIPT:
+                    text = portable.atlas_document(text)
+                    self.assertIn("Hollis Fable", text)
                 for value in PROTECTED:
-                    self.assertNotIn(value, text, f"{value} leaked into {path.relative_to(root)}")
+                    self.assertFalse(value in text, f"{value} leaked into {path.relative_to(root)}")
             data = json.loads((project / "dist" / "data" / "site.json").read_text())
             self.assertEqual(sorted(person["names"][0]["value"] for person in data["people"]), ["Hollis Fable", "Mara Fable"])
             self.assertTrue(any(source["title"] == "Invented public register" for source in data["sources"]))
