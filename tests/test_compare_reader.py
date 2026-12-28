@@ -121,7 +121,8 @@ class CompareReaderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             site = Path(tmp)
             for sub, query in [("1800-1849", "period=1800-1849"), ("1801", "year=1801"),
-                               ("undated", "year=undated"), ("c-abc", "coll=book"), ("1810", "id=abc")]:
+                               ("undated", "year=undated"), ("c-abc", "coll=book"), ("1810", "id=abc"),
+                               ("1900-1949", "period=1800-1849"), ("1802", "year=1801")]:
                 name = f"sources/register/islands/{sub}/index.html"
                 path = site / name
                 path.parent.mkdir(parents=True)

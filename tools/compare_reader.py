@@ -73,6 +73,7 @@ LEGACY = {
 }
 # Reference pattern, report heading, portable counterpart. Patterns do not
 # match path separators unless a nested segment is explicitly present.
+SOURCE_PERIOD = r"before-1800|1800-1849|1850-1899|1900-1949|1950-onwards"
 TEMPLATES = [
     (r"people/by-name/[^/]+\.html", "Name indexes", "browse/names-*.html"),
     (r"people/locations/[^/]+\.html", "Regional indexes", "browse/region-*.html"),
@@ -86,7 +87,7 @@ TEMPLATES = [
     (r"sources/browse/page-\d+\.html", "Source index pages", "references.html"),
     (r"sources/[^/]+/supplied-clippings/index\.html", "Collected clippings", "collections/copies.html"),
     (r"sources/[^/]+/[^/]+/index\.html", "Sources by region", "sources/*/*/index.html"),
-    (r"sources/[^/]+/[^/]+/(?:before-1800|1800-1849|1850-1899|1900-1949|1950-onwards)/index\.html",
+    (rf"sources/[^/]+/[^/]+/(?:{SOURCE_PERIOD})/index\.html",
      "Sources by period", "sources/*/*/*/index.html#period"),
     (r"sources/[^/]+/[^/]+/\d{1,4}/index\.html", "Sources by year", "sources/*/*/*/index.html#year"),
     (r"sources/[^/]+/[^/]+/undated/index\.html", "Undated sources", "sources/*/*/undated/index.html"),
@@ -225,35 +226,51 @@ def classify(key, entries, path=None):
     return "Unclassified documents", None
 
 
-def contains(path: Path, marker: bytes) -> bool:
-    """Scan even very long public documents without retaining their contents."""
+def contains(path: Path, marker: bytes, *more: bytes) -> bool:
+    """Look for all requested markers in one bounded pass through a document."""
+    missing = {marker, *more}
+    overlap = max(map(len, missing))
     with path.open("rb") as stream:
         tail = b""
         while block := stream.read(65536):
             chunk = tail + block
-            if marker in chunk:
+            missing = {item for item in missing if item not in chunk}
+            if not missing:
                 return True
-            tail = chunk[-len(marker):]
+            tail = chunk[-overlap:] if overlap else b""
     return False
 
 
 def counterparts(site: Path, target: str):
     """Select public pages, keeping directory-entry redirects out of detail samples."""
     root = site.resolve()
-    for path in site.glob(target.split("#", 1)[0].split("?", 1)[0]):
+    pattern = target.split("#", 1)[0].split("?", 1)[0]
+    # A large project can have thousands of collection redirects next to
+    # the few year and period indexes. Skip unrelated subtrees before opening files.
+    if target.endswith("#year"):
+        pattern = "sources/*/*/[0-9]*/index.html"
+    elif target.endswith("#period"):
+        pattern = "sources/*/*/[0-9b]*-*/index.html"
+    for path in site.glob(pattern):
         if path.name == "index.html" and target.endswith("*.html"):
             continue
         if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root):
             if target.startswith("sources/*/"):
-                if not all(contains(path, m) for m in (b"sources.html?cat=", b"country=", b"#source-list")):
-                    continue
-                if target.endswith("#year") and (not path.parent.name.isdigit() or not contains(path, b"year=")):
-                    continue
-                if target.endswith("#period") and not contains(path, b"period="):
-                    continue
-                if "/undated/" in target and not contains(path, b"year=undated"):
-                    continue
-                if "/c-*/" in target and not contains(path, b"coll="):
+                markers = [b"country=", b"#source-list"]
+                name = path.parent.name
+                if target.endswith("#year"):
+                    if not re.fullmatch("[0-9]{1,4}", name):
+                        continue
+                    markers.append(f"year={name}#source-list".encode())
+                elif target.endswith("#period"):
+                    if not re.fullmatch(SOURCE_PERIOD, name):
+                        continue
+                    markers.append(f"period={name}#source-list".encode())
+                elif "/undated/" in target:
+                    markers.append(b"year=undated#source-list")
+                elif "/c-*/" in target:
+                    markers.append(b"coll=")
+                if not contains(path, b"sources.html?cat=", *markers):
                     continue
             marker = PROFILE_MARKERS.get(target) or STUDY_MARKERS.get(target)
             if target == "findings.html#research-progress" and not contains(path, b'id="research-progress"'):
