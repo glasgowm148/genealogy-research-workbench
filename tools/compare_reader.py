@@ -121,11 +121,11 @@ class Counts:
     features: Counter = field(default_factory=Counter)
     missing_title: int = 0
 
-    def add(self, path: Path):
-        self.files += 1
+    def add(self, path: Path, sections: dict[bytes, Counts] | None = None):
         # Only structural tag names are counted. Limit working memory even on
         # a standalone page containing several megabytes of inline data.
         seen = set()
+        matched = set()
         refresh = False
         with path.open("rb") as stream:
             tail = b""
@@ -133,10 +133,17 @@ class Counts:
                 chunk = tail + block
                 seen.update(match[1].lower().decode("ascii") for match in FEATURES.finditer(chunk))
                 refresh |= bool(REDIRECT.search(chunk))
+                if sections:
+                    matched.update(marker for marker in sections if marker in chunk)
                 tail = chunk[-128:]
-        self.redirects += int(refresh)
-        self.missing_title += int("h1" not in seen and not refresh)
-        self.features.update(seen)
+        counters = [self]
+        if sections:
+            counters.extend(sections[marker] for marker in matched)
+        for counts in counters:
+            counts.files += 1
+            counts.redirects += int(refresh)
+            counts.missing_title += int("h1" not in seen and not refresh)
+            counts.features.update(seen)
 
     def report(self):
         return {"files": self.files, "redirects": self.redirects, "without_h1": self.missing_title,
@@ -316,6 +323,16 @@ def compare(reference: Path, site: Path):
         total += 1
     comparisons = []
     samples = {}
+    # The same dossier can have an archive, notebook, findings and a
+    # timeline. Count all its sections in one bounded read, even on disk.
+    profiles = "people/p-*.html"
+    targets = {target for target, _ in groups.values()}
+    sections = {marker: Counts() for target, marker in PROFILE_MARKERS.items() if target in targets}
+    if sections:
+        samples[profiles] = Counts()
+        for path in counterparts(site, profiles):
+            samples[profiles].add(path, sections)
+        samples.update({target: sections[marker] for target, marker in PROFILE_MARKERS.items() if target in targets})
     for name, (target, counts) in sorted(groups.items()):
         # Never follow a path given by a project's generated manifest outside
         # this small set of known portable pages.

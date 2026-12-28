@@ -12,16 +12,23 @@ if __name__ == "__main__":
     sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 
 from tools.compare_reader import (
-    ALLOWED, AUTHORED_PROFILE, BRANCH_LAYOUTS, ENTRY_POINTS, LEGACY, PROFILE_SECTIONS, SECTIONS,
+    ALLOWED, AUTHORED_PROFILE, BRANCH_LAYOUTS, ENTRY_POINTS, LEGACY, PROFILE_FOCUS, PROFILE_SECTIONS, SECTIONS,
     TEMPLATES, classify, entry_path,
 )
 from tools.compare_rendered import SIZES, representative
 
 CONTRACT = ROOT / "tests" / "reader-layout.json"
 HEAD = ("font", "size", "weight", "line", "color")
-SHELL = ("x", "y", "width", "background", "color")
+SHELL = ("x", "y", "width", "height", "background", *HEAD)
 GROUPS = {*SECTIONS.values(), *LEGACY, "Authored biographies",
           *(x[1] for x in (*TEMPLATES, *BRANCH_LAYOUTS, *PROFILE_SECTIONS))}
+# A first paragraph or h2 is only comparable if it serves the same purpose
+# in both templates. Keep the complete measurements in the visual review.
+PROFILE_PAGES = {"People", "Authored biographies", *PROFILE_FOCUS}
+CONTROL_HINTS = {"Atlas page template", "Embedded atlas", "Older atlas addresses",
+                 "assets/research/atlas-standalone.html", "map/advanced.html", "onetree/"}
+GUIDE_LABELS = {"sources/", "Named collections", "Sources by period", "Sources by region",
+                "Sources by year", "Undated sources", "privacy/"}
 
 
 def load(path):
@@ -39,10 +46,27 @@ def tracked_groups(repo):
 
 def metrics(page):
     def pick(area, fields):
-        values = page[area]
-        return [values[k] for k in fields] if values else None
-    return {"heading": pick("heading", HEAD), "header": pick("header", (*SHELL, "height")),
-            "rail": pick("rail", SHELL)}
+        values = page.get(area)
+        return [values.get(k) for k in fields] if values else None
+    return {**{key: pick(key, HEAD) for key in ("heading", "main", "content", "lead", "section")},
+            "header": pick("header", SHELL), "rail": pick("rail", SHELL)}
+
+
+def reference_style(section, page):
+    style = metrics(page)
+    if section in PROFILE_PAGES or section in CONTROL_HINTS:
+        # A dossier may open with dates, an authored introduction or a
+        # research update. Atlas and map controls use their own help text.
+        style.pop("lead")
+    if section in PROFILE_PAGES or section in GUIDE_LABELS:
+        style.pop("section")
+    # These aliases converge on a single workbench template. The primary
+    # routes supply the measurements when legacy editions disagree.
+    if section in {"changes.html", "assets/research/atlas-standalone.html", "catalogue/"}:
+        style.pop("section")
+    if section == "catalogue/":
+        style.pop("content")
+    return style
 
 
 def snapshot(inventory, layout, repo):
@@ -58,7 +82,7 @@ def snapshot(inventory, layout, repo):
     for section, target in sorted(rows.items()):
         viewports = []
         for width, _ in SIZES:
-            style = metrics(layout[section][str(width)]["reference"])
+            style = reference_style(section, layout[section][str(width)]["reference"])
             if style not in styles:
                 styles.append(style)
             viewports.append(styles.index(style))

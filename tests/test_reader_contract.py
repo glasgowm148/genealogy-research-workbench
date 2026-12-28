@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.reader_contract import CONTRACT, examples, load, metrics, mismatches, snapshot
+from tools.reader_contract import CONTRACT, examples, load, metrics, mismatches, reference_style, snapshot
 
 
 class ReaderContractTests(unittest.TestCase):
@@ -36,6 +36,22 @@ class ReaderContractTests(unittest.TestCase):
         record["target"] = "index.html"
         with self.assertRaises(ValueError):
             snapshot(inventory, {"Private": views["/"]}, Path("."))
+
+    def test_secondary_type_checks_ignore_wrapping_and_keep_navigation_separate(self):
+        style = {"font": "Georgia", "size": 18, "line": 24, "color": "green", "weight": 500}
+        page = {"main": dict(style), "content": dict(style), "lead": dict(style), "section": dict(style),
+                "overflow": 0}
+        expected = reference_style("about/", page)
+        page["lead"].update(height=120, width=320, text="Private")
+        self.assertEqual([], list(mismatches(page, expected)))
+        self.assertNotIn("Private", json.dumps(reference_style("about/", page)))
+        page["lead"]["line"] = 30
+        page["section"]["weight"] = 400
+        self.assertEqual(["lead", "section"], [x.split(":")[0] for x in mismatches(page, expected)])
+        self.assertNotIn("section", reference_style("sources/", page))
+        self.assertIn("lead", reference_style("sources/", page))
+        self.assertNotIn("lead", reference_style("Embedded findings", page))
+        self.assertIn("content", reference_style("Embedded findings", page))
 
     def test_missing_shortcut_or_empty_template_fails_even_if_the_home_page_exists(self):
         contract = load(CONTRACT)

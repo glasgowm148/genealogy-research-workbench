@@ -50,7 +50,9 @@ and `390.json`. Both use the fictional project only. To capture the latter
 locally, set `GENEALOGY_LAYOUT_DIR` to an empty folder outside the published
 site when running the browser suite.
 
-The standard tests build Alderwick and resolve the routes and template variants in `tests/reader-layout.json`. The browser suite also measures navigation, heading type and horizontal overflow at both widths. Run just those checks with `python tools/browser_check.py test_browser_reader_contract`. CI compares the public Glasgow repository's tracked HTML paths using Git tree metadata. Many generated pages exist only in a full local build.
+The standard tests build Alderwick and resolve the routes and template variants in `tests/reader-layout.json`. The browser suite checks navigation, page titles, body type and horizontal overflow at both widths. It also checks introductions and first section headings where the templates use them for the same purpose. Run just those checks with `python tools/browser_check.py test_browser_reader_contract`. CI compares the public Glasgow repository's tracked HTML paths using Git tree metadata. Many generated pages exist only in a full local build.
+
+The `alderwick-layout` artifact contains 204 fictional viewport captures and two sets of measurements. The complete measurements include control hints, navigation labels and variable profile sections even where these have no direct counterpart. Inspect those differences in the paired local review. The fixed checks use the reference CSS properties and ignore text length and the resulting line wrapping.
 
 For a quick local check run `python tools/reader_contract.py --glasgow ../wikitree-api-scrape --site output/alderwick-parity`. It checks the committed paths at `HEAD` and the rendered workbench routes. A new, missing or unclassified page group needs review. This command does not build either site.
 

@@ -6,10 +6,23 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.compare_reader import classify, compare, counterparts
+from tools.compare_reader import Counts, classify, compare, counterparts
 
 
 class CompareReaderTests(unittest.TestCase):
+    def test_profile_sections_count_pages_once_even_across_read_boundaries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "profile.html"
+            page.write_bytes(b" " * 65532 + b'<h1>Title</h1><details id="archive"></details>' +
+                             b" " * (65536 - 40) + b'<a href="#events">Dates</a><a href="#events">Again</a>')
+            totals, timeline, archive, missing = (Counts() for _ in range(4))
+            totals.add(page, {b'href="#events"': timeline, b'<h1>Title': archive, b'notebook': missing})
+            self.assertEqual(totals.files, 1)
+            self.assertEqual(totals.report(), archive.report())
+            self.assertEqual(totals.report(), timeline.report())
+            self.assertEqual(missing.files, 0)
+            self.assertEqual(timeline.features["details"], 1)
+
     def test_grouped_comparison_excludes_names_and_skips_symlinks(self):
         with tempfile.TemporaryDirectory() as temp:
             old, new = (Path(temp, name) for name in ("old", "new"))
