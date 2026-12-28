@@ -815,7 +815,7 @@
     const title = document.querySelector('main h1').textContent.trim();
     const hero=document.querySelector('.dossier-hero');
     familyQuestion(hero,profile,title);
-    const authored=!!document.querySelector('.notebook-account');
+    const hasNarrative=!!document.querySelector('.notebook-account');
     const external=[...profile.querySelectorAll('#external + ul a[data-profile-shortcut]')];
     if (!external.length) {
       const other=profile.querySelector('#external + ul a[href^="http"]:not([data-provider])');
@@ -864,7 +864,7 @@
         anchor('#archive-tools','Original notes and downloads'));
       side.append(guide,sidebar);hero.append(side);
       hero.classList.add('profile-heading');
-      if(authored){
+      if(hasNarrative){
         const destinations=node('div',null,'profile-destinations');
         destinations.append(...profileLinks);
         const family=actions.querySelector('a[href*="view=branches"]');
@@ -1035,7 +1035,7 @@
       const recordedSex=hero?.querySelector('.recorded-sex');
       if(recordedSex)facts.after(recordedSex);
       const parent=document.querySelectorAll('#family-question p>strong');
-      if(authored && parent.length===1 && !profile.querySelector('[data-competing-parents]')){
+      if(hasNarrative && parent.length===1 && !profile.querySelector('[data-competing-parents]')){
         const assessment=node('p',null,'profile-parent');
         assessment.append(node('span','Recorded father'),anchor('#family-question',parent[0].textContent));
         hero.querySelector('.profile-destinations')?.before(assessment);
