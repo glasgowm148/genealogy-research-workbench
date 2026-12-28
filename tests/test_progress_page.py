@@ -80,10 +80,14 @@ def section(html, anchor):
 
 
 def assessment_dates_case():
-    adjustment = finding("change", "2026-09-02", [("cara-ada", "strongly_supported", "strongly_supported")])
+    first = finding("new", "2026-09-01", [("bram-ada", None, "documented")])
+    first.changes[0]["after_estimate"] = 98
+    adjustment = finding("change", "2026-09-02", [("cara-ada", "strongly_supported", "strongly_supported"),
+                                                   ("bram-ada", "documented", "documented")])
     adjustment.changes[0].update(before_estimate=68, after_estimate=83, note="The register names both parents.")
+    adjustment.changes[1].update(before_estimate=98, after_estimate=98, note="Previous assessment confirmed.")
     sample = case([
-        finding("new", "2026-09-01", [("bram-ada", None, "documented")]), adjustment,
+        first, adjustment,
         finding("lower", "2026-09-03", [("dora-bram", "probable", "possible")]),
         finding("first", None, [("eli-bram", None, "documented")]),
         finding("hidden", "2026-09-05", [("hal-secret", None, "documented")]),
@@ -118,6 +122,18 @@ class ProgressPageTests(unittest.TestCase):
         self.assertEqual(log[2][4][0][-2:], [None, 3])
         self.assertNotIn("bram-ada", raw)
         self.assertNotIn("SECRET", raw)
+
+    def test_repeat_review_keeps_the_original_date_and_percentage(self):
+        build(self.out, assessment_dates_case())
+        script = (self.out / "data/cohorts.js").read_text()
+        entries = json.loads(script.split("=", 1)[1].rstrip(";\n"))["findings"]
+        days = {row[0]: row for row in entries}
+        first, review = days["2026-09-01"], days["2026-09-02"]
+        self.assertEqual(first[4][0][-2:], [None, 3])
+        self.assertEqual(first[6]["0"]["after_estimate"], 98)
+        self.assertEqual(review[3], 2)  # Both link reviews remain on the finding.
+        self.assertEqual(len(review[4]), 1)
+        self.assertEqual(review[6]["0"]["after_estimate"], 83)
 
     def test_assessment_history_distinguishes_percentages_and_undated_changes(self):
         earlier = finding("earlier", None, [("bram-ada", None, "possible")])

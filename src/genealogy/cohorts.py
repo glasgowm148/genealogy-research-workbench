@@ -88,6 +88,12 @@ def index(rows, edges, findings, urls, history, networks, parent_links, grades) 
             before, after = score(change.get("before")), score(change["after"])
             if after is None or (change.get("before") and before is None):
                 continue
+            # A repeat review remains a finding on its own date, but it
+            # isn't a second change. Preserve the original first assessment,
+            # a different named grade and changes in percentage alone.
+            if (change.get("before") == change["after"] and change.get("before_estimate") is not None
+                    and change["before_estimate"] == change.get("after_estimate")):
+                continue
             child, parent = positions[link["subject_id"]], positions[link["object_id"]]
             # Preserve only the public finding's historical wording and estimates.
             # The current link's estimate cannot fill a gap in this history.
