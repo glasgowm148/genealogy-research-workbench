@@ -5,8 +5,10 @@ from pathlib import Path
 import tempfile
 import unittest
 from urllib.parse import urldefrag, urlsplit
+from urllib.request import url2pathname
+from zipfile import ZipFile
 
-from tools.build_demo import build_demo
+from tools.build_demo import archive_demo, build_demo
 from tools.compare_reader import PROFILE_FOCUS
 from tools.compare_rendered import MEASURE, SIZES, capture_view, local_reader, page_url, profile_panel
 from tools.reader_contract import CONTRACT, examples, load, mismatches
@@ -18,8 +20,13 @@ class ReaderLayoutTests(unittest.TestCase):
     def setUpClass(cls):
         from playwright.sync_api import sync_playwright
 
-        root = Path(cls.enterClassContext(tempfile.TemporaryDirectory())) / "demo"
-        build_demo(root)
+        work = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        built, package = work / "demo", work / "alderwick.zip"
+        _, checked = build_demo(built)
+        archive_demo(built, checked, package)
+        with ZipFile(package) as archive:
+            archive.extractall(work / "Offline study")
+        root = cls.extracted = (work / "Offline study/alderwick").resolve()
         index = json.loads((root / "data/people-index.json").read_text())
         cls.iona = next(r["html_url"] for r in index if r["id"] == "person:iona")
         cls.examples = list(examples(root, load(CONTRACT)))
@@ -34,6 +41,9 @@ class ReaderLayoutTests(unittest.TestCase):
             url = urlsplit(route.request.url)
             if url.scheme == "http" and url.netloc == cls.host and route.request.method == "GET":
                 route.continue_(headers={**route.request.headers, "X-Reader-Check": "1"})
+            elif (url.scheme == "file" and not url.netloc and route.request.method == "GET"
+                  and Path(url2pathname(url.path)).resolve().is_relative_to(root)):
+                route.continue_()
             else:
                 route.abort()
 
@@ -87,6 +97,33 @@ class ReaderLayoutTests(unittest.TestCase):
 
     def test_phone(self):
         self.verify(1)
+
+    def test_extracted_demo_search_and_source_image_work_without_a_server(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        network = []
+
+        def request(event):
+            if urlsplit(event.url).scheme in ("http", "https"):
+                network.append(event.resource_type)
+
+        page.on("request", request)
+        try:
+            page.goto((self.extracted / "index.html").as_uri())
+            box = page.get_by_role("searchbox", name="Search the site")
+            box.fill("Iona Harrow")
+            page.locator(".site-search-results a").first.wait_for()
+            box.press("Enter")
+            page.wait_for_url((self.extracted / self.iona).as_uri())
+            image = page.locator(".profile-document img").first
+            image.scroll_into_view_if_needed()
+            self.assertGreater(image.evaluate("async img => {await img.decode(); return img.naturalWidth}"), 1)
+            image.click()
+            page.wait_for_url("**/references/r-*.html")
+            self.assertEqual("file", urlsplit(page.url).scheme)
+            self.assertFalse(network)
+        finally:
+            page.remove_listener("request", request)
 
     def test_authored_profile_preserves_the_parent_grade_and_distinct_tree_views(self):
         page = self.page
