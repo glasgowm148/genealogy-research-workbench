@@ -57,6 +57,8 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 
 ### What a site contains
 
+Press **/** or **Ctrl/⌘ K** to search the site. Use the arrow keys to browse starting points or matches. **All** keeps places, records and research visible even when a surname matches hundreds of people. Choose a category to page through its results.
+
 In the family atlas, open a saved link or use the browser’s Back button to restore the person, filters and view together. In a source notebook, **Clear notebook search** keeps your material filters and sort order. On the records map, press **Escape** in an open place to return to the map.
 
 | Area | Pages |

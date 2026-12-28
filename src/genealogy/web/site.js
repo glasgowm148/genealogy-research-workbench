@@ -2023,7 +2023,7 @@ function siteSearch(){
  count.setAttribute('aria-live','polite');results.id='site-search-results';results.hidden=true;
  panel.append(count,results);form.append(panel);
  const LIMIT=12,PAGE_SIZE=35;
- let scope='All',limit=LIMIT,offset=0,pending=false,acceptFirst=false,focusFirst=false;
+ let scope='All',limit=LIMIT,offset=0,pending=false,acceptFirst=false,focusResult=0;
  const client=window.GenealogyReader.searchClient(display,()=>{
   pending=false;
   count.textContent='The site search could not be loaded. Press Enter to search the catalogue.';
@@ -2032,7 +2032,7 @@ function siteSearch(){
  const filters=el('div',undefined,'search-scopes');filters.setAttribute('role','group');filters.setAttribute('aria-label','Search in');
  for(const label of Object.keys(categories)){
   const b=el('button',label);b.type='button';b.setAttribute('aria-pressed',String(scope===label));
-  b.addEventListener('click',()=>{scope=label;offset=0;limit=scope==='All'?LIMIT:PAGE_SIZE;for(const other of filters.children)other.setAttribute('aria-pressed',String(other===b));show();});
+  b.addEventListener('click',()=>{scope=label;offset=0;limit=scope==='All'?LIMIT:PAGE_SIZE;for(const other of filters.children)other.setAttribute('aria-pressed',String(other===b));input.focus();show();});
   filters.append(b);
  }
  const paging=el('nav',undefined,'search-paging');
@@ -2104,10 +2104,14 @@ function siteSearch(){
   }
  }
  const resetResults=()=>{
-  client.cancel();pending=acceptFirst=focusFirst=false;
+  client.cancel();pending=acceptFirst=false;focusResult=0;
   results.hidden=true;paging.hidden=true;results.replaceChildren();count.textContent='';
  };
  const links=()=>$$('a',results);
+ function focusMatch(direction){
+  const matches=$$('.site-search-group a',results);
+  (matches.at(direction<0?-1:0)||links()[0])?.focus();
+ }
  function line(e){
   // A place's name ends with its jurisdictions: the first part is shown as the title, the rest beneath it.
   if(e.k==='place'){const parts=String(e.t).split(',').map(x=>x.trim()).filter(Boolean);return[parts[0]||e.t,parts.slice(1).join(', ')];}
@@ -2115,9 +2119,9 @@ function siteSearch(){
  function show(move=false){
   const text=input.value.trim();
   if(!/[\p{L}\p{N}]/u.test(text)){resetResults();return;}
-  pending=true;acceptFirst=false;focusFirst=move;
+  pending=true;acceptFirst=false;focusResult=move?1:0;
   results.hidden=true;paging.hidden=true;count.textContent='Searching…';
-  client.query({text,kinds:categories[scope],limit,offset});
+  client.query({text,kinds:categories[scope],limit,offset,mixed:scope==='All'});
  }
  function display({matches,total,partial,counts}){
   pending=false;
@@ -2130,6 +2134,16 @@ function siteSearch(){
    if(counts?.[kind])label.dataset.count=counts[kind].toLocaleString();
    group.append(label,list);nodes.push(group);}
   const more=el('li',undefined,'site-search-more'),all=el('a',`Search the people catalogue for “${typed}”`);all.href=`${root}catalogue.html?q=${encodeURIComponent(typed)}`;more.append(all);nodes.push(more);
+  if(!total){
+   const tips=el('li',undefined,'search-tips');
+   tips.append(el('p','Try fewer words, another spelling, a place or a profile ID. The people catalogue also searches relatives and evidence.'));
+   if(scope!=='All'){
+    const broaden=el('button','Search all sections');broaden.type='button';
+    broaden.onclick=()=>filters.firstElementChild.click();
+    tips.append(broaden);
+   }
+   nodes.unshift(tips);
+  }
   if(partial){
    const retry=el('button','Retry missing search files');
    retry.type='button';retry.onclick=()=>show(true);more.append(retry);
@@ -2146,8 +2160,8 @@ function siteSearch(){
    total>limit?`The best ${limit} of ${total.toLocaleString()} matches`:`${total} match${total===1?'':'es'}`);
   const first=$('.site-search-group a',results);
   if(acceptFirst){if(first)location.href=first.href;else form.requestSubmit();}
-  else if(focusFirst)links()[0]?.focus();
-  acceptFirst=focusFirst=false;
+  else if(focusResult)focusMatch(focusResult);
+  acceptFirst=false;focusResult=0;
  }
  input.addEventListener(modal?'click':'focus',()=>{
   openSearch();
@@ -2161,15 +2175,23 @@ function siteSearch(){
  input.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&modal&&!palette.open&&!input.value.trim()){e.preventDefault();openSearch();return;}
   if(pending&&e.key==='Enter'){e.preventDefault();acceptFirst=true;return;}
-  if(pending&&e.key==='ArrowDown'){e.preventDefault();focusFirst=true;return;}
-  if(['ArrowDown','ArrowUp'].includes(e.key)&&!results.hidden){
-   const matches=$$('.site-search-group a',results);
-   const target=e.key==='ArrowUp'?matches.at(-1):links()[0];
-   if(target){e.preventDefault();target.focus();}
+  if(['ArrowDown','ArrowUp'].includes(e.key)){
+   const direction=e.key==='ArrowUp'?-1:1;
+   if(pending){e.preventDefault();focusResult=direction;}
+   else if(!results.hidden){e.preventDefault();focusMatch(direction);}
+   else if(palette.open&&!input.value.trim()){
+    e.preventDefault();$$('.search-start a',palette).at(direction<0?-1:0)?.focus();
+   }
   }
   else if(e.key==='Escape'){if(palette.open||pending||!results.hidden){e.preventDefault();close();}else if(input.value){e.preventDefault();input.value='';}}
   // Enter opens the best match. With no match, submit to the catalogue.
   else if(e.key==='Enter'&&!results.hidden){const first=$('.site-search-group a',results);if(first){e.preventDefault();location.href=first.href;}}});
+ palette.querySelector('.search-start')?.addEventListener('keydown',e=>{
+  if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+  e.preventDefault();
+  const options=$$('a',e.currentTarget),at=options.indexOf(e.target)+(e.key==='ArrowUp'?-1:1);
+  (options[at]||input).focus();
+ });
  results.addEventListener('keydown',e=>{const all=links(),at=all.indexOf(document.activeElement);if(at<0)return;
   if(e.key==='ArrowDown'){e.preventDefault();all[Math.min(at+1,all.length-1)].focus();}
   else if(e.key==='ArrowUp'){e.preventDefault();(at?all[at-1]:input).focus();}

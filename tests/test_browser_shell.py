@@ -94,6 +94,22 @@ class BrowserShellTests(unittest.TestCase):
             self.assertFalse(search.is_visible())
             self.assertTrue(self.focused())
 
+    def test_arrow_keys_can_open_a_starting_point_before_searching(self):
+        self.page.goto(self.dossier)
+        self.page.keyboard.press('ControlOrMeta+k')
+        starts = self.page.locator('.search-start a')
+        self.box().press('ArrowDown')
+        self.assertTrue(starts.first.evaluate('a => a === document.activeElement'))
+        self.page.keyboard.press('ArrowUp')
+        self.assertTrue(self.focused())
+        self.box().press('ArrowUp')
+        self.assertTrue(starts.last.evaluate('a => a === document.activeElement'))
+        self.page.keyboard.press('ArrowDown')
+        self.assertTrue(self.focused())
+        self.box().press('ArrowDown')
+        self.page.keyboard.press('Enter')
+        self.page.wait_for_url('**/catalogue.html')
+
     def test_results_open_over_the_page_without_moving_it(self):
         self.page.goto(self.dossier)
         heading = self.page.locator('h1').bounding_box()

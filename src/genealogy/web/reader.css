@@ -101,7 +101,9 @@ button.palette-dismiss,dialog .notebook-close {
 .search-paging:not([hidden]) {display:flex;justify-content:space-between;gap:8px;flex:none;padding:8px 18px;border-top:1px solid var(--line)}
 .search-paging button {font-size:12px;padding:7px 13px}
 .search-start {min-height:150px;padding:20px 24px;color:var(--muted)}
-.search-start p {margin:0 0 12px}
+.search-start p,.search-tips p {margin:0 0 12px}
+.search-tips {padding:10px 14px;color:var(--muted);font-size:14px;line-height:1.5}
+.search-tips button {font-size:13px;padding:8px 12px}
 .site-search-panel:has(.site-search-results:not([hidden]),.site-search-count:not(:empty)) .search-start {display:none}
 .search-footer,.search-footer nav {display:flex;gap:15px;align-items:center;flex-wrap:wrap}
 .search-footer {flex:none;padding:13px 22px;justify-content:space-between;border-top:1px solid var(--line);background:#f3f5eb;font-size:11px;color:var(--muted)}

@@ -2442,13 +2442,32 @@ class BrowserSiteTests(unittest.TestCase):
         finally:
             nojs.close()
 
+    def test_empty_category_can_search_every_section_without_retyping(self):
+        self.page.goto(self.base + 'index.html')
+        self.page.keyboard.press('ControlOrMeta+k')
+        self.page.locator('.search-scopes').get_by_role('button', name='Places').click()
+        box = self.search_box()
+        self.assertTrue(box.evaluate('input => input === document.activeElement'))
+        box.fill('Iona Hayle')
+        tips = self.page.locator('.search-tips')
+        tips.wait_for()
+        self.assertIn('another spelling', tips.inner_text())
+        tips.get_by_role('button', name='Search all sections').click()
+        self.page.locator('.site-search-group a', has_text='Iona Hayle').first.wait_for()
+        self.assertEqual('Iona Hayle', box.input_value())
+        self.assertTrue(tips.is_hidden())
+        self.assertTrue(box.evaluate('input => input === document.activeElement'))
+
     def test_site_search_on_a_large_site(self):
         large = self.base.replace('/nested/', '/large/')
         self.page.goto(large + 'catalogue.html')
         box = self.search_box()
         box.fill('fable')
         self.search_links().first.wait_for()
-        self.assertEqual(12 + 1, self.search_links().count())  # the best twelve, then the catalogue link
+        self.assertEqual(12 + 1, self.search_links().count())  # the mixed preview, then the catalogue link
+        groups = self.page.locator('.site-search-kind').all_text_contents()
+        self.assertIn('People', groups)
+        self.assertIn('Places', groups)  # Matching Fableland places must survive the many Fable names.
         count = self.page.locator('.site-search-count').inner_text()
         self.assertRegex(count, r'^The best 12 of [\d,\s]+ matches$')
         self.assertGreaterEqual(int(''.join(c for c in count.split(' of ')[1] if c.isdigit())), self.large_people)
