@@ -26,33 +26,32 @@ Imports and builds run on your computer with **no runtime dependencies or networ
 
 Run `make demo` from a checkout, then open `output/alderwick-parity/index.html`. Search for `Iona Harrow`, follow the evidence for the proposed father and read the published payment entry. The [reader guide](docs/parity.md) maps the Glasgow site’s sections to the workbench and explains which features depend on extra research.
 
-
-![The fictional Alderwick family research website: a home page with the tree at a glance, question-led entry cards and the latest findings](docs/images/overview.webp)
+![Alderwick Family Study home page with a searchable tree, a radial diagram and a featured biography](docs/images/overview.webp)
 
 | Find a person | Read a dossier |
 | --- | --- |
-| ![The people catalogue: a research table with birth, death, places, spouse, father and mother, and seven filter menus](docs/images/people.webp) | ![A person dossier opening with a hero card of vitals, actions and the latest finding](docs/images/dossier.webp) |
-| A research table of everyone — dates, places, spouse, father and mother, each link with its evidence badge — behind seven menus: Name, Relatives, Dates, Places, Evidence, Filters and your tree. | Vitals, the latest finding and what to do next, then names, family with the reason for every link, events, studies and research. |
-| ![Interactive family tree, here the hourglass view around one person](docs/images/tree.webp) | ![The research notebook: open questions as cards, then hypotheses, findings, claims and the research log](docs/images/research.webp) |
-| A whole-tree atlas, whole tree, family focus, branch cards, hourglass, family sun and lanes. Uncertain links stay visible. | Open questions first, with what would answer them; then hypotheses, findings, claims and every search made, including the ones that found nothing. |
+| ![People catalogue with name fields, filters and a year range](docs/images/people.webp) | ![Iona Harrow’s biography with an illustrated newspaper notice and a proposed father](docs/images/dossier.webp) |
+| Search names, relatives and places. Narrow the results by date or evidence, then follow a family link. | Read the reasoning behind Iona’s proposed parentage, open the source notebook and inspect the notice. |
+| ![Hourglass family tree centred on Elara Cairn](docs/images/tree.webp) | ![Research notebook showing current questions, hypotheses and next steps](docs/images/research.webp) |
+| Trace ancestors and descendants, switch to the family sun or explore the whole tree. | See which question is still open, what could answer it and what earlier searches found. |
 
 <details>
-<summary><b>More views: studies, findings, records, branches, places, evidence, statistics and the data</b></summary>
+<summary><b>Explore studies, findings, records, evidence, places and statistics</b></summary>
 
-| Write it up | Follow the evidence |
+| Explore the research | Check the evidence |
 | --- | --- |
-| ![A written study with its type, counts, a locator map, limits and grouped links](docs/images/study.webp) | ![The findings log as a filterable table with a legend and feed link](docs/images/findings.webp) |
-| Why a question was investigated, what the records show, what it does not establish, and who and where it concerns. | Every dated conclusion, filterable by words, type, status, person, study and place; an Atom feed when a site has an address. |
-| ![The records page: one row per cited record with year, people, type, place and strongest assessment](docs/images/records.webp) | ![Reading the evidence: every badge and line explained, from strongest to weakest](docs/images/evidence.webp) |
-| Browse every cited record; search, filter by type, year and evidence, and sort. | One badge system across the site: confidence, grade, status, record quality and finding type, each linked to its meaning. |
-| ![Families and branches: surname groups with their people, years and places](docs/images/branches.webp) | ![Places: summary cards, a region filter and an offline map from supplied coordinates](docs/images/places.webp) |
-| Surname groups (spelling variants folded together) and connected families. | Place cards and pages, grouped by the region you file them under, with a map wherever coordinates are supplied. No tiles, no network. |
-| ![Statistics: a panel of headline figures and charts of births by century, names and places](docs/images/statistics.webp) | ![About the data: what the site counts, why pages count differently, and what it leaves out](docs/images/about-data.webp) |
-| What is in the collection and how well it is evidenced. | How the figures were gathered and graded, what every label means, and a dated change log of what moved. |
+| ![The Harrows of Thimble Cross, a county study with a locator map](docs/images/study.webp) | ![Latest findings with research progress and changes by date](docs/images/findings.webp) |
+| Read the county study and locate the families on a map. | Track how a new finding changes an assessment, then compare earlier and later conclusions. |
+| ![Cited records, uncited catalogue entries and record filters](docs/images/records.webp) | ![Reading guide to the evidence grades and confidence labels](docs/images/evidence.webp) |
+| Filter cited records by type, place, year and evidence. Browse catalogue entries awaiting a citation separately. | Check what a badge means and how much weight to give a source. |
+| ![Study areas shown on a map with the selected family group](docs/images/branches.webp) | ![Research places with name, region, year and record filters](docs/images/places.webp) |
+| Select a region and follow its branches into individual families. | Look up a place and find the records, people and events associated with it. |
+| ![Statistics with a world map, birth dates and family coverage](docs/images/statistics.webp) | ![About the data with coverage counts and a guide to what each page counts](docs/images/about-data.webp) |
+| Explore births by century, family coverage and geographic patterns. | Check what each count includes and where the evidence runs out. |
 
 </details>
 
-The screenshots show the earlier layout of the [fully fictional Alderwick demo](examples/demo/README.md), captured on 22 October 2026 at 1440 × 1000 with `python tools/readme_screenshots.py`. They contain no real family data. Every page is readable with JavaScript disabled; the menus, search, maps and trees are local JavaScript with no network requests.
+These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo/README.md) on 28 December 2026. The browser checks capture all 15 images in one session. Search, maps and tree views work locally. The static reading pages also work with JavaScript disabled.
 
 ### What a site contains
 
@@ -96,6 +95,13 @@ Open the printed **http://127.0.0.1:8000/** URL. Choose your `.ged`, `.gedcom`, 
 Publication controls are explicit: permit reviewed basic deceased-person facts, and optionally reviewed source bibliography and citation locators. Living, unknown-status, explicitly private, restricted, and licensed material stays protected. Imported notes, quotations, and transcriptions are retained privately. See [the exact publication rules](docs/privacy.md).
 
 The upload screen saves each import as its own project under `my-workspace/private/previews/`. Its preview link works while that server runs. Keep the saved project to continue researching or build its `dist/` folder for hosting. This command is a local desktop tool, not a public upload service.
+
+<details>
+<summary>See the import report for the 42-person fictional GEDCOM</summary>
+
+![Local import result with a preview link, the project location and a summary of imported records](docs/images/upload-result.webp)
+
+</details>
 
 ### Or use the command line
 

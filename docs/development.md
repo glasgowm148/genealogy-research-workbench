@@ -43,6 +43,13 @@ They exercise desktop/mobile routes, search and surname filters, tree views, fam
 
 ### Comparing two built readers
 
+Each browser job saves two short-lived artifacts. `alderwick-gallery` holds
+the 15 README images. `alderwick-layout` holds a desktop and phone JPEG
+for each page group, with the corresponding measurements in `1440.json`
+and `390.json`. Both use the fictional project only. To capture the latter
+locally, set `GENEALOGY_LAYOUT_DIR` to an empty folder outside the published
+site when running the browser suite.
+
 The standard tests build Alderwick and resolve the routes and template variants in `tests/reader-layout.json`. The browser suite also measures navigation, heading type and horizontal overflow at both widths. Run just those checks with `python tools/browser_check.py test_browser_reader_contract`. CI compares the public Glasgow repository's tracked HTML paths using Git tree metadata. Many generated pages exist only in a full local build.
 
 For a quick local check run `python tools/reader_contract.py --glasgow ../wikitree-api-scrape --site output/alderwick-parity`. It checks the committed paths at `HEAD` and the rendered workbench routes. A new, missing or unclassified page group needs review. This command does not build either site.
@@ -99,7 +106,7 @@ An adapter returns `AdapterBatch`: typed neutral entities, private audit observa
 2. Run the unit and browser checks (with `GENEALOGY_AXE_PATH`), then build the wheel and source distribution.
 3. Install the wheel outside the checkout and check `init → import → build → check-links`.
 4. Inspect the fictional demo and validate documentation links. Install `.[browser,docs]` and run `python tools/readme_screenshots.py` for the README images alone, or use `python tools/browser_check.py --readme` to capture them in the same browser as the tests. The CI browser job retains the fictional `alderwick-gallery` for five days.
-5. Review the release for real research, credentials, private captures and generated artifacts.
+5. Run `python tools/check_distribution.py dist` from a Git checkout to check the archives against tracked files. Check the release for real research, credentials, private captures and generated sites. The release job repeats the archive check before uploading anything.
 6. Commit, tag `vX.Y.Z`, push `main` and the tag, then publish the GitHub release:
 
    ```sh

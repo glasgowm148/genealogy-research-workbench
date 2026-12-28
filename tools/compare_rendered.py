@@ -238,6 +238,26 @@ def capture_name(section, width, side):
     return f"{token}-{width}-{side}.jpg"
 
 
+def profile_panel(page, focus):
+    """Wait for the interactive panel rather than measuring a collapsed anchor."""
+    selector = "#" + focus
+    ready = {"updates": ".profile-update-disclosure .edition-columns",
+             "source-notebook": "[data-notebook-body] input",
+             "events": "#timeline details[open]"}.get(focus, selector)
+    page.locator(ready).first.wait_for(state="attached", timeout=8000)
+    return selector
+
+
+def capture_view(page, screenshots, section, width, side):
+    """Atomically replace one viewport. Never follow an existing capture symlink."""
+    filename = capture_name(section, width, side)
+    image = page.screenshot(type="jpeg", quality=87, animations="disabled", timeout=10000)
+    with NamedTemporaryFile(dir=screenshots, delete=False) as temp:
+        temp.write(image)
+    Path(temp.name).replace(screenshots / filename)
+    return filename
+
+
 def differences(reference, reader):
     """Flag layout and type changes for review without treating content lengths as errors."""
     result = {}
@@ -360,24 +380,13 @@ def comparison_suite(owner, paths, resume=False, screenshots=None):
                         selector = "details"
                         page.locator(selector).first.evaluate("el => {el.open = true}")
                     else:
-                        selector = "#" + focus
-                        ready = {"updates": ".profile-update-disclosure .edition-columns",
-                                 "source-notebook": "[data-notebook-body] input",
-                                 "events": "#timeline details[open]"}.get(focus, selector)
-                        page.locator(ready).first.wait_for(state="attached", timeout=8000)
+                        selector = profile_panel(page, focus)
                     page.locator(selector).first.evaluate("el => el.scrollIntoView({block: 'start'})")
                 result[side] = page.evaluate(MEASURE, selector) if focus else page.evaluate(MEASURE)
                 if focus:
                     result[side]["scope"] = "profile" if parent or side == "reader" else "detached fragment"
                 if screenshots is not None:
-                    filename = capture_name(self.section, width, side)
-                    image = page.screenshot(type="jpeg", quality=87, animations="disabled", timeout=10000)
-                    # Replace the file atomically. Never follow a pre-existing capture symlink.
-                    with NamedTemporaryFile(dir=screenshots, delete=False) as temp:
-                        temp.write(image)
-                    Path(temp.name).replace(screenshots / filename)
-                    del image
-                    result[side]["viewport"] = filename
+                    result[side]["viewport"] = capture_view(page, screenshots, self.section, width, side)
             result["differences"] = differences(result["reference"], result["reader"])
             report.setdefault(self.section, {})[str(width)] = result
             output.parent.mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,16 @@
 include LICENSE NOTICES.md README.md CHANGELOG.md AGENTS.md Makefile .gitignore
 recursive-include docs *.md *.svg *.webp
-recursive-include examples *.md *.toml *.json *.csv *.ged *.gedcom
+# Setuptools can reuse a cached file list from before a local demo build.
+prune examples
+include examples/demo/README.md examples/demo/genealogy.toml examples/demo/create_demo.py examples/demo/cases/demo.json
+include examples/demo/input/family.ged examples/demo/input/one-tree.json
+include examples/demo/input/fennwick-gazette.png examples/demo/input/fennwick-gazette.svg
+include examples/fictional-harbour/README.md examples/fictional-harbour/genealogy.toml
+include examples/fictional-harbour/cases/fictional-harbour.json examples/fictional-harbour/input/harbour-archive.json
+include examples/fictional-harbour/input/harbour-family.ged examples/fictional-harbour/input/harbour-index.csv
+include examples/imports/README.md examples/imports/fictional-family.ged examples/imports/fictional-onetree.json
 recursive-include tests *.py *.cjs
+include tests/reader-layout.json
 recursive-include src/genealogy/web *.css *.js *.svg
 recursive-include tools *.py
+include tools/reader_review.html tools/acceptance_test.sh

@@ -8,7 +8,7 @@ from urllib.parse import urldefrag, urlsplit
 
 from tools.build_demo import build_demo
 from tools.compare_reader import PROFILE_FOCUS
-from tools.compare_rendered import MEASURE, SIZES, local_reader, page_url
+from tools.compare_rendered import MEASURE, SIZES, capture_view, local_reader, page_url, profile_panel
 from tools.reader_contract import CONTRACT, examples, load, mismatches
 
 
@@ -43,6 +43,10 @@ class ReaderLayoutTests(unittest.TestCase):
     def verify(self, index):
         width, height = SIZES[index]
         page = self.page
+        capture = os.environ.get("GENEALOGY_LAYOUT_DIR")
+        observed = {}
+        if capture:
+            Path(capture).mkdir(parents=True, exist_ok=True)
         page.set_viewport_size({"width": width, "height": height})
         for section, path, styles in self.examples:
             with self.subTest(section=section, width=width):
@@ -61,8 +65,20 @@ class ReaderLayoutTests(unittest.TestCase):
                 page.wait_for_function("""() => document.readyState === 'complete'
                     && !document.querySelector('meta[http-equiv="refresh" i]')""", timeout=10000)
                 self.assertEqual(urlsplit(page.url).netloc, self.host)
-                differences = list(mismatches(page.evaluate(MEASURE), styles[index]))
+                selector = None
+                if section in PROFILE_FOCUS:
+                    selector = profile_panel(page, PROFILE_FOCUS[section])
+                    page.locator(selector).first.evaluate("el => el.scrollIntoView({block: 'start'})")
+                measured = page.evaluate(MEASURE, selector)
+                if capture:
+                    if selector:
+                        measured["scope"] = "profile"
+                    measured["viewport"] = capture_view(page, Path(capture), section, width, "reader")
+                    observed[section] = measured
+                differences = list(mismatches(measured, styles[index]))
                 self.assertFalse(differences, f"{section} at {width}px: " + ", ".join(differences))
+        if capture:
+            (Path(capture) / f"{width}.json").write_text(json.dumps(observed, sort_keys=True), encoding="utf-8")
 
     def test_desktop(self):
         self.verify(0)
