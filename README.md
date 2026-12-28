@@ -195,6 +195,8 @@ For a list of published people, use `dist/data/people-index.json`. Each entry po
 
 ## Documentation and development
 
+The [reader comparison](docs/parity.md) covers 102 Glasgow page groups. Automated checks build the fictional study and compare desktop and phone layouts with the saved measurements. The [developer guide](docs/development.md#comparing-two-built-readers) also explains how to compare two local builds by shared public identifiers without putting names or record paths in the results.
+
 | Guide | Contents |
 | --- | --- |
 | [Your first site](docs/first-site.md) | Export → import → review → research → update → publish, step by step |
@@ -219,6 +221,6 @@ python -m build
 
 To run the interactive tests skipped by `make check`, install `.[browser]`, run `python -m playwright install chromium`, then `make browser-check`. The [developer guide](docs/development.md) explains how to compare a local public site with the fictional demo at desktop and phone widths and review the screenshots side by side. Keep comparison files outside the public site.
 
-Use `python tools/readme_screenshots.py` with the same extras to refresh the fictional demo images above.
+Install `.[browser,docs]` to refresh the fictional demo images with `python tools/readme_screenshots.py`. Add `--readme` to the browser test runner to capture the gallery in the same browser session.
 
 Licensed under [MIT](LICENSE). The software license does not grant rights to records, photographs, or other material you import.

@@ -7,7 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.build_demo import DEMO, NOTICE, build_demo
+from tools.build_demo import DEMO, HOSTED_URL, NOTICE, build_demo
+from tools.reader_contract import CONTRACT, examples, load
 
 
 class DemoTests(unittest.TestCase):
@@ -25,6 +26,8 @@ class DemoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "site"
             build_demo(root)
+            baseline = load(CONTRACT)
+            self.assertGreaterEqual(len(list(examples(root, baseline))), 102)
             history = (root / "data/progress-history.json").read_bytes()
             snapshots = json.loads(history)["snapshots"]
             self.assertEqual(["2026-10-30", "2026-10-31"], [s["date"] for s in snapshots])
@@ -34,7 +37,13 @@ class DemoTests(unittest.TestCase):
             self.assertEqual(before["people"], after["people"])
             self.assertEqual(before["assessed_parent_links"] + 1, after["assessed_parent_links"])
             self.assertEqual(before["with_assessed_parent"] + 1, after["with_assessed_parent"])
-            build_demo(root)
+            self.assertIn('href="https://example.invalid/family/index.html"', (root / "index.html").read_text())
+            self.assertFalse((root / ".nojekyll").exists())
+            build_demo(root, hosted=True)
+            self.assertTrue((root / ".nojekyll").is_file())
+            self.assertIn(f'href="{HOSTED_URL}index.html"', (root / "index.html").read_text())
+            self.assertIn(f"{HOSTED_URL}catalogue.html", (root / "sitemap.xml").read_text())
+            self.assertIn(f"{HOSTED_URL}findings.xml", (root / "findings.xml").read_text())
             self.assertEqual(history, (root / "data/progress-history.json").read_bytes())
             county = next(p.read_text() for p in (root / "studies").glob("s-*.html")
                           if 'id="county-study"' in p.read_text())

@@ -294,6 +294,7 @@ def main(argv=None):
                         help='Check remaining pages in the same browser after assertion failures')
     parser.add_argument('--resume', action='store_true', help='Continue unfinished tests from the previous receipt')
     parser.add_argument('--receipt', type=Path, default=ROOT / 'output' / 'browser-validation.json')
+    parser.add_argument('--readme', action='store_true', help='Refresh the fictional README gallery in the same browser (needs docs extra)')
     parser.add_argument('--compare', type=Path, nargs=3, metavar=('REFERENCE', 'SITE', 'REPORT'),
                         help='Measure two local public readers at desktop and phone widths after browser tests')
     parser.add_argument('--comparison-only', action='store_true', help='Only run the --compare page checks')
@@ -302,7 +303,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.screenshots and not args.compare:
         parser.error('--screenshots needs --compare')
-    if args.comparison_only and (args.tests or not args.compare):
+    if args.comparison_only and (args.tests or args.readme or not args.compare):
         parser.error('--comparison-only needs --compare and no test names')
     if args.compare and args.compare[-1].resolve() == args.receipt.resolve():
         parser.error('Use separate paths for comparison and browser receipts')
@@ -322,6 +323,13 @@ def main(argv=None):
         suite = loader.loadTestsFromNames(args.tests)
     else:
         suite = browser_suite(loader)
+    if args.readme:
+        from tools.readme_screenshots import SHOTS, UPLOAD, capture
+
+        def readme_gallery():
+            capture(owner, set(SHOTS) | UPLOAD)
+
+        suite.addTest(unittest.FunctionTestCase(readme_gallery))
     if args.compare:
         from tools.compare_rendered import comparison_suite
         progress('fixture setup public page pairs')
@@ -440,6 +448,8 @@ def supervise(args):
                    '--receipt', str(args.receipt.resolve())]
         if getattr(args, 'resume', False):
             command.append('--resume')
+        if getattr(args, 'readme', False):
+            command.append('--readme')
         if getattr(args, 'collect_failures', False):
             command.append('--collect-failures')
         if getattr(args, 'compare', None):

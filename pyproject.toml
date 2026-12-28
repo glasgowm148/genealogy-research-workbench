@@ -33,6 +33,7 @@ Issues = "https://github.com/glasgowm148/genealogy-research-workbench/issues"
 [project.optional-dependencies]
 dev = ["build>=1.2,<2", "ruff==0.11.13"]
 browser = ["playwright==1.61.0"]
+docs = ["Pillow>=10"]
 
 [project.scripts]
 genealogy = "genealogy.cli:main"

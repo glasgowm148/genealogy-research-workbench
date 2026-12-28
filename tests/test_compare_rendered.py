@@ -56,6 +56,38 @@ class RenderedTests(unittest.TestCase):
             (self.old / f"people/Invented-{key}.html").write_text("<h1>Person</h1>")
             (self.new / f"people/p-{key}.html").write_text("<h1>Person</h1>")
 
+    def test_public_identifiers_pair_the_same_people_and_report_only_counts(self):
+        rows = []
+        for key in ("A", "B"):
+            before = {"id": f"Invented-{key}", "name": "Private Example",
+                      "vitals": {"birth": {"date": "1817-07-04"}, "death": {"date": "BEF 1900"}}}
+            after = {"id": f"local-{key}", "name": before["name"],
+                     "external_ids": [{"system": "WikiTree", "value": before["id"].lower()}],
+                     "html_url": f"people/p-{key}.html", "vitals": {"birth": {"date": "1817" if key == "A" else "1818"}}}
+            if key == "B":
+                before["relationships"] = {"parents": [{"id": "Invented-A"}, {"id": "Invented-Outside"}]}
+                after["relationships"] = {"parents": [{"id": "local-A"}]}
+            rows.append(after)
+            (self.old / f"people/Invented-{key}.json").write_text(json.dumps(before))
+            (self.new / f"people/p-{key}.json").write_text(json.dumps(after))
+        # The previous size-based selection would pair Invented-A with B.
+        (self.new / "people/p-B.html").write_text("<h1>Longer profile</h1>")
+        index = self.new / "data/people-index.json"
+        index.write_text(json.dumps(rows))
+        self.assertIn(("People", "people/Invented-A.html", "people/p-A.html"), list(sample_pairs(self.old, self.new)))
+        report = compare(self.old, self.new)
+        self.assertEqual(report["profiles"], {
+            "matched": 2, "same_display_name": 2, "years": {"birth": {"same": 1, "different": 1}, "death": {"neither": 2}},
+            "parent_links": {"same": 1, "reference_only": 0, "reader_only": 0}})
+        self.assertNotRegex(json.dumps(report), r"Invented-|local-[AB]|Private Example|1817")
+        rows.append({**rows[0], "html_url": "people/p-C.html"})
+        index.write_text(json.dumps(rows))
+        self.assertEqual(compare(self.old, self.new)["profiles"]["matched"], 1)
+        self.assertIn(("People", "people/Invented-B.html", "people/p-B.html"), list(sample_pairs(self.old, self.new)))
+        rows[1]["html_url"] = "../outside.html"
+        index.write_text(json.dumps(rows))
+        self.assertEqual(compare(self.old, self.new)["profiles"]["matched"], 0)
+
     def test_captures_stay_local_and_must_match_the_selected_pair(self):
         args, shots = captured_review(self.root / "sample", b"jpeg")
         layout, output = args[-2:]

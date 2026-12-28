@@ -10,7 +10,7 @@ equivalence. Browser contracts and viewport checks are separate.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 import json
 import os
@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT / "src"))
 
+from genealogy.dates import vital_year
 from genealogy.routes import ENTRY_POINTS, entry_path
 
 # Only fixed public routes are reportable. Never use a record slug as a key.
@@ -223,6 +224,83 @@ def counterparts(site: Path, target: str):
             yield path
 
 
+def shared_profiles(reference: Path, site: Path):
+    """Pair public dossiers by unique current identifiers, never by a similar name.
+
+    Read the public people index and the corresponding published JSON files only.
+    All filenames are local to this check. Only aggregate counts leave it.
+    """
+    index = site / "data/people-index.json"
+    if not index.is_file() or index.is_symlink() or not index.resolve().is_relative_to(site.resolve()):
+        return
+    for root in (site, reference):
+        folder = root / "people"
+        if not folder.is_dir() or folder.is_symlink():
+            return
+    people = json.loads(index.read_text(encoding="utf-8"))
+    candidates = defaultdict(set)
+    for person in people:
+        path = person.get("html_url", "")
+        if not re.fullmatch(r"people/p-[a-zA-Z0-9-]+\.html", path):
+            continue
+        for item in person.get("external_ids", []):
+            if item.get("system", "").casefold() == "wikitree" and item.get("value"):
+                candidates[item["value"].casefold()].add(path)
+    if not candidates:
+        return
+    matches = defaultdict(list)
+    for page in sorted((reference / "people").glob("*.html")):
+        keys = candidates.get(page.stem.casefold(), ())
+        if len(keys) != 1:
+            continue
+        target = site / next(iter(keys))
+        files = (page, page.with_suffix(".json"), target, target.with_suffix(".json"))
+        if all(p.is_file() and not p.is_symlink() for p in files):
+            matches[target].append(page)
+    for target, pages in matches.items():
+        if len(pages) != 1:
+            continue
+        page = pages[0]
+        old = json.loads(page.with_suffix(".json").read_text(encoding="utf-8"))
+        new = json.loads(target.with_suffix(".json").read_text(encoding="utf-8"))
+        key = page.stem.casefold()
+        if old.get("id", "").casefold() == key and any(
+            item.get("system", "").casefold() == "wikitree" and item.get("value", "").casefold() == key
+            for item in new.get("external_ids", [])
+        ):
+            yield page, target, old, new
+
+
+def profile_counts(reference: Path, site: Path):
+    """Distinguish an absent year or link from a disagreement about the same fact."""
+    years = {"birth": Counter(), "death": Counter()}
+    ids, reference_links, reader_links = {}, set(), set()
+    same_name = 0
+    for _, _, old, new in shared_profiles(reference, site):
+        key = old["id"].casefold()
+        ids[new["id"]] = key
+        same_name += bool(old.get("name") and old["name"] == new.get("name"))
+        for event, counts in years.items():
+            def year(person):
+                date = ((person.get("vitals") or {}).get(event) or {}).get("date")
+                return vital_year(date) if isinstance(date, str) else None
+            before, after = year(old), year(new)
+            if before is None or after is None:
+                counts["neither" if before == after else "reference_only" if after is None else "reader_only"] += 1
+            else:
+                counts["same" if before == after else "different"] += 1
+        for person, links in ((old, reference_links), (new, reader_links)):
+            for row in (person.get("relationships") or {}).get("parents", []):
+                if row.get("id") and row.get("status") != "disproved":
+                    links.add((key, row["id"]))
+    shared = set(ids.values())
+    before = {(child, parent.casefold()) for child, parent in reference_links if parent.casefold() in shared}
+    after = {(child, ids[parent]) for child, parent in reader_links if parent in ids}
+    return {"matched": len(shared), "same_display_name": same_name, "years": years,
+            "parent_links": {"same": len(before & after), "reference_only": len(before - after),
+                             "reader_only": len(after - before)}}
+
+
 def compare(reference: Path, site: Path):
     for root in (reference, site):
         if not (root / "index.html").is_file():
@@ -264,6 +342,7 @@ def compare(reference: Path, site: Path):
     return {
         "reference_files": total,
         "workbench_files": sum(1 for _ in documents(site)),
+        "profiles": profile_counts(reference, site),
         "missing": [row["section"] for row in comparisons if not row["available"]],
         "comparison": comparisons,
     }
@@ -288,6 +367,8 @@ def main(argv=None):
               + " ".join(row["static_tags_to_review"]))
     print(f"{report['reference_files']:,} reference files and {report['workbench_files']:,} workbench files. "
           f"{len(report['missing'])} unmapped groups.")
+    if report["profiles"]["matched"]:
+        print("Shared public profiles:", json.dumps(report["profiles"], sort_keys=True))
     print("Static HTML inventory only. Dynamic and visual behaviour need separate tests.")
     return int(bool(report["missing"]))
 

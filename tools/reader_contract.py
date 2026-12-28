@@ -1,0 +1,131 @@
+"""Keep the Glasgow page checks reproducible without storing any research in CI."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+if __name__ == "__main__":
+    sys.path[:0] = [str(ROOT), str(ROOT / "src")]
+
+from tools.compare_reader import (
+    ALLOWED, AUTHORED_PROFILE, BRANCH_LAYOUTS, ENTRY_POINTS, LEGACY, PROFILE_SECTIONS, SECTIONS,
+    TEMPLATES, classify, entry_path,
+)
+from tools.compare_rendered import SIZES, representative
+
+CONTRACT = ROOT / "tests" / "reader-layout.json"
+HEAD = ("font", "size", "weight", "line", "color")
+SHELL = ("x", "y", "width", "background", "color")
+GROUPS = {*SECTIONS.values(), *LEGACY, "Authored biographies",
+          *(x[1] for x in (*TEMPLATES, *BRANCH_LAYOUTS, *PROFILE_SECTIONS))}
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def tracked_groups(repo):
+    """Inspect the tracked route shapes without opening a dossier or checking out the tree."""
+    names = subprocess.check_output(
+        ["git", "-C", str(repo), "ls-tree", "-rz", "--name-only", "HEAD", "--", "www"], timeout=60
+    ).split(b"\0")
+    return {classify(name[4:].decode("utf-8", "replace"), ENTRY_POINTS)[0]
+            for name in names if name.startswith(b"www/") and name.endswith(b".html")}
+
+
+def metrics(page):
+    def pick(area, fields):
+        values = page[area]
+        return [values[k] for k in fields] if values else None
+    return {"heading": pick("heading", HEAD), "header": pick("header", (*SHELL, "height")),
+            "rail": pick("rail", SHELL)}
+
+
+def snapshot(inventory, layout, repo):
+    """Retain only fixed route names, portable targets and measured CSS properties."""
+    rows = {r["section"]: r["target"] for r in inventory["comparison"]}
+    if (not rows or inventory["missing"] or rows.keys() != layout.keys()
+            or not rows.keys() <= GROUPS or not set(rows.values()) <= ALLOWED):
+        raise ValueError("A complete, classified comparison is required")
+    tracked = tracked_groups(repo)
+    if not tracked or not tracked <= rows.keys():
+        raise ValueError("Check the tracked Glasgow paths against the full build")
+    styles, groups = [], {}
+    for section, target in sorted(rows.items()):
+        viewports = []
+        for width, _ in SIZES:
+            style = metrics(layout[section][str(width)]["reference"])
+            if style not in styles:
+                styles.append(style)
+            viewports.append(styles.index(style))
+        groups[section] = [target, *viewports]
+    return {"tracked": sorted(tracked), "styles": styles, "groups": groups}
+
+
+def write_snapshot(data):
+    # One line per layout and page group keeps subsequent reviews small.
+    parts = ['  "tracked": ' + json.dumps(data["tracked"])]
+    parts.append('  "styles": [\n    ' + ',\n    '.join(map(json.dumps, data["styles"])) + '\n  ]')
+    parts.append('  "groups": {\n' + ',\n'.join(
+        f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in data["groups"].items()) + '\n  }')
+    CONTRACT.write_text('{\n' + ',\n'.join(parts) + '\n}\n', encoding="utf-8")
+
+
+def examples(site, baseline):
+    entries = load(site / "data/entry-points.json")
+    for key, (target, *styles) in baseline["groups"].items():
+        if key not in GROUPS or target not in ALLOWED or len(styles) != len(SIZES):
+            raise ValueError(f"Unknown page group or layout: {key}")
+        if key in SECTIONS.values() and key != "/":
+            if entries.get(key) != target or not (site / entry_path(key)).is_file():
+                raise ValueError(f"Missing or changed public route: {key}")
+        authored = target == AUTHORED_PROFILE or target.endswith("#source-notebook")
+        path = representative(site, key, target, authored=authored)
+        if not path:
+            raise ValueError(f"No workbench page for {key}")
+        yield key, path.relative_to(site).as_posix(), [baseline["styles"][i] for i in styles]
+
+
+def mismatches(page, expected):
+    actual = metrics(page)
+    if page["overflow"] > 1:
+        yield "horizontal overflow"
+    for area, values in expected.items():
+        # Standalone originals can gain the workbench menu. A hidden heading
+        # or absent shell supplies no reference dimensions to compare against.
+        if values is not None and actual[area] != values:
+            yield f"{area}: expected {values}, received {actual[area]}"
+        elif area == "rail" and values is None and actual[area] is not None:
+            yield "unexpected sidebar"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--site", type=Path, help="Check an extended fictional build")
+    parser.add_argument("--glasgow", type=Path, help="Check the tracked routes of a Glasgow checkout")
+    parser.add_argument("--record", type=Path, nargs=2, metavar=("INVENTORY", "LAYOUT"),
+                        help="Explicitly review a new baseline from a full local comparison")
+    args = parser.parse_args()
+    if args.record:
+        if not args.glasgow or args.site:
+            parser.error("Recording requires --glasgow and no --site")
+        write_snapshot(snapshot(*map(load, args.record), args.glasgow))
+        return
+    if not args.site and not args.glasgow:
+        parser.error("Select --site, --glasgow or both")
+    baseline = load(CONTRACT)
+    if args.glasgow:
+        actual, expected = tracked_groups(args.glasgow), set(baseline["tracked"])
+        if actual != expected:
+            raise SystemExit(f"Glasgow route groups changed. Added {sorted(actual-expected)}, removed {sorted(expected-actual)}")
+        print(f"Verified {len(actual)} tracked Glasgow route groups")
+    if args.site:
+        print(f"Verified {len(list(examples(args.site, baseline)))} workbench page groups")
+
+
+if __name__ == "__main__":
+    main()

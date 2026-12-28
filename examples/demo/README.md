@@ -22,7 +22,7 @@ Open `output/alderwick-parity/index.html`. To choose a different destination, pa
 9. Open **About the data** and follow the entries outside the tree into the catalogue. Under **Which records have been checked?**, compare the East Quay payment search with the incomplete Thimble Cross index. Open each search to read its limits.
 10. On a phone, open **Family tree**. Find Iona Harrow and choose **Read the household**. Follow a name, inspect a parent link or start **Trace a connection**. Clear the search and choose a family heading to open its full page.
 
-The extended version adds four invented people, two public source copies and a few studies to the original 42-person case. It uses reserved `example.invalid` addresses for the example contact, feed and canonical URLs. No message is sent.
+The extended version adds four invented people, two public source copies and a few studies to the original 42-person case. A local build uses reserved `example.invalid` addresses for the contact, feed and canonical URLs. To prepare the GitHub Pages edition, run `PYTHONPATH=src python tools/build_demo.py --hosted --output output/hosted-alderwick`. This sets the public demo URL for the feed, sitemap and canonical links and writes `.nojekyll`. The contact remains fictional. The command only builds local files.
 
 The demo builds two editions of the same fictional research. In **Latest findings → Research progress**, compare 30 and 31 October 2026. The second edition adds the assessment of Iona’s father. Both editions have 46 people. Rebuilding keeps one snapshot per finding date.
 

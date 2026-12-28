@@ -25,6 +25,7 @@ The sum collected by her father, Otis Harrow, of Thimble Cross.
 """
 
 
+HOSTED_URL = "https://glasgowm148.github.io/genealogy-research-workbench/"
 NOTICE_IMAGE = DEMO / "input/fennwick-gazette.png"
 NOTICE_SHA256 = "df06c9d31d576a358c4aa1fa27b5427333f75a05a230489ded020e7fd63503e5"
 NOTICE = """THE FENNWICK GAZETTE.
@@ -408,14 +409,15 @@ def add_parent_assessment(project, citation, captured):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "output/alderwick-parity")
+    parser.add_argument("--hosted", action="store_true", help="Use the public demo URL for canonical links and feeds")
     args = parser.parse_args()
     out = args.output.resolve()
-    report, result = build_demo(out)
+    report, result = build_demo(out, hosted=args.hosted)
     print(f"{report['people']} people, {result['pages']} HTML pages, {result['internal_references']} local links checked")
     print(out / "index.html")
 
 
-def build_demo(out: Path):
+def build_demo(out: Path, *, hosted: bool = False):
     """Publish the extended fictional project and check the resulting local links."""
     with tempfile.TemporaryDirectory(prefix="alderwick-reader-") as temp:
         root = Path(temp)
@@ -442,7 +444,7 @@ def build_demo(out: Path):
                 "Explore the family links, read the records and see where the evidence runs out.",
                 contact_email="corrections@example.invalid",
                 tree_name="Example tree",
-                base_url="https://example.invalid/family/",
+                base_url=HOSTED_URL if hosted else "https://example.invalid/family/",
             )
             config.raw["publication"] = {"external_id_systems": ["example"]}
             config.research["duplicates"] = True
@@ -458,6 +460,8 @@ def build_demo(out: Path):
         issues = result["broken"] + result["missing_anchors"]
         if issues:
             raise SystemExit(f"Broken links in the fictional build: {issues[:3]}")
+        if hosted:
+            (out / ".nojekyll").touch()
         return report, result
 
 

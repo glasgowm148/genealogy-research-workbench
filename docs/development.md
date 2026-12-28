@@ -43,6 +43,10 @@ They exercise desktop/mobile routes, search and surname filters, tree views, fam
 
 ### Comparing two built readers
 
+The standard tests build Alderwick and resolve the routes and template variants in `tests/reader-layout.json`. The browser suite also measures navigation, heading type and horizontal overflow at both widths. Run just those checks with `python tools/browser_check.py test_browser_reader_contract`. CI compares the public Glasgow repository's tracked HTML paths using Git tree metadata. Many generated pages exist only in a full local build.
+
+For a quick local check run `python tools/reader_contract.py --glasgow ../wikitree-api-scrape --site output/alderwick-parity`. It checks the committed paths at `HEAD` and the rendered workbench routes. A new, missing or unclassified page group needs review. This command does not build either site.
+
 Use public builds from the same point in the investigation where possible. Generate the workbench site with `--directory-urls`, or use `make demo` for fictional data. Keep comparison output outside both web roots.
 
 ```sh
@@ -61,6 +65,10 @@ The final command builds a searchable local index of the two viewport readings w
 For large profile sections the comparison opens a linked disclosure inside its original profile whenever possible. The matching workbench profile must have the corresponding section. The report labels a fragment with no current link as a detached fragment. Its shape is useful for inspecting controls, but it lacks the surrounding page and styles.
 
 The layout report flags differences in position, width, type and colour. The `main` measurement covers the page shell. The `content` measurement takes the reading area inside the main element’s padding and borders. Check the visible controls and viewport pairs too. The runner fails for page overflow, while differences in record counts and line wrapping need judgement. The optional `--screenshots` directory contains real page content, so keep it local. Omit this option to record only measurements. Use `--resume` with the same inputs and receipt after an interrupted run. Start a fresh receipt after changing either site.
+
+If both readers publish WikiTree IDs, the inventory also compares uniquely matched profiles. It counts matching display names, birth and death years and parent links between people present on both sides. A missing year is separate from a conflicting year. Profiles are never paired on a name alone. The browser comparison prefers the same person when both profiles use the same layout. Different publication rules can change the totals. Review the underlying data locally before drawing conclusions.
+
+After reviewing a deliberate design change, use `python tools/reader_contract.py --glasgow ../wikitree-api-scrape --record output/sections.json output/layout.json` to propose an updated baseline. Inspect the diff before committing. It contains reusable route patterns and CSS measurements. Keep the local reports and captures out of source control.
 
 ## Layout
 
@@ -90,7 +98,7 @@ An adapter returns `AdapterBatch`: typed neutral entities, private audit observa
 1. Set the version in `pyproject.toml` and date its `CHANGELOG.md` entry.
 2. Run the unit and browser checks (with `GENEALOGY_AXE_PATH`), then build the wheel and source distribution.
 3. Install the wheel outside the checkout and check `init → import → build → check-links`.
-4. Inspect the fictional demo, refresh the README screenshots with `python tools/readme_screenshots.py` (needs the browser extras) and check them, and validate documentation links.
+4. Inspect the fictional demo and validate documentation links. Install `.[browser,docs]` and run `python tools/readme_screenshots.py` for the README images alone, or use `python tools/browser_check.py --readme` to capture them in the same browser as the tests. The CI browser job retains the fictional `alderwick-gallery` for five days.
 5. Review the release for real research, credentials, private captures and generated artifacts.
 6. Commit, tag `vX.Y.Z`, push `main` and the tag, then publish the GitHub release:
 

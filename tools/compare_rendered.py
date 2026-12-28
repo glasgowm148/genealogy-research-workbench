@@ -21,6 +21,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 from tools.compare_reader import (
     ALLOWED, AUTHORED_PROFILE, PROFILE_FOCUS, PROFILE_MARKERS, authored_profile, classify, contains, counterparts, documents,
+    shared_profiles,
 )
 
 SIZES = ((1440, 960), (390, 844))
@@ -111,6 +112,28 @@ def fragment_owner(reference: Path, name: str) -> tuple[str, bool] | None:
     return None
 
 
+def representative(site, section, target, *, authored=False):
+    """Select the same fixture for live comparisons and the saved layout checks."""
+    if target not in ALLOWED:
+        return None
+
+    def rank(path):
+        mismatch = target.startswith("people/p-") and contains(path, PROFILE_MARKERS[AUTHORED_PROFILE]) != authored
+        return mismatch, -path.stat().st_size, path.name
+
+    path = min(counterparts(site, target), key=rank, default=None)
+    if path is None:
+        return None
+    entry = {"Older atlas addresses": "onetree/standalone/index.html",
+             "Atlas page template": "onetree/standalone/template.html"}.get(section)
+    if target == "findings.html#research-progress" or target.startswith("compare.html?"):
+        entry = section + "index.html" if section.endswith("/") else section
+    if entry and (site / entry).is_file() and not (site / entry).is_symlink() and (
+            site / entry).resolve().is_relative_to(site.resolve()):
+        return site / entry
+    return path
+
+
 def sample_pairs(reference: Path, site: Path):
     """One deterministic example per known route or data-dependent template."""
     entries = json.loads((site / "data/entry-points.json").read_text(encoding="utf-8"))
@@ -129,31 +152,28 @@ def sample_pairs(reference: Path, site: Path):
                 continue
         if earlier:
             samples[section] = (name, target)
-    representatives = {}
+    # When both builds describe the same study, prefer a genuine match on
+    # both identity and page layout over unrelated, similarly sized examples.
+    matched = {}
+    for before, after, _, _ in shared_profiles(reference, site):
+        authored = authored_profile(before)
+        key = "Authored biographies" if authored else "People"
+        if key in samples and key not in matched and contains(after, PROFILE_MARKERS[AUTHORED_PROFILE]) == authored:
+            matched[key] = (before.relative_to(reference).as_posix(), after.relative_to(site).as_posix())
+        if len(matched) == 2:
+            break
     for section, (name, target) in sorted(samples.items()):
+        if section in matched:
+            yield section, *matched[section]
+            continue
         # Compare the same reading layout on both sides. A long authored
         # notebook otherwise wins every profile sample by file size alone.
         authored = target == AUTHORED_PROFILE or target.endswith("#source-notebook")
         owner = fragment_owner(reference, name) if section in attached else None
         if owner:
             authored = authored_profile(reference / owner[0])
-        variant = target, authored
-        if variant not in representatives:
-            # Prefer a populated study or dossier with its optional panels
-            # over whichever record happened to hash to the first path.
-            def rank(path):
-                mismatch = target.startswith("people/p-") and contains(path, PROFILE_MARKERS[AUTHORED_PROFILE]) != authored
-                return mismatch, -path.stat().st_size, path.name
-
-            representatives[variant] = min(counterparts(site, target), key=rank, default=None)
-        path = representatives[variant]
+        path = representative(site, section, target, authored=authored)
         if path:
-            entry = {"Older atlas addresses": "onetree/standalone/index.html",
-                     "Atlas page template": "onetree/standalone/template.html"}.get(section)
-            if target == "findings.html#research-progress" or target.startswith("compare.html?"):
-                entry = name
-            if entry and (site / entry).is_file() and not (site / entry).is_symlink():
-                path = site / entry
             yield section, name, path.relative_to(site).as_posix()
 
 
