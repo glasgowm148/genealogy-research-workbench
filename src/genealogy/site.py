@@ -142,7 +142,7 @@ BROWSER_FIELDS = {
 }
 # Added per person by the build: the catalogue's recorded sex and external id, and the facets its
 # Evidence and tree menus filter on (studies naming them, cited record types and qualities, pending changes).
-BROWSER_FIELDS["people"] += ("sex", "external_id", "profile_url", "alternate_ids", "study_ids", "record_types", "qualities",
+BROWSER_FIELDS["people"] += ("display_name", "sex", "external_id", "profile_url", "alternate_ids", "study_ids", "record_types", "qualities",
                              "changes", "open_question", "vital_events")
 BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approximate"}
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
@@ -568,7 +568,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
 
     def person_name(pid: str) -> str:
         p = people.get(pid, {})
-        return next((n["value"] for n in p.get("names", []) if n.get("value")), pid)
+        return p.get("display_name") or next((n["value"] for n in p.get("names", []) if n.get("value")), pid)
 
     def surname(pid: str) -> str:
         p = people.get(pid, {})
@@ -1110,6 +1110,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             identifier = f'<a href="{_text(address)}" target="_blank" rel="noopener noreferrer">{identifier}</a>'
         cells = [f'<td>{ref(pid, prefix)}<span class="record-id">{identifier}</span>{update_note(pid, prefix)}</td>']
         words = [n["value"] for n in person.get("names", []) if n.get("value")] + [pid] + [i["value"] for i in person.get("external_ids", []) if i.get("value")]
+        if person.get("display_name"):
+            words.append(person["display_name"])
         for kind in ("birth", "death"):
             date, place = catalogue_vital(pid, kind)
             # Shading: a bounded or estimated date, a plain one, or none recorded.

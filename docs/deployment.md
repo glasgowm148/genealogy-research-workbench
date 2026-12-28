@@ -30,6 +30,15 @@ Only set `public_maintainer` to a name approved for the public site. It appears 
 
 Either contact is enough. With `contact_email`, the person's link opens an email whose subject is `Correction: <name> (<record ID>)`; with `base_url` also set, the message starts with the page address. With only `contact_url`, the link leads to the Corrections page. The contact is taken only from these settings, never from the case, and it is public: use an address you are happy to publish. `corrections_note` is used only when a contact is set. Remove the settings and rebuild to take the page and links down.
 
+By default, the first recorded name labels each person. To display
+**Ada (Fable) Vale** in the catalogue and tree, set
+`name_style = "birth-and-married"` under `[site]`. This requires a primary
+birth name and one married name with matching structured given names.
+Conflicting entries, preferred names and names with extra wording stay as
+recorded. The workbench never assumes a partner's surname. Both forms and
+the combined label work in name lookups. The original names stay in the
+profile download and GEDCOM.
+
 To publish dated notes about features of your site, add one `[[site.releases]]` block per update. Use public, plain text. Keep research and assessments in the project database. Notes appear under **Release history** on the change log, newest first. They leave finding dates, snapshots and counts unchanged.
 
 The `changes/` bookmark opens with recent research and links to the release history.

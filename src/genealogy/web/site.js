@@ -31,7 +31,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;};
 const svgEl=(tag,attrs={})=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));return n;};
-const name=p=>p?.names?.[0]?.value||p?.id||'Unknown person';
+const name=p=>p?.display_name||p?.names?.[0]?.value||p?.id||'Unknown person';
 const norm=v=>String(v??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // [names.variants]: every listed spelling (casefolded) and its canonical surname.
 const VARIANTS=new Map(Object.entries(data.site?.name_variants||{}));
@@ -192,6 +192,7 @@ function personId(value){
   };
   for(const p of people){
    for(const id of personIdentifiers(p))add(identifiers,id,p.id);
+   if(p.display_name)add(names,p.display_name,p.id);
    for(const n of p.names||[])add(names,n.value,p.id);
   }
   addressIndex={identifiers,names};
@@ -251,7 +252,7 @@ function catalogueFacets(records,surname){
   const birthNames=atBirth(p),[birth,death]=vitalDates(p);
   Object.assign(r,{sex:p.sex||'',birth:vitalYear(birth?.date),death:vitalYear(death?.date),
    birthLabel:eventDate(birth,''),deathLabel:eventDate(death,''),
-   first:givenPart(nm),last:surnamePart(nm),lastBirth:fold(birthNames.join(' ')),lastCurrent:fold(current(p).join(' ')),full:fold(nm.map(n=>n.value).join(' ')),
+   first:givenPart(nm),last:surnamePart(nm),lastBirth:fold(birthNames.join(' ')),lastCurrent:fold(current(p).join(' ')),full:fold([...nm.map(n=>n.value),p.display_name].filter(Boolean).join(' ')),
    relatives:Object.fromEntries(Object.entries(rel).map(([k,ids])=>[k,ids.map(names)])),
    where:{record:recorded.map(norm),birth:at(e=>e.kind==='birth').map(norm),death:at(e=>e.kind==='death').map(norm),marriage:at(e=>/^marriage/.test(e.kind||'')).map(norm),bio:p.notes?[norm(p.notes)]:[]},
    regions:new Set([...[...new Set(ev.map(e=>placeBy.get(e.place_id)).filter(Boolean))].map(p=>regionOfPlace(p)),...(ev.length&&!recorded.length?['Location unknown']:[])]),

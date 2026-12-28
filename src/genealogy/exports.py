@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from .case import ResearchCase
-from .catalogue import catalogue_data, render_catalogue, render_catalogue_html
+from .catalogue import birth_and_married, catalogue_data, render_catalogue, render_catalogue_html
 from .config import ProjectConfig
 from .dates import qualified_date
 from .maps import geojson, render_map_html
@@ -83,6 +83,10 @@ def project_for_public_export(case: ResearchCase, config: ProjectConfig) -> dict
     project: dict[str, Any] = {"project": {"title": config.name}}
     for source_kind, destination in CASE_COLLECTIONS.items():
         project[destination] = safe.get(source_kind, [])
+    if config.name_style == "birth-and-married":
+        for person in project["people"]:
+            if label := birth_and_married(person.get("names", [])):
+                person["display_name"] = label
     # Leave existing exports byte-for-byte unchanged when there are no
     # separately catalogued records.
     if safe.get("SourceRecord"):

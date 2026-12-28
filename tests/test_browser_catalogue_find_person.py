@@ -99,6 +99,22 @@ class FindAPersonBrowserTests(unittest.TestCase):
             "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations.map(v => `${v.id}: ${v.nodes[0].target.join(' ')}`)")
         self.assertEqual([], violations)
 
+    def test_both_recorded_names_and_the_combined_label_find_the_same_person(self):
+        case = finder_case()
+        esme = next(p for p in case.records("Person") if p.id == "f05")
+        for name in esme.names:
+            name.given = "Esme"
+        build_site(case, config(name_style="birth-and-married"), self.root / "combined")
+        self.open("?name=Esme%20%28Rook%29%20Fable", site="combined")
+        self.assertEqual(["f05"], self.ids())
+        row = self.page.locator('tr[data-person-id="f05"]')
+        self.assertIn("Esme (Rook) Fable", row.inner_text())
+        for query in ("Esme Rook", "Esme Fable"):
+            self.open("?name=" + query.replace(" ", "%20"), site="combined")
+            self.assertEqual(["f05"], self.ids())
+        row.locator("td a").first.click()
+        self.assertEqual("Esme (Rook) Fable", self.page.locator("h1").inner_text())
+
     def test_the_header_and_the_menus_one_open_at_a_time(self):
         self.open()
         page = self.page

@@ -437,7 +437,7 @@
       tabs.setAttribute('aria-label', 'Explore this person');
       tabs.replaceChildren();
       if (person) {
-        label.append(node('strong',profile?.title || person.names?.[0]?.value || person.id));
+        label.append(node('strong',profile?.title || person.display_name || person.names?.[0]?.value || person.id));
         if (person.external_id || person.id) label.append(' · ' + (person.external_id || person.id));
         links();
       }
@@ -1172,7 +1172,7 @@
       // the selection bar. The directory edition also has profile links.
       const data=await loadScript('data/site-data','GENEALOGY_SITE_DATA',s=>Array.isArray(s?.people));
       return data.people.map(p=>({
-        id:p.id,name:p.names?.[0]?.value||p.id,url:data.site.people_urls[p.id],
+        id:p.id,name:p.display_name||p.names?.[0]?.value||p.id,url:data.site.people_urls[p.id],
         profile_ids:[p.external_id,...(p.alternate_ids||[])].filter(Boolean)
       }));
     }

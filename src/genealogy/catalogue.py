@@ -8,7 +8,28 @@ from typing import Any, Mapping, Sequence
 from .dates import date_sort_key
 
 
+def birth_and_married(names: list[dict[str, Any]]) -> str | None:
+    """Combine two unambiguous structured names. Never infer a surname from a spouse."""
+    if not names or names[0].get("kind") != "birth":
+        return None
+    birth = names[0]
+    given, surname = birth.get("given"), birth.get("surname")
+    if not given or not surname or birth.get("value") != f"{given} {surname}":
+        return None
+    if any(n.get("kind") in {"birth", "preferred"} for n in names[1:]):
+        return None
+    married = [n for n in names if n.get("kind") == "married"]
+    if len(married) != 1 or married[0].get("given") != given:
+        return None
+    other = married[0].get("surname")
+    if not other or other.casefold() == surname.casefold() or married[0].get("value") != f"{given} {other}":
+        return None
+    return f"{given} ({surname}) {other}"
+
+
 def display_name(person: Mapping[str, Any]) -> str:
+    if person.get("display_name"):
+        return str(person["display_name"])
     names = person.get("names", [])
     if isinstance(names, Sequence) and not isinstance(names, (str, bytes)):
         for name in names:

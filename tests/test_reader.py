@@ -1032,6 +1032,38 @@ class ReaderTests(unittest.TestCase):
             digest.update(f"{url}\t{hashlib.sha256(content).hexdigest()}\n".encode())
         self.assertEqual(digest.hexdigest(), manifest["resolved_dossiers"]["sha256"])
 
+    def test_birth_and_married_surnames_are_labels_without_changing_identifiers_or_spellings(self):
+        from genealogy.catalogue import birth_and_married
+        from genealogy.exports import project_for_public_export
+        case = ResearchCase("fictional-names", "Fictional names")
+        names = [Name("Ada Fable", kind="birth", given="Ada", surname="Fable"),
+                 Name("Ada Vale", kind="married", given="Ada", surname="Vale")]
+        case.add(Person("ada", names=names, sensitivity=A.PUBLIC, living=L.DECEASED))
+        case.add(Person("hidden", names=names, sensitivity=A.PRIVATE, living=L.DECEASED))
+        config = ProjectConfig(raw={"site": {"name_style": "birth-and-married"}})
+        baseline = case.to_dict()
+        self.assertNotIn("display_name", project_for_public_export(case, ProjectConfig())["people"][0])
+        with tempfile.TemporaryDirectory() as temp:
+            paths = build_site(case, config, Path(temp), directory_urls=True)
+            name = "Ada (Fable) Vale"
+            person, = script(paths["data/site-data.js"])["people"]
+            self.assertEqual(name, person["display_name"])
+            self.assertEqual(["Ada Fable", "Ada Vale"], [n["value"] for n in person["names"]])
+            row, = json.loads(paths["data/people-index.json"].read_text())
+            self.assertEqual(name, row["name"])
+            self.assertIn(name, paths[row["html_url"]].read_text())
+            self.assertIn(name, paths["catalogue.html"].read_text())
+            for alias in ("ada-fable", "ada-vale", "ada-fable-vale"):
+                data = json.loads(paths[f"data/resolve/{alias}.json"].read_text())
+                self.assertEqual(["ada"], [c["id"] for c in data["candidates"]])
+        self.assertEqual(baseline, case.to_dict())
+        first, second = person["names"]
+        for others in ([second, second], [dict(second, given="Eva")], [dict(second, value="A. Vale")],
+                       [dict(second, kind="alias")], [dict(second, kind="preferred"), second]):
+            self.assertIsNone(birth_and_married([first, *others]))
+        with self.assertRaisesRegex(ValueError, "name_style"):
+            ProjectConfig(raw={"site": {"name_style": "guessed"}}).validate()
+
     def test_name_lookups_retain_distinct_candidates_and_omit_withheld_people(self):
         case = ResearchCase("fictional-names", "Fictional names")
         for pid, names, access in (

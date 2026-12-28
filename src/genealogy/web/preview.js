@@ -95,7 +95,7 @@
     }
     return records;
   }
-  const name=p=>p.names?.[0]?.value||p.id;
+  const name=p=>p.display_name||p.names?.[0]?.value||p.id;
   function peopleList(box,heading,ids,lookup,status) {
     const unique=[...new Set(ids)].filter(id=>lookup.byID.has(id)&&lookup.urls[id]);
     if (!unique.length) return;

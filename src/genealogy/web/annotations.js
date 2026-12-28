@@ -150,7 +150,7 @@
       for(const p of source.people){
         const url=source.site?.people_urls?.[p.id];
         if(!url)continue;
-        const info={title:p.names?.[0]?.value||p.id,href:root+url};
+        const info={title:p.display_name||p.names?.[0]?.value||p.id,href:root+url};
         peopleIndex.set(p.id,info);
         if(p.external_id&&!publicPeople.has(p.external_id)){
           peopleIndex.set(p.external_id,peopleIndex.has(p.external_id)?null:info);
