@@ -241,10 +241,13 @@ def capture_name(section, width, side):
 
 def profile_panel(page, focus):
     """Wait for the interactive panel rather than measuring a collapsed anchor."""
-    selector = "#" + focus
-    ready = {"updates": ".profile-update-disclosure .edition-columns",
-             "source-notebook": "[data-notebook-body] input",
-             "events": "#timeline details[open]"}.get(focus, selector)
+    # Public anchors can point to headings above the interactive panels.
+    # Compare the open content while retaining those anchors.
+    selector = {"events": "#timeline > .section-details[open]",
+                "updates": ".profile-update-disclosure[open] .edition-columns",
+                "research": "#research-findings",
+                "sources": "#sources > .profile-register[open]"}.get(focus, "#" + focus)
+    ready = "[data-notebook-body] input" if focus == "source-notebook" else selector
     page.locator(ready).first.wait_for(state="attached", timeout=8000)
     return selector
 

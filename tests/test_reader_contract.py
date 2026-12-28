@@ -121,6 +121,19 @@ class ReaderContractTests(unittest.TestCase):
         self.assertNotIn("lead", reference_style("Embedded findings", page))
         self.assertIn("content", reference_style("Embedded findings", page))
 
+    def test_embedded_profile_panels_compare_content_at_both_widths(self):
+        contract = load(CONTRACT)
+        for key in ("Embedded dated records", "Embedded source registers", "Embedded findings",
+                    "Embedded research archives", "Embedded profile comparisons", "Embedded source notebooks"):
+            for index in contract["groups"][key][1:]:
+                style = contract["styles"][index]
+                self.assertIsNotNone(style["panel"])
+                self.assertEqual(2, len(style["panel_edges"]))
+        page = {"panel": {"x": 18, "width": 354, "size": 14, "background": "green"}, "overflow": 0}
+        expected = reference_style("Embedded findings", page)
+        page["panel"].update(size=26, width=260)
+        self.assertEqual(["panel", "panel_edges"], [v.split(":")[0] for v in mismatches(page, expected)])
+
     def test_bookmark_editions_keep_their_own_type_and_spacing(self):
         contract = load(CONTRACT)
         for section in ("catalogue/", "assets/research/atlas-standalone.html"):

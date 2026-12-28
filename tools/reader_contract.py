@@ -92,7 +92,8 @@ def metrics(page):
         values = page.get(area)
         return [values.get(k) for k in fields] if values else None
     return {**{key: pick(key, HEAD) for key in ("heading", "main", "content", "lead", "section")},
-            "header": pick("header", SHELL), "rail": pick("rail", SHELL)}
+            "header": pick("header", SHELL), "rail": pick("rail", SHELL),
+            "panel": pick("panel", ("background", *HEAD))}
 
 
 def edges(page, area):
@@ -127,6 +128,10 @@ def reference_style(section, page):
     style[column + "_edges"] = edges(page, column)
     if column != "heading" and page.get("heading"):
         style["title_start"] = title_start(page, vertical=section in LANDINGS and "y" in page["heading"])
+    if section in PROFILE_FOCUS:
+        style["panel_edges"] = edges(page, "panel")
+    else:
+        style.pop("panel")
     if section in PROFILE_PAGES:
         # A dossier may open with dates, an authored introduction or a research update.
         style.pop("lead")
