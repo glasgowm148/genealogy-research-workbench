@@ -207,6 +207,8 @@ For a list of published people, use `dist/data/people-index.json`. Each entry po
 
 When several records describe a birth or death, the catalogue and dossier take the date and place from the same event. They use chronological order, with undated entries last. This display choice leaves the evidence unchanged. Check the dossier’s `events`, `warnings` and `record_comparisons` for other accounts.
 
+Use `dist/data/manifest.json` to discover available downloads. The research queue is included when the project has public work awaiting review. Reader previews stop at word boundaries to keep identifiers intact. A match for a withheld name, identifier or file still stops publication and leaves the previous site in place.
+
 ## Documentation and development
 
 The [reader comparison](docs/parity.md) covers 102 Glasgow page groups. Automated checks build the fictional study and compare desktop and phone layouts with the saved measurements. Each browser run also saves a view of every page group at both widths in the `alderwick-layout` artifact. The [developer guide](docs/development.md#comparing-two-built-readers) explains how to compare two local builds by shared public identifiers without putting names or record paths in the results.

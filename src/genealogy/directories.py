@@ -79,8 +79,9 @@ def text(value: Any) -> str:
 
 
 def short(value: Any, limit: int = 220) -> str:
+    """Keep complete words. A shortened record ID can identify somebody else."""
     words = " ".join(str(value or "").split())
-    return words if len(words) <= limit else words[: limit - 1].rstrip() + "…"
+    return words if len(words) <= limit else words[:limit].rpartition(" ")[0] + "…"
 
 
 def script_data(value: Any) -> str:

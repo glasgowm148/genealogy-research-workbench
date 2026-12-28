@@ -242,7 +242,8 @@ def indexes(
             if rid in reader.urls:
                 related[rid].append(fid)
     outputs["data/findings-by-subject.json"] = encode({"schema_version": "1.0", "subjects": related})
-    outputs["data/research-queue.json"] = encode([row.public() for row in reader.pending])
+    if reader.pending:
+        outputs["data/research-queue.json"] = encode([row.public() for row in reader.pending])
     outputs["data/latest-findings-index.json"] = encode(findings)
     outputs["data/places-index.json"] = encode(places)
     outputs["data/people.csv"] = csv_table(

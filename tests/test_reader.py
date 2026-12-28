@@ -1043,6 +1043,38 @@ class ReaderTests(unittest.TestCase):
             self.assertFalse(paths["data/resolve/ada-fable.json"].exists())
             self.assertFalse(list((Path(temp)/"people").glob("*.network.json")))
 
+    def test_search_terms_and_previews_do_not_invent_private_names_or_identifiers(self):
+        from hashlib import sha256
+        from genealogy.directories import short
+        from genealogy.store.build import leak_scan
+
+        case = chronology_case()
+        case.records("Finding")[0].status = "reviewed"
+        ada = case.records("Person")[0]
+        ada.external_ids.append(ExternalIdentifier("example", "Alder-12345"))
+        case.add_many([Place("p1", "Clover Moor", sensitivity=A.PUBLIC),
+                       Place("p2", "Dale Park", sensitivity=A.PUBLIC)])
+        born, will = case.records("Event")[:2]
+        born.place_id, will.place_id = "p1", "p2"
+        will.description = "Note " * 42 + "Alder-12345"
+        self.assertEqual(short(will.description), "Note " * 41 + "Note…")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = build_site(case, ProjectConfig(), root, directory_urls=True)
+            entries = script(files["data/profile-matches-directory.js"])["rows"]
+            terms = next(r["terms"] for r in entries if "Alder-12345" in r.get("terms", ""))
+            self.assertIn("Clover Moor · Dale Park", terms)
+            self.assertNotIn("data/research-queue.json", files)
+            self.assertNotIn("data/research-queue.json", files["data/manifest.json"].read_text())
+            # An empty private file is still protected by both checks.
+            digest = sha256(b"[]\n").hexdigest()
+            protected = {"Alder-123", "Moor Dale", digest}
+            self.assertEqual([], leak_scan(root, protected, {digest}))
+            (root / "unsafe.txt").write_text("Alder-123")
+            (root / "copy.json").write_bytes(b"[]\n")
+            self.assertEqual({"unsafe.txt", "copy.json"},
+                             {item["file"] for item in leak_scan(root, protected, {digest})})
+
     def test_profile_export_carries_public_identity_conflicts_and_qualified_dates(self):
         case = chronology_case()
         ada = case.records("Person")[0]
@@ -1097,7 +1129,7 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(row["birth_year"], 1789)
             self.assertIsNone(row["birth_place"])
             self.assertEqual(dossier["vitals"]["birth"]["event_id"], "earlier")
-            shared = json.loads(paths["data/site-data.js"].read_text().split("=", 1)[1].strip().removesuffix(";"))
+            shared = script(paths["data/site-data.js"])
             ada = next(p for p in shared["people"] if p["id"] == "ada")
             self.assertEqual(ada["vital_events"], {"birth": "earlier"})
             self.assertEqual({e["id"] for e in dossier["events"] if e["kind"] == "birth"},

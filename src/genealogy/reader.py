@@ -59,6 +59,7 @@ def period(year: int | None) -> str:
 
 
 def joined(*parts: Any) -> str:
+    """Separate independent facts so neighbouring names cannot create a new name."""
     return " · ".join(str(v) for v in parts if v)
 
 
@@ -302,7 +303,7 @@ class Reader:
                     estimate=row.get("estimate"),
                     candidate_location=joined(*(self.label(pl) for pl in sorted(self.event_places[row["object_id"]]))),
                     clue=clue, caution=caution,
-                    terms=" ".join(self.label(p) for p in places),
+                    terms=joined(*(self.label(p) for p in places)),
                 )
                 matches.append(entry)
                 self.parent_candidates[pid].append((row["object_id"], assessment, comparison, entry))
@@ -330,7 +331,7 @@ class Reader:
         questions = {row["id"]: row for row in self.project["questions"]}
         for entry in [*pending, *closed]:
             members = [self.people[pid] for pid in related[entry.record_id] if pid in self.people]
-            entry.terms = " ".join(
+            entry.terms = " · ".join(
                 str(value) for p in members
                 for value in [self.label(p["id"]), *(v["value"] for v in p.get("external_ids", [])),
                               *(self.label(place) for place in sorted(self.event_places[p["id"]]))]
@@ -378,7 +379,7 @@ class Reader:
                 [*self.links([child, parent]), (compare, "Compare evidence")],
                 year=year_of(self.births[child].get("date")), key=key, score=lead.score, reasons=lead.reasons,
                 clue=(self.urls.get(lead.event, ""), lead.reasons[0]),
-                caution=("", lead.caution), terms=" ".join(self.label(p) for p in places),
+                caution=("", lead.caution), terms=joined(*(self.label(p) for p in places)),
                 candidate_location=joined(*(self.label(pl) for pl in sorted(self.event_places[parent]))),
             )
             matches.append(entry)
@@ -515,8 +516,8 @@ class Reader:
                     short(joined(*(f"{r['system']} · {r['value']}" for r in refs))),
                     {"match": state, "merged": "Former IDs" if person.get("former_ids") else "No former IDs"},
                     self.links(sorted(conflicts)),
-                    terms=" ".join([pid, *(v["value"] for v in refs),
-                                    *(self.label(place) for place in sorted(self.event_places[pid]))]),
+                    terms=joined(pid, *(v["value"] for v in refs),
+                                 *(self.label(place) for place in sorted(self.event_places[pid]))),
                 )
             )
         profiles.sort(key=lambda e: (e.tags["match"] != "Shared ID", e.title.casefold()))
@@ -657,7 +658,7 @@ class Reader:
             locations = set(study.get("related_ids", ())) & self.places.keys()
             for person in ids:
                 locations.update(self.event_places[person])
-            terms = " ".join(self.label(pid) for pid in [*ids, *sorted(locations)])
+            terms = joined(*(self.label(pid) for pid in [*ids, *sorted(locations)]))
             entry = Entry(
                 study["title"],
                 self.urls[sid],
@@ -799,12 +800,10 @@ class Reader:
                     short(detail),
                     {"area": area, "period": period(dates[0] if dates else None)},
                     [(tree, "Explore the tree"), *self.links(studies, 2)],
-                    terms=" ".join(
-                        [
-                            *(self.label(p) for p in members),
-                            *(self.label(pl) for pl in places),
-                            *(i["value"] for p in members for i in self.people[p].get("external_ids", [])),
-                        ]
+                    terms=joined(
+                        *(self.label(p) for p in members),
+                        *(self.label(pl) for pl in places),
+                        *(i["value"] for p in members for i in self.people[p].get("external_ids", [])),
                     ),
                 )
             )
@@ -1408,6 +1407,8 @@ class Reader:
         public = bool(profiles)
         person = next(iter(self.profile_summaries.values()), None) if public else None
         indexes = {**INDEX_FILES, **(OPTIONAL_FILES if self.branch_model else {})} if public else {}
+        if not self.pending:
+            indexes.pop("data/research-queue.json", None)
         choices = []
         if public:
             choices.append(("data/people-index.json", "people-index.json", "Start with names, public identifiers and links to profiles."))
@@ -1690,7 +1691,7 @@ class Reader:
                 {"type": words(row.get("category") or source["source_type"]), "date": "Dated" if date else "Undated"},
                 links=[(self.urls[pid], self.places[pid]["name"])] if pid else [],
                 dates=display_date(date) if date else "", year=year_of(date),
-                terms=" ".join((sid, row["id"], source.get("repository") or "")), record_id=row["id"],
+                terms=joined(sid, row["id"], source.get("repository")), record_id=row["id"],
             )
             entries.append(entry)
             catalogue.append({**row, "source_url": self.urls[sid], "source_title": source["title"]})
@@ -1754,7 +1755,7 @@ class Reader:
             for fid in self.findings[cid]:
                 people.update(self.finding_people.get(fid, ()))
             name_ids = sorted(people, key=lambda p: (self.label(p).casefold(), p))
-            names = " ".join(self.label(p) for p in name_ids)
+            names = joined(*(self.label(p) for p in name_ids))
             participants = self.links(name_ids)
             detail = joined(quality, place and place["name"], short(row.get("abstract")))
             tag = "Cited in research" if self.findings[cid] or self.cited_by[cid] else "Unattached"
@@ -1914,7 +1915,7 @@ class Reader:
             # Link labels are already searchable. Keep only names beyond the
             # link limit or shortened for display in the extra search terms.
             linked = {label for _, label in links}
-            names = " ".join(name for name in map(self.label, who) if name not in linked)
+            names = joined(*(name for name in map(self.label, who) if name not in linked))
             detail = short(joined(display_date(row.get("date"), row.get("date_precision")), row.get("description")))
             mode = "Life events"
             if kind.casefold() in research_kinds:
@@ -1973,7 +1974,7 @@ class Reader:
                     short(row["conclusion"], 170), self.urls[row["id"]],
                     short(joined(display_date(row.get("recorded_on")), row.get("limitations"))),
                     {"mode": "Later research & DNA", "type": kind}, self.links(who), year_of(row.get("recorded_on")),
-                    ids=who, terms=" ".join(map(self.label, who)),
+                    ids=who, terms=joined(*map(self.label, who)),
                 ))
         events.sort(key=lambda e: (e.year is None, e.year, e.title.casefold()))
         early.sort(key=lambda e: (e.year, e.title.casefold()))
@@ -2281,7 +2282,7 @@ class Reader:
             kind = {"pdf": "Document", "txt": "Text"}.get(ext, "Image")
             ids = [cid for cid in published_files[target] if cid in self.references]
             cited = [(self.references[cid], short(self.label(cid), 90)) for cid in ids[:5]]
-            terms = " ".join(self.label(cid) for cid in ids)
+            terms = joined(*(self.label(cid) for cid in ids))
             entries.append(Entry(title, href, path.name, {"kind": kind, "format": ext.upper()}, cited, terms=terms))
             self.search_rows.append({"t": title, "u": href, "s": "Published " + kind.lower(), "k": "record"})
         if not entries:
@@ -2388,7 +2389,7 @@ class Reader:
             year = min((y for i in events[pid] if (y := year_of(self.events[i].get("date")))), default=None)
             details = joined(f"{len(members):,} people", f"{len(events[pid]):,} events", f"{len(refs):,} linked records")
             index.append(Entry(name, url, details, {"initial": name[:1].upper(), "area": area},
-                               self.links(related, 3), year, terms=" ".join(self.label(i) for i in members)))
+                               self.links(related, 3), year, terms=joined(*(self.label(i) for i in members))))
             connections = [(g["url"], g["title"]) for g in families[:4]] + self.links(related, 4)
             if members or connections or refs:
                 point = [pid, len(members), len(families), len(related), len(refs), connections]
@@ -2585,7 +2586,7 @@ class Reader:
                     detail,
                     {"tier": tier},
                     self.links(dna_people[bid]),
-                    terms=" ".join(v[1] for v in names),
+                    terms=joined(*(v[1] for v in names)),
                 )
             )
             if not names:
