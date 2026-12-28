@@ -26,6 +26,21 @@ class DemoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "site"
             build_demo(root)
+            index = json.loads((root / "data/people-index.json").read_text())
+            def dossier(pid):
+                path = next(row["json_url"] for row in index if row["id"] == pid)
+                return json.loads((root / path).read_text())
+
+            iona, ren = dossier("person:iona"), dossier("person:ren")
+            given = iona["potential_parentage"]["candidates"][0]
+            lead = ren["potential_parentage"]["candidates"][0]
+            self.assertEqual((78, None), (given["recorded_estimate"], given["score"]))
+            self.assertIsNone(lead["recorded_estimate"])
+            self.assertGreater(lead["score"], 0)
+            self.assertEqual("person:ren2", ren["similar_people"][0]["id"])
+            self.assertEqual([], ren["relationships"]["parents"])
+            self.assertEqual(2, len(iona["presentation"]["record_associations"]))
+            self.assertIsNone(iona["wikitree_url"])
             baseline = load(CONTRACT)
             self.assertGreaterEqual(len(list(examples(root, baseline))), 102)
             history = (root / "data/progress-history.json").read_bytes()

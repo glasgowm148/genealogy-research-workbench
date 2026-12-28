@@ -835,6 +835,7 @@
     if (external&&actions) {
       const profileLink=external.cloneNode(true);
       profileLink.classList.add('external-profile');
+      if (external.dataset.provider) profileLink.textContent='View on '+external.dataset.provider;
       profileLink.title='Open external profile in a new tab';
       actions.after(profileLink);
     }

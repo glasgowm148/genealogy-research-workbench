@@ -1043,6 +1043,43 @@ class ReaderTests(unittest.TestCase):
             self.assertFalse(paths["data/resolve/ada-fable.json"].exists())
             self.assertFalse(list((Path(temp)/"people").glob("*.network.json")))
 
+    def test_profile_export_carries_public_identity_conflicts_and_qualified_dates(self):
+        case = chronology_case()
+        ada = case.records("Person")[0]
+        ada.names.append(Name("A. Fable", kind="alias"))
+        ada.external_ids.append(ExternalIdentifier("wikitree", "Fable_Test-42"))
+        ada.event_ids.extend(["other-birth", "last"])
+        case.add_many([
+            Event("other-birth", "birth", date="1798", date_precision="year", participant_ids=["ada"]),
+            Event("last", "death", date="ABT 1850", place_id="p", participant_ids=["ada"]),
+            Place("p", "Fennwick", sensitivity=A.PUBLIC),
+            Claim("recorded", "ada", "sex", "F", sensitivity=A.PUBLIC),
+            Claim("job", "ada", "occupation", "Stationer", sensitivity=A.PUBLIC),
+            Claim("old-job", "ada", "occupation", "Baker", status=ClaimStatus.REJECTED, sensitivity=A.PUBLIC),
+        ])
+        case.records("Event")[0].date_precision = "year"
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
+            index = json.loads(paths["data/people-index.json"].read_text())
+            row = next(r for r in index if r["id"] == "ada")
+            profile = json.loads(paths[row["json_url"]].read_text())
+            self.assertEqual(row["html_url"], "people/" + profile["catalogue_id"] + ".html")
+            self.assertEqual("https://www.wikitree.com/wiki/Fable_Test-42", profile["wikitree_url"])
+            self.assertIn(profile["wikitree_url"], paths[row["html_url"]].read_text())
+            self.assertEqual(["A. Fable"], profile["identity"]["aliases"])
+            self.assertEqual(["Stationer"], profile["identity"]["occupations"])
+            self.assertEqual("Female", profile["identity"]["gender"])
+            self.assertEqual(["Fennwick"], profile["identity"]["locations"])
+            self.assertEqual("Fennwick", profile["vitals"]["death"]["place"])
+            self.assertEqual("estimated", profile["vitals"]["death"]["status"])
+            self.assertEqual("uncertain", profile["vitals"]["birth"]["status"])
+            self.assertEqual(profile["vitals"], profile["presentation"]["vitals"])
+            self.assertEqual(["father"], profile["father_ids"])
+            self.assertEqual([], profile["mother_ids"])
+            self.assertEqual("entry", profile["presentation"]["record_associations"][0]["citation_id"])
+            self.assertEqual(["Two different birth dates are recorded."], profile["warnings"])
+            self.assertEqual(["born", "other-birth"], profile["record_comparisons"][0]["record_ids"])
+
     def test_networks_match_both_ends_and_dossier_schema(self):
         index = json.loads(self.paths["data/people-index.json"].read_text())
         schema = json.loads(self.paths["data/schema/person.schema.json"].read_text())

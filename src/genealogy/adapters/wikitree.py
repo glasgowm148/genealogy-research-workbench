@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 from ._mapping import person_entities, record_id, text, value_for
 from .base import AdapterBatch
@@ -32,6 +32,20 @@ def normalise_wikitree_profile_id(value: str, *, example: str = "Example-123") -
     if not re.fullmatch(r"[^\s/]+-\d+", value):
         raise ValueError(f"'{value}' does not look like a WikiTree ID such as {example}.")
     return value
+
+
+def public_profile_url(identifiers: Sequence[Mapping[str, Any]]) -> str | None:
+    """Link one unambiguous public identifier without trusting a supplied URL."""
+    ids = {item["value"] for item in identifiers if item.get("system", "").casefold() == "wikitree"
+           and item.get("value")}
+    if len(ids) != 1:
+        return None
+    value = ids.pop()
+    try:
+        profile = normalise_wikitree_profile_id(value)
+    except ValueError:
+        return None
+    return "https://www.wikitree.com/wiki/" + quote(profile, safe="")
 
 
 class WikiTreeAdapter(OneTreeAdapter):

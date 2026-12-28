@@ -37,6 +37,15 @@ ADAPTER_TYPES = {
 }
 
 
+def public_profile_link(identifier: Mapping[str, Any]) -> tuple[str, str] | None:
+    """A provider label and canonical URL for a recognised public identifier."""
+    from .wikitree import public_profile_url
+
+    if url := public_profile_url([identifier]):
+        return "WikiTree", url
+    return None
+
+
 def adapter_registry() -> dict[str, type[Adapter]]:
     """Return the built-in, network-free adapter types by configured name."""
     return dict(ADAPTER_TYPES)
@@ -69,5 +78,5 @@ __all__ = [
     "iter_relation_profiles", "merge_family_profile", "normalise_familysearch_pid",
     "normalise_wikitree_profile_id",
     "save_wikitree_family_case", "wikitree_family_case",
-    "resolve_adapter",
+    "public_profile_link", "resolve_adapter",
 ]

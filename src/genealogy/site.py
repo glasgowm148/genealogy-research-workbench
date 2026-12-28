@@ -17,6 +17,7 @@ from xml.sax.saxutils import escape as xml_escape
 import zlib
 
 from . import cohorts, directories, editorial, exports, paternal, portable, progress, public_index, research_pages, routes as web_routes
+from .adapters import public_profile_link
 from .reader import Reader, document_target, family_path
 from .study_editions import profile_updates
 from .public_profiles import PublicProfiles
@@ -171,8 +172,13 @@ def _anchor(value: str) -> str:
 
 
 def _profile_address(person: dict[str, Any], shown_id: str) -> str | None:
-    return next((url for item in person.get("external_ids", [])
-                 if item.get("value") == shown_id and (url := _url(item.get("url")))), None)
+    for item in person.get("external_ids", []):
+        if item.get("value") == shown_id:
+            if url := _url(item.get("url")):
+                return url
+            if link := public_profile_link(item):
+                return link[1]
+    return None
 
 
 def _json(value: Any) -> str:
@@ -2724,8 +2730,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         external = []
         for identifier in person.get("external_ids", []):
             label = _text(identifier["system"] + ": " + identifier["value"])
-            url = _url(identifier.get("url"))
-            external.append("<li>" + (f'<a href="{_text(url)}" target="_blank" rel="noopener noreferrer">{label}</a>' if url else label) + "</li>")
+            known = public_profile_link(identifier)
+            url = known[1] if known else _url(identifier.get("url"))
+            provider = f' data-provider="{_text(known[0])}"' if known else ""
+            external.append("<li>" + (f'<a href="{_text(url)}"{provider} target="_blank" rel="noopener noreferrer">{label}</a>' if url else label) + "</li>")
         span = lifespan(pid)
         recorded_sex = sex.get(pid)
         content = f'<p class="eyebrow">Person dossier</p><h1>{_text(person_name(pid))}</h1>' + (f'<p class="lifespan">{_text(span)}</p>' if span else "") + f'<p class="record-id meta">Record ID: {_text(pid)}</p>'

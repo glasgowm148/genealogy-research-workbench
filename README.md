@@ -67,6 +67,8 @@ The screenshots show the earlier layout of the [fully fictional Alderwick demo](
 | Latest findings | Dated discoveries, a feed and progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles, feed and DNA documentary register. |
 | About | Coverage, data downloads, a public manifest with checksums, project status, changes, resources, privacy and optional corrections |
 
+**Download a profile** to see the published aliases, occupations, locations, dates and family assessments as JSON. A profile keeps competing dates and explains conflicts. Recorded estimates and calculated leads have separate fields. For a smaller file, download the immediate family network.
+
 ## Get started
 
 You need **Python 3.11 or later** and Git. No database server, account or API key is required: the research database is an ordinary SQLite file that Python already supports. Install the toolkit from GitHub:

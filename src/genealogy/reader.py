@@ -178,11 +178,10 @@ class Reader:
     def research(self, parent_kinds: set[str], grades: dict) -> None:
         from .cohorts import sex_label
 
-        sex = {
-            c["subject_id"]: sex_label(c.get("value"))
-            for c in self.claims.values()
-            if c["predicate"] == "sex" and c.get("status") != "rejected"
-        }
+        sex = self.recorded_sex = {}
+        for claim in self.claims.values():
+            if claim["predicate"] == "sex" and claim.get("status") != "rejected" and claim.get("value"):
+                sex.setdefault(claim["subject_id"], sex_label(claim["value"]))
         pending, audit, matches, staged = [], [], [], []
         closed = []
         documented, promoted = Counter(), set()

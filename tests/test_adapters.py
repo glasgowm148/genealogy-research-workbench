@@ -16,6 +16,16 @@ from genealogy.privacy import PrivacyViolation
 
 
 class AdapterTests(unittest.TestCase):
+    def test_profile_shortcut_needs_one_public_provider_id(self):
+        from genealogy.adapters.wikitree import public_profile_url
+
+        first = {"system": "WikiTree", "value": "Example Person-42", "url": "https://example.invalid/notes"}
+        second = {"system": "wikitree", "value": "Example-91"}
+        self.assertEqual("https://www.wikitree.com/wiki/Example_Person-42", public_profile_url([first]))
+        self.assertIsNone(public_profile_url([first, second]))
+        self.assertIsNone(public_profile_url([{**first, "system": "private-tree"}]))
+        self.assertIsNone(public_profile_url([{**first, "value": "https://example.invalid/wiki/Example-91"}]))
+
     def test_provider_identifier_normalisers_accept_generic_ids_and_urls(self) -> None:
         self.assertEqual(
             "Example_Person-42",

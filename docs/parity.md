@@ -56,6 +56,19 @@ The first column uses the reference site's paths. The second names the portable 
 7. In **The Harrows of Thimble Cross**, open **How much can we say?** and follow the probable link to the finding about Otis. Under **What would settle it**, select **Have a record for this question?** The draft includes the question and a link back to its numbered entry. The draft stays on the device until you choose to send it yourself.
 8. On Iona Harrow’s biography, open **Findings and studies**. For more than four entries, **Topics** links to individual findings, questions, hypothesis comparisons and studies. A bookmark opens the selected note even if you previously collapsed it.
 
+## Reading the public profile downloads
+
+The people index points to one dossier and one immediate family network per public person.
+The dossier's `identity` lists recorded names, occupations, locations and study groups.
+`presentation` groups the public vital events, relationships and cited records.
+The original events and evidence remain available for inspection. Date limits keep
+their wording, and a baptism or burial alone cannot supply an exact birth or death.
+
+Use `warnings` and `record_comparisons` to find conflicting dates or parental roles.
+`similar_people` contains possible duplicates. In `potential_parentage.candidates`,
+`recorded_estimate` is an authored assessment and `score` is a search priority.
+The scores leave the recorded family links unchanged.
+
 ## Boundaries of the comparison
 
 The comparison covers navigation, presentation and available actions in a public project. It does not reproduce the Glasgow collection, historical gazetteer, handwritten branch histories, surname-specific inference rules, provider identifiers or prior publication history. An import alone cannot generate these. Maps start with supplied coordinates and local assets. Readers on HTTP or HTTPS can request online street detail. Person and citation paths use stable project IDs.
