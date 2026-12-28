@@ -13,6 +13,7 @@ from genealogy.models import (AccessLevel as A, Claim, Confidence as C, Event, L
                               Relationship)
 from genealogy.site import build_site
 from genealogy.sitecheck import check_site
+from tools.check_profiles import ProfileError, check_profiles
 
 
 def person(pid, name, year, sex=None):
@@ -72,6 +73,44 @@ class RecordedSiblingTests(unittest.TestCase):
 
     def test_fixture_is_valid(self):
         self.assertEqual([], validate_case(sibling_case()))
+
+    def test_check_every_profile_including_unmatched_and_derived_relatives(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = build_site(sibling_case(), ProjectConfig(name="Fictional siblings"), root, directory_urls=True)
+            report = check_profiles(root, expected=9)
+            self.assertEqual(9, report["profiles"])
+            # Only Iris and Pip need a link via Wren. Ada has recorded links to both.
+            self.assertEqual(2, report["shared_parent_links"])
+            with self.assertRaisesRegex(ProfileError, "profile count"):
+                check_profiles(root, expected=10)
+            index = paths["data/people-index.json"]
+            rows = json.loads(index.read_text())
+            person = next(row for row in rows if row["id"] == "p0008")
+            network_path = paths[person["network_url"]]
+            original = network_path.read_text()
+            network = json.loads(original)
+            link = next(r for r in network["relationships"] if r.get("relationship_source") == "shared_parent")
+            link["claim_ids"] = ["invented"]
+            network_path.write_text(json.dumps(network))
+            with self.assertRaisesRegex(ProfileError, "Network and dossier"):
+                check_profiles(root)
+            profile_path = paths[person["json_url"]]
+            dossier = profile_path.read_text()
+            profile = json.loads(dossier)
+            for view in (profile, profile["presentation"]):
+                sibling = next(r for r in view["relationships"]["siblings"] if r.get("relationship_source"))
+                sibling["claim_ids"] = ["invented"]
+            profile_path.write_text(json.dumps(profile))
+            with self.assertRaisesRegex(ProfileError, "Derived sibling link has an assessment"):
+                check_profiles(root)
+            network_path.write_text(original)
+            profile_path.write_text(dossier)
+            # An index must never direct the checker outside the public reader.
+            person["json_url"] = "../unrelated.json"
+            index.write_text(json.dumps(rows))
+            with self.assertRaisesRegex(ProfileError, "download address"):
+                check_profiles(root)
 
     def test_recorded_and_inferred_siblings_are_merged_in_birth_order(self):
         self.assertEqual([

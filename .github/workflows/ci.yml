@@ -52,20 +52,7 @@ jobs:
           /tmp/wheel-check/bin/genealogy init import-demo --name "Wheel import"
           /tmp/wheel-check/bin/genealogy --project import-demo import "$GITHUB_WORKSPACE/examples/demo/input/family.ged" --publish-deceased --publish-reviewed-sources
           /tmp/wheel-check/bin/genealogy --project import-demo build
-          python - <<'PY'
-          import json
-          from pathlib import Path
-
-          root = Path("import-demo/dist")
-          people = json.loads((root / "data/people-index.json").read_text())
-          assert len(people) == len({p["id"] for p in people}) == 42
-          assert {root / p["html_url"] for p in people} == set((root / "people").glob("p-*.html"))
-          for person in people:
-              pid = person["id"]
-              assert f'data-person-id="{pid}"' in (root / person["html_url"]).read_text()
-              assert json.loads((root / person["json_url"]).read_text())["id"] == pid
-              assert json.loads((root / person["network_url"]).read_text())["person"]["id"] == pid
-          PY
+          /tmp/wheel-check/bin/python "$GITHUB_WORKSPACE/tools/check_profiles.py" import-demo/dist --expected 42
           /tmp/wheel-check/bin/genealogy --project import-demo check-links --same-page
           test -f import-demo/dist/data/site-data.js
           test -f import-demo/dist/data/public-tree.ged

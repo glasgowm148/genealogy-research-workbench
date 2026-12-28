@@ -61,6 +61,8 @@ For a quick local check run `python tools/reader_contract.py --glasgow ../wikitr
 
 Use public builds from the same point in the investigation where possible. Generate the workbench site with `--directory-urls`, or use `make demo` for fictional data. Keep comparison output outside both web roots.
 
+Run `python tools/check_profiles.py "$SITE"` to check every workbench profile, including people without a counterpart on the reference site. It reads one dossier and family network at a time and checks that each relative leads to the right public profile. It also checks that siblings linked through shared parents have the public parents in common and carry no invented claims. The totals count links from each person's perspective, so the same pair can contribute twice. Pass `--expected 46` for the extended Alderwick demo. The installed-wheel check uses `--expected 42` for the underlying GEDCOM alone.
+
 ```sh
 python tools/compare_reader.py --reference "$REFERENCE" --site "$SITE" --output output/sections.json
 python tools/browser_check.py --compare "$REFERENCE" "$SITE" output/layout.json \
