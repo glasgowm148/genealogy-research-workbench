@@ -1,6 +1,6 @@
 """Optional boundary adapters; none is required by the core model."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .base import Adapter, AdapterBatch, AdapterRecord
@@ -39,11 +39,20 @@ ADAPTER_TYPES = {
 
 def public_profile_link(identifier: Mapping[str, Any]) -> tuple[str, str] | None:
     """A provider label and canonical URL for a recognised public identifier."""
-    from .wikitree import public_profile_url
+    return next(iter(public_profile_links([identifier]).items()), None)
 
-    if url := public_profile_url([identifier]):
-        return "WikiTree", url
-    return None
+
+def public_profile_links(identifiers: Sequence[Mapping[str, Any]]) -> dict[str, str]:
+    """One shortcut per provider, omitting ambiguous identifiers."""
+    from .familysearch import public_profile_url as familysearch_url
+    from .wikitree import public_profile_url as wikitree_url
+
+    links = {}
+    if url := wikitree_url(identifiers):
+        links["WikiTree"] = url
+    if url := familysearch_url(identifiers):
+        links["FamilySearch"] = url
+    return links
 
 
 def adapter_registry() -> dict[str, type[Adapter]]:
@@ -78,5 +87,5 @@ __all__ = [
     "iter_relation_profiles", "merge_family_profile", "normalise_familysearch_pid",
     "normalise_wikitree_profile_id",
     "save_wikitree_family_case", "wikitree_family_case",
-    "public_profile_link", "resolve_adapter",
+    "public_profile_link", "public_profile_links", "resolve_adapter",
 ]

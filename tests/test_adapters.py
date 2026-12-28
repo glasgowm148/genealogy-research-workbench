@@ -16,6 +16,19 @@ from genealogy.privacy import PrivacyViolation
 
 
 class AdapterTests(unittest.TestCase):
+    def test_family_tree_shortcuts_do_not_guess_between_different_people(self):
+        from genealogy.adapters import public_profile_links
+        fs = {"system": "FamilySearch", "value": "9abc-def", "url": "https://example.invalid/notes"}
+        gedcom = {"system": "gedcom:familysearch", "value": "9ABC-DEF"}
+        wiki = {"system": "wikitree", "value": "Fable_Test-42"}
+        urls = public_profile_links([wiki, fs, gedcom])
+        self.assertEqual("https://www.familysearch.org/tree/person/details/9ABC-DEF", urls["FamilySearch"])
+        self.assertIn("WikiTree", urls)
+        for other in ("9ABC-GHI", "not a PID", "9ABC-DEF?hint=1", None):
+            self.assertEqual({"WikiTree": urls["WikiTree"]},
+                             public_profile_links([fs, {**fs, "value": other}, wiki]))
+        self.assertEqual({}, public_profile_links([{**fs, "system": "other"}]))
+
     def test_profile_shortcut_needs_one_public_provider_id(self):
         from genealogy.adapters.wikitree import public_profile_url
 

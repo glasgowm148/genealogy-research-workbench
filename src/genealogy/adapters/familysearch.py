@@ -1,6 +1,8 @@
 """Constrained mapping for FamilySearch-shaped records supplied by a caller."""
 
+from collections.abc import Mapping, Sequence
 import re
+from typing import Any
 
 from ._mapping import MappingAdapter, as_rows, person_entities, record_id, text, value_for
 from ..models import Record, Relationship, Sensitivity
@@ -12,6 +14,24 @@ def normalise_familysearch_pid(value: str, *, example: str = "9ABC-DEF") -> str:
     if not re.fullmatch(r"[A-Z0-9]{4}-[A-Z0-9]{3}", value):
         raise ValueError(f"'{value}' does not look like a FamilySearch PID such as {example}.")
     return value
+
+
+def public_profile_url(identifiers: Sequence[Mapping[str, Any]]) -> str | None:
+    """Return a Family Tree link only for one distinct public person identifier."""
+    ids = set()
+    for item in identifiers:
+        if item.get("system", "").casefold() not in {"familysearch", "gedcom:familysearch"}:
+            continue
+        value = item.get("value")
+        if not isinstance(value, str):
+            return None
+        try:
+            ids.add(normalise_familysearch_pid(value))
+        except ValueError:
+            return None
+    if len(ids) == 1:
+        return "https://www.familysearch.org/tree/person/details/" + ids.pop()
+    return None
 
 
 class FamilySearchAdapter(MappingAdapter):

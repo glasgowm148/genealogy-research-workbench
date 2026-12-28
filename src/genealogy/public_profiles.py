@@ -45,6 +45,7 @@ def schema():
     }
     props = {k: {"type": t} for k, t in kinds.items()}
     props["wikitree_url"] = {"type": ["string", "null"]}
+    props["familysearch_url"] = {"type": ["string", "null"]}
     props["relationships"].update(required=list(DIRECT), properties={
         k: {"type": "array", "items": {"type": "object",
             "required": ["id", "name", "relationship", "status", "url"]}}
@@ -142,10 +143,11 @@ class PublicProfiles:
         return rows
 
     def write(self, pid, groups, legacy):
-        from .adapters.wikitree import public_profile_url
+        from .adapters import public_profile_links
 
         reader, files = self.reader, self.reader.files
         person, url = reader.people[pid], reader.urls[pid]
+        shortcuts = public_profile_links(person.get("external_ids", []))
         stem = url.removesuffix(".html")
         name = reader.label(pid)
         relations = self.related[pid]
@@ -171,7 +173,7 @@ class PublicProfiles:
         self.networks[pid] = identity["network_url"]
         entry = {**identity, "catalogue_id": stem.split("/")[-1], "alternate_ids": person.get("former_ids", []),
                  "external_ids": person.get("external_ids", []),
-                 "wikitree_url": public_profile_url(person.get("external_ids", [])),
+                 "wikitree_url": shortcuts.get("WikiTree"), "familysearch_url": shortcuts.get("FamilySearch"),
                  "birth_year": vital_year(vitals.get("birth", {}).get("date")),
                  "death_year": vital_year(vitals.get("death", {}).get("date")),
                  "birth_place": vitals.get("birth", {}).get("place"),

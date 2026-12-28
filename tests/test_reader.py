@@ -1088,6 +1088,7 @@ class ReaderTests(unittest.TestCase):
         ada = case.records("Person")[0]
         ada.names.append(Name("A. Fable", kind="alias"))
         ada.external_ids.append(ExternalIdentifier("wikitree", "Fable_Test-42"))
+        ada.external_ids.append(ExternalIdentifier("familysearch", "9abc-def"))
         ada.event_ids.extend(["other-birth", "last"])
         case.add_many([
             Event("other-birth", "birth", date="1798", date_precision="year", participant_ids=["ada"]),
@@ -1106,6 +1107,9 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(row["html_url"], "people/" + profile["catalogue_id"] + ".html")
             self.assertEqual("https://www.wikitree.com/wiki/Fable_Test-42", profile["wikitree_url"])
             self.assertIn(profile["wikitree_url"], paths[row["html_url"]].read_text())
+            self.assertEqual("https://www.familysearch.org/tree/person/details/9ABC-DEF", profile["familysearch_url"])
+            self.assertIn(profile["familysearch_url"], paths[row["html_url"]].read_text())
+            self.assertEqual(2, paths[row["html_url"]].read_text().count("data-profile-shortcut"))
             self.assertEqual(["A. Fable"], profile["identity"]["aliases"])
             self.assertEqual(["Stationer"], profile["identity"]["occupations"])
             self.assertEqual("Female", profile["identity"]["gender"])

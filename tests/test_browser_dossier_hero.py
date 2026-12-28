@@ -10,6 +10,7 @@ import threading
 import unittest
 
 from genealogy.config import ProjectConfig
+from genealogy.models import ExternalIdentifier
 from genealogy.site import build_site
 from test_browser_site import QuietHandler  # tests/ is on the path under unittest discovery
 from test_dossier_hero import hero_case, topics_case
@@ -26,6 +27,9 @@ class BrowserDossierHeroTests(unittest.TestCase):
         config = ProjectConfig(name='Fictional heroes', raw={'site': {'contact_email': 'corrections@example.invalid'}})
         config.validate()
         case = hero_case()
+        ada = next(person for person in case.records("Person") if person.id == "ada")
+        ada.external_ids.extend([ExternalIdentifier("wikitree", "Fable_Test-42"),
+                                 ExternalIdentifier("familysearch", "9ABC-DEF")])
         for link in case.records('Relationship'):
             if link.id in ('r-tobin', 'r-corin'):
                 link.kind = 'father'
@@ -218,6 +222,10 @@ class BrowserDossierHeroTests(unittest.TestCase):
                 self.assertEqual('Invented Parish', page.locator('.profile-locality a').inner_text())
                 self.assertEqual('#archive-tools', page.locator('.profile-guide a').last.get_attribute('href'))
                 self.assertTrue(page.locator('.dossier-side .dossier-actions').is_visible())
+                shortcuts = page.locator('.dossier-actions .external-profile')
+                self.assertEqual(["View on WikiTree", "View on FamilySearch"], shortcuts.all_text_contents())
+                self.assertEqual("https://www.familysearch.org/tree/person/details/9ABC-DEF",
+                                 shortcuts.last.get_attribute('href'))
                 vitals = page.locator('#overview .dossier-facts dt')
                 self.assertEqual(['Birth', 'Death', 'Locality', 'Last research entry'], vitals.all_text_contents())
                 self.assertTrue(page.locator('#overview .dossier-facts dd a').first.is_visible())

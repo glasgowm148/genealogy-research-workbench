@@ -20,6 +20,8 @@ class ReaderLayoutTests(unittest.TestCase):
 
         root = Path(cls.enterClassContext(tempfile.TemporaryDirectory())) / "demo"
         build_demo(root)
+        index = json.loads((root / "data/people-index.json").read_text())
+        cls.iona = next(r["html_url"] for r in index if r["id"] == "person:iona")
         cls.examples = list(examples(root, load(CONTRACT)))
         cls.host = cls.enterClassContext(local_reader(root))
         runtime = cls.enterClassContext(sync_playwright())
@@ -85,6 +87,23 @@ class ReaderLayoutTests(unittest.TestCase):
 
     def test_phone(self):
         self.verify(1)
+
+    def test_authored_profile_preserves_the_parent_grade_and_distinct_tree_views(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(page_url(self.host, self.iona))
+        hero = page.locator(".dossier-hero")
+        parent = hero.locator(".profile-parent a")
+        self.assertIn("Otis Harrow", parent.inner_text())
+        self.assertIn("Probable (78%)", parent.inner_text())
+        self.assertEqual(1, hero.locator('a[href*="view=atlas"]').count())
+        self.assertIn("view=branches", hero.get_by_text("Explore family", exact=True).get_attribute("href"))
+        self.assertTrue(page.locator("#overview .recorded-sex").is_visible())
+        hero.get_by_text("More profile links").click()
+        self.assertTrue(hero.get_by_role("link", name="Compare", exact=True).is_visible())
+        parent.click()
+        self.assertTrue(page.url.endswith("#family-question"))
+        self.assertIn("Probable (78%)", page.locator("#family-question").inner_text())
 
     def test_uncited_records_filter_export_and_return_to_the_source(self):
         page = self.page

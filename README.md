@@ -68,7 +68,7 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 | Latest findings | Dated discoveries, a feed and progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles, feed and DNA documentary register. |
 | About | A reading guide, evidence notes, coverage, downloads with checksums, project status, changes, privacy and ways to contribute research |
 
-**Download a profile** to see the published aliases, occupations, locations, dates and family assessments as JSON. A profile keeps competing dates and explains conflicts. Recorded estimates and calculated leads have separate fields. For a smaller file, download the immediate family network.
+**Download a profile** to see the published aliases, occupations, locations, dates and family assessments as JSON. Each provider with one unambiguous public WikiTree or FamilySearch ID has a direct profile link. A profile keeps competing dates and explains conflicts. Recorded estimates and calculated leads have separate fields. For a smaller file, download the immediate family network.
 
 ## Get started
 

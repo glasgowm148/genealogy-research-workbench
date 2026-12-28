@@ -17,7 +17,7 @@ from xml.sax.saxutils import escape as xml_escape
 import zlib
 
 from . import cohorts, directories, editorial, exports, paternal, portable, progress, public_index, research_pages, routes as web_routes
-from .adapters import public_profile_link
+from .adapters import public_profile_link, public_profile_links
 from .reader import Reader, document_target, family_path
 from .study_editions import profile_updates
 from .public_profiles import PublicProfiles
@@ -174,10 +174,10 @@ def _anchor(value: str) -> str:
 def _profile_address(person: dict[str, Any], shown_id: str) -> str | None:
     for item in person.get("external_ids", []):
         if item.get("value") == shown_id:
-            if url := _url(item.get("url")):
-                return url
             if link := public_profile_link(item):
                 return link[1]
+            if url := _url(item.get("url")):
+                return url
     return None
 
 
@@ -2598,7 +2598,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             actions += editorial.correction_link(routes, people_urls[pid], person=pid)
             actions += '<p class="suggest-correction">' + (f'<a href="{_text(correction_mailto(pid))}">Suggest a correction</a> · <a href="../corrections.html">What to include</a>'
                                                            if "email" in contact else '<a href="../corrections.html">Suggest a correction</a>') + "</p>"
-        sex_line = f'<p class="meta">Recorded sex: {_text(recorded_sex)} {badge("Unassessed tree assertion", "status-asserted", "../")}</p>' if recorded_sex else ""
+        sex_line = f'<p class="meta recorded-sex">Recorded sex: {_text(recorded_sex)} {badge("Unassessed tree assertion", "status-asserted", "../")}</p>' if recorded_sex else ""
         sex_line += dna_line(pid)
         return ('<header class="dossier-hero"><div class="dossier-hero-main"><p class="eyebrow">Person dossier</p>'
                 f'<h1>{_text(person_name(pid))}</h1>' + (f'<p class="lifespan">{_text(span)}</p>' if span else "") + f'<p class="record-id meta">Record ID: {_text(pid)}</p>'
@@ -2726,11 +2726,14 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         personal_claims = [c for subject in sorted(subject_ids) for c in claims_by_subject[subject] if c.get("predicate") != "sex"]
         name_items = [f'<li>{_text(n["value"])} — {_text(n.get("kind", "unknown"))}{metadata(n, "../")}</li>' for n in person.get("names", [])]
         external = []
+        shortcuts = public_profile_links(person.get("external_ids", []))
         for identifier in person.get("external_ids", []):
             label = _text(identifier["system"] + ": " + identifier["value"])
             known = public_profile_link(identifier)
             url = known[1] if known else _url(identifier.get("url"))
             provider = f' data-provider="{_text(known[0])}"' if known else ""
+            if known and shortcuts.pop(known[0], None) == url:
+                provider += " data-profile-shortcut"
             external.append("<li>" + (f'<a href="{_text(url)}"{provider} target="_blank" rel="noopener noreferrer">{label}</a>' if url else label) + "</li>")
         span = lifespan(pid)
         recorded_sex = sex.get(pid)

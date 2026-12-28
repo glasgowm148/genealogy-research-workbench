@@ -815,7 +815,12 @@
     const title = document.querySelector('main h1').textContent.trim();
     const hero=document.querySelector('.dossier-hero');
     familyQuestion(hero,profile,title);
-    const external=profile.querySelector('#external + ul a[href^="http"]');
+    const authored=!!document.querySelector('.notebook-account');
+    const external=[...profile.querySelectorAll('#external + ul a[data-profile-shortcut]')];
+    if (!external.length) {
+      const other=profile.querySelector('#external + ul a[href^="http"]:not([data-provider])');
+      if(other)external.push(other);
+    }
     const trees=hero?.querySelector('#profile-tree-links');
     if(trees){
       // Keep the destinations and counts readable without scripts. Share
@@ -832,13 +837,13 @@
       }
     }
     const actions=hero?.querySelector('.explore');
-    if (external&&actions) {
-      const profileLink=external.cloneNode(true);
+    const profileLinks=external.map(link=>{
+      const profileLink=link.cloneNode(true);
       profileLink.classList.add('external-profile');
-      if (external.dataset.provider) profileLink.textContent='View on '+external.dataset.provider;
+      if (link.dataset.provider) profileLink.textContent='View on '+link.dataset.provider;
       profileLink.title='Open external profile in a new tab';
-      actions.after(profileLink);
-    }
+      return profileLink;
+    });
     for (const a of profile.querySelectorAll('.pending-profile a')) {
       a.target='_blank';a.rel='noopener noreferrer';
     }
@@ -859,6 +864,18 @@
         anchor('#archive-tools','Original notes and downloads'));
       side.append(guide,sidebar);hero.append(side);
       hero.classList.add('profile-heading');
+      if(authored){
+        const destinations=node('div',null,'profile-destinations');
+        destinations.append(...profileLinks);
+        const family=actions.querySelector('a[href*="view=branches"]');
+        if(family){family.textContent='Explore family';destinations.append(family);}
+        const atlas=actions.querySelector('a[href*="view=atlas"]');
+        if(atlas && atlas.href===trees.querySelector('.tree-atlas')?.href)atlas.remove();
+        trees.before(destinations);
+        const tools=node('details',null,'more-profile-links');
+        actions.before(tools);
+        tools.append(node('summary','More profile links'),actions);
+      }else actions.after(...profileLinks);
     }
     const tabs = document.querySelector('.dossier-layout .page-sections ol');
     const resources = [...profile.querySelectorAll('.dossier-data,.dossier-material')];
@@ -1004,7 +1021,7 @@
       if (places.size) {
         const localityLine=node('p',null,'profile-locality');
         localityLine.append(places.values().next().value.cloneNode(true));
-        trees?.before(localityLine);
+        (hero?.querySelector('.profile-destinations')||trees)?.before(localityLine);
         let i=0;
         for (const a of [...places.values()].slice(0,3)) {if (i++) area.append(', ');area.append(a.cloneNode(true));}
         if (places.size>3) area.append(' and ',anchor('#events',(places.size-3)+' more'));
@@ -1015,6 +1032,14 @@
       facts.append(locality,latest);
       const lead=hero?.querySelector('.lead.intro');
       if (lead) overview.querySelector('h2').after(lead,facts);else overview.querySelector('h2').after(facts);
+      const recordedSex=hero?.querySelector('.recorded-sex');
+      if(recordedSex)facts.after(recordedSex);
+      const parent=document.querySelectorAll('#family-question p>strong');
+      if(authored && parent.length===1 && !profile.querySelector('[data-competing-parents]')){
+        const assessment=node('p',null,'profile-parent');
+        assessment.append(node('span','Recorded father'),anchor('#family-question',parent[0].textContent));
+        hero.querySelector('.profile-destinations')?.before(assessment);
+      }
       const update=hero?.querySelector('.latest-finding');
       if (update && hero.querySelector('.profile-document')) facts.after(update);
       const suggestions=sidebar?.querySelectorAll('.correction-link,.suggest-correction');

@@ -59,6 +59,7 @@ The first column uses the reference site's paths. The second names the portable 
 ## Reading the public profile downloads
 
 The people index points to one dossier and one immediate family network per public person.
+The dossier includes `wikitree_url` and `familysearch_url` when a single public ID identifies a profile on that service. The reader links to the service without contacting it during a build. Conflicting IDs remain visible in the identifier list.
 The dossier's `identity` lists recorded names, occupations, locations and study groups.
 `presentation` groups the public vital events, relationships and cited records.
 The original events and evidence remain available for inspection. Date limits keep
