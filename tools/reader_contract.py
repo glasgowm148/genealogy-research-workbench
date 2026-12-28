@@ -66,9 +66,13 @@ def reader_sources(repo):
         elif name.endswith(b".js") and not name.startswith(b"check_"):
             group = "scripts"
         elif name.endswith(b".py") and (
-            name.startswith((b"build_", b"catalogue_", b"repair_reader_")) or
-            name in (b"about_pages.py", b"finalize_site.py", b"profile_tree_links.py",
-                     b"publish_clean_urls.py", b"publish_static_sources.py")
+            name.startswith((b"build_", b"catalogue_", b"reader_", b"render_", b"repair_", b"site_")) or
+            name in (b"about_pages.py", b"finalize_site.py", b"notables_cards.py", b"profile_tree_links.py",
+                     b"public_archive_links.py", b"publish_clean_urls.py", b"publish_resolved_dossiers.py",
+                     b"publish_retired_record_redirects.py", b"publish_reviewed_collections.py",
+                     b"publish_static_sources.py", b"publish_testament_reviews.py", b"publish_wikitree_redirect_aliases.py",
+                     b"records_page.py", b"refresh_place_pages.py", b"source_collection_index.py",
+                     b"source_master_index.py", b"study_place_links.py", b"sync_onetree_map_assets.py")
         ):
             group = "builders"
         else:

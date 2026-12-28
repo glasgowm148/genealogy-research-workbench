@@ -14,9 +14,11 @@ class ReaderContractTests(unittest.TestCase):
         def tree(*paths):
             return b"".join(b"100644 blob abc\ttools/" + name + b"\0" for name in paths)
         script = b"site_sources/performance/site.js"
-        git.return_value = tree(script, b"layout.css", b"build_study_pages.py")
+        git.return_value = tree(script, b"layout.css", b"build_study_pages.py", b"repair_map_legacy_routes.py",
+                                b"site_routes.py", b"render_transcription_compact_cards.py",
+                                b"study_place_links.py", b"publish_wikitree_redirect_aliases.py")
         sources = reader_sources(Path("repo"))
-        self.assertEqual([1, 1, 1], [value[0] for value in sources.values()])
+        self.assertEqual([1, 1, 6], [value[0] for value in sources.values()])
         self.assertNotIn("site.js", json.dumps(sources))
         git.return_value += tree(b"study_stories/Private.json", b"check_sources_page.js", b"private/notes.js")
         self.assertEqual(sources, reader_sources(Path("repo")))
