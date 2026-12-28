@@ -29,9 +29,12 @@ window.GenealogyRecordMap = api => {
   for (const [key,id] of [['q','q'],['region','country'],['from','from'],['to','to']]) control(key).id='r-map-'+id;
   clear.id='r-map-clear';
   const key = node('div',null,'record-map-key');
-  key.append(node('span','Local point'),node('span','Broad location'),node('small','Numbers count record links at each location.'));
+  key.append(node('span','Local point'),node('span','Broad location'),node('small','Numbers count record links at each location.'),
+    anchor('#country-totals','Country totals, including unplaced records'));
   const overview = node('div',null,'record-map-summary'), total = node('strong');
-  overview.append(total,summary,anchor('#country-totals','Country totals, including unplaced records'));
+  const browse=anchor('map.html?view=table','Browse all matching records','record-map-browse');
+  if (api.draw) overview.append(total,summary,browse);
+  else overview.append(total,summary);
   host.before(tools,overview,key,layout,controls,results,coverage);
   layout.append(host,sidebar);
   window.GenealogyStreets(host,sidebar);

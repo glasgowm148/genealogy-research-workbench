@@ -3223,6 +3223,7 @@ body[data-view=record-map] #main-content {max-width:none;padding:22px 26px 35px}
 .record-map-key span:before {content:"";width:10px;height:10px;border:2px solid var(--forest);background:var(--forest);border-radius:50%}
 .record-map-key span+span:before {background:transparent;border-style:dashed}
 .record-map-key small {font-size:12px;align-self:center}
+.record-map-key a {margin-left:auto}
 .record-region-key {display:flex;align-items:center;flex-wrap:wrap;gap:4px 15px;padding:8px 12px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
 .record-region-key span {overflow-wrap:anywhere}
 .record-region-key span:before {content:"";display:inline-block;background:var(--pin);width:9px;height:9px;border-radius:50%;margin-right:6px}

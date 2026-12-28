@@ -1758,6 +1758,20 @@ class BrowserSiteTests(unittest.TestCase):
                          int(page.locator('#country-totals p').nth(1).inner_text().split()[0]))
         self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
 
+        # The summary link must carry the filters even when a row has no map pin.
+        browse = page.get_by_role("link", name="Browse all matching records")
+        self.assertIn("source=record", browse.get_attribute("href"))
+        before = tally.inner_text()
+        browse.click()
+        page.locator("#research-table").wait_for()
+        self.assertIn("view=table", page.url)
+        self.assertTrue(page.locator(".record-map-layout").is_hidden())
+        self.assertEqual(before, tally.inner_text())
+        page.get_by_role("link", name="Back to the record map").click()
+        page.locator(".record-map-layout").wait_for()
+        self.assertEqual(before, tally.inner_text())
+        self.assertEqual("record", page.locator("[name=source]").input_value())
+
     def test_family_map_and_advanced_region_groups_share_the_filtered_export(self):
         page = self.page
         page.goto(self.base + 'branches.html')

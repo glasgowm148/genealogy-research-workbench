@@ -699,7 +699,7 @@ window.GenealogyGeography = async api => {
     primary.append(top,host,detail,context,results);
     showPanel(!narrow.matches || (!params.has('display') && !params.has('view')), false);
   } else {
-    updateMap=window.GenealogyRecordMap({host, tools, options, refinements, views, summary, results, detail,
+    updateMap=window.GenealogyRecordMap({host, tools, options, refinements, views, summary, results, detail, draw,
       fields, clear, located, broad, filter});
   }
   if (!draw) {host.append(node('p','No public coordinates supplied. The table includes unlocated records.','empty-state')); display.disabled=true;}
@@ -869,9 +869,6 @@ window.GenealogyGeography = async api => {
     if (advanced) {
       const shared=new Set([...controls,'person','fromPerson','scope','familyGroup','studyGroup','placeGroup','place']);
       for (const key of [...query.keys()]) if (!shared.has(key)) query.delete(key);
-    } else if (query.has('branch')) {
-      if (!query.has('familyGroup')) query.set('familyGroup',query.get('branch'));
-      query.delete('branch');
     }
     // Include unsaved changes too, for file readers that restrict replaceState.
     query.delete('country');
@@ -879,6 +876,21 @@ window.GenealogyGeography = async api => {
       const value=fields.get(key).value;
       if (value && !(key==='group'&&advanced&&['county','study'].includes(value))) query.set(key,value);
       else query.delete(key);
+    }
+    if (!advanced) {
+      const browse=geography.querySelector('.record-map-browse');
+      if (browse) {
+        // Keep the same records (including unplaced ones) when switching to the full table.
+        const records=new URLSearchParams(query), tableOnly=display.value==='table';
+        if (tableOnly) records.delete('view');
+        else records.set('view','table');
+        browse.href='map.html'+(records.size?'?'+records:'');
+        browse.textContent=tableOnly?'Back to the record map':'Browse all matching records';
+      }
+      if (query.has('branch')) {
+        if (!query.has('familyGroup')) query.set('familyGroup',query.get('branch'));
+        query.delete('branch');
+      }
     }
     const link=target+(query.size?'?'+query:'')+(advanced?'':location.hash);
     for (const a of document.querySelectorAll('.reader-links a, .selected-person a, #nav-family a')) {
