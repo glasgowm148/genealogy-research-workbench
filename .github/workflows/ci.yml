@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compare tracked Glasgow paths without checking out research
+      - name: Compare Glasgow routes and reader code without checking out research
         run: |
           git clone --filter=blob:none --depth=1 --no-checkout https://github.com/glasgowm148/glasgow-surname-ancestry.git "$RUNNER_TEMP/glasgow"
           python tools/reader_contract.py --glasgow "$RUNNER_TEMP/glasgow"

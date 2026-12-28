@@ -50,7 +50,9 @@ and `390.json`. Both use the fictional project only. To capture the latter
 locally, set `GENEALOGY_LAYOUT_DIR` to an empty folder outside the published
 site when running the browser suite.
 
-The standard tests build Alderwick and resolve the routes and template variants in `tests/reader-layout.json`. The browser suite checks navigation, page titles, body type and horizontal overflow at both widths. It also checks introductions and first section headings where the templates use them for the same purpose. Run just those checks with `python tools/browser_check.py test_browser_reader_contract`. CI compares the public Glasgow repository's tracked HTML paths using Git tree metadata. Many generated pages exist only in a full local build.
+The standard tests build Alderwick and resolve the routes and template variants in `tests/reader-layout.json`. The browser suite checks navigation, page titles, body type and horizontal overflow at both widths. It also checks introductions and first section headings where the templates use them for the same purpose. Run just those checks with `python tools/browser_check.py test_browser_reader_contract`.
+
+CI compares the public Glasgow repository’s tracked HTML paths and checks for changes to the reader’s style sheets, scripts and Python builders. It uses Git tree metadata, without checking out research files. The baseline stores three aggregate code checksums. A code change prompts a review even when all the routes still exist. Content edits and generated pages outside Git need a full local comparison.
 
 The `alderwick-layout` artifact contains 204 fictional viewport captures and two sets of measurements. The complete measurements include control hints, navigation labels and variable profile sections even where these have no direct counterpart. Inspect those differences in the paired local review. The fixed checks use the reference CSS properties and ignore text length and the resulting line wrapping.
 
@@ -77,7 +79,7 @@ The layout report flags differences in position, width, type and colour. The `ma
 
 If both readers publish WikiTree IDs, the inventory also compares uniquely matched profiles. It counts matching display names, birth and death years and parent links between people present on both sides. It excludes links marked `contradicted` or `disproved` from both counts. A missing year is separate from a conflicting year. Profiles are never paired on a name alone. The browser comparison prefers the same person when both profiles use the same layout. Different publication rules can change the totals. Review the underlying data locally before drawing conclusions.
 
-After reviewing a deliberate design change, use `python tools/reader_contract.py --glasgow ../wikitree-api-scrape --record output/sections.json output/layout.json` to propose an updated baseline. Inspect the diff before committing. It contains reusable route patterns and CSS measurements. Keep the local reports and captures out of source control.
+After reviewing a deliberate design change, use `python tools/reader_contract.py --glasgow ../wikitree-api-scrape --record output/sections.json output/layout.json` to propose an updated baseline. Compare the builds from the same revisions used to record the checksums. Inspect the diff in routes, code checksums and CSS measurements before committing. Keep the local reports and captures out of source control.
 
 ## Layout
 

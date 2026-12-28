@@ -1,14 +1,29 @@
-"""Only route names and CSS measurements belong in the committed baseline."""
+"""The committed baseline includes aggregate code checksums and no record content."""
 import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.reader_contract import CONTRACT, examples, load, metrics, mismatches, reference_style, snapshot
+from tools.reader_contract import CONTRACT, examples, load, metrics, mismatches, reader_sources, reference_style, snapshot
 
 
 class ReaderContractTests(unittest.TestCase):
+    @patch("tools.reader_contract.subprocess.check_output")
+    def test_code_drift_is_detected_without_reading_blobs_or_storing_paths(self, git):
+        def tree(*paths):
+            return b"".join(b"100644 blob abc\ttools/" + name + b"\0" for name in paths)
+        script = b"site_sources/performance/site.js"
+        git.return_value = tree(script, b"layout.css", b"build_study_pages.py")
+        sources = reader_sources(Path("repo"))
+        self.assertEqual([1, 1, 1], [value[0] for value in sources.values()])
+        self.assertNotIn("site.js", json.dumps(sources))
+        git.return_value += tree(b"study_stories/Private.json", b"check_sources_page.js", b"private/notes.js")
+        self.assertEqual(sources, reader_sources(Path("repo")))
+        git.return_value = git.return_value.replace(b"abc\ttools/" + script, b"def\ttools/" + script)
+        changed = reader_sources(Path("repo"))
+        self.assertEqual(["scripts"], [key for key in sources if sources[key] != changed[key]])
+
     def test_layout_comparison_ignores_content_length_but_flags_heading_sidebar_and_overflow(self):
         raw = {"heading": {"x": 34, "y": 38, "height": 65, "color": "green", "size": 34, "line": 44,
                            "weight": 400, "font": "Georgia", "text": "Fictional Secret"},
@@ -22,6 +37,7 @@ class ReaderContractTests(unittest.TestCase):
         raw["rail"] = {"x": 0, "y": 0, "width": 100, "background": "green", "color": "white"}
         self.assertEqual(len(list(mismatches(raw, expected))), 3)
 
+    @patch("tools.reader_contract.reader_sources", lambda repo: {})
     @patch("tools.reader_contract.tracked_groups", return_value={"/"})
     def test_cannot_record_unmapped_sections_or_record_paths(self, _):
         layout = {"reference": {"heading": None, "header": None, "rail": None, "name": "Private"}}

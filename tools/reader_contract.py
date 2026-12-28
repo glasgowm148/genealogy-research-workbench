@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -44,6 +45,37 @@ def tracked_groups(repo):
             for name in names if name.startswith(b"www/") and name.endswith(b".html")}
 
 
+def reader_sources(repo):
+    """Summarise tracked reader code using Git metadata only, including on a blobless clone."""
+    tree = subprocess.check_output(
+        ["git", "-C", str(repo), "ls-tree", "-rz", "HEAD", "--", "tools"], timeout=60
+    )
+    groups = {"styles": [], "scripts": [], "builders": []}
+    for entry in tree.split(b"\0"):
+        if not entry:
+            continue
+        metadata, path = entry.split(b"\t", 1)
+        if metadata.split()[1] != b"blob":
+            continue
+        name = path.removeprefix(b"tools/")
+        if b"/" in name and not name.startswith(b"site_sources/"):
+            continue
+        if name.endswith(b".css"):
+            group = "styles"
+        elif name.endswith(b".js") and not name.startswith(b"check_"):
+            group = "scripts"
+        elif name.endswith(b".py") and (
+            name.startswith((b"build_", b"catalogue_", b"repair_reader_")) or
+            name in (b"about_pages.py", b"finalize_site.py", b"profile_tree_links.py",
+                     b"publish_clean_urls.py", b"publish_static_sources.py")
+        ):
+            group = "builders"
+        else:
+            continue
+        groups[group].append(name + b"\0" + metadata.split()[2])
+    return {key: [len(items), sha256(b"\0".join(sorted(items))).hexdigest()] for key, items in groups.items()}
+
+
 def metrics(page):
     def pick(area, fields):
         values = page.get(area)
@@ -70,7 +102,7 @@ def reference_style(section, page):
 
 
 def snapshot(inventory, layout, repo):
-    """Retain only fixed route names, portable targets and measured CSS properties."""
+    """Keep fixed routes, portable targets, source checksums and measured CSS properties."""
     rows = {r["section"]: r["target"] for r in inventory["comparison"]}
     if (not rows or inventory["missing"] or rows.keys() != layout.keys()
             or not rows.keys() <= GROUPS or not set(rows.values()) <= ALLOWED):
@@ -87,12 +119,13 @@ def snapshot(inventory, layout, repo):
                 styles.append(style)
             viewports.append(styles.index(style))
         groups[section] = [target, *viewports]
-    return {"tracked": sorted(tracked), "styles": styles, "groups": groups}
+    return {"tracked": sorted(tracked), "sources": reader_sources(repo), "styles": styles, "groups": groups}
 
 
 def write_snapshot(data):
     # One line per layout and page group keeps subsequent reviews small.
     parts = ['  "tracked": ' + json.dumps(data["tracked"])]
+    parts.append('  "sources": ' + json.dumps(data["sources"]))
     parts.append('  "styles": [\n    ' + ',\n    '.join(map(json.dumps, data["styles"])) + '\n  ]')
     parts.append('  "groups": {\n' + ',\n'.join(
         f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in data["groups"].items()) + '\n  }')
@@ -147,6 +180,12 @@ def main():
         if actual != expected:
             raise SystemExit(f"Glasgow route groups changed. Added {sorted(actual-expected)}, removed {sorted(expected-actual)}")
         print(f"Verified {len(actual)} tracked Glasgow route groups")
+        sources = reader_sources(args.glasgow)
+        changed = [key for key, values in sources.items() if values != baseline["sources"].get(key)]
+        if changed:
+            raise SystemExit("Glasgow reader code changed (" + ", ".join(changed) +
+                             "). Compare both builds before refreshing the baseline. See docs/development.md.")
+        print("Verified Glasgow reader code including " + ", ".join(f"{v[0]} {k}" for k, v in sources.items()))
     if args.site:
         print(f"Verified {len(list(examples(args.site, baseline)))} workbench page groups")
 
