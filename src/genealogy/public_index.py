@@ -35,6 +35,9 @@ INDEX_FILES = {
     "data/source-review.csv": "Citation review with claim assessments and limitations",
     "data/person-links.json": "Relationship links to evidence and immediate family networks",
     "data/profile-evidence.json": "Citations and assessments by public person",
+    "data/profile-suggestions.json": "Authored profile drafts with sources and duplicate checks",
+    "data/published-readings.json": "Published copies with citation text and assessments",
+    "data/reading-targets.json": "People and supporting references for each published file",
     "data/research-queue-match-audit.json": "External profile links and shared identifiers",
     "map/data/early-bearers.json": "Dated mentions with recorded locations",
     "data/source-gaps.csv": "Citations without a linked public copy",
@@ -119,6 +122,57 @@ def review_records(reader: Reader, records: list[dict], outputs: MutableMapping[
         "grade", "confidence", "assessment", "limitation", "copies", "url",
     ))
     outputs["data/profile-evidence.json"] = encode({"schema_version": "1.0", "people": by_person})
+
+
+def reading_indexes(reader: Reader, records: list[dict], outputs: MutableMapping[str, str]) -> None:
+    """A file can illustrate several readings and a reading can span several files."""
+    rows = []
+    targets = defaultdict(list)
+    for record in records:
+        if not record["copies"]:
+            continue
+        cid = record["id"]
+        citation = reader.citations[cid]
+        assessments = reader.assessments[cid]
+        rows.append({
+            **record,
+            **{k: citation.get(k) for k in ("transcription", "quotation", "abstract")},
+            "assessments": [{k: a.get(k) for k in (
+                "id", "claim_id", "supports", "grade", "confidence", "assessment", "limitation"
+            )} for a in assessments],
+            "finding_ids": reader.findings[cid],
+        })
+        for url in dict.fromkeys(record["copies"]):
+            targets[url].append({
+                "citation_id": cid, "url": record["url"], "record_type": record["type"],
+                "title": record["title"], "people": record["people"],
+                "evidence_ids": [a["id"] for a in assessments],
+            })
+    if rows:
+        scope = "People are associated with the reading. Check each assessment before identifying a person."
+        outputs["data/published-readings.json"] = encode({"schema_version": 1, "scope": scope, "rows": rows})
+        outputs["data/reading-targets.json"] = encode({"schema_version": 1, "scope": scope, "targets": targets})
+
+
+def profile_suggestions(reader: Reader, records: list[dict], outputs: MutableMapping[str, str]) -> None:
+    """Keep the queue's eligibility rules and the author's wording in the downloadable drafts."""
+    if not reader.proposals:
+        return
+    citations = {r["id"]: r for r in records}
+    people = []
+    for sid, (pid, checks) in reader.proposals.items():
+        study = reader.studies[sid]
+        sources = [citations[rid] for rid in study["related_ids"] if rid in citations]
+        people.append({
+            "id": pid, "name": reader.label(pid), "url": reader.urls[pid],
+            "study_id": sid, "review_url": reader.queue_paths[sid],
+            **{k: study.get(k) for k in ("title", "summary", "body", "conclusion", "updated_on")},
+            "duplicate_check": [{k: s.get(k) for k in (
+                "search", "result", "limitation", "searched_on", "outcome"
+            )} for s in checks],
+            "sources": [{k: r[k] for k in ("id", "title", "source", "locator", "url")} for r in sources],
+        })
+    outputs["data/profile-suggestions.json"] = encode({"schema_version": 1, "people": people})
 
 
 def map_indexes(reader: Reader, outputs: MutableMapping[str, str]) -> None:
@@ -253,6 +307,8 @@ def indexes(
     outputs["data/records.csv"] = csv_table(records, columns)
     outputs["data/source-gaps.csv"] = csv_table([r for r in records if not r["copies"]], columns)
     review_records(reader, records, outputs)
+    reading_indexes(reader, records, outputs)
+    profile_suggestions(reader, records, outputs)
     map_indexes(reader, outputs)
     outputs["data/research-queue-match-audit.json"] = encode({"schema_version": "1.0", "rows": reader.match_audit})
     return {"people": people, "records": records, "families": reader.family_index}

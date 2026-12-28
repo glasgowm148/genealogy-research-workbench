@@ -176,7 +176,9 @@ def published_copies(reader):
         + header("Records & sources", title, "Compare the published files with the accompanying text. "
                  "Open a source record for the full passage, publication details and evidence.")
         + '<nav class="reader-links" aria-label="More source material"><a href="../documents.html">All documents</a>'
-          '<a href="../transcriptions.html">Transcriptions</a><a href="../sources.html">Source collections</a></nav>'
+          '<a href="../transcriptions.html">Transcriptions</a><a href="../sources.html">Source collections</a>'
+          '<a download href="../data/published-readings.json">Readings and assessments (JSON)</a>'
+          '<a download href="../data/reading-targets.json">Index by file (JSON)</a></nav>'
           '</header>'
     )
     reader.indexes.article(path, "sources", title, lead, [

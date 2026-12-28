@@ -1413,6 +1413,11 @@ class Reader:
         indexes = {**INDEX_FILES, **(OPTIONAL_FILES if self.branch_model else {})} if public else {}
         if not self.pending:
             indexes.pop("data/research-queue.json", None)
+        if not self.proposals:
+            indexes.pop("data/profile-suggestions.json", None)
+        if not any(self.copies.values()):
+            indexes.pop("data/published-readings.json", None)
+            indexes.pop("data/reading-targets.json", None)
         choices = []
         if public:
             choices.append(("data/people-index.json", "people-index.json", "Start with names, public identifiers and links to profiles."))

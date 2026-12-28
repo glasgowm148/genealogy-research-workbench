@@ -70,6 +70,8 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 
 **Download a profile** to see the published aliases, occupations, locations, dates and family assessments as JSON. Each provider with one unambiguous public WikiTree or FamilySearch ID has a direct profile link. When a single published assessment identifies a birth or death record, the profile and catalogue use its date and place together. The profile links to the assessment and keeps competing accounts visible. For a smaller file, download the immediate family network.
 
+**Download source material** from Published copies and readings. One JSON file pairs each reference with the original transcription, quotation or summary and its evidence assessments. A second index lists every reading attached to the same scan. When the review queue includes new profile drafts, you can also download their sources and duplicate checks.
+
 ## Get started
 
 You need **Python 3.11 or later** and Git. No database server, account or API key is required: the research database is an ordinary SQLite file that Python already supports. Install the toolkit from GitHub:

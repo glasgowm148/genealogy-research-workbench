@@ -118,11 +118,12 @@ def suggestions(reader: Reader) -> str:
     if count > len(entries):
         entries.append('<li><a href="queue.html?profiles=New%20profile%20suggested">Read all suggestions →</a></li>')
     tree = text(reader.config.tree_name + " " if reader.config.tree_name else "")
+    download = '<p><a download href="data/profile-suggestions.json">Download drafts and duplicate checks (JSON)</a></p>' if reader.publish_readings else ""
     return (
         f'<section class="profile-suggestions" id="wikitree-new-profiles"><h2>Suggested new {tree}profiles</h2>'
         '<p>Each draft includes a source and the search for an existing profile. Check for later matches before creating a profile.</p>'
         f'<details><summary>Read the new-profile suggestions ({count:,})</summary><ol>'
-        + "".join(entries) + "</ol></details></section>"
+        + "".join(entries) + "</ol>" + download + "</details></section>"
     )
 
 

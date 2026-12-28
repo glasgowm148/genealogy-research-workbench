@@ -117,7 +117,7 @@ def quay_records():
     return case
 
 
-def manuscript_example(root, extra=0, *, authored=False):
+def manuscript_example(root, extra=0, *, authored=False, shared=False):
     """A fictional transcript and a one-pixel PNG stand in for an approved scan."""
     from base64 import b64decode
 
@@ -146,7 +146,10 @@ def manuscript_example(root, extra=0, *, authored=False):
                   body="Withheld biography", sensitivity=A.PUBLIC),
         ])
     name = "images/A & B.png"
-    paths = build_site(case, ProjectConfig(), root, published_files={name: ("r1",)}, directory_urls=True)
+    if shared:
+        case.add(Citation("r3", "book", locator="entry 3", abstract="Index entry only.", sensitivity=A.PUBLIC))
+    copies = {name: ("r1", "r3") if shared else ("r1",)}
+    paths = build_site(case, ProjectConfig(), root, published_files=copies, directory_urls=True)
     (root / "images").mkdir(exist_ok=True)
     (root / name).write_bytes(b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
@@ -586,13 +589,22 @@ class ReaderTests(unittest.TestCase):
             case.add(Study(key, "Draft " + key, kind="biography" if key == "ordinary" else "profile-proposal",
                            related_ids=links, status="reviewed" if key == "done" else "draft", sensitivity=A.PUBLIC))
         with tempfile.TemporaryDirectory() as temp:
-            paths = build_site(case, ProjectConfig(name="Fictional survey"), Path(temp))
+            paths = build_site(case, ProjectConfig(name="Fictional survey"), Path(temp), directory_urls=True)
+            draft, = json.loads(paths["data/profile-suggestions.json"].read_text())["people"]
+            self.assertEqual(("a", "eligible", "Alice Harbour"), (draft["id"], draft["study_id"], draft["name"]))
+            self.assertEqual("Only the index survives.", draft["duplicate_check"][0]["limitation"])
+            self.assertEqual(["line"], [r["id"] for r in draft["sources"]])
+            self.assertNotIn("HIDDEN CHECK", str(draft))
+            self.assertNotIn("data/reading-targets.json", paths)
+            self.assertNotIn("data/published-readings.json", paths)
             for route in ("queue.html", "catalogue.html"):
                 html = paths[route].read_text()
+                self.assertIn("data/profile-suggestions.json", html)
                 self.assertIn("Read the new-profile suggestions (1)", html)
                 self.assertNotIn("HIDDEN CHECK", html)
             work = script(paths["data/queue-directory.js"])["rows"]
             self.assertEqual(["eligible"], [entry["record_id"] for entry in work])
+            self.assertEqual(work[0]["url"], draft["review_url"])
             self.assertEqual("New profile suggested", work[0]["tags"]["profiles"])
             reading = paths[work[0]["url"]].read_text()
             for value in ("Proposed profile fields", "Alice Harbour", "Existing-profile search · 2026-01-09",
@@ -1549,6 +1561,28 @@ class ReaderTests(unittest.TestCase):
         self.assertIn('id="parent-candidates"', html)
         self.assertIn('>Review the relationship</a>', html)
         self.assertNotIn("Withheld Example", html)
+
+    def test_published_readings_keep_each_citation_on_a_shared_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths, body = manuscript_example(Path(tmp), shared=True)
+            targets = json.loads(paths["data/reading-targets.json"].read_text())["targets"]
+            self.assertEqual(["images/A%20%26%20B.png"], list(targets))
+            self.assertEqual({"r1", "r3"}, {t["citation_id"] for t in next(iter(targets.values()))})
+            rows = {r["id"]: r for r in json.loads(paths["data/published-readings.json"].read_text())["rows"]}
+            self.assertEqual({"r1", "r3"}, set(rows))
+            self.assertEqual(body, rows["r1"]["transcription"])
+            self.assertEqual(["a"], rows["r1"]["people"])
+            self.assertEqual("Index entry only.", rows["r3"]["abstract"])
+            self.assertFalse(rows["r3"]["transcription"])
+            self.assertNotIn("Withheld reading", str(rows))
+            self.assertNotIn("data/profile-suggestions.json", paths)
+            bulk = {r["url"] for r in json.loads(paths["data/manifest.json"].read_text())["bulk_exports"]}
+            for name in ("data/reading-targets.json", "data/published-readings.json"):
+                self.assertIn(name, bulk)
+                self.assertTrue(_owned(name))
+                self.assertIn(name, paths["collections/copies.html"].read_text())
+                self.assertIn(name, paths["data.html"].read_text())
+            self.assertFalse(check_site(Path(tmp))["broken"])
 
     def test_the_full_transcript_is_searchable_and_copies_use_the_exact_site_path(self):
         with tempfile.TemporaryDirectory() as tmp:
