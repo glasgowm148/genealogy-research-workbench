@@ -211,6 +211,7 @@ class ProjectConfig:
         self.site_releases
         self.approved_files
         self.profile_bookmarks
+        self.tree_bookmarks
         self.name_style
         home_settings(self.raw.get("home", {}))
         for key in ("allow_living", "allow_licensed", "allow_restricted"):
@@ -375,6 +376,15 @@ class ProjectConfig:
         """Publish previously registered person addresses when the project opts in."""
         return exact_bool((self.raw.get("site") or {}).get("profile_bookmarks", False),
                           setting="site.profile_bookmarks")
+
+    @property
+    def tree_bookmarks(self) -> bool:
+        """Use unambiguous current public IDs from the site's primary tree."""
+        enabled = exact_bool((self.raw.get("site") or {}).get("tree_bookmarks", False),
+                             setting="site.tree_bookmarks")
+        if enabled and not self.tree_system:
+            raise ValueError("site.tree_bookmarks requires site.tree_system or site.tree_name")
+        return enabled
 
     @property
     def approved_files(self) -> str:

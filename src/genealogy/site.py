@@ -4756,7 +4756,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     if people:
         portable.publish_atlas(outputs, pages["tree.html"], config.name, standalone=reader.atlas_path if directory_urls else None)
     if directory_urls:
-        if not config.profile_bookmarks or (directory / "people").is_symlink():
+        if not (config.profile_bookmarks or config.tree_bookmarks) or (directory / "people").is_symlink():
             profile_bookmarks = None
         elif profile_bookmarks and (directory / "people").is_dir():
             # A direct rebuild can share an output folder with hand-written

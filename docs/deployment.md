@@ -189,6 +189,16 @@ under `[site]` after review. This setting defaults to off. It publishes the
 registered filenames themselves, including former addresses, in
 `data/entry-points.json`. Never register a private identifier as a public URL.
 
+If your old URLs use the public IDs of the primary tree, you can also enable
+`tree_bookmarks = true` in `[site]`. This option defaults to off. It uses
+`tree_system` (or `tree_name` if omitted). For example, a current public
+`Harrow-14` ID gets `people/harrow-14.html`. Only plain ASCII letters,
+numbers, hyphens and underscores are allowed. No spelling is guessed.
+The build skips ambiguous IDs, withheld text and reserved filenames.
+Registered paths need `profile_bookmarks` and stay reserved even if unpublished.
+When a registered path and a current tree ID point to different people,
+the build omits that shortcut while `tree_bookmarks` is enabled.
+
 A shortcut such as `people/iona-harrow.html#family-heading` takes readers
 to the published dossier and retains the query and section. Without scripts
 the page provides a direct link. Use lower-case ASCII letters, digits, hyphens

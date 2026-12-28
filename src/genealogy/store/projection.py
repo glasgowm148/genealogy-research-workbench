@@ -691,22 +691,53 @@ def public_case(project: Project, *, build_year: int | None = None,
         omissions.withheld_terms.difference_update(identifier.value for identifier in person.external_ids)
     if not everything:
         _remove_indirect_references(case, omissions)
-        if config.profile_bookmarks:
-            from ..routes import profile_bookmark
-
-            public_people = {person.id for person in case.records("Person")}
-            # A former URL can itself contain a withheld name or identifier,
-            # even if a later merge assigned it to a public survivor.
-            def slug(value: str) -> str:
-                return re.sub(r"[^a-z0-9]+", "-", value.casefold()).strip("-")
-
-            hidden = {slug(term) for term in omissions.withheld_terms}
-            for link in store.all("SELECT path, entity_id FROM route_alias ORDER BY path"):
-                path, pid = link["path"], link["entity_id"]
-                stem = path.removeprefix("people/").removesuffix(".html")
-                if pid in public_people and profile_bookmark(path) and slug(stem) not in hidden:
-                    omissions.profile_bookmarks[path] = pid
+        if config.profile_bookmarks or config.tree_bookmarks:
+            _profile_bookmarks(project, case, omissions)
     return case, omissions
+
+
+def _profile_bookmarks(project: Project, case: ResearchCase, omissions: Omissions) -> None:
+    """Reserve registered paths even when their owner or the address is withheld."""
+    from ..routes import profile_bookmark
+
+    config = project.config
+    people = {person.id: person for person in case.records("Person")}
+
+    def slug(value: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "-", value.casefold()).strip("-")
+
+    # An old address can contain a withheld name after a merge into a public person.
+    hidden = {slug(term) for term in omissions.withheld_terms}
+
+    def safe(path: str) -> bool:
+        stem = path.removeprefix("people/").removesuffix(".html")
+        return profile_bookmark(path) and slug(stem) not in hidden
+
+    reserved: dict[str, set[str]] = {}
+    for link in project.store.all("SELECT path, entity_id FROM route_alias ORDER BY path"):
+        path, pid = link["path"], link["entity_id"]
+        reserved.setdefault(path.casefold(), set()).add(pid)
+        if config.profile_bookmarks and pid in people and safe(path):
+            omissions.profile_bookmarks[path] = pid
+
+    for path, ids in reserved.items():
+        if len(ids) > 1:
+            omissions.profile_bookmarks.pop(path, None)
+
+    if config.tree_bookmarks:
+        system = config.tree_system.casefold()
+        owners: dict[str, set[str]] = {}
+        for person in people.values():
+            for item in person.external_ids:
+                if item.system.casefold() == system and item.value.isascii():
+                    path = f"people/{item.value.lower()}.html"
+                    owners.setdefault(path, set()).add(person.id)
+        for path, ids in owners.items():
+            if len(ids) != 1 or (path in reserved and reserved[path] != ids):
+                # A registered historical address could now identify someone else.
+                omissions.profile_bookmarks.pop(path, None)
+            elif path not in reserved and safe(path):
+                omissions.profile_bookmarks[path] = next(iter(ids))
 
 
 def _texts(record: Any, fields: tuple[str, ...]) -> list[tuple[str, str]]:

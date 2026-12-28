@@ -217,7 +217,7 @@ Generated site links are relative, so the site works under a subdirectory and ca
 
 The pages and downloads use the same privacy-filtered snapshot. For large collections, the builder compresses intermediate pages in memory and indexes family links and events before writing the GEDCOM. You still get ordinary files. Before replacing the previous build, the workbench checks the new site for withheld material, including the HTML inside the compressed atlas download. It leaves folders created by other tools alone.
 
-Moving an existing site? After reviewing the registered profile addresses, set `profile_bookmarks = true` under `[site]` to keep links to public people working. Try [Iona’s former address](https://glasgowm148.github.io/genealogy-research-workbench/people/iona-harrow.html#family-heading) in the fictional demo. See [routes and hosting](docs/deployment.md#routes-and-hosting) for the publishing rules.
+Moving an existing site? After reviewing the registered profile addresses, set `profile_bookmarks = true` under `[site]` to keep links to public people working. Try [Iona’s former address](https://glasgowm148.github.io/genealogy-research-workbench/people/iona-harrow.html#family-heading) in the fictional demo. If the old site used current tree IDs as filenames, `tree_bookmarks = true` can also create those links. See [routes and hosting](docs/deployment.md#routes-and-hosting) for the publishing rules.
 
 For a list of published people, use `dist/data/people-index.json`. Each entry points to the profile page, its JSON dossier and the family network through `html_url`, `json_url` and `network_url`. The `people/` directory also contains lookup pages and indexes.
 

@@ -510,6 +510,60 @@ class PublicationAndBuild(unittest.TestCase):
         self.assertEqual("Bea (Vale) Fable", data["bea"]["display_name"])
         self.assertNotIn("Ada (Vale) Fable", self._all_text(out))
 
+    def test_tree_bookmarks_respect_the_configured_service_and_existing_addresses(self):
+        project, research = self.fx.project, self.fx.research
+        wren, isaac = self.ids["wren"], self.ids["isaac"]
+        with self.fx.write() as tx:
+            research.map_external(tx, wren, "wikitree", "Harrow-14")
+            research.map_external(tx, isaac, "familysearch", "Fable-18")
+            research.map_external(tx, isaac, "wikitree", "Fable-19", status="former")
+            research.map_external(tx, isaac, "wikitree", "Fable-20", status="candidate")
+            research.map_external(tx, self.ids["living"], "wikitree", "Fable-21")
+            research.map_external(tx, self.ids["private"], "wikitree", "Fable-22")
+            research.add_route(tx, "people/earlier.html", wren, kind="former")
+        site = project.config.raw.setdefault("site", {})
+        site["tree_bookmarks"] = "yes"
+        with self.assertRaisesRegex(ValueError, "tree_bookmarks"):
+            project.config.validate()
+        site.update(tree_bookmarks=True, tree_name=None, tree_system=None)
+        with self.assertRaisesRegex(ValueError, "tree_system"):
+            project.config.validate()
+        site.update(tree_name="Example tree", tree_system="WikiTree")
+        project.config.validate()
+        current = {"people/harrow-14.html": wren}
+        self.assertEqual(current, public_case(project)[1].profile_bookmarks)
+        out = self.fx.root / "site"
+        build_from_database(project, out, build_date="2026-12-28")
+        entries = json.loads((out / "data/entry-points.json").read_text())
+        self.assertIn("Wren Harrow", (out / entries["people/harrow-14.html"]).read_text())
+        self.assertTrue((out / "people/harrow-14.html").is_file())
+        site["profile_bookmarks"] = True
+        self.assertEqual({**current, "people/earlier.html": wren}, public_case(project)[1].profile_bookmarks)
+        site["tree_bookmarks"] = False
+        build_from_database(project, out, build_date="2026-12-28")
+        self.assertFalse((out / "people/harrow-14.html").exists())
+        self.assertTrue((out / "people/earlier.html").is_file())
+
+    def test_tree_bookmarks_do_not_guess_or_reuse_a_protected_path(self):
+        project, research = self.fx.project, self.fx.research
+        site = project.config.raw.setdefault("site", {})
+        site.update(tree_bookmarks=True, tree_name="WikiTree")
+        with self.fx.write() as tx:
+            for key, value in [
+                ("wren", "Harrow-1"), ("isaac", "harrow-1"),
+                ("wren", "Harrow-2"), ("private", "harrow-2"),
+                ("wren", "Harrow-3"), ("isaac", "Harrow-4"),
+                ("isaac", "../outside"), ("isaac", "COM4"), ("wren", "hidden_quillfeather"),
+            ]:
+                research.map_external(tx, self.ids[key], "wikitree", value)
+            research.add_route(tx, "people/harrow-3.html", self.ids["living"])
+            research.add_route(tx, "people/harrow-4.html", self.ids["caleb"])
+            research.add_route(tx, "people/earlier.html", self.ids["wren"])
+            research.add_route(tx, "people/Earlier.html", self.ids["caleb"])
+        self.assertFalse(public_case(project)[1].profile_bookmarks)
+        site["profile_bookmarks"] = True
+        self.assertFalse(public_case(project)[1].profile_bookmarks)
+
     def test_profile_bookmarks_require_public_people_and_survive_only_while_eligible(self):
         from genealogy.sitecheck import LinkCheckOptions, check_site
 
