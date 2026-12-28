@@ -590,6 +590,32 @@ class AtlasBrowserTests(unittest.TestCase):
         page.get_by_role('button', name='Show visual atlas').click()
         self.assertTrue(page.locator('.atlas-directory').is_hidden())
 
+    def test_atlas_restores_filters_and_person_from_a_new_fragment(self):
+        page = self.open('atlas/tree.html#view=atlas&person=p0003&colour=family&location=nowhere', 390)
+        root = page.locator('#tree-root')
+        page.evaluate("""() => {
+            location.hash = 'view=atlas&colour=evidence&arrange=generation&show=grandparents'
+                + '&person=p0001&surname=Fable&sex=F';
+        }""")
+        panel = page.locator('[data-atlas-panel] h3')
+        panel.filter(has_text='Ada Fable').wait_for()
+        for choice in ('colour:evidence', 'arrange:generation', 'show:grandparents'):
+            self.assertEqual('true', page.locator(f'[data-atlas-choice="{choice}"]').get_attribute('aria-pressed'))
+        self.assertEqual('Fable', page.locator('[name=atlas-surname]').input_value())
+        self.assertEqual('F', page.locator('[name=atlas-sex]').input_value())
+        self.assertEqual('', page.locator('[name=atlas-place]').input_value())
+        self.assertIn('person=p0001', self.hash())
+        # A new bookmark without a person must clear the selection and omitted filters.
+        page.evaluate("location.hash = 'view=all&layout=gen&colour=branch'")
+        page.locator('[data-atlas-choice="colour:family"][aria-pressed=true]').wait_for(state='attached')
+        self.assertEqual('', root.input_value())
+        self.assertEqual('', page.locator('[name=atlas-surname]').input_value())
+        self.assertEqual('', page.locator('[name=atlas-sex]').input_value())
+        self.assertIn('7 people shown of 7', page.locator('.atlas-count').inner_text())
+        page.go_back()
+        panel.filter(has_text='Ada Fable').wait_for()
+        self.assertEqual('Fable', page.locator('[name=atlas-surname]').input_value())
+
     def test_without_javascript_the_family_list_is_the_tree(self):
         page = self.open('atlas/tree.html', javascript=False)
         families = page.locator('[data-atlas-families]')

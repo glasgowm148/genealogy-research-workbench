@@ -1247,6 +1247,9 @@ body[data-view=person] main h2[id] {scroll-margin-top:0}
 .source-notebook img {display:block;max-width:100%;max-height:420px;margin-block:10px}
 .source-notebook :is(input[type=search],select) {max-width:100%;min-width:0}
 .source-notebook input[type=search] {width:100%}
+.notebook-search {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.notebook-search input[type=search] {flex:1 1 15rem}
+.notebook-search button {min-height:40px}
 .notebook-controls:not([hidden]) {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .notebook-controls label {display:flex;gap:6px;align-items:center;cursor:pointer}
 .notebook-passage {position:relative;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:var(--surface);border:1px solid var(--line);max-height:42vh;overflow:auto;font:18px/1.6 var(--serif)}

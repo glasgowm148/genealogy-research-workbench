@@ -80,7 +80,11 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
     if (open) details.open=true;
     return item;
   }
-  const search=node('input'),status=node('p',null,'meta'),list=node('ol'),bar=node('div',null,'notebook-controls');
+  const search=node('input'),clear=button('Clear notebook search',()=>{
+    search.value='';
+    filter();
+    search.focus();
+  }),status=node('p',null,'meta'),list=node('ol'),bar=node('div',null,'notebook-controls');
   const filters=node('div',null,'notebook-controls');
   function menu(label, options) {
     const el = node('select');
@@ -110,6 +114,8 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
   }
   search.type='search';search.placeholder='Source, title, place or date';
   search.setAttribute('aria-label','Search the source notebook');
+  clear.hidden=true;
+  search.oninput=filter;
   status.setAttribute('role','status');
   let size=24;
   let matches=rows,start=0;
@@ -131,6 +137,7 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
     bar.hidden=matches.length<=size;
   }
   function filter(){
+    clear.hidden=!search.value;
     const terms=fold(search.value).split(/\s+/).filter(Boolean);
     const check=kinds.find(([key])=>key===format?.value)?.[2];
     matches=rows.filter(row=>{
@@ -141,8 +148,9 @@ window.GenealogySourceNotebook = (body,rows,{node,anchor,fold,read,root}) => {
     if(order?.value==='type')matches.sort((a,b)=>a.collection.localeCompare(b.collection));
     render(0);
   }
-  search.oninput=filter;
   bar.append(back,next);
-  body.replaceChildren(search,...(filters.childElementCount?[filters]:[]),status,bar,list);
+  const searchBox=node('div',null,'notebook-search');
+  searchBox.append(search,clear);
+  body.replaceChildren(searchBox,...(filters.childElementCount?[filters]:[]),status,bar,list);
   render(0);
 };

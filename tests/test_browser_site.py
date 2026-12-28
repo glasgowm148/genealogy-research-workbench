@@ -1760,6 +1760,11 @@ class BrowserSiteTests(unittest.TestCase):
         place = listed.first.locator('strong').inner_text()
         listed.first.click()
         self.assertEqual(place, page.locator('.place-inspector h2').inner_text())
+        self.assertTrue(page.locator('.place-inspector').evaluate('el => el === document.activeElement'))
+        page.keyboard.press('Escape')
+        self.assertTrue(page.locator('.place-inspector').is_hidden())
+        self.assertTrue(page.locator('.map-panel > svg').evaluate('el => el === document.activeElement'))
+        listed.first.click()
         labels = page.locator('.map-place-labels rect')
         self.assertGreater(labels.count(), 0)
         self.assertTrue(labels.evaluate_all("""rects => {

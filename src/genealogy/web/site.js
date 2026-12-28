@@ -856,7 +856,8 @@ function tree(){
   const next=modeFromAddress();
   if(!modeButtons.has(next))return;
   const id=personId(asked('person'))||sun();
-  if(id)selectPerson(root,id);
+  if(next==='atlas')window.GenealogyAtlas?.resetAddress?.();
+  if(id||next==='atlas')selectPerson(root,id||'');
   modeButtons.get(next).click();
  });
  function draw(){drawView();selection();

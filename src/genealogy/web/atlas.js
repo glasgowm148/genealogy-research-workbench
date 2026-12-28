@@ -12,7 +12,7 @@ const PALETTE=['#3f6ea8','#b5762a','#2f7d62','#8a4f9e','#c0504d','#3c97ad','#8c7
 const EVIDENCE=[['documented','Documented','#2e7d4f'],['probable','Probable','#b38a1c'],['possible','Possible','#c8662a'],['unassessed','Unassessed tree link','#8f998a'],['none','No recorded parent','#c9cdbf']];
 const MODES={colour:[['country','Country'],['family','Family'],['evidence','Evidence']],arrange:[['year','Year'],['generation','Generation']],show:[['all','Everyone'],['grandparents','Grandparents only']]};
 // Kept between redraws of the view (a choice in the person box rebuilds it), and in the address.
-let state=null;
+let savedState=null;
 
 // ---- The person profile: who, when and where, links out, then Overview, Family and Research tabs. The atlas
 // shows it beside its drawing; the tree page's other views show it in their drawer (site.js), through
@@ -86,7 +86,8 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  const {el,people,personBy,name}=h,A=h.data.site?.atlas||{},groups=A.groups||[],kids=A.kids||{},beside=A.beside||{};
  if(!people.length){output.append(h.empty('No public people available to draw.'));return {zoom(){},fit(){},dispose(){}};}
  const hash=new URLSearchParams(location.hash.slice(1)),pick=(key,value)=>MODES[key].some(([v])=>v===value)?value:MODES[key][0][0];
- if(!state)state={colour:pick('colour',hash.get('colour')),arrange:pick('arrange',hash.get('arrange')),show:pick('show',hash.get('show')),born:Number(hash.get('born'))||null,k:1,cx:0,cy:0,tools:false,tab:'overview',selected:null};
+ const state=savedState||{colour:pick('colour',hash.get('colour')),arrange:pick('arrange',hash.get('arrange')),show:pick('show',hash.get('show')),born:Number(hash.get('born'))||null,k:1,cx:0,cy:0,tools:false,tab:'overview',selected:null};
+ savedState=state;
  if(hash.get('view')==='all'){
   if(hash.get('filter')==='grandparents')state.show='grandparents';
   if(hash.get('layout')==='gen')state.arrange='generation';
@@ -1138,4 +1139,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  }
  return {zoom:f=>zoom(f),fit,family:showBranch,markFamily,dispose(){dead=true;releaseToolbar();if(hoverFrame)cancelAnimationFrame(hoverFrame);window.removeEventListener('genealogy:notebookchange',savedChanged);stopPlay();clearTimeout(updateTimer);if(frame)cancelAnimationFrame(frame);observer?.disconnect();}};
 };
+// Redrawing the tree keeps session choices. Following a new bookmark instead
+// runs the same parser as the first visit, including legacy filters and scopes.
+window.GenealogyAtlas.resetAddress=()=>{savedState=null;};
 })();

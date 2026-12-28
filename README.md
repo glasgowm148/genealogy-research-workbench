@@ -57,6 +57,8 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 
 ### What a site contains
 
+In the family atlas, open a saved link or use the browser’s Back button to restore the person, filters and view together. In a source notebook, **Clear notebook search** keeps your material filters and sort order. On the records map, press **Escape** in an open place to return to the map.
+
 | Area | Pages |
 | --- | --- |
 | People | People search, statistics, dossiers, saved searches, pending tree updates, the research queue, notables, early records and optional duplicate review |

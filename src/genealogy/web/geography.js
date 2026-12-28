@@ -593,6 +593,15 @@ window.GenealogyGeography = async api => {
   const exportButton = node('button','Export visible data'); exportButton.type='button'; views.append(exportButton);
   const csvButton = node('button','Download table CSV'); csvButton.type='button'; views.append(csvButton);
   const detail = node('section', null, 'place-inspector'); detail.hidden=true;
+  function closePlace() {
+    detail.hidden=true;
+    host.querySelector('.map-panel > svg')?.focus();
+  }
+  detail.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||e.defaultPrevented)return;
+    e.preventDefault();
+    closePlace();
+  });
   let updateMap, locationList;
   const table = node('table'), caption = node('caption','Matching records');
   const head = table.createTHead(), body = table.createTBody();
@@ -842,7 +851,7 @@ window.GenealogyGeography = async api => {
       if (row.overlay) li.append(row.overlay==='early' ? ' · Early mention' : ' · Timeline context');
       ul.append(li);
     }
-    const close = node('button','Close place'); close.onclick = () => {detail.hidden=true; host.querySelector('svg')?.focus();};
+    const close = node('button','Close place'); close.onclick = closePlace;
     detail.replaceChildren(title,node('p',`${rows.length} records · ${p.precision || 'Precision unspecified'} · ${p.latitude}, ${p.longitude}`),
                            ul,close);
     if (broad.has(p.precision)) detail.insertBefore(node('p','This point represents a broad area. Its coordinates do not establish an exact address.','note'),ul);
