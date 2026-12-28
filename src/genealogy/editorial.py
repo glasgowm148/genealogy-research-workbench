@@ -56,7 +56,7 @@ def recent_research(findings, studies, people, places, subjects, ref, person_nam
             'evidence to see which questions remain open.</p>'
             '<nav class="reader-links" aria-label="Research destinations"><a href="research.html">Research workspace</a>'
             '<a href="branches.html">Family groups</a><a href="catalogue.html">Browse people</a>'
-            '<a href="#release-history">Release history ↓</a></nav><div class="research-updates">'
+            '<a href="#release-history">Release history</a></nav><div class="research-updates">'
             + "".join(cards) + '</div></section>')
 
 

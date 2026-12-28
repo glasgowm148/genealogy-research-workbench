@@ -3702,15 +3702,18 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         recent = editorial.recent_research(dated[:12], [studies[sid] for sid in studies_newest[:12]],
                                            people, places, finding_subjects, ref, person_name, lifespan, metadata)
         notes = "".join(
-            f'<li><article class="card change-card"><p class="eyebrow">{dated_tag(day)}</p><h3>{_text(title)}</h3>'
+            f'<li><article class="card change-card"><p class="eyebrow">{dated_tag(day)}</p><h2>{_text(title)}</h2>'
             + '<ul>' + "".join(f'<li>{_text(item)}</li>' for item in changes) + '</ul></article></li>'
             for day, title, changes in config.site_releases
         )
+        updates = ('<ol id="release-history" class="change-grid site-releases" aria-label="Release history">'
+                   + notes + '</ol>' if notes else "")
+        history_heading = ('<h2 id="research-history">Research history</h2>' if notes
+                           else '<h2 id="release-history">Release history</h2>')
         return ('<p class="eyebrow">Release history</p><h1>Catalogue change log</h1>'
-                '<p class="lead">Looking for new facts? <a href="findings.html">Latest findings →</a></p>'
-                '<p>Changes to the public catalogue and its interpretation.</p>'
-                + recent + '<h2 id="release-history">Release history</h2>'
-                + ('<ol class="change-grid site-releases">' + notes + '</ol>' if notes else "")
+                '<p class="lead">Changes to the public catalogue and its interpretation.</p>'
+                + updates + '<p>Looking for new facts? <a href="findings.html">Latest findings →</a></p>'
+                + recent + history_heading
                 + ('<p>The research counts update when the newest finding changes date. The monthly cards cover '
                    'the last twelve months with dated findings.</p>' if entries else "")
                 + ('<p><a href="data/progress-history.json">Download the counts as JSON</a></p>' if history else "")

@@ -2236,8 +2236,9 @@ class Reader:
             + take_part(self.routes)
         )
         self.pages["privacy.html"] = (
-            '<p class="eyebrow">Public information</p><h1>Privacy and publication policy</h1>'
-            '<aside class="publication-note"><h2>Public records</h2><p>This edition contains only the records released for public reading. '
+            '<p class="eyebrow">Project information</p><h1>Privacy and publication policy</h1>'
+            '<aside class="publication-note" aria-labelledby="publication-scope">'
+            '<strong id="publication-scope">Public records</strong><p>This edition contains only the records released for public reading. '
             'Living people, restricted material and raw genetic data are excluded. '
             'A missing entry cannot establish that a person or event never existed.</p></aside>'
             "<h2>Saved research</h2><p>The notebook, display preferences and staged decisions use storage in your browser. "

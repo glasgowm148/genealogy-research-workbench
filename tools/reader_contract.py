@@ -28,8 +28,6 @@ GROUPS = {*SECTIONS.values(), *LEGACY, "Authored biographies",
 PROFILE_PAGES = {"People", "Authored biographies", *PROFILE_FOCUS}
 CONTROL_HINTS = {"Atlas page template", "Embedded atlas", "Older atlas addresses",
                  "assets/research/atlas-standalone.html", "map/advanced.html", "onetree/"}
-GUIDE_LABELS = {"sources/", "Named collections", "Sources by period", "Sources by region",
-                "Sources by year", "Undated sources", "privacy/"}
 
 
 def load(path):
@@ -90,11 +88,11 @@ def reference_style(section, page):
         # A dossier may open with dates, an authored introduction or a
         # research update. Atlas and map controls use their own help text.
         style.pop("lead")
-    if section in PROFILE_PAGES or section in GUIDE_LABELS:
+    if section in PROFILE_PAGES:
         style.pop("section")
     # These aliases converge on a single workbench template. The primary
     # routes supply the measurements when legacy editions disagree.
-    if section in {"changes.html", "assets/research/atlas-standalone.html", "catalogue/"}:
+    if section in {"assets/research/atlas-standalone.html", "catalogue/"}:
         style.pop("section")
     if section == "catalogue/":
         style.pop("content")

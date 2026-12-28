@@ -324,6 +324,9 @@ class ChangeLogTests(unittest.TestCase):
         self.assertLess(html.index("Maps &amp; navigation"), html.index("Older edition"))
         self.assertIn("<li>Read &lt;labels&gt;</li><li>Use the filters</li>", html)
         self.assertNotIn("2027-01-12", html.split('id="release-history"')[0])
+        self.assertLess(html.index('<h2>Older edition</h2>'), html.index('id="latest-research"'))
+        self.assertEqual(1, html.count('id="release-history"'))
+        self.assertIn('id="research-history"', html)
         for invalid in ("update", [{}], [dict(notes[0], date="2026-02-29")], [dict(notes[0], title="")],
                         [dict(notes[0], changes=[])], [dict(notes[0], changes=[False])]):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "site.releases"):

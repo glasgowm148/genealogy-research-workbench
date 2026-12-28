@@ -260,12 +260,13 @@ body[data-view=about] main h2 {font:500 28px/1.2 var(--serif)}
 body[data-view=privacy] main>h2 {font:500 1.8rem/1.2 var(--serif);color:#30452d}
 body:is([data-view=about-data],[data-view=sources],[data-view=relationship-audit],[data-view=subjects]) main>h2,
 body[data-view=sources] main>section>h2,.collected>h2 {font-size:29px}
+body[data-view=sources] #all-refs {font-family:var(--serif);font-weight:400;line-height:1.28;color:#243e34}
 @media (max-width:760px) {
   body:is([data-view=about-data],[data-view=sources],[data-view=relationship-audit],[data-view=subjects]) main>h2,
   body[data-view=sources] main>section>h2,.collected>h2 {font-size:27px}
 }
 .publication-note {padding:21px 26px;border-left:3px solid #84a175;background:#edf1e5;margin:24px 0 32px}
-body[data-view=privacy] .publication-note h2 {font:600 17px/1.4 var(--serif);margin:0 0 8px}
+body[data-view=privacy] .publication-note strong {display:block;font:600 17px/1.4 var(--serif);margin:0 0 8px}
 .publication-note p {margin:0;max-width:76ch}
 .findings-chart-link {display:block;background:#e9efdc;border:1px solid #b6c8a5;border-left:4px solid #52744e;color:#294b36;
  font-weight:650;padding:14px 18px;margin:18px 0;text-decoration:none}
@@ -1757,7 +1758,7 @@ body[data-view=family-groups] main:has(.family-overview) .family-research>h2 {fo
 .collection-total:hover {text-decoration:underline}
 .library-intro {font-size:15px;margin:12px 0}
 .library-guides {margin:18px 0 36px}
-.library-guides h2.eyebrow {font:600 12px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px}
+.library-guides .eyebrow {font:600 12px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px}
 .library-guides ul {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:7px;padding:0;margin:0;list-style:none}
 .library-guides li {margin:0}
 .library-guides a {display:flex;gap:12px;padding:10px 13px;justify-content:space-between;border-radius:6px;font-size:15px;
@@ -2254,7 +2255,7 @@ body[data-view=person-index] main:has(.possible-group) h1 {font:500 clamp(2.3rem
 .latest-research {background:linear-gradient(120deg,#f6f7ec,#ebefe1);border:1px solid var(--line);
  padding:clamp(20px,3vw,40px);border-radius:16px;margin:28px 0;overflow-wrap:anywhere}
 .latest-research>.eyebrow {margin:0 0 6px}
-body[data-view=changes] .latest-research h2 {margin:0 0 12px;color:#193d31;font:600 24px var(--serif)}
+body[data-view=changes] .latest-research h2 {margin:0 0 12px;color:#263f35;font:600 24px var(--serif)}
 .latest-research>p:not(.eyebrow) {max-width:76ch;margin:0 0 18px}
 .latest-research .reader-links {gap:10px;margin:0 0 20px}
 .latest-research .reader-links a {background:var(--surface);border:1px solid #ccd7c3;border-radius:30px;
@@ -2271,7 +2272,7 @@ body[data-view=changes] .latest-research h2 {margin:0 0 12px;color:#193d31;font:
 .research-updates article p {font-size:14px;line-height:1.65;margin:12px 0}
 .research-updates article .change-link {margin:auto 0 0;padding-top:8px;font-weight:600}
 .site-releases .change-card {overflow-wrap:anywhere}
-.site-releases h3 {font:600 21px/1.3 var(--serif);margin:0 0 8px}
+body[data-view=changes] .site-releases h2 {color:#263f35;font:600 24px var(--serif);margin:.2rem 0 .55rem}
 .site-releases ul {padding-inline-start:18px;margin:0}
 @media(max-width:600px) {
  .latest-research .reader-links a {min-height:40px}

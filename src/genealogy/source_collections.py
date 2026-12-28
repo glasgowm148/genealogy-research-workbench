@@ -35,7 +35,7 @@ def library(collections, rows):
         + f'<a class="collection-total" href="#source-list">{len(rows):,} collected references</a></header>'
         '<p class="library-intro"><a href="records.html">Search records and references together</a> '
         'by name, place or year, or browse the guides below.</p>'
-        '<nav aria-label="Record-type guides" class="library-guides"><h2 class="eyebrow">Record-type guides</h2>'
+        '<nav aria-label="Record-type guides" class="library-guides"><p class="eyebrow">Record-type guides</p>'
         f'<ul>{guides}</ul></nav>'
     )
 

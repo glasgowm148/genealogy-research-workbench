@@ -64,7 +64,8 @@ class ReaderContractTests(unittest.TestCase):
         page["lead"]["line"] = 30
         page["section"]["weight"] = 400
         self.assertEqual(["lead", "section"], [x.split(":")[0] for x in mismatches(page, expected)])
-        self.assertNotIn("section", reference_style("sources/", page))
+        for route in ("sources/", "Sources by year", "privacy/", "changes.html"):
+            self.assertIn("section", reference_style(route, page))
         self.assertIn("lead", reference_style("sources/", page))
         self.assertNotIn("lead", reference_style("Embedded findings", page))
         self.assertIn("content", reference_style("Embedded findings", page))
