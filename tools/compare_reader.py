@@ -344,7 +344,9 @@ def profile_counts(reference: Path, site: Path, routes):
         value = record.get(field)
         return value if isinstance(value, str) and value.strip() else None
 
-    ids, reference_links, reader_links = {}, set(), set()
+    groups = {"parents": "parent_links", "children": "child_links", "spouses": "spouse_links", "siblings": "sibling_links"}
+    ids = {}
+    reference_links, reader_links = defaultdict(set), defaultdict(set)
     bookmarks = Counter()
     has_router = present(site, "assets/route.js")
     same_name = 0
@@ -374,15 +376,19 @@ def profile_counts(reference: Path, site: Path, routes):
             note(comparisons["date_text"][event], first, second)
             note(comparisons["place_text"][event], wording(left, "place"), wording(right, "place"))
         for person, links in ((old, reference_links), (new, reader_links)):
-            for row in (person.get("relationships") or {}).get("parents", []):
-                if row.get("id") and row.get("status") not in ("disproved", "contradicted"):
-                    links.add((key, row["id"]))
+            for group in groups:
+                for row in (person.get("relationships") or {}).get(group, []):
+                    if row.get("id") and row.get("status") not in ("disproved", "contradicted"):
+                        links[group].add((key, row["id"]))
     shared = set(ids.values())
-    before = {(child, parent.casefold()) for child, parent in reference_links if parent.casefold() in shared}
-    after = {(child, ids[parent]) for child, parent in reader_links if parent in ids}
-    return {"matched": len(shared), "same_display_name": same_name, "bookmarks": bookmarks, **comparisons,
-            "parent_links": {"same": len(before & after), "reference_only": len(before - after),
-                             "reader_only": len(after - before)}}
+    # Check each dossier's outgoing links separately. A reciprocal link in
+    # the relative's dossier cannot repair a missing link on this page.
+    for group, field in groups.items():
+        before = {(key, other.casefold()) for key, other in reference_links[group] if other.casefold() in shared}
+        after = {(key, ids[other]) for key, other in reader_links[group] if other in ids}
+        comparisons[field] = {"same": len(before & after), "reference_only": len(before - after),
+                              "reader_only": len(after - before)}
+    return {"matched": len(shared), "same_display_name": same_name, "bookmarks": bookmarks, **comparisons}
 
 
 def compare(reference: Path, site: Path):

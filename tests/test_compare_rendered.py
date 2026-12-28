@@ -67,11 +67,16 @@ class RenderedTests(unittest.TestCase):
             before["vitals"]["birth"]["place"] = "Secret Harbour"
             if key == "A":
                 after["vitals"]["birth"]["place"] = "Secret Harbour"
-                before["relationships"] = {"parents": [{"id": "Invented-B", "status": "contradicted"}]}
-                after["relationships"] = {"parents": [{"id": "local-B", "status": "disproved"}]}
+                before["relationships"] = {"parents": [{"id": "Invented-B", "status": "contradicted"}],
+                                           "children": [{"id": "INVENTED-B"}, {"id": "Invented-B"}],
+                                           "spouses": [{"id": "Invented-B"}, {"id": "Invented-Outside"}],
+                                           "siblings": [{"id": "Invented-B", "status": "disproved"}]}
+                after["relationships"] = {"parents": [{"id": "local-B", "status": "disproved"}],
+                                          "children": [{"id": "local-B"}, {"id": "local-Outside"}],
+                                          "siblings": [{"id": "local-B"}]}
             if key == "B":
                 before["relationships"] = {"parents": [{"id": "Invented-A"}, {"id": "Invented-Outside"}]}
-                after["relationships"] = {"parents": [{"id": "local-A"}]}
+                after["relationships"] = {"parents": [{"id": "local-A"}], "spouses": [{"id": "local-A"}]}
             rows.append(after)
             (self.old / f"people/Invented-{key}.json").write_text(json.dumps(before))
             (self.new / f"people/p-{key}.json").write_text(json.dumps(after))
@@ -86,7 +91,10 @@ class RenderedTests(unittest.TestCase):
             "matched": 2, "same_display_name": 2, "years": {"birth": {"same": 1, "different": 1}, "death": {"neither": 2}},
             "date_text": {"birth": {"different": 2}, "death": {"reference_only": 2}},
             "place_text": {"birth": {"same": 1, "reference_only": 1}, "death": {"neither": 2}},
-            "parent_links": {"same": 1, "reference_only": 0, "reader_only": 0}})
+            "parent_links": {"same": 1, "reference_only": 0, "reader_only": 0},
+            "child_links": {"same": 1, "reference_only": 0, "reader_only": 0},
+            "spouse_links": {"same": 0, "reference_only": 1, "reader_only": 1},
+            "sibling_links": {"same": 0, "reference_only": 0, "reader_only": 1}})
         self.assertNotRegex(json.dumps(report), r"Invented-|local-[AB]|Private Example|1817|Secret Harbour")
         routes = self.new / "data/entry-points.json"
         links = json.loads(routes.read_text())
