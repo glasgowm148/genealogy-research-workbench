@@ -59,6 +59,8 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 
 Press **/** or **Ctrl/⌘ K** to search the site. Use the arrow keys to browse starting points or matches. **All** keeps places, records and research visible even when a surname matches hundreds of people. Choose a category to page through its results.
 
+On a biography, open **Life and records → Explore the dated records**. **Record detail** shows the document date separately from the event date. Open the original record page or follow **Source register** back to the numbered citation.
+
 In the family atlas, open a saved link or use the browser’s Back button to restore the person, filters and view together. In a source notebook, **Clear notebook search** keeps your material filters and sort order. On the records map, press **Escape** in an open place to return to the map.
 
 | Area | Pages |

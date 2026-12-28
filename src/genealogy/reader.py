@@ -1288,12 +1288,14 @@ class Reader:
         return (
             '<section id="sources" aria-labelledby="profile-source-heading">'
             '<h2 id="profile-source-heading">Sources</h2>'
+            + '<details class="profile-register" open><summary>Source register'
+            + '<small>Dates refer to records and may differ from life event dates.</small></summary>'
             + '<div class="register-heading">'
             + link("../records.html?person=" + quote(pid, safe=""), f"Browse all source records ({count:,})")
-            + '<small>Dates refer to records and may differ from life event dates.</small></div>'
-            + ('<p><a href="#source-notebook">Read the source notebook</a></p>' if pid in self.notebook_guides else "")
-            + '<ol id="source-register" class="profile-records" role="list">' + "".join(items) + '</ol>'
+            + '</div><ol id="source-register" class="profile-records" role="list">' + "".join(items) + '</ol>'
             + (f'<p>{link("../records.html?person=" + quote(pid, safe=""), f"See all {count:,} records")}</p>' if count > len(items) else "")
+            + '</details>'
+            + ('<p><a href="#source-notebook">Read the source notebook</a></p>' if pid in self.notebook_guides else "")
             + self.source_notebook(pid, citations) + '</section>'
         )
 

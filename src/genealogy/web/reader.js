@@ -955,7 +955,20 @@
     section('suggested-update',['updates'],'','Suggested update');
     if (timeline) {
       const dates=node('details',null,'section-details');
-      dates.append(node('summary','Explore the dated records'));
+      const label=node('summary','Explore the dated records');
+      label.append(node('small','Chronology, roles and locations'));
+      dates.append(label,node('h3','Historical chronology'));
+      // The inline register is a preview. Link back only to an entry actually
+      // present on this page, using its exact public record address.
+      const register=new Map([...profile.querySelectorAll('#source-register li[id] h3 a')]
+        .map(a=>[a.href,a.closest('li').id]));
+      for(const record of timeline.querySelectorAll('.event-reference > a')){
+        const target=register.get(record.href);
+        if(!target)continue;
+        const jump=node('a','Source register');
+        jump.href='#'+target;
+        record.before(jump,' · ');
+      }
       const heading=timeline.querySelector('#events');
       for (const child of [...timeline.children]) if (child!==heading) dates.append(child);
       timeline.append(dates);
@@ -1093,6 +1106,10 @@
         if (resolved.id==='updates'||resolved.id==='suggested-update') {
           const first=profile.querySelector('.profile-update-disclosure');
           if (first&&!first.open) {first.open=true;revealed=true;}
+        }
+        if (key==='sources'||key==='source-reading') {
+          const register=sources?.querySelector('.profile-register');
+          if(register&&!register.open){register.open=true;revealed=true;}
         }
         if (key==='timeline'||key==='events') {
           const content=timeline?.querySelector('.section-details');

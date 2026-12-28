@@ -896,13 +896,45 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         place = places.get(row.get("place_id"), {})
         return ref(place["id"], prefix, place["name"]) if place else _text(row.get("place_wording") or "")
 
-    def event(row: dict[str, Any], prefix: str = "", *, canonical: bool = True) -> str:
+    def event_records(eid: str, prefix: str) -> str:
+        """Only show sources cited for this event, including indirect evidence assessments."""
+        cited = {}
+        for claim_row in claims_by_subject.get(eid, ()):
+            if claim_row["predicate"] == "sex":
+                continue
+            for cid in claim_row.get("citation_ids", ()):
+                cited[cid] = None
+            for assessment in evidence_by_claim.get(claim_row["id"], ()):
+                cited[assessment["citation_id"]] = None
+        items = []
+        for cid in cited:
+            record = citations.get(cid)
+            if not record:
+                continue
+            source = sources[record["source_id"]]
+            title = directories.short(record.get("record_title") or source["title"], 150)
+            locator = directories.short(record.get("locator"), 120)
+            description = " · ".join(part for part in (source["title"] if record.get("record_title") else "", locator) if part)
+            items.append(
+                '<div class="event-reference"><details><summary>Record detail</summary>'
+                f'<p><strong>{_text(title)}</strong></p>'
+                + (f'<p>{_text(description)}</p>' if description else "")
+                + f'<p>Record date · {when(record.get("record_date"), missing="Date unrecorded")}</p></details>'
+                + f'<a href="{prefix}{reference_pages[cid]}" aria-label="Open record · {_text(title)}">Open record</a></div>'
+            )
+        return "".join(items)
+
+    def event(row: dict[str, Any], prefix: str = "", *, dossier: bool = False) -> str:
         location = event_location(row, prefix)
-        return ((f'<li id="{_anchor(row["id"])}" data-event-id="{_text(row["id"])}">' if canonical else "<li>")
-                + f'<strong>{when(row.get("date"), row.get("date_precision"))} · {_text(row["kind"])}</strong>'
-                + (f' — {location}' if location else "")
+        date = when(row.get("date"), row.get("date_precision"))
+        kind = _text(row["kind"])
+        heading = (f'<strong class="event-date">{date}</strong><div class="event-entry"><strong>{kind}</strong>'
+                   if dossier else f'<strong>{date} · {kind}</strong>')
+        return (f'<li id="{_anchor(row["id"])}" data-event-id="{_text(row["id"])}">'
+                + heading + (f' — {location}' if location else "")
                 + (f'<p>{_text(row["description"])}</p>' if row.get("description") else "")
-                + '<p>' + ", ".join(ref(pid, prefix) for pid in row.get("participant_ids", [])) + "</p></li>")
+                + '<p>' + ", ".join(ref(pid, prefix) for pid in row.get("participant_ids", [])) + "</p>"
+                + (event_records(row["id"], prefix) + "</div>" if dossier else "") + "</li>")
 
     def relationship(row: dict[str, Any], prefix: str = "") -> str:
         # The sentence already names a parent's or sibling's pedigree ("an adoptive father", "half-siblings").
@@ -2879,7 +2911,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             content += family(pid)
         else:
             content += '<h2 id="family-heading">Family</h2><p class="empty-state">No public family links recorded.</p>'
-        content += '<h2 id="events">Events</h2>' + empty([event(e, "../") for e in related_events])
+        content += '<h2 id="events">Events</h2>' + empty([event(e, "../", dossier=True) for e in related_events])
         # Avoid repeating the same empty lists thousands of times. The menu and
         # linked sections still use the same tests for public content.
         if personal_claims or not compact_people:

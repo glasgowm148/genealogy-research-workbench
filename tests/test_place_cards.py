@@ -161,6 +161,31 @@ class PlaceCardTests(unittest.TestCase):
         self.assertIn('<tr data-year="1805"><td>c. 1805</td><td>Birth</td>', ford)
         self.assertEqual([], check_site(self.out)["broken"])
 
+    def test_dossier_chronology_uses_only_records_cited_for_the_event(self):
+        study = case()
+        study.add_many([
+            Citation("assessed", "register", record_date="1830", locator="entry 2",
+                     record_title="Banns & <register>", sensitivity=A.PUBLIC),
+            Evidence("indirect", "marriage-claim", "assessed", "Later entry", sensitivity=A.PUBLIC),
+            Citation("same-year", "register", record_date="1820", place_id="mill", sensitivity=A.PUBLIC),
+            Claim("other", "ada", "occupation", "millworker", citation_ids=["same-year"], sensitivity=A.PUBLIC),
+        ])
+        with tempfile.TemporaryDirectory() as directory:
+            paths = build_site(study, ProjectConfig(), Path(directory), directory_urls=True)
+            for pid in ("ada", "bram"):
+                profile = paths[f"people/p-{_key(pid)}.html"].read_text()
+                event = profile.split('data-event-id="ada-m">', 1)[1].split('</li>', 1)[0]
+                self.assertIn('datetime="1820"', event)
+                self.assertIn('Record date · <time datetime="1830"', event)
+                self.assertIn('Banns &amp; &lt;register&gt;', event)
+                self.assertIn('entry 2', event)
+                self.assertEqual(2, event.count('<summary>Record detail</summary>'))
+                for cid in ("register-1", "assessed"):
+                    self.assertEqual(1, event.count(f'../references/{_anchor(cid)}.html'))
+                for cid in ("same-year", "secret-cit"):
+                    self.assertNotIn(_anchor(cid), event)
+            self.assertEqual([], check_site(Path(directory))["broken"])
+
     def test_withheld_records_never_reach_any_file(self):
         for path in self.out.rglob("*"):
             if path.is_file():
