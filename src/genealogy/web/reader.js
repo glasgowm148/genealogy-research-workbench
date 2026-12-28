@@ -865,6 +865,7 @@
       side.append(guide,sidebar);hero.append(side);
       hero.classList.add('profile-heading');
       if(hasNarrative){
+        hero.querySelector('.lifespan')?.classList.add('lead');
         const destinations=node('div',null,'profile-destinations');
         destinations.append(...profileLinks);
         const family=actions.querySelector('a[href*="view=branches"]');
@@ -1598,10 +1599,15 @@
           const columns=node('div',null,'edition-columns');
           const profile=area.classList.contains('profile-update-disclosure')&&typeof data.biography==='string';
           function panel(title,value,label,filename,type){
-            const block=node('div'),reading=node('textarea');
+            const block=node(profile?'details':'div'),reading=node('textarea');
             reading.readOnly=true;reading.rows=profile?28:15;reading.value=value;
-            if(profile)reading.className='profile-draft';
-            block.append(field(title,reading),textActions(reading,label,filename,type));
+            if(profile){
+              reading.className='profile-draft';
+              reading.setAttribute('aria-label',title);
+              block.open=true;
+              block.append(node('summary',title),reading);
+            }else block.append(field(title,reading));
+            block.append(textActions(reading,label,filename,type));
             columns.append(block);
           }
           if(data.snapshot){

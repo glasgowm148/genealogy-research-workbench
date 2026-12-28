@@ -118,6 +118,11 @@ class RecordsBrowserTests(unittest.TestCase):
         self.assertIn("Before </textarea>.", texts.first.input_value())
         self.assertEqual("A family\nAda Shell.", texts.last.input_value())
         self.assertTrue(texts.evaluate_all("nodes => nodes.length === 2 && nodes.every(el => el.readOnly)"))
+        captured = page.locator('#suggested-update .edition-columns summary').first
+        captured.click()
+        self.assertTrue(texts.first.is_hidden())
+        self.assertTrue(texts.last.is_visible())
+        captured.click()
         page.get_by_text("Compare the biographies line by line", exact=True).click()
         rows = page.locator(".profile-update-diff tbody tr:visible")
         rows.first.wait_for()
