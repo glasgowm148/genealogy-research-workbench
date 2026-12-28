@@ -490,6 +490,7 @@ def build_demo(out: Path, *, hosted: bool = False):
                 "Explore the family links, read the records and see where the evidence runs out.",
                 contact_email="corrections@example.invalid",
                 tree_name="Example tree",
+                tree_system="example",
                 base_url=HOSTED_URL if hosted else "https://example.invalid/family/",
             )
             config.raw["publication"] = {"external_id_systems": ["example"]}

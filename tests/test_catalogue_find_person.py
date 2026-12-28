@@ -377,6 +377,12 @@ class FindAPersonDefaultsTests(unittest.TestCase):
         cfg = ProjectConfig(names={"surname": " Fable "}, raw={"site": {"tree_name": "WikiTree"}})
         cfg.validate()
         self.assertEqual(("Fable", "WikiTree"), (cfg.catalogue_surname, cfg.tree_name))
+        self.assertEqual("WikiTree", cfg.tree_system)
+        cfg.raw["site"]["tree_system"] = " linked-tree "
+        self.assertEqual("linked-tree", cfg.tree_system)
+        cfg.raw["site"]["tree_system"] = " "
+        with self.assertRaisesRegex(ValueError, "site.tree_system"):
+            cfg.validate()
         self.assertEqual((None, None), (ProjectConfig().catalogue_surname, ProjectConfig().tree_name))
 
 

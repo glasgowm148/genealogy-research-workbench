@@ -28,6 +28,10 @@ class DemoTests(unittest.TestCase):
             root = Path(folder) / "site"
             _, result = build_demo(root)
             index = json.loads((root / "data/people-index.json").read_text())
+            script = (root / "data/site-data.js").read_text()
+            rows = json.loads(script.removeprefix("window.GENEALOGY_SITE_DATA=").removesuffix(";\n"))["people"]
+            otis = next(row for row in rows if row["id"] == "person:otis")
+            self.assertTrue(otis["external_id"].startswith("Harrow-"))
             def dossier(pid):
                 path = next(row["json_url"] for row in index if row["id"] == pid)
                 return json.loads((root / path).read_text())

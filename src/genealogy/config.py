@@ -270,7 +270,9 @@ class ProjectConfig:
             raise ValueError(f"names has unknown settings: {', '.join(sorted(unknown))}")
         self.name_variants  # validates [names.variants]
         # The catalogue's wording: "connected with the Fable surname", "No confirmed WikiTree link".
-        for setting, value in (("names.surname", self.names.get("surname")), ("site.tree_name", (self.raw.get("site") or {}).get("tree_name"))):
+        site = self.raw.get("site") or {}
+        for setting, value in (("names.surname", self.names.get("surname")), ("site.tree_name", site.get("tree_name")),
+                               ("site.tree_system", site.get("tree_system"))):
             if value is not None and (not isinstance(value, str) or not value.strip() or _control(value)):
                 raise ValueError(f"{setting} must be a non-empty string")
 
@@ -350,9 +352,15 @@ class ProjectConfig:
 
     @property
     def tree_name(self) -> str | None:
-        """``[site] tree_name``: the online tree the people's external identifiers belong to, e.g. "WikiTree"."""
+        """The human-readable name of the primary online tree."""
         value = (self.raw.get("site") or {}).get("tree_name")
         return value.strip() if isinstance(value, str) and value.strip() else None
+
+    @property
+    def tree_system(self) -> str | None:
+        """The identifier system when the label differs from the stored provider name."""
+        value = (self.raw.get("site") or {}).get("tree_system")
+        return value.strip() if isinstance(value, str) and value.strip() else self.tree_name
 
     @property
     def name_style(self) -> str:
