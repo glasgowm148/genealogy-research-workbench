@@ -342,13 +342,13 @@ class FindAPersonBrowserTests(unittest.TestCase):
         self.assertEqual('name', sort.input_value())
         self.assertNotIn('Best match', options())
         # Group: by family branch, the earliest-born ancestor up the parent links.
-        page.get_by_role('checkbox', name='Family branch').check()
+        group = page.get_by_role('combobox', name='Group by', exact=True)
+        group.select_option('family')
         groups = page.locator('tbody tr.group th')
         self.assertEqual(['Descendants of Bram Fabel (b. 1775) · 4 people', 'Descendants of Cora Vale (b. 1778) · 1 person', 'Descendants of Dov Rook (b. 1799) · 2 people',
                           'Descendants of Esme Rook · 1 person', 'Descendants of Hugo Vale · 1 person', 'Descendants of Iris Rook · 1 person'], groups.all_text_contents())
         self.assertFalse(page.get_by_label('Location detail').is_visible())
-        page.get_by_role('checkbox', name='Family branch').uncheck()
-        page.get_by_role('checkbox', name='Location').check()
+        group.select_option('location')
         detail = page.get_by_label('Location detail')
         self.assertEqual(['Country', 'County / area', 'Townland / locality'], detail.locator('option').all_inner_texts())
         self.assertIn('Fableland · 3 people', groups.all_text_contents())
@@ -357,6 +357,7 @@ class FindAPersonBrowserTests(unittest.TestCase):
         detail.select_option('3')
         self.assertIn('Lanternby, North Shire, Fableland · 3 people', groups.all_text_contents())
         self.assertEqual({'group_location': '1', 'location_detail': '3'}, self.query())
+        group.select_option('combined')
         page.get_by_role('checkbox', name='Family branch').check()
         self.assertIn('Lanternby, North Shire, Fableland · Descendants of Bram Fabel (b. 1775) · 3 people', groups.all_text_contents())
         # Grouping and the order are how the people are shown, so Clear keeps them.

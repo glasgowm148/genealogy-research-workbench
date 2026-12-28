@@ -199,7 +199,7 @@ dialog.saved-people-panel .notebook-actions {padding:16px 21px;border-top:1px so
     font-size:inherit;line-height:1.6;color:var(--ink)
   }
   body:is([data-view^=findings],[data-view=progress]) #main-content {color:#27372c}
-  body[data-view=statistics] #main-content {color:#304b3a}
+  body[data-view=statistics] #main-content {color:#304b39}
   body:is([data-view^=findings],[data-view=progress],[data-view=queue],
     [data-view=profile-matches],[data-view=relationship-audit]) main h1 {color:inherit}
   body[data-view=transcriptions] main h1,.transcription-hero h1 {color:#294333}
@@ -993,8 +993,27 @@ body[data-view=paternal-timeline] .stage-card:first-child .reader-links {justify
 .catalogue-chip-text {overflow-wrap:anywhere;text-align:left;min-width:0}
 .catalogue-chips .catalogue-chip-remove {flex:none;font-size:18px;padding:4px 10px}
 .catalogue-chips button:hover {color:var(--surface);background:var(--forest)}
-:is(.catalogue-map-filters,.catalogue-result-options) label:has(select) {display:grid;gap:3px;min-width:0;font-size:13px}
-:is(.catalogue-map-filters,.catalogue-result-options) select {max-width:100%;min-width:0}
+.catalogue-tools {display:block;margin:12px 0 0}
+.catalogue-result-toolbar,.catalogue-group-settings,.catalogue-tools .catalogue-result-options {
+ display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;min-width:0
+}
+.catalogue-result-toolbar {justify-content:space-between;margin-bottom:10px}
+.catalogue-tools .catalogue-result-options {flex:0 1 auto}
+.catalogue-profiles-toggle {font:500 13px/1.4 var(--sans);border:1px solid #becdba;border-radius:6px;
+ color:var(--ink);background:var(--surface);padding:8px 12px}
+.catalogue-profiles-toggle:is(:hover,[aria-expanded=true]) {color:var(--surface);background:var(--forest)}
+.catalogue-group-settings {background:#eef2e9;border:1px solid var(--line);padding:10px 14px}
+.catalogue-map-filters label:has(select) {display:grid;gap:3px;min-width:0;font-size:13px}
+.catalogue-tools label:has(select) {display:flex;align-items:center;gap:8px;min-width:0;font-size:13px}
+:is(.catalogue-map-filters,.catalogue-tools) select {max-width:100%;min-width:0}
+.catalogue-tools select {font:inherit;padding:7px 10px}
+.catalogue-table.catalogue-profiles-collapsed td:first-child :is(.record-id,.update-line,.update-chips) {display:none}
+.catalogue-table:has(.catalogue-profiles-heading) {min-width:75rem}
+.catalogue-table:has(.catalogue-profiles-heading) thead th {width:10%}
+.catalogue-table:has(.catalogue-profiles-heading) thead th:first-child {width:13%}
+.catalogue-table:has(.catalogue-profiles-heading) thead th.catalogue-profiles-heading {width:23%}
+.catalogue-table:has(.catalogue-profiles-heading) thead th:is(:nth-child(3),:nth-child(5)) {width:7%}
+.catalogue-table .catalogue-profiles .record-id {margin:0}
 .catalogue-legend dl {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .catalogue-legend dl>div {border-top:3px solid #38704c;background:var(--surface);padding:14px}
 .catalogue-legend dl>div:nth-child(2) {border-color:#997738}
@@ -1019,9 +1038,10 @@ body[data-view=paternal-timeline] .stage-card:first-child .reader-links {justify
  .catalogue-statistics .statistics-summary div {padding:8px 10px}
  .catalogue-statistics strong {font-size:19px}
  .catalogue-legend dl {grid-template-columns:repeat(2,minmax(0,1fr))}
- .catalogue-result-options {align-items:end;gap:8px}
- .catalogue-result-options label:has(select) {flex:1 1 125px}
- .catalogue-result-options .catalogue-sort {flex-basis:100%}
+ .catalogue-tools .catalogue-result-options {flex-basis:100%}
+ .catalogue-tools label:has(select) {display:grid;flex:1 1 125px;gap:3px}
+ .catalogue-tools .catalogue-sort {flex-basis:100%}
+ .catalogue-tools .catalogue-profiles-toggle {flex:1 1 auto}
 }
 @media print {
  .catalogue-statistics,.catalogue-chips,.catalogue-featured,.catalogue-browse,.catalogue-about,.catalogue-map-filters {display:none}

@@ -95,6 +95,36 @@ class CatalogueUpdatesBrowserTests(unittest.TestCase):
         self.assertEqual(['father added', 'spouse now Strongly supported 90%'], [t.strip('✓~?○✕ ') for t in ada.locator('.update-chip').all_inner_texts()])
         self.assertEqual(6, sum('update-line' in html for _, html in written))
 
+    def test_profiles_column_follows_pagination_and_grouping_without_losing_updates(self):
+        self.open('?groupLocation=1', site='large')
+        page = self.page
+        group = page.get_by_role('combobox', name='Group by', exact=True)
+        self.assertEqual('location', group.input_value())
+        toggle = page.get_by_role('button', name='Show profiles & updates')
+        toggle.focus()
+        page.keyboard.press('Enter')
+        self.assertEqual('true', page.locator('[data-toggle-profiles]').get_attribute('aria-expanded'))
+        self.assertEqual(9, page.locator('.catalogue-table thead th').count())
+        self.assertEqual('9', page.locator('tbody tr.group th').first.get_attribute('colspan'))
+        self.assertTrue(page.locator('tbody tr[data-person-id]').first.locator('.catalogue-profiles .record-id').is_visible())
+        group.select_option('none')
+        ada = page.locator('[data-person-id="f01"]')
+        self.assertEqual('Needs updated on FableTree · significance 55',
+                         ada.locator('td.catalogue-profiles .update-line').inner_text())
+        self.assertEqual(2, ada.locator('td.catalogue-profiles .update-chip').count())
+        page.locator('.pagination').get_by_role('button', name='Next').click()
+        self.assertEqual(9, page.locator('tbody tr[data-person-id]').first.locator('td').count())
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.get_by_role('button', name='Hide profiles & updates').click()
+        self.assertEqual(8, page.locator('.catalogue-table thead th').count())
+        page.locator('.pagination').get_by_role('button', name='Previous').click()
+        self.assertTrue(ada.locator('.record-id').is_hidden())
+        self.assertEqual(8, ada.locator('td').count())
+        toggle.click()
+        self.assertEqual(2, ada.locator('td.catalogue-profiles .update-chip').count())
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 391)
+        self.axe()
+
     def test_the_update_sorts(self):
         self.open()
         sort = self.page.get_by_label('Sort results')

@@ -31,7 +31,7 @@ Run `make demo` from a checkout, then open `output/alderwick-parity/index.html`.
 | Find a person | Read a dossier |
 | --- | --- |
 | ![People catalogue with name fields, filters and a year range](docs/images/people.webp) | ![Iona Harrow’s biography with an illustrated newspaper notice and a proposed father](docs/images/dossier.webp) |
-| Search names, relatives and places. Narrow the results by date or evidence, then follow a family link. | Read the reasoning behind Iona’s proposed parentage, open the source notebook and inspect the notice. |
+| Search names, relatives and places. Use **Group by** to compare branches or **Show profiles & updates** to see identifiers and proposed changes. | Read the reasoning behind Iona’s proposed parentage, open the source notebook and inspect the notice. |
 | ![Hourglass family tree centred on Elara Cairn](docs/images/tree.webp) | ![Research notebook showing current questions, hypotheses and next steps](docs/images/research.webp) |
 | Trace ancestors and descendants, switch to the family sun or explore the whole tree. | See which question is still open, what could answer it and what earlier searches found. |
 

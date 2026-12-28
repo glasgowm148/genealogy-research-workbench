@@ -160,7 +160,8 @@ class CatalogueTableBrowserTests(unittest.TestCase):
     def test_grouping_by_birth_region_and_surname(self):
         self.open('demo')
         page = self.page
-        page.get_by_role('checkbox', name='Location').check()
+        group = page.get_by_role('combobox', name='Group by', exact=True)
+        group.select_option('location')
         self.assertEqual({'group_location': '1'}, self.query())
         groups = page.locator('tbody tr.group th')
         headings = groups.all_text_contents()
@@ -169,8 +170,9 @@ class CatalogueTableBrowserTests(unittest.TestCase):
         # Each person sits under the last part of their birth place.
         under = page.evaluate("[...document.querySelectorAll('tbody tr')].filter(r => !r.hidden).reduce((a, r) => { if (r.classList.contains('group')) a.group = r.textContent.split(' · ')[0];"
                               " else a.rows.push([a.group, r.cells[2].textContent]); return a; }, {rows: []}).rows")
-        for group, place in under:
-            self.assertEqual(group, place.split(',')[-1].strip() if place != '—' else 'No birth place recorded', place)
+        for location, place in under:
+            self.assertEqual(location, place.split(',')[-1].strip() if place != '—' else 'No birth place recorded', place)
+        group.select_option('combined')
         page.get_by_role('checkbox', name='Surname').check()
         self.assertIn('Fableland · Table · 1 person', groups.all_text_contents())
         page.get_by_role('checkbox', name='Location').uncheck()
@@ -185,7 +187,7 @@ class CatalogueTableBrowserTests(unittest.TestCase):
         self.assertEqual(['Fable · 400 people'], groups.all_text_contents())
         self.assertEqual(51, page.locator('tbody tr').count())
         self.assertTrue(page.get_by_role('button', name='Clear search and filters').is_hidden())  # grouping is not a filter
-        self.assertTrue(page.get_by_role('checkbox', name='Surname').is_checked())
+        self.assertEqual('surname', group.input_value())
 
     def test_the_map_shows_the_matching_peoples_birth_places(self):
         self.open('demo')

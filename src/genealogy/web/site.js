@@ -442,11 +442,15 @@ function catalogue(){
  // The result toolbar: the total, Table / Map, Group (location, family branch, surname), the location detail and Sort results.
  const check=label=>{const box=el('input'),l=el('label',undefined,'check');box.type='checkbox';box.value='1';l.append(box,label);return[l,box];};
  const [locationLabel,byLocation]=check('Location'),[branchLabel,byBranch]=check('Family branch'),[surnameLabel,bySurname]=check('Surname'),grouping=el('fieldset',undefined,'catalogue-group');grouping.append(el('legend','Group'),locationLabel,branchLabel,surnameLabel);
- const [treeLabel,byTree]=check('One tree'),treeBox=el('section',undefined,'catalogue-one-tree');
+ const byTree=el('input'),treeBox=el('section',undefined,'catalogue-one-tree');
+ byTree.type='checkbox';
  byTree.name='groupTree';treeBox.id='catalogue-one-tree';treeBox.hidden=true;treeBox.setAttribute('aria-label','Family tree of catalogue matches');
- byTree.setAttribute('aria-controls',treeBox.id);
  const treeModule=window.GenealogyCatalogueTree;
- if(treeModule)grouping.append(treeLabel);
+ const modes={location:byLocation,family:byBranch,surname:bySurname,tree:byTree};
+ const groupBy=select([['none','None'],['location','Location'],['family','Family branch'],['surname','Surname'],
+  ...(treeModule?[['tree','One tree']]:[]),['combined','Combine groups…']]);
+ groupBy.id='catalogue-group-by';
+ groupBy.setAttribute('aria-controls',host.id+' '+treeBox.id);
  let lineage;
  const detail=select([['1','Country'],['2','County / area'],['3','Townland / locality']]),detailLabel=field('Location detail',detail),sortLabel=field('Sort results',sort);detailLabel.className='catalogue-detail';sortLabel.className='catalogue-sort';
  const placeAt=(r,level)=>{const parts=facts(r).birth.place.split(',').map(s=>s.trim()).filter(Boolean);return parts.slice(-level).join(', ');};
@@ -456,9 +460,30 @@ function catalogue(){
  const groupName=r=>groupParts(r).map(([k,none],i)=>byBranch.checked&&i===(byLocation.checked?1:0)?branchName(k):k||none).join(' · ');
  let groupRank;
  const groupOrder=(a,b)=>{const x=groupParts(a),y=groupParts(b);for(let i=0;i<x.length;i++){const branch=byBranch.checked&&i===(byLocation.checked?1:0),p=branch?branchName(x[i][0]):x[i][0],q=branch?branchName(y[i][0]):y[i][0];const d=(p?0:1)-(q?0:1)||groupRank(x[i][0],y[i][0],branch)||p.localeCompare(q)||codeOrder(x[i][0],y[i][0]);if(d)return d;}return 0;};
- const view=select([['table','Table'],['map','Map']]),tools=el('div',undefined,'catalogue-tools catalogue-result-toolbar'),total=el('strong',undefined,'result-total'),options=el('div',undefined,'catalogue-result-options');
- options.append(grouping,detailLabel,filters.locationField,filters.familyField,sortLabel,filters.pageField);
- tools.append(total,options);
+ const view=select([['table','Table'],['map','Map']]),tools=el('div',undefined,'catalogue-tools'),total=el('strong',undefined,'result-total'),options=el('div',undefined,'catalogue-result-options');
+ const toolbar=el('div',undefined,'catalogue-result-toolbar'),settings=el('div',undefined,'catalogue-group-settings');
+ const table=tbody.closest('table'),profiles=el('button',undefined,'catalogue-profiles-toggle');
+ profiles.type='button';profiles.dataset.toggleProfiles='';profiles.setAttribute('aria-controls',host.id);
+ const profileHeading=el('th','Profiles & updates','catalogue-profiles-heading');
+ profileHeading.scope='col';
+ let showProfiles=false;
+ // Keep the static eight-column fallback intact. Move the existing links
+ // and badges to their own column only when a reader asks to see them.
+ function profileColumn(row){
+  const who=row.cells[0],extra=row.cells[1];
+  if(showProfiles&&!extra.classList.contains('catalogue-profiles')){
+   const cell=row.insertCell(1);cell.className='catalogue-profiles';
+   cell.append(...$$('.record-id,.update-line,.update-chips',who));
+  }else if(!showProfiles&&extra.classList.contains('catalogue-profiles')){
+   who.append(...extra.childNodes);extra.remove();
+  }
+ }
+ profiles.addEventListener('click',()=>{showProfiles=!showProfiles;render();});
+ options.append(profiles,field('Group by',groupBy));
+ toolbar.append(total,options);
+ settings.setAttribute('role','group');settings.setAttribute('aria-label','Table options');
+ settings.append(grouping,detailLabel,filters.locationField,filters.familyField,sortLabel,filters.pageField);
+ tools.append(toolbar,settings);
  // The map is a disclosure above the table. Its filters do not discard table grouping or a tree selection.
  const mapPanel=el('div',undefined,'catalogue-map-panel'),toggle=el('button',undefined,'catalogue-map-toggle');
  const action=el('span'),icon=svgEl('svg',{viewBox:'0 0 48 36',width:48,height:36,'aria-hidden':'true'});
@@ -549,7 +574,26 @@ function catalogue(){
   const pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,pages-1);const current=filtered.slice(page*size,(page+1)*size);
   // Grouped, a heading row starts each group on the page, counting everyone in it.
   const out=[],sizes=new Map;let last=null;if(grouped)filtered.forEach(r=>{const k=groupName(r);sizes.set(k,(sizes.get(k)||0)+1);});
-  for(const r of current){if(grouped){const k=groupName(r);if(k!==last){last=k;const tr=el('tr',undefined,'group'),th=el('th',k),n=sizes.get(k);th.colSpan=heads.length||8;th.scope='colgroup';th.append(el('span',` · ${n.toLocaleString()} ${n===1?'person':'people'}`,'meta'));tr.append(th);out.push(tr);}}out.push(r.row);}
+  if(table){
+   table.classList.toggle('catalogue-profiles-collapsed',!showProfiles);
+   if(showProfiles)heads[0].after(profileHeading);else profileHeading.remove();
+   profiles.textContent=(showProfiles?'Hide':'Show')+' profiles & updates';
+   profiles.setAttribute('aria-expanded',String(showProfiles));
+  }
+  for(const r of current){
+   if(grouped){
+    const k=groupName(r);
+    if(k!==last){
+     last=k;
+     const tr=el('tr',undefined,'group'),th=el('th',k),n=sizes.get(k);
+     th.colSpan=(heads.length||8)+Number(showProfiles);th.scope='colgroup';
+     th.append(el('span',` · ${n.toLocaleString()} ${n===1?'person':'people'}`,'meta'));
+     tr.append(th);out.push(tr);
+    }
+   }
+   if(table)profileColumn(r.row);
+   out.push(r.row);
+  }
   if(compact)tbody.replaceChildren(...out);else{const shown=new Set(current);records.forEach(r=>r.row.hidden=!shown.has(r));tbody.replaceChildren(...out,...records.filter(r=>!shown.has(r)).map(r=>r.row));}
   const map=view.value==='map',standalone=map&&filters.mapOnly.checked,tree=byTree.checked&&!standalone;
   const everyone=records.length.toLocaleString(),n=filtered.length,range=standalone?'shown on the map':tree?'shown in one tree':n?`${(page*size+1).toLocaleString()}–${(page*size+current.length).toLocaleString()} shown`:'none shown';
@@ -577,7 +621,9 @@ function catalogue(){
   filters.locationField.hidden=detailLabel.hidden;
   filters.familyField.hidden=tree||!byBranch.checked;
   filters.pageField.hidden=tree;
-  for(const label of [locationLabel,branchLabel,surnameLabel])label.hidden=tree;
+  grouping.hidden=groupBy.value!=='combined';
+  profiles.hidden=tree||!table;
+  settings.hidden=tree;
   if(tree){
    if(!lineage){
     const role=r=>{
@@ -612,11 +658,19 @@ function catalogue(){
  for(const kind of ['death','birth'])if(!params.has('year_from')&&!params.has('year_to')&&(params.get(`${kind}_from`)||params.get(`${kind}_to`))){params.set('date_type',kind);params.set('year_from',params.get(`${kind}_from`)||'');params.set('year_to',params.get(`${kind}_to`)||'');}
  if(params.get('no_parent')==='1')for(const k of ['missing_father','missing_mother'])params.set(k,'1');
  for(const [key,n] of state){const v=params.get(key);if(v!==null)put(n,v);}
+ const activeModes=Object.keys(modes).filter(k=>modes[k].checked);
+ groupBy.value=byTree.checked?'tree':activeModes.length>1?'combined':activeModes[0]||'none';
  const idle=()=>state.every(([key,n])=>KEEP.has(key)||value(n).trim()===defaults.get(n));
  const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);[...state.map(([key])=>key),...LEGACY].forEach(key=>u.searchParams.delete(key));for(const [key,n] of state){if(view.value!=='map'&&key.startsWith('map'))continue;const v=value(n);if(v.trim()!==''&&v!==defaults.get(n))u.searchParams.append(key,v);}lineage?.write(u.searchParams,byTree.checked);
   if(page>0&&!host.hidden)u.searchParams.set('page',String(page+1));
   if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* file:// pages may refuse a new address; the filters still work */}};
  const changed=()=>{page=0;render();keep();};
+ groupBy.addEventListener('change',()=>{
+  for(const [key,box] of Object.entries(modes)){
+   if(groupBy.value!=='combined'||key==='tree')box.checked=key===groupBy.value;
+  }
+  changed();
+ });
  for(const [,n] of state){if(n===surnameLink)continue;for(const c of n.radios||[n])c.addEventListener(c.tagName==='INPUT'&&!['checkbox','radio'].includes(c.type)?'input':'change',changed);}
  // Search (or Enter) closes the menus and, with a query, orders by best match; without the script the form is submitted.
  form.addEventListener('submit',e=>{e.preventDefault();pills.forEach(g=>{g.d.open=false;});if(search.value.trim())sort.value='relevance';changed();});
