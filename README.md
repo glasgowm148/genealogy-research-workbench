@@ -207,7 +207,7 @@ For a list of published people, use `dist/data/people-index.json`. Each entry po
 
 ## Documentation and development
 
-The [reader comparison](docs/parity.md) covers 102 Glasgow page groups. Automated checks build the fictional study and compare desktop and phone layouts with the saved measurements. The [developer guide](docs/development.md#comparing-two-built-readers) also explains how to compare two local builds by shared public identifiers without putting names or record paths in the results.
+The [reader comparison](docs/parity.md) covers 102 Glasgow page groups. Automated checks build the fictional study and compare desktop and phone layouts with the saved measurements. Each browser run also saves a view of every page group at both widths in the `alderwick-layout` artifact. The [developer guide](docs/development.md#comparing-two-built-readers) explains how to compare two local builds by shared public identifiers without putting names or record paths in the results.
 
 | Guide | Contents |
 | --- | --- |

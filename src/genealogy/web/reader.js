@@ -1455,9 +1455,13 @@
       if(chapters.childElementCount)county.querySelector('.study-meta').before(chapters);
     }
     const reading=node('div',null,'study-reading-text');
-    while(stats.nextSibling)reading.append(stats.nextSibling);
+    // The opening map and research question share the full width of a
+    // geographic study. Start the chapter sidebar below that introduction.
+    const introduction=main.querySelector(':scope > :is(#county-study,#place-study) ~ .study-header');
+    const start=introduction||stats;
+    while(start.nextSibling)reading.append(start.nextSibling);
     layout.append(nav,reading);
-    stats.after(layout);
+    start.after(layout);
     // Older reading links used a bare topic or a topic with underscores.
     function revealHeading(hash){
       if(!hash)return;
