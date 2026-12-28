@@ -13,6 +13,7 @@ from . import browse as catalogue_indexes, candidates, duplicates, family_page, 
 from .editorial import collection_status, correction_link, explore, maintainer, record_groups, research_tools, resources, study_library, transcription_guide
 from .transcription import family_guide, guided_reading
 from .maps import boundary_paths
+from .portable import STANDALONE
 from .study_page import Notebook
 from .shell import ICONS, latest_date, readable_date
 from .config import ProjectConfig, home_settings
@@ -73,6 +74,7 @@ class Reader:
     similar: dict[str, list[tuple[str, duplicates.Comparison]]] = field(default_factory=dict)
     area_members: dict[str, tuple[str, list[str]]] = field(default_factory=dict)
     notebook_guides: dict[str, Notebook] = field(default_factory=dict)
+    atlas_path: str = STANDALONE
 
     def __post_init__(self):
         self.source_groups = set()
@@ -1411,7 +1413,7 @@ class Reader:
             choices.append(("data/people-index.json", "people-index.json", "Start with names, public identifiers and links to profiles."))
         if person:
             choices.extend([
-                ("assets/unified/atlas-standalone.html", "Offline family atlas",
+                (self.atlas_path, "Offline family atlas",
                  "Open the interactive tree and save the single HTML file to explore without a connection."),
                 (person["json_url"], "Per-person dossier", "Inspect published claims, sources and findings."),
                 (person["network_url"], "Immediate-family network", "Check close relatives and each link’s assessment."),

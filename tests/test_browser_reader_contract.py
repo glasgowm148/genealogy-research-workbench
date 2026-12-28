@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from urllib.parse import urlsplit
+from urllib.parse import urldefrag, urlsplit
 
 from tools.build_demo import build_demo
 from tools.compare_reader import PROFILE_FOCUS
@@ -48,8 +48,15 @@ class ReaderLayoutTests(unittest.TestCase):
                 url = page_url(self.host, path)
                 if section in PROFILE_FOCUS:
                     url += "#" + PROFILE_FOCUS[section]
+                # Successive embedded sections can share one dossier. A
+                # fragment-only navigation has no new HTTP response.
+                previous = page.url
                 response = page.goto(url, wait_until="load", timeout=15000)
-                self.assertTrue(response and response.ok)
+                if response is None:
+                    self.assertEqual(urldefrag(previous).url, urldefrag(url).url)
+                    self.assertEqual(page.url, url)
+                else:
+                    self.assertTrue(response.ok)
                 page.wait_for_function("""() => document.readyState === 'complete'
                     && !document.querySelector('meta[http-equiv="refresh" i]')""", timeout=10000)
                 self.assertEqual(urlsplit(page.url).netloc, self.host)

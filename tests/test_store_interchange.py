@@ -14,6 +14,7 @@ from genealogy.store import open_project
 from genealogy.store.assets import prepare_managed, register_asset
 from genealogy.store.backup import create_backup, restore_backup, verify_backup
 from genealogy.store.build import LeakError, build_from_database, tree_digest
+from genealogy.store.errors import StoreError
 from genealogy.store.gedcom_export import export_gedcom
 from genealogy.store.native import dumps, export_document, import_document, logical_digest
 from genealogy.store.operations import import_genealogy_file, upgrade_cases
@@ -357,6 +358,38 @@ class PublicationAndBuild(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not made by a workbench build"):
             build_from_database(self.fx.project, other, build_date="2026-10-25")
         self.assertTrue((other / "site-2026.tar.gz").is_file())
+
+    def test_approved_atlas_owns_its_bookmarks_and_generated_atlas_remains_available(self) -> None:
+        from genealogy.store.assets import sha256_file
+        original = self.fx.directory / "evidence" / "original.html"
+        original.parent.mkdir()
+        original.write_text("<p>Alderwick atlas</p>")
+        self.fx.project.settings.asset_roots["evidence"] = "evidence"
+        originals = ["assets/research/atlas-standalone.html", "assets/unified/atlas-standalone.html", "onetree/index.html"]
+        with self.fx.write() as tx:
+            register_asset(self.fx.project, tx, original, root="evidence", kind="document")
+            for path in originals:
+                self.fx.research.add_approval(tx, kind="exact_file", target=path,
+                                              sha256=sha256_file(original), authority="Demo owner")
+        out = self.fx.root / "site"
+        build_from_database(self.fx.project, out, build_date="2026-10-25")
+        for path in originals:
+            self.assertEqual(original.read_bytes(), (out / path).read_bytes())
+        entries = json.loads((out / "data/entry-points.json").read_text())
+        self.assertNotIn(originals[0], entries)
+        self.assertNotIn("onetree/", entries)
+        atlas = entries["onetree/standalone/"]
+        self.assertEqual("assets/workbench/atlas-standalone.html", atlas)
+        self.assertIn("data-portable", (out / atlas).read_text())
+        self.assertIn(atlas, (out / "data.html").read_text())
+        self.assertIn(atlas, (out / "data/manifest.json").read_text())
+        self.assertFalse((out / "documents.html").exists())
+        with self.fx.write() as tx:
+            self.fx.research.add_approval(tx, kind="exact_file", target="catalogue.html",
+                                          sha256=sha256_file(original), authority="Demo owner")
+        with self.assertRaisesRegex(StoreError, "conflicts with another public file"):
+            build_from_database(self.fx.project, out, build_date="2026-10-25")
+        self.assertEqual(original.read_bytes(), (out / originals[0]).read_bytes())
 
     def test_exact_file_approvals_follow_the_bytes(self) -> None:
         crop = self.fx.directory / "evidence" / "will-crop.jpg"

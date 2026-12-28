@@ -291,6 +291,12 @@ class CatalogueTableBrowserTests(unittest.TestCase):
                 with self.subTest(site=site, width=width):
                     self.page.set_viewport_size({'width': width, 'height': 900})
                     self.open(site, '?group_location=1&birth_from=1700')
+                    self.assertTrue(self.page.locator('.catalogue-query svg[aria-hidden="true"]').is_visible())
+                    heading = self.page.locator('.catalogue-statistics-heading').first
+                    if heading.is_visible():
+                        title, link = heading.locator('h2').bounding_box(), heading.locator('a').bounding_box()
+                        self.assertGreaterEqual(link["x"], title["x"] + title["width"] - 1)
+                        self.assertLess(abs(title["y"] - link["y"]), 12)
                     self.page.locator('details.filter-group > summary', has_text='Dates').click()
                     self.assertTrue(self.page.get_by_label('To year').is_visible())
                     self.assertEqual('birth', self.page.get_by_label('Dates apply to').input_value())  # ?birth_from= read as a birth range

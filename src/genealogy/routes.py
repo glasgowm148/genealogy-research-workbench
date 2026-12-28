@@ -13,6 +13,7 @@ import unicodedata
 from urllib.parse import urlencode, urlsplit
 
 from . import browse
+from .portable import STANDALONE
 
 # The permanent documents and their canonical URLs remain the flat portable files.
 # The shared reader also understands older bookmarks to the surname project's sections.
@@ -25,9 +26,9 @@ ENTRY_POINTS = {
     "catalogue/browse/": "person-index.html",
     "branches/": "branches.html",
     "onetree/": "tree.html",
-    "onetree/standalone/": "assets/unified/atlas-standalone.html",
-    "onetree/standalone/template.html": "assets/unified/atlas-standalone.html",
-    "assets/research/atlas-standalone.html": "assets/unified/atlas-standalone.html",
+    "onetree/standalone/": STANDALONE,
+    "onetree/standalone/template.html": STANDALONE,
+    "assets/research/atlas-standalone.html": STANDALONE,
     "onetree/progress/": "findings.html#research-progress",
     "map/": "map.html",
     "map/advanced.html": "advanced-map.html",
@@ -211,7 +212,8 @@ def item_routes(reader, outputs):
 
 
 def directory_routes(
-    outputs: MutableMapping[str, str], routes: dict[str, tuple[str, str]], base: str | None, source_types: dict[str, str], reader
+    outputs: MutableMapping[str, str], routes: dict[str, tuple[str, str]], base: str | None,
+    source_types: dict[str, str], reader, *, reserved: frozenset[str] = frozenset()
 ) -> None:
     """Add redirects only to documents produced in this build, never to upstream sites."""
     aliases = {**item_routes(reader, outputs), **ENTRY_POINTS}
@@ -229,10 +231,12 @@ def directory_routes(
             aliases[target[:-5] + "/"] = target
     built = {}
     for alias, target in aliases.items():
+        if target == STANDALONE:
+            target = reader.atlas_path
         url = urlsplit(target)
         document, fragment = url.path, url.fragment
         path = entry_path(alias)
-        if document not in outputs or path in outputs:
+        if document not in outputs or path in outputs or path in reserved:
             continue
         title = escape(routes.get(document, ("", "Open this section"))[1])
         relative = posixpath.relpath(document, posixpath.dirname(path))
@@ -249,6 +253,6 @@ def directory_routes(
             f'<body><main><h1>{title}</h1><a href="{href}">Open {title}</a></main></body></html>'
         )
         built[alias] = target
-    if "findings.xml" in outputs:
+    if "findings.xml" in outputs and "latest-findings/feed.xml" not in reserved:
         outputs["latest-findings/feed.xml"] = outputs["findings.xml"]
     outputs["data/entry-points.json"] = json.dumps(built, indent=2, sort_keys=True) + "\n"

@@ -118,7 +118,7 @@ DATA_FILES.add("data/progress-history.json")  # kept between builds: the progres
 PROGRESS_COUNTS = ("people", "with_assessed_parent", "parent_links", "assessed_parent_links", "connected_groups", "family_heads",
                    "open_questions", "draft_findings")
 DATA_FILES |= {"data/search-index.json", "data/search-index.js"}  # the sidebar search: titles and one short line per record
-DATA_FILES.update({"data/portable-atlas.js", portable.STANDALONE, "assets/crest.svg"})
+DATA_FILES.update({"data/portable-atlas.js", portable.STANDALONE, portable.ALTERNATE, "assets/crest.svg"})
 DATA_FILES.add("data/source-index.js")  # searchable bibliography on a paginated sources page
 DATA_FILES.add("data/records-index.js")  # the records table: one compact row per public citation
 DATA_FILES.add("data/findings-index.js")  # a long findings log's filters search every finding, not only the newest
@@ -314,6 +314,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     base_url = _base_url(config)
     contact = site_contact(config.raw.get("site", {}))
     routes = {**ROUTES, **({"corrections.html": OPTIONAL_ROUTES["corrections.html"]} if contact.keys() & {"email", "url"} else {})}
+    # Bookmarks may coincide with an approved original, including an HTML
+    # atlas. Reserve the names before filtering links for the document gallery.
+    reserved = frozenset(published_files or ())
     published_files = {p: ids for p, ids in (published_files or {}).items() if document_target(p)}
     if published_files:
         routes["documents.html"] = OPTIONAL_ROUTES["documents.html"]
@@ -4084,7 +4087,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return ('<header class="catalogue-intro"><h1>Find a person</h1>'
                 f'<p class="lede">{_text(lede)}</p></header>'
                 + f'<form class="catalogue-finder" id="catalogue-filters" action="catalogue.html" method="get" role="search" aria-label="Find a person" data-catalogue-form{attr("data-surname", catalogue_surname)}>'
-                + f'<div class="catalogue-query"><label class="sr-only" for="catalogue-query">Search people</label><input id="catalogue-query" name="q" type="search" data-search placeholder="{_text(placeholder)}"><button type="submit">Search</button></div>'
+                + '<div class="catalogue-query"><label class="sr-only" for="catalogue-query">Search people</label>'
+                + shell.icon("search")
+                + f'<input id="catalogue-query" name="q" type="search" data-search placeholder="{_text(placeholder)}"><button type="submit">Search</button></div>'
                 + '<div class="filter-pills" role="group" aria-label="Filter people">' + "".join(panel(*p) for p in panels) + "</div>"
                 + '<noscript><p class="note">Searching and filtering happen in the browser: without JavaScript this page lists the people in name order, and the menus only record what you choose.</p></noscript>'
                 + '</form><p id="site-status" role="status"></p>')
@@ -4434,7 +4439,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     guides = study_page.notebook_guides(studies, people, study_urls, prose, notebook_locator) if directory_urls else {}
     reader = Reader(project, config, routes, record_routes, readable, place_region_of,
                     directories.Directories(pages, extra_titles, reader_files), similar=similar, area_members=area_members,
-                    notebook_guides=guides, findings_by_date=latest_first)
+                    notebook_guides=guides, findings_by_date=latest_first,
+                    atlas_path=portable.ALTERNATE if portable.STANDALONE in reserved else portable.STANDALONE)
     reader.finding_indexes(finding_groups, newest_finding, subject_paths)
     reader.families(connected, earliest_of, cohort_rows, events_by_person, studies_by_subject, group_name, PARENT_KINDS, rejected)
     profiles = PublicProfiles(reader, PARENT_KINDS, PARTNER_KINDS, SIBLING_KINDS, base_url) if directory_urls else None
@@ -4626,9 +4632,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         else:
             raise FileNotFoundError(f"website asset missing: {asset}")
     if people:
-        portable.publish_atlas(outputs, pages["tree.html"], config.name, standalone=directory_urls)
+        portable.publish_atlas(outputs, pages["tree.html"], config.name, standalone=reader.atlas_path if directory_urls else None)
     if directory_urls:
-        web_routes.directory_routes(outputs, {**routes, **extra_titles}, base_url, source_sections, reader)
+        web_routes.directory_routes(outputs, {**routes, **extra_titles}, base_url, source_sections, reader, reserved=reserved)
         public_index.discover(outputs, reader, cohort_rows, finding_subjects, base_url, build_date,
                               edges=cohort_edges, descendants=descendants)
     # Validate every destination before writing anything, including symlink escapes.

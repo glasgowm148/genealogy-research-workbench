@@ -13,9 +13,10 @@ from .shell import CREST
 
 
 STANDALONE = "assets/unified/atlas-standalone.html"
+ALTERNATE = "assets/workbench/atlas-standalone.html"
 
 
-def publish_atlas(files: MutableMapping[str, str], tree: str, title: str, *, standalone: bool) -> None:
+def publish_atlas(files: MutableMapping[str, str], tree: str, title: str, *, standalone: str | None) -> None:
     """Bundle only the workspace and the static resources it uses.
 
     Work from the same public scripts as the main tree. No browser storage,
@@ -69,5 +70,5 @@ def publish_atlas(files: MutableMapping[str, str], tree: str, title: str, *, sta
         write("</body></html>\n")
     encoded = b64encode(stream.getvalue()).decode("ascii")
     if standalone:
-        files[STANDALONE] = "".join(parts)
+        files[standalone] = "".join(parts)
     files["data/portable-atlas.js"] = f'window.GENEALOGY_PORTABLE_ATLAS="{encoded}";\n'
