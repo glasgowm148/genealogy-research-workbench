@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.reader_contract import CONTRACT, examples, load, metrics, mismatches, reader_sources, reference_style, snapshot
+from tools.reader_contract import CONTRACT, examples, load, metrics, mismatches, reader_sources, reference_style, snapshot, source_changes
 
 
 class ReaderContractTests(unittest.TestCase):
@@ -38,6 +38,22 @@ class ReaderContractTests(unittest.TestCase):
         raw["overflow"] = 5
         raw["rail"] = {"x": 0, "y": 0, "width": 100, "background": "green", "color": "white"}
         self.assertEqual(len(list(mismatches(raw, expected))), 3)
+
+    @patch("tools.reader_contract.tracked_groups", return_value={"/"})
+    def test_staged_and_published_sources_require_an_exact_reviewed_revision(self, tracked):
+        first = {"builders": [2, "a"], "scripts": [1, "b"]}
+        other = {"builders": [2, "c"], "scripts": [1, "d"]}
+        inventory = {"comparison": [{"section": "/", "target": "index.html"}], "missing": []}
+        views = {"/": {size: {"reference": {}} for size in ("1440", "390")}}
+        with patch("tools.reader_contract.reader_sources", side_effect=(first, other)):
+            data = snapshot(inventory, views, Path("local"), Path("public"))
+        for sources in (first, other):
+            self.assertEqual([], source_changes(sources, data))
+        self.assertEqual(["builders"], source_changes({**first, "builders": other["builders"]}, data))
+        self.assertEqual(["scripts"], source_changes({"builders": first["builders"]}, data))
+        tracked.side_effect = [{"/"}, {"/", "records/"}]
+        with patch("tools.reader_contract.reader_sources", return_value=first), self.assertRaisesRegex(ValueError, "routes"):
+            snapshot(inventory, views, Path("local"), Path("public"))
 
     @patch("tools.reader_contract.reader_sources", lambda repo: {})
     @patch("tools.reader_contract.tracked_groups", return_value={"/"})
@@ -75,6 +91,18 @@ class ReaderContractTests(unittest.TestCase):
         page["heading"]["x"] = 48
         self.assertIn("heading_edges", next(mismatches(page, story)))
         self.assertIn("title_start", " ".join(mismatches(page, expected)))
+
+    def test_landing_title_offset_ignores_scroll_but_detects_a_shift_within_main(self):
+        page = {"heading": {"x": 40, "y": 110}, "main": {"x": 0, "y": 40, "width": 900},
+                "content": {"x": 40, "width": 820}, "overflow": 0}
+        expected = reference_style("branches/", page)
+        self.assertEqual([40, 70], expected["title_start"])
+        page["heading"]["y"] -= 250
+        page["main"]["y"] -= 250
+        self.assertEqual([], list(mismatches(page, expected)))
+        page["heading"]["y"] += 3
+        self.assertIn("title_start", next(mismatches(page, expected)))
+        self.assertEqual([40], reference_style("People", page)["title_start"])
 
     def test_secondary_type_checks_ignore_wrapping_and_keep_navigation_separate(self):
         style = {"font": "Georgia", "size": 18, "line": 24, "color": "green", "weight": 500}

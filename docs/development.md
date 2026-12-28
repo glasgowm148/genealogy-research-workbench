@@ -82,7 +82,11 @@ For each shared profile, `profiles.bookmarks` counts addresses that work directl
 
 If both readers publish WikiTree IDs, the inventory also compares uniquely matched profiles. It counts matching display names, birth and death years and links to parents, children, spouses and siblings between people present on both sides. Each profile’s outgoing links count once per relative in each group. The comparison checks the reverse link separately and excludes links marked `contradicted` or `disproved`. A missing year is separate from a conflicting year. The `date_text` and `place_text` totals compare exact wording. A year can agree even when only one reader shows a full date. Profiles are never paired on a name alone. The browser comparison prefers the same person when both profiles use the same layout. Different publication rules can change the totals. Review the underlying data locally before drawing conclusions.
 
+The layout check measures title position relative to the main content on fixed landing pages. A jump to an anchor can move both by the same amount. The check also covers column edges and title alignment with a one-pixel tolerance.
+
 After reviewing a deliberate design change, use `python tools/reader_contract.py --glasgow ../wikitree-api-scrape --record output/sections.json output/layout.json` to propose an updated baseline. Compare the builds from the same revisions used to record the checksums. Inspect the diff in routes, code checksums and CSS measurements before committing. Keep the local reports and captures out of source control.
+
+If the public Glasgow checkout is behind a reviewed local change, add `--also-reviewed /path/to/public-checkout` when recording. Compare both revisions first. Their tracked routes must agree, and each check must match one complete set of reader code checksums. Record again without this option when the two revisions converge.
 
 ## Layout
 

@@ -31,6 +31,12 @@ CONTROL_HINTS = {"Atlas page template", "Embedded atlas", "Older atlas addresses
 # A presentation has a full-bleed canvas behind its title. Its reading
 # column can sit outside main. Compare its visible masthead in both builds.
 PRESENTATIONS = {"Paternal-line readings", "Supplied paternal timeline", "timeline/", "timeline.html"}
+# Check the heading's vertical position on fixed landing pages. A map
+# toolbar, a wrapping comparison notice or an article masthead can change
+# height. The catalogue's old directory and file styles disagree on padding.
+LANDINGS = (set(SECTIONS.values()) | set(LEGACY)) - CONTROL_HINTS - PRESENTATIONS - {
+    "map/", "compare/advanced.html", "research/transcriptions/early-families/", "catalogue/",
+}
 
 
 def load(path):
@@ -96,6 +102,19 @@ def edges(page, area):
     return [box["x"], box["x"] + box["width"]]
 
 
+def title_start(page, *, vertical):
+    heading = page.get("heading")
+    if not heading:
+        return None
+    if not vertical:
+        return [heading["x"]]
+    main = page.get("main")
+    if not main or main.get("y") is None or heading.get("y") is None:
+        return None
+    # Anchored views can scroll before the screenshot is taken.
+    return [heading["x"], heading["y"] - main["y"]]
+
+
 def reference_style(section, page):
     style = metrics(page)
     # Map and tree controls occupy the full workspace and supply their
@@ -107,7 +126,7 @@ def reference_style(section, page):
         column = "main"
     style[column + "_edges"] = edges(page, column)
     if column != "heading" and page.get("heading"):
-        style["title_start"] = [page["heading"]["x"]]
+        style["title_start"] = title_start(page, vertical=section in LANDINGS and "y" in page["heading"])
     if section in PROFILE_PAGES or section in CONTROL_HINTS:
         # A dossier may open with dates, an authored introduction or a
         # research update. Atlas and map controls use their own help text.
@@ -123,7 +142,7 @@ def reference_style(section, page):
     return style
 
 
-def snapshot(inventory, layout, repo):
+def snapshot(inventory, layout, repo, also_reviewed=None):
     """Keep fixed routes, portable targets, source checksums and measured CSS properties."""
     rows = {r["section"]: r["target"] for r in inventory["comparison"]}
     if (not rows or inventory["missing"] or rows.keys() != layout.keys()
@@ -145,14 +164,23 @@ def snapshot(inventory, layout, repo):
     targets = set(files.get("same_path", [])) | set(files.get("alternatives", {}).values())
     if files.get("missing") or not targets <= DOWNLOADS:
         raise ValueError("Check the fixed downloads against the extended fictional reader")
-    return {"tracked": sorted(tracked), "sources": reader_sources(repo), "downloads": sorted(targets),
-            "styles": styles, "groups": groups}
+    result = {"tracked": sorted(tracked), "sources": reader_sources(repo), "downloads": sorted(targets),
+              "styles": styles, "groups": groups}
+    if also_reviewed:
+        if tracked_groups(also_reviewed) != tracked:
+            raise ValueError("Both reviewed revisions must have the same tracked routes")
+        other = reader_sources(also_reviewed)
+        if other != result["sources"]:
+            result["also_reviewed"] = other
+    return result
 
 
 def write_snapshot(data):
     # One line per layout and page group keeps subsequent reviews small.
     parts = ['  "tracked": ' + json.dumps(data["tracked"])]
     parts.append('  "sources": ' + json.dumps(data["sources"]))
+    if "also_reviewed" in data:
+        parts.append('  "also_reviewed": ' + json.dumps(data["also_reviewed"]))
     parts.append('  "downloads": ' + json.dumps(data["downloads"]))
     parts.append('  "styles": [\n    ' + ',\n    '.join(map(json.dumps, data["styles"])) + '\n  ]')
     parts.append('  "groups": {\n' + ',\n'.join(
@@ -187,7 +215,7 @@ def mismatches(page, expected):
             if values is None:
                 continue
             if area == "title_start":
-                measured = [page["heading"]["x"]] if page.get("heading") else None
+                measured = title_start(page, vertical=len(values) == 2)
             else:
                 measured = edges(page, area.removesuffix("_edges"))
             # Browser rounding can move a boundary by a single CSS pixel.
@@ -202,18 +230,31 @@ def mismatches(page, expected):
             yield "unexpected sidebar"
 
 
+def source_changes(sources, baseline):
+    # Require one complete revision. Combining scripts from one reviewed
+    # build with different builders from the other calls for a fresh review.
+    if sources == baseline.get("also_reviewed"):
+        return []
+    first = baseline["sources"]
+    return sorted(key for key in sources.keys() | first.keys() if sources.get(key) != first.get(key))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--site", type=Path, help="Check an extended fictional build")
     parser.add_argument("--glasgow", type=Path, help="Check the tracked routes of a Glasgow checkout")
+    parser.add_argument("--also-reviewed", type=Path,
+                        help="With --record, include a second reviewed checkout while publication is pending")
     parser.add_argument("--record", type=Path, nargs=2, metavar=("INVENTORY", "LAYOUT"),
                         help="Explicitly review a new baseline from a full local comparison")
     args = parser.parse_args()
     if args.record:
         if not args.glasgow or args.site:
             parser.error("Recording requires --glasgow and no --site")
-        write_snapshot(snapshot(*map(load, args.record), args.glasgow))
+        write_snapshot(snapshot(*map(load, args.record), args.glasgow, args.also_reviewed))
         return
+    if args.also_reviewed:
+        parser.error("--also-reviewed only applies when recording a baseline")
     if not args.site and not args.glasgow:
         parser.error("Select --site, --glasgow or both")
     baseline = load(CONTRACT)
@@ -223,7 +264,7 @@ def main():
             raise SystemExit(f"Glasgow route groups changed. Added {sorted(actual-expected)}, removed {sorted(expected-actual)}")
         print(f"Verified {len(actual)} tracked Glasgow route groups")
         sources = reader_sources(args.glasgow)
-        changed = [key for key, values in sources.items() if values != baseline["sources"].get(key)]
+        changed = source_changes(sources, baseline)
         if changed:
             raise SystemExit("Glasgow reader code changed (" + ", ".join(changed) +
                              "). Compare both builds before refreshing the baseline. See docs/development.md.")
