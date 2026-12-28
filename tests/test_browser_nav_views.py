@@ -35,7 +35,7 @@ class CatalogueViewsBrowserTests(unittest.TestCase):
         example = CaseStore(ROOT / 'examples/demo/cases').load(config.default_case)
         build_site(example, config, root)
         config.catalogue['default_view'] = cls.labels[1]
-        build_site(example, config, root / 'filtered')
+        build_site(example, config, root / 'filtered', directory_urls=True)
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(root)))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -79,6 +79,21 @@ class CatalogueViewsBrowserTests(unittest.TestCase):
         self.page.reload(wait_until='networkidle')
         self.assertEqual([['People search', 'page']], self.current())
         self.open('filtered/catalogue.html?no_external=1')
+        self.assertEqual([[self.labels[0], 'page']], self.current())
+        self.assertNotIn('year_to', self.page.url)
+
+    def test_directory_bookmark_keeps_opening_and_cleared_views(self):
+        self.open('filtered/catalogue/')
+        self.assertEqual('directory', self.page.locator('body').get_attribute('data-edition'))
+        self.assertEqual([[self.labels[1], 'page']], self.current())
+        self.assertIn('year_to=1799', self.page.url)
+        self.page.get_by_role('button', name='Clear search and filters').click()
+        self.assertIn('edition=directory', self.page.url)
+        self.assertIn('all=1', self.page.url)
+        self.page.reload(wait_until='networkidle')
+        self.assertEqual([['People search', 'page']], self.current())
+        self.assertNotIn('year_to', self.page.url)
+        self.open('filtered/catalogue/?no_external=1')
         self.assertEqual([[self.labels[0], 'page']], self.current())
         self.assertNotIn('year_to', self.page.url)
 

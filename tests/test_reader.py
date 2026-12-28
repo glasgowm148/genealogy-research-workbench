@@ -450,6 +450,10 @@ class ReaderTests(unittest.TestCase):
             self.assertIn(path, redirects)
         self.assertNotIn("documents/", redirects)
         self.assertEqual(redirects["timeline/"], "paternal-timeline.html")
+        self.assertEqual(redirects["catalogue/"], "catalogue.html?edition=directory")
+        self.assertEqual(redirects["catalogue/advanced.html"], "catalogue.html")
+        self.assertEqual(redirects["assets/research/atlas-standalone.html"],
+                         "assets/unified/atlas-standalone.html?edition=research")
         for alias in ("onetree/standalone/", "onetree/standalone/template.html"):
             self.assertEqual(redirects[alias], "assets/unified/atlas-standalone.html")
         self.assertEqual(redirects["compare/advanced.html"], "compare.html?edition=advanced")

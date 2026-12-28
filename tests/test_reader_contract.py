@@ -121,6 +121,27 @@ class ReaderContractTests(unittest.TestCase):
         self.assertNotIn("lead", reference_style("Embedded findings", page))
         self.assertIn("content", reference_style("Embedded findings", page))
 
+    def test_bookmark_editions_keep_their_own_type_and_spacing(self):
+        contract = load(CONTRACT)
+        for section in ("catalogue/", "assets/research/atlas-standalone.html"):
+            target, *indices = contract["groups"][section]
+            self.assertIn("?edition=", target)
+            for index in indices:
+                style = contract["styles"][index]
+                for key in ("content", "lead", "section"):
+                    self.assertIsNotNone(style[key])
+                if section == "catalogue/":
+                    self.assertEqual(2, len(style["title_start"]))
+
+    def test_control_hints_allow_higher_contrast_but_flag_type_changes(self):
+        page = {"lead": {"font": "sans-serif", "size": 11, "line": 16.5, "weight": 400,
+                         "color": "gray"}, "overflow": 0}
+        expected = reference_style("Embedded atlas", page)
+        page["lead"]["color"] = "black"
+        self.assertEqual([], list(mismatches(page, expected)))
+        page["lead"]["size"] = 16
+        self.assertIn("hint_type", next(mismatches(page, expected)))
+
     def test_missing_shortcut_or_empty_template_fails_even_if_the_home_page_exists(self):
         contract = load(CONTRACT)
         with tempfile.TemporaryDirectory() as tmp:

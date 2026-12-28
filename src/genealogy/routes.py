@@ -19,7 +19,7 @@ from .portable import STANDALONE
 # The permanent documents and their canonical URLs remain the flat portable files.
 # The shared reader also understands older bookmarks to the surname project's sections.
 ENTRY_POINTS = {
-    "catalogue/": "catalogue.html",
+    "catalogue/": "catalogue.html?edition=directory",
     "people/": "catalogue.html",
     "people/early-bearers/": "browse/early-bearers.html",
     "people/early-bearers.html": "browse/early-bearers.html",
@@ -29,7 +29,7 @@ ENTRY_POINTS = {
     "onetree/": "tree.html",
     "onetree/standalone/": STANDALONE,
     "onetree/standalone/template.html": STANDALONE,
-    "assets/research/atlas-standalone.html": STANDALONE,
+    "assets/research/atlas-standalone.html": STANDALONE + "?edition=research",
     "onetree/progress/": "findings.html#research-progress",
     "map/": "map.html",
     "map/advanced.html": "advanced-map.html",
@@ -257,9 +257,10 @@ def directory_routes(
             aliases[target[:-5] + "/"] = target
     built = {}
     for alias, target in aliases.items():
-        if target == STANDALONE:
-            target = reader.atlas_path
         url = urlsplit(target)
+        if url.path == STANDALONE:
+            url = url._replace(path=reader.atlas_path)
+            target = url.geturl()
         document, fragment = url.path, url.fragment
         path = entry_path(alias)
         if document not in outputs or path in outputs or path in reserved:

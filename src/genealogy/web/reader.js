@@ -7,6 +7,11 @@
   const base = new URL(root || './', location.href);
   const current = location.pathname.slice(base.pathname.length) || 'index.html';
   const view = document.body.dataset.view;
+  const edition = new URLSearchParams(location.search).get('edition');
+  if ((view === 'people' && edition === 'directory') ||
+      (document.body.hasAttribute('data-portable') && edition === 'research')) {
+    document.body.dataset.edition = edition;
+  }
   const node = (tag, value, cls) => {
     const el = document.createElement(tag);
     if (value != null) el.textContent = value;

@@ -164,6 +164,8 @@ An export supplies recorded tree assertions. It cannot manufacture missing sourc
 
 The reusable package includes the research model, adapters, local upload workflow and general website. The Glasgow study’s historical research, surname rules, private records, custom editorial pages and DNA studies remain in that project.
 
+Directory builds preserve the compact layout at `catalogue/` and the research edition at `assets/research/atlas-standalone.html`. Catalogue bookmarks open with your project's default filters unless the link specifies a search. Clearing the filters and reloading keeps the complete list visible.
+
 If your project already publishes an original atlas through exact-file approvals, its bookmarks still open those approved files. The **Data** page links to the offline atlas built from your current public tree. A conflict with a primary page such as the catalogue stops the build and leaves the last successful site in place.
 
 For a portable edition of an existing site, set `approved_files = "documents"` under `[site]` in `genealogy.toml`. The reader copies approved images, PDFs and plain text and supplies its own pages, scripts, data and shortcuts. The private build report lists the files left out. See [publishing approved files](docs/deployment.md#publishing-approved-files).

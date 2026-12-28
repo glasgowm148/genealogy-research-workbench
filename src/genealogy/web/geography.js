@@ -533,7 +533,7 @@ window.GenealogyGeography = async api => {
   const modeButtons = node('div', null, 'geo-switch');
   const pinButtons = node('div', null, 'geo-switch geo-pin-switch');
   const pinCaption = node('p',null,'meta');
-  const panelTotal = node('p',null,'geo-panel-total');
+  const panelTotal = node('p',null,'geo-panel-total tool-intro');
   const legend = node('div', null, 'geo-line-key');
   const firstYear = years.reduce((min, y) => Math.min(min, y), Infinity);
   const cutoff = firstYear < 1700 ? 1699 : firstYear + 49;

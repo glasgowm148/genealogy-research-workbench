@@ -659,7 +659,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  bar.after(shortcuts,directory);
  const directorySearch=el('input');directorySearch.type='search';directorySearch.placeholder='Person, family, place or ID';
  const directoryKicker=el('span','A readable route into the canopy','eyebrow');
- const directoryTitle=el('h3'),summary=el('p',undefined,'meta'),list=el('ul',undefined,'atlas-directory-list');
+ const directoryTitle=el('h2'),summary=el('p',undefined,'atlas-directory-summary'),list=el('ul',undefined,'atlas-directory-list');
  summary.setAttribute('role','status');list.setAttribute('role','list');
  const action=(text,run)=>{const b=button(text);b.onclick=run;return b;};
  const orders={

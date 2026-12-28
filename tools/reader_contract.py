@@ -33,9 +33,9 @@ CONTROL_HINTS = {"Atlas page template", "Embedded atlas", "Older atlas addresses
 PRESENTATIONS = {"Paternal-line readings", "Supplied paternal timeline", "timeline/", "timeline.html"}
 # Check the heading's vertical position on fixed landing pages. A map
 # toolbar, a wrapping comparison notice or an article masthead can change
-# height. The catalogue's old directory and file styles disagree on padding.
+# height.
 LANDINGS = (set(SECTIONS.values()) | set(LEGACY)) - CONTROL_HINTS - PRESENTATIONS - {
-    "map/", "compare/advanced.html", "research/transcriptions/early-families/", "catalogue/",
+    "map/", "compare/advanced.html", "research/transcriptions/early-families/",
 }
 
 
@@ -127,18 +127,15 @@ def reference_style(section, page):
     style[column + "_edges"] = edges(page, column)
     if column != "heading" and page.get("heading"):
         style["title_start"] = title_start(page, vertical=section in LANDINGS and "y" in page["heading"])
-    if section in PROFILE_PAGES or section in CONTROL_HINTS:
-        # A dossier may open with dates, an authored introduction or a
-        # research update. Atlas and map controls use their own help text.
-        style.pop("lead")
     if section in PROFILE_PAGES:
+        # A dossier may open with dates, an authored introduction or a research update.
+        style.pop("lead")
         style.pop("section")
-    # These aliases converge on a single workbench template. The primary
-    # routes supply the measurements when legacy editions disagree.
-    if section in {"assets/research/atlas-standalone.html", "catalogue/"}:
-        style.pop("section")
-    if section == "catalogue/":
-        style.pop("content")
+    elif section in CONTROL_HINTS and section != "assets/research/atlas-standalone.html":
+        # The controls use darker help text for contrast. Compare all its
+        # typography to Glasgow and check contrast separately with axe.
+        lead = style.pop("lead")
+        style["hint_type"] = lead[:-1] if lead else None
     return style
 
 
@@ -208,6 +205,7 @@ def examples(site, baseline):
 
 def mismatches(page, expected):
     actual = metrics(page)
+    actual["hint_type"] = actual["lead"][:-1] if actual["lead"] else None
     if page["overflow"] > 1:
         yield "horizontal overflow"
     for area, values in expected.items():

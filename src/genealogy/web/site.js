@@ -668,7 +668,8 @@ function catalogue(){
  const value=n=>n.type==='checkbox'?(n.checked?'1':''):n.value,defaults=new Map(state.map(([,n])=>[n,value(n)]));
  const put=(n,v)=>{if(n===surnameLink)n.put(v);else if(n.type==='checkbox')n.checked=v==='1';else if(n.tagName!=='SELECT'||[...n.options].some(o=>o.value===v))n.value=v;};
  const defaultView=form.dataset.defaultView;
- const params=new URLSearchParams(location.search||defaultView||'');
+ const incoming=catalogueQuery(location.search);
+ const params=incoming.size?incoming:new URLSearchParams(defaultView||'');
  filters.restore(params);
  if(/^\d+$/.test(params.get('page')))page=Math.max(0,Number(params.get('page'))-1);
  if(treeModule)LEGACY.push(...treeModule.translate(params));
@@ -685,7 +686,7 @@ function catalogue(){
   // A cleared search must stay clear after reloading or sharing its address.
   if(defaultView){
    u.searchParams.delete('all');
-   if(!u.search)u.searchParams.set('all','1');
+   if(!catalogueQuery(u.search).size)u.searchParams.set('all','1');
   }
   if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* file:// pages may refuse a new address; the filters still work */}};
  const changed=()=>{page=0;render();keep();};
@@ -721,8 +722,8 @@ function offlineAtlas(menu,activate,current){
  if(heading){
   const title=el('div',undefined,'portable-title');
   heading.replaceWith(title);
-  heading.textContent='Families and their branches';
-  title.append(heading,el('p','Follow the people, places and years in this tree.'));
+  heading.textContent='A family, in all its branches.';
+  title.append(heading,el('p','Follow the people, the places and the journeys between them.'));
  }
  const compact=matchMedia('(max-width:780px)');
  const close=el('button','Close navigation','portable-close');close.type='button';rail.prepend(close);
@@ -2561,11 +2562,18 @@ function openTargets(){
  open();
  window.addEventListener('hashchange',open);
 }
+// A bookmark's edition affects presentation only. It must not displace a
+// project's opening filters or prevent a saved view from being recognised.
+function catalogueQuery(search){
+ const params=new URLSearchParams(search);
+ params.delete('edition');
+ return params;
+}
 // The sidebar's saved catalogue views ([[catalogue.views]]): on the catalogue, the one whose query the address carries (in any order) is the current page.
 // The address changes as filters change, so it is read again after each interaction.
 function catalogueViews(){
  const links=$$('[data-catalogue-view]'),home=links.length?$('a[href$="catalogue.html"][aria-current="page"]',links[0].closest('ul')):null;if(!home)return;
- const pairs=q=>[...new URLSearchParams(q)].map(p=>JSON.stringify(p)).sort().join('&');
+ const pairs=q=>[...catalogueQuery(q)].map(p=>JSON.stringify(p)).sort().join('&');
  const mark=()=>{const here=pairs(location.search),current=links.find(a=>pairs(a.dataset.catalogueView)===here);for(const a of links){if(a===current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
   if(current)home.removeAttribute('aria-current');else home.setAttribute('aria-current','page');};
  mark();for(const type of ['input','change','click','keydown','submit'])document.addEventListener(type,()=>setTimeout(mark));window.addEventListener('popstate',mark);
