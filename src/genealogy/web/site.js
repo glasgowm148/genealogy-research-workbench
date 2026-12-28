@@ -667,7 +667,8 @@ function catalogue(){
  const inside=(c,d)=>c===surnameLink?d.contains(namePanel):c===gender?d.contains(radios[0]):c.nodeType===1&&d.contains(c);
  const value=n=>n.type==='checkbox'?(n.checked?'1':''):n.value,defaults=new Map(state.map(([,n])=>[n,value(n)]));
  const put=(n,v)=>{if(n===surnameLink)n.put(v);else if(n.type==='checkbox')n.checked=v==='1';else if(n.tagName!=='SELECT'||[...n.options].some(o=>o.value===v))n.value=v;};
- const params=new URLSearchParams(location.search);
+ const defaultView=form.dataset.defaultView;
+ const params=new URLSearchParams(location.search||defaultView||'');
  filters.restore(params);
  if(/^\d+$/.test(params.get('page')))page=Math.max(0,Number(params.get('page'))-1);
  if(treeModule)LEGACY.push(...treeModule.translate(params));
@@ -681,6 +682,11 @@ function catalogue(){
  const idle=()=>state.every(([key,n])=>KEEP.has(key)||value(n).trim()===defaults.get(n));
  const keep=()=>{clear.hidden=idle();try{const u=new URL(location.href);[...state.map(([key])=>key),...LEGACY].forEach(key=>u.searchParams.delete(key));for(const [key,n] of state){if(view.value!=='map'&&key.startsWith('map'))continue;const v=value(n);if(v.trim()!==''&&v!==defaults.get(n))u.searchParams.append(key,v);}lineage?.write(u.searchParams,byTree.checked);
   if(page>0&&!host.hidden)u.searchParams.set('page',String(page+1));
+  // A cleared search must stay clear after reloading or sharing its address.
+  if(defaultView){
+   u.searchParams.delete('all');
+   if(!u.search)u.searchParams.set('all','1');
+  }
   if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch(_){/* file:// pages may refuse a new address; the filters still work */}};
  const changed=()=>{page=0;render();keep();};
  groupBy.addEventListener('change',()=>{

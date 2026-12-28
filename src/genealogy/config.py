@@ -263,7 +263,7 @@ class ProjectConfig:
                 raise ValueError(f"{setting} names the same source type as source_types.{seen[same]}")
             seen[same] = key
 
-        self.catalogue_views  # validates [[catalogue.views]]
+        self.catalogue_default_query  # validates [[catalogue.views]] and the optional default
         unknown = set(self.names) - {"variants", "surname"}
         if unknown:
             raise ValueError(f"names has unknown settings: {', '.join(sorted(unknown))}")
@@ -328,6 +328,18 @@ class ProjectConfig:
                 raise ValueError(f"{setting}.query repeats an earlier view's query")
             result.append((label.strip(), urlencode(pairs)))
         return result
+
+    @property
+    def catalogue_default_query(self) -> str | None:
+        """Apply one of the public saved searches only when the reader opens without a query."""
+        views = self.catalogue_views
+        if "default_view" not in self.catalogue:
+            return None
+        name = self.catalogue["default_view"]
+        matches = [query for label, query in views if isinstance(name, str) and label == name.strip()]
+        if len(matches) != 1:
+            raise ValueError("catalogue.default_view must name exactly one saved catalogue view")
+        return matches[0]
 
     @property
     def catalogue_surname(self) -> str | None:

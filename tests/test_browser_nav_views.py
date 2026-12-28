@@ -32,7 +32,10 @@ class CatalogueViewsBrowserTests(unittest.TestCase):
         root = Path(cls.temp.name)
         config = ProjectConfig.load(ROOT / 'examples/demo/genealogy.toml')
         cls.labels = [label for label, _ in config.catalogue_views]
-        build_site(CaseStore(ROOT / 'examples/demo/cases').load(config.default_case), config, root)
+        example = CaseStore(ROOT / 'examples/demo/cases').load(config.default_case)
+        build_site(example, config, root)
+        config.catalogue['default_view'] = cls.labels[1]
+        build_site(example, config, root / 'filtered')
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(root)))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -66,6 +69,18 @@ class CatalogueViewsBrowserTests(unittest.TestCase):
 
     def current(self):
         return self.page.evaluate(CURRENT)
+
+    def test_custom_opening_view_yields_to_explicit_or_cleared_queries(self):
+        self.open('filtered/catalogue.html')
+        self.assertEqual([[self.labels[1], 'page']], self.current())
+        self.assertIn('year_to=1799', self.page.url)
+        self.page.get_by_role('button', name='Clear search and filters').click()
+        self.assertTrue(self.page.url.endswith('?all=1'), self.page.url)
+        self.page.reload(wait_until='networkidle')
+        self.assertEqual([['People catalogue', 'page']], self.current())
+        self.open('filtered/catalogue.html?no_external=1')
+        self.assertEqual([[self.labels[0], 'page']], self.current())
+        self.assertNotIn('year_to', self.page.url)
 
     def test_the_view_the_address_carries_is_current(self):
         self.open('catalogue.html')

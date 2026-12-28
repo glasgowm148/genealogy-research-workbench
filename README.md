@@ -166,6 +166,8 @@ To show both surnames as in **Ada (Fable) Vale**, set `name_style = "birth-and-m
 
 Birth and death entries can show a place as it was written even when its modern location is unknown. The map uses only supplied coordinates.
 
+To open the catalogue with a saved search, set `default_view` under `[catalogue]` to one of your [saved view labels](docs/deployment.md). An explicit search in a link takes precedence. Readers can clear the filters to see everyone.
+
 ## Continue the research
 
 Research lives in one SQLite database per project (`private/research.sqlite`). Every command below writes through the same audited services; nothing edits JSON files.

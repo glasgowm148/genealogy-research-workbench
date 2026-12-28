@@ -4160,7 +4160,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                   ("evidence", "Evidence", evidence_panel), ("filters", "Filters", filters_panel), ("tree", tree_name or "Tree", tree_panel)]
         return ('<header class="catalogue-intro"><h1>Find a person</h1>'
                 f'<p class="lede">{_text(lede)}</p></header>'
-                + f'<form class="catalogue-finder" id="catalogue-filters" action="catalogue.html" method="get" role="search" aria-label="Find a person" data-catalogue-form{attr("data-surname", catalogue_surname)}>'
+                + '<form class="catalogue-finder" id="catalogue-filters" action="catalogue.html" method="get" role="search" aria-label="Find a person"'
+                + f' data-catalogue-form{attr("data-surname", catalogue_surname)}{attr("data-default-view", config.catalogue_default_query)}>'
                 + '<div class="catalogue-query"><label class="sr-only" for="catalogue-query">Search people</label>'
                 + shell.icon("search")
                 + f'<input id="catalogue-query" name="q" type="search" data-search placeholder="{_text(placeholder)}"><button type="submit">Search</button></div>'

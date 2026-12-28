@@ -38,6 +38,23 @@ def people_section(html):
 
 
 class CatalogueViewsConfigTests(unittest.TestCase):
+    def test_default_view_must_select_one_public_saved_search(self):
+        config = views_config([{"label": "Early births", "query": "born_surname=1&year_from=1451&sort=birth"}])
+        self.assertIsNone(config.catalogue_default_query)
+        for invalid in ("", "Unknown", 1, ["Early births"]):
+            config.catalogue["default_view"] = invalid
+            with self.assertRaisesRegex(ValueError, "catalogue.default_view"):
+                config.validate()
+        config.catalogue["default_view"] = "Early births"
+        config.validate()
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case(), config, Path(tmp))
+            self.assertIn('data-default-view="born_surname=1&amp;year_from=1451&amp;sort=birth"',
+                          paths["catalogue.html"].read_text())
+        config.catalogue["views"].append({"label": "Early births", "query": "q=Fable"})
+        with self.assertRaisesRegex(ValueError, "catalogue.default_view"):
+            config.validate()
+
     def test_views_are_label_and_query_pairs_with_the_query_re_encoded(self):
         config = views_config([{"label": "  No WikiTree link ", "query": "no_external=1"},
                                {"label": "Early records", "query": "date_type=birth&year_to=1750&place=Invented%20Parish"}])
