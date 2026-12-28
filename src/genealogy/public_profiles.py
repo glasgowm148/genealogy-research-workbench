@@ -107,17 +107,22 @@ class PublicProfiles:
             )
             for pid, other, group in ((a,b,category[0]), (b,a,category[1])):
                 url = reader.urls[other]
-                self.related[pid].setdefault(group, []).append({
+                claims = rel.get("claim_ids", [])
+                edge = {
                     "id": other, "name": reader.label(other), "relationship": group,
                     "kind": rel["kind"], "relationship_id": rel["id"],
                     "subject_id": a, "object_id": b,
                     "status": reader.config.grades.get(rel.get("grade"), {}).get("confidence") or rel["confidence"],
                     "status_label": relationship_label(rel, reader.config.grades),
                     "tree_status": rel.get("tree_status"), "basis": rel.get("rationale"),
-                    "claim_ids": rel.get("claim_ids", []), "url": url, "assessment_url": reader.urls[rel["id"]],
+                    "claim_ids": claims, "url": url, "assessment_url": reader.urls[rel["id"]],
                     "json_url": url.removesuffix(".html") + ".json",
                     "network_url": url.removesuffix(".html") + ".network.json",
-                })
+                }
+                # A singular pointer is unambiguous only for one public claim.
+                if len(claims) == 1:
+                    edge["claim_id"] = claims[0]
+                self.related[pid].setdefault(group, []).append(edge)
         for pid, person in reader.people.items():
             for label in [reader.label(pid), *(n["value"] for n in person.get("names", []) if n.get("value"))]:
                 if name_key(label):

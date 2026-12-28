@@ -14,6 +14,10 @@ const entries = [
   {k:'identity', ids:['person:iona','Harrow-1798'], names:['Iona Harrow','Ióna Hare'], u:people[0].u},
   {k:'record', t:'Recorded payment', q:'Harrow 1798', u:'references/payment.html'}
 ];
+// A compact export may omit optional IDs or aliases for a person. Search
+// should still index the title and attached record text.
+people.push({k:'person', t:'Ada Fable', u:'people/ada.html'});
+entries.push({k:'identity', u:'people/ada.html'});
 const run = prepare([...people, ...pages, ...entries]);
 const sources = {
   '../data/navigation.js': ['GENEALOGY_NAVIGATION', pages],
@@ -55,3 +59,6 @@ browser.onmessage({data:request});
 assert.deepEqual(reply, {id:18, ...run(request)});
 assert.deepEqual(reply.matches,[people[1]]);
 assert.deepEqual(reply.counts,{person:2});
+const compact = run({text:'Ada Fable', kinds:['person'], limit:10});
+assert.equal(compact.total, 1);
+assert.equal(compact.matches[0].u, 'people/ada.html');

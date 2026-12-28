@@ -11,8 +11,9 @@
       if (!entry.t || !entry.u || entry.k === 'identity') continue;
       const profile = profiles.get(entry.u);
       const title = fold(entry.t);
-      const ids = profile?.ids.map(fold) || [];
-      const aliases = profile?.names.map(fold).filter(n => n !== title) || [];
+      // Compact identity entries may supply only names or only identifiers.
+      const ids = (Array.isArray(profile?.ids) ? profile.ids : []).map(fold);
+      const aliases = (Array.isArray(profile?.names) ? profile.names : []).map(fold).filter(n => n !== title);
       const all = fold([entry.t, entry.s, entry.q, ...ids, ...aliases].join(' '));
       index.push({entry, title, ids, aliases, all, tokens: words(title)});
     }

@@ -85,7 +85,9 @@ keeps its `relationship_id` and assessment. Where only a shared parent connects
 two people, `relationship_source` is `shared_parent` and `shared_parent_ids`
 identifies the public parents. These links have status `unknown`. They have no
 separate claim or assessment and do not establish full or half sibling status.
-The lookup skips disproved parent links.
+The lookup skips disproved parent links. Both downloads list a relationship’s
+public claims in `claim_ids`. If there is exactly one, `claim_id` points to
+that claim for readers that use the singular field.
 
 ## Comparing downloads
 

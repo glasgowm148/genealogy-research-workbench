@@ -1230,6 +1230,11 @@ class ReaderTests(unittest.TestCase):
                 self.assertIn(edge, profile["relationships"][edge["relationship"]])
                 self.assertEqual(edge["json_url"], people[edge["id"]]["json_url"])
                 self.assertEqual({p["id"], edge["id"]}, {edge["subject_id"], edge["object_id"]})
+                claims = edge.get("claim_ids", [])
+                if len(claims) == 1:
+                    self.assertEqual(claims[0], edge["claim_id"])
+                else:
+                    self.assertNotIn("claim_id", edge)
 
     def test_each_dynamic_target_exists_and_every_html_id_is_unique(self):
         targets = {}
