@@ -401,6 +401,8 @@ def _validate_record_fields(record: Record) -> list[str]:
     if (isinstance(record, Event) and _string_list(record.non_principal_ids) and _string_list(record.participant_ids)
             and not set(record.non_principal_ids).issubset(record.participant_ids)):
         errors.append(f"{record.id}.non_principal_ids must be participants in the same event")
+    if isinstance(record, Event) and record.place_wording is not None and not isinstance(record.place_wording, str):
+        errors.append(f"{record.id}.place_wording must be a string")
     confidence = getattr(record, "confidence", None)
     if confidence is not None and not isinstance(confidence, Confidence):
         errors.append(f"{record.id}.confidence must be a recognised value")

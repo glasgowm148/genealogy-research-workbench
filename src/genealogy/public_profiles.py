@@ -161,7 +161,8 @@ class PublicProfiles:
                 place = reader.places.get(event.get("place_id"), {})
                 vitals[key] = {
                     "event_id": event["id"], "kind": event["kind"], "date": event.get("date"),
-                    "place_id": event.get("place_id"), "place": place.get("name"), "status": vital_status(event),
+                    "place_id": event.get("place_id"), "place": place.get("name") or event.get("place_wording"),
+                    "status": vital_status(event),
                     "display_date": display_date(event.get("date"), event.get("date_precision")) if event.get("date") else None,
                     "url": reader.urls[event["id"]],
                 }
@@ -180,6 +181,8 @@ class PublicProfiles:
                  "wikitree_url": shortcuts.get("WikiTree"), "familysearch_url": shortcuts.get("FamilySearch"),
                  "birth_year": vital_year(vitals.get("birth", {}).get("date")),
                  "death_year": vital_year(vitals.get("death", {}).get("date")),
+                 "birth_status": vitals.get("birth", {}).get("status"),
+                 "death_status": vitals.get("death", {}).get("status"),
                  "birth_place": vitals.get("birth", {}).get("place"),
                  "death_place": vitals.get("death", {}).get("place"),
                  "locations": sorted(reader.event_places[pid]),

@@ -121,7 +121,7 @@
       .map(e=>window.GenealogyReader.personalEvent(e,id));
     const vitals=events.filter(e=>['birth','baptism','death','burial'].includes(e.kind));
     for (const e of (vitals.length?vitals:events).slice(0,4)) {
-      box.append(node('p',join(e.kind.replaceAll('_',' '),eventDate(e),byPlace.get(e.place_id)),'preview-fact'));
+      box.append(node('p',join(e.kind.replaceAll('_',' '),eventDate(e),byPlace.get(e.place_id)||e.place_wording),'preview-fact'));
     }
     if (person.notes) box.append(node('p',person.notes.length>650?person.notes.slice(0,650)+'…':person.notes));
     box.append(url(urls[id],'Read full dossier →','button'));

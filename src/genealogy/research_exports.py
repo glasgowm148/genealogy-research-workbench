@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 import re
 
 from . import progress
-from .catalogue import personal_event
+from .catalogue import personal_event, vital_event
 from .dates import vital_year, year_of
 from .directories import external_url, script_data
 
@@ -54,7 +54,7 @@ def catalogue(reader, people, records, families, edges, descendants):
         })
     for eid, event in reader.events.items():
         for pid in reader.participants[eid]:
-            events[pid].append(personal_event(event, pid))
+            events[pid].append(personal_event(event, pid, reader.vital_reviews))
     for record in records:
         for pid in record["people"]:
             sources[pid].append(record)
@@ -73,9 +73,9 @@ def catalogue(reader, people, records, families, edges, descendants):
         life = sorted(events[pid], key=lambda e: (year_of(e.get("date")) or 10000, e["id"]))
 
         def vital(kind):
-            event = next((e for e in life if e.get("kind") == kind), {})
-            return (event.get("date"), reader.places.get(event.get("place_id"), {}).get("name"),
-                    event.get("date_precision"))
+            event = vital_event(life, kind, proxies=False) or {}
+            place = reader.places.get(event.get("place_id"), {}).get("name") or event.get("place_wording")
+            return event.get("date"), place, event.get("vital_status") or event.get("date_precision")
 
         birth, birthplace, birth_status = vital("birth")
         death, deathplace, death_status = vital("death")

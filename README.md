@@ -162,6 +162,8 @@ For a portable edition of an existing site, set `approved_files = "documents"` u
 
 To show both surnames as in **Ada (Fable) Vale**, set `name_style = "birth-and-married"` under `[site]`. A person needs a recorded birth name and a single married name with the same given names. Both original spellings remain searchable.
 
+Birth and death entries can show a place as it was written even when its modern location is unknown. The map uses only supplied coordinates.
+
 ## Continue the research
 
 Research lives in one SQLite database per project (`private/research.sqlite`). Every command below writes through the same audited services; nothing edits JSON files.

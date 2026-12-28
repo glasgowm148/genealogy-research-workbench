@@ -176,6 +176,8 @@ def catalogue_data(project: Mapping[str, Any]) -> dict[str, Any]:
                 place = places.get(str(event.get("place_id", "")))
                 if place:
                     summary[f"{prefix}_place"] = place.get("name") or place.get("title") or place.get("label")
+                elif event.get("place_wording") and not event.get("place_id"):
+                    summary[f"{prefix}_place"] = event["place_wording"]
         people.append({
             "id": person_id,
             "name": display_name(person),

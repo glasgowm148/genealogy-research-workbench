@@ -16,6 +16,8 @@ def timeline_items(project: Mapping[str, Any]) -> list[dict[str, Any]]:
         place = places.get(str(event.get("place_id")))
         if place:
             item["place_name"] = place.get("name")
+        elif not event.get("place_id") and event.get("place_wording"):
+            item["place_name"] = event["place_wording"]
         items.append(item)
     return sorted(items, key=lambda item: (date_sort_key(item.get("date")), str(item.get("id", ""))))
 

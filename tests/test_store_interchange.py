@@ -247,12 +247,14 @@ class PublicationAndBuild(unittest.TestCase):
         self.assertFalse(set(people) & {row.id for row in projected.record_sets["Person"]})
 
     def test_published_vital_assessment_selects_its_event_without_losing_the_other_date(self):
+        from genealogy.exports import render
         fx = self.fx
         pid = fx.person("Nell Fen", birth="1824")
         with fx.write() as tx:
             for access, date in (("private", "1825"), ("public", "1826")):
                 event = fx.research.add_event(tx, kind="birth", participants=[(pid, "principal")],
-                                              date_start=date, date_original=date, access=access)
+                                              date_start=date, date_original=date, place_wording="North <Quay>",
+                                              description="From the ferry register", access=access)
                 claim = fx.research.create_claim(tx, kind="vital", predicate="birth", proposition=f"Born in {date}",
                                                  subject_person_id=pid, event_id=event, value_text=date, access="public",
                                                  publication_status="approved")
@@ -265,9 +267,18 @@ class PublicationAndBuild(unittest.TestCase):
         self.assertNotIn(hidden, {c["id"] for c in public["claims"]})
         entry = next(r for r in catalogue_data(public)["people"] if r["id"] == pid)
         self.assertEqual("1826", entry["birth_date"])
+        self.assertEqual("North <Quay>", entry["birth_place"])
+        self.assertIn("2 PLAC North <Quay>", render(public, "gedcom"))
+        self.assertEqual("From the ferry register", entry["events"][-1]["description"])
         self.assertEqual(["1824", "1826"], [e["date"] for e in entry["events"]])
         self.assertEqual({"birth": event}, next(p for p in shared_data(out)["people"] if p["id"] == pid)["vital_events"])
         people = json.loads((out / "data/people-index.json").read_text())
+        index = next(p for p in people if p["id"] == pid)
+        self.assertEqual(("estimated", "North <Quay>", []),
+                         (index["birth_status"], index["birth_place"], index["locations"]))
+        mapped = json.loads((out / "data/catalogue-map-people.json").read_text())
+        row = next(p for p in mapped if p["id"] == pid)
+        self.assertEqual(("1826", "estimated"), (row["birth"], row["birth_status"]))
         profile = (out / next(row["html_url"] for row in people if row["id"] == pid)).with_suffix(".json")
         birth = json.loads(profile.read_text())["vitals"]["birth"]
         self.assertEqual((event, "estimated", "1826"), (birth["event_id"], birth["status"], birth["date"]))
@@ -275,11 +286,28 @@ class PublicationAndBuild(unittest.TestCase):
         hero = profile.with_suffix(".html").read_text().split('class="vitals">')[1].split('</dl>')[0]
         self.assertIn("1826", hero)
         self.assertIn("estimated", hero)
+        self.assertIn("North &lt;Quay&gt;", hero)
+        self.assertNotIn("North <Quay>", hero)
         self.assertNotIn("1824", hero)
         with fx.write() as tx:
             fx.research.assess(tx, claim, expected_revision=1, confidence="disproved")
         build_from_database(fx.project, out)
         self.assertEqual("1824", json.loads(profile.read_text())["vitals"]["birth"]["date"])
+
+    def test_withheld_place_cannot_return_as_event_wording(self):
+        fx = self.fx
+        pid = fx.person("Ada Fen")
+        with fx.write() as tx:
+            private = fx.research.create_place(tx, name="Secret address", access="private")
+            event = fx.research.add_event(tx, kind="birth", participants=[(pid, "principal")],
+                                          date_start="1800", place_id=private, place_wording="Secret address",
+                                          description="From the register", access="public")
+        case, _ = public_case(fx.project, build_year=2026)
+        row = next(e for e in case.records("Event") if e.id == event)
+        self.assertIsNone(row.place_id)
+        self.assertIsNone(row.place_wording)
+        self.assertEqual("From the register", row.description)
+        self.assertNotIn("Secret address", json.dumps(case.to_dict()))
 
     def test_current_assessed_father_outside_the_project_surname_reaches_the_atlas(self):
         fx = self.fx

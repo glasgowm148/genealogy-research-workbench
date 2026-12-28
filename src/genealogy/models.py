@@ -158,11 +158,14 @@ class Event(Record):
     # Other named participants (for example, a witness) belong in the record
     # without making its date and place their own birth or death.
     non_principal_ids: list[str] = field(default_factory=list)
+    place_wording: str | None = None  # Location as recorded, without a gazetteer match.
 
     def to_dict(self) -> dict[str, Any]:
         data = Record.to_dict(self)
         if not self.non_principal_ids:  # Keep earlier import fingerprints.
             del data["non_principal_ids"]
+        if self.place_wording is None:
+            del data["place_wording"]
         return data
 
 

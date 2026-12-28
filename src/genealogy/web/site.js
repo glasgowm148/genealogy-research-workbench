@@ -78,6 +78,7 @@ const vitalRecord=(p,kind,records=pe(p))=>{
 };
 const lifespan=p=>{const ev=pe(p);return [['birth','b.'],['death','d.']].map(([kind,label])=>{const e=vitalRecord(p,kind,ev);const y=e&&year(e.date);if(!y)return '';const q=/^\s*(ABOUT|ABT|EST|CAL|CIRCA|CA|C|BEF|BEFORE|AFT|AFTER|BET|FROM|INT)\b/i.exec(e.date);return `${label} ${q?(QUALIFIER[q[1].toUpperCase()]||'c. '):''}${y}`;}).filter(Boolean).join(' – ');};
 const linkTo=(id,label)=>{if(!links[id])return document.createTextNode(label);const a=el('a',label);a.href=links[id];return a;};
+const eventPlace=e=>placeBy.get(e?.place_id)?.name||e?.place_wording||'';
 const vitalDates=p=>{const e=pe(p);return ['birth','death'].map(k=>vitalRecord(p,k,e));};
 const dates=p=>vitalDates(p).map(x=>x?.date||'Unknown');
 // Readable dates, worded as dates.display_date words them in the pages: "24 May 1731",
@@ -246,7 +247,7 @@ function catalogueFacets(records,surname){
   return roots.get(id);
  };
  const confidence=v=>data.site?.grade_confidence?.[v]||v;
- for(const r of records){const p=r.p;if(!p)continue;const id=p.id,ev=pe(p).sort(byDate),nm=p.names||[],placeOf=e=>placeBy.get(e.place_id)?.name||'';
+ for(const r of records){const p=r.p;if(!p)continue;const id=p.id,ev=pe(p).sort(byDate),nm=p.names||[],placeOf=eventPlace;
   const at=test=>[...new Set(ev.filter(test).map(placeOf).filter(Boolean))],recorded=at(()=>true);
   const rel=relatives(id);
   const birthNames=atBirth(p),[birth,death]=vitalDates(p);
@@ -331,7 +332,7 @@ function catalogueFacts(p){
  if(!p)return NO_FACTS;if(FACTS.has(p.id))return FACTS.get(p.id);
  const ev=pe(p),vital=kind=>{
   const event=vitalRecord(p,kind,ev);
-  return{date:event?.date||'',place:placeBy.get(event?.place_id)?.name||'',placeId:event?.place_id};
+  return{date:event?.date||'',place:eventPlace(event),placeId:event?.place_id};
  };
  const kind=r=>String(r.kind||'').toLowerCase();
  // In name order, each relative once.
@@ -382,7 +383,7 @@ function catalogue(){
  // A record filters and groups under its canonical surname; the row keeps the spelling as recorded. The search text is kept
  // folded ([names.variants] spellings as one) and as typed, for Exact name spelling.
  const record=(p,id,row,text)=>{const ev=p?pe(p):[];const related=p?relativeIds(p.id).map(id=>name(personBy.get(id))).join(' '):'';const cs=claimsByPerson.get(id)||[];const recorded=p?surnameOf(p):row?.dataset.surname||'';
-  const all=[text,p?.notes,related,...ev.map(e=>[e.date,placeBy.get(e.place_id)?.name,e.description].join(' ')),...cs.map(c=>`${c.predicate} ${c.value}`)].join(' ');
+  const all=[text,p?.notes,related,...ev.map(e=>[e.date,eventPlace(e),e.description].join(' ')),...cs.map(c=>`${c.predicate} ${c.value}`)].join(' ');
   return{row,p,recorded,surname:canonical(row?row.dataset.surname||'':recorded),norm:fold(all),raw:norm(all),years:ev.map(e=>year(e.date)).filter(n=>n!==null),supported:cs.some(c=>c.status==='supported'),original:cs.some(c=>c.status==='supported'&&(c.citation_ids||[]).some(id=>citationBy.get(id)?.quality==='original')),imported:imported.has(id)};};
  const records=(compact?people.map(p=>{const r=record(p,p.id,null,[name(p),...(p.names||[]).map(n=>n.value),p.id,p.external_id,summary(p)].join(' '));Object.defineProperty(r,'row',{get(){return this._row||(this._row=catalogueRow(p));}});return r;})
   :rows.map((row,i)=>{const id=row.dataset.personId||row.dataset.id||people[i]?.id;return record(personBy.get(id),id,row,[row.dataset.searchText,row.textContent].join(' '));})).filter(r=>r.p);
@@ -1293,7 +1294,7 @@ let openTreeView=null;
 // One helper object for the atlas and the tree page's person drawer, both drawn by atlas.js.
 let atlasH=null;
 const atlasHelpers=()=>{if(atlasH)return atlasH;const studyUrls=data.site?.study_urls||{};
- return atlasH={portable,data,people,personBy,placeBy,kin,name,selectPerson,personId,personIdentifiers,lifespan,shownDates,pe,vitalRecord,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year:vitalYear,byDate,prefix:root,
+ return atlasH={portable,data,people,personBy,placeBy,kin,name,selectPerson,personId,personIdentifiers,lifespan,shownDates,pe,vitalRecord,eventPlace,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year:vitalYear,byDate,prefix:root,
   studies:list('studies'),claimsOf:id=>claimsByPerson.get(id)||[],studyUrl:id=>root+(studyUrls[id]||`studies/s-${sha256(id)}.html`),open:(value,id)=>openTreeView?.(value,id)};};
 TREE_VIEWS.atlas=(output,menu)=>{if(typeof window.GenealogyAtlas!=='function'){output.append(empty('The atlas could not be loaded. Choose another view.'));return NO_VIEW;}
  return window.GenealogyAtlas(output,menu,atlasHelpers());};
@@ -1604,7 +1605,7 @@ async function timeline(){
  const owners=new Map(events.map(e=>[e.id,new Set(e.participant_ids||[])]));for(const p of people)for(const e of pe(p))owners.get(e.id)?.add(p.id);
  const eventYear=e=>{const m=String(e?.date||'').match(/(?:^|[^\d])(-?\d{3,4})(?=[^\d]|$)/);return m?Number(m[1]):null;};
  const bounds=()=>{const a=Number(from.value),b=Number(to.value);return {from:from.value.trim()&&Number.isFinite(a)?a:null,to:to.value.trim()&&Number.isFinite(b)?b:null};};
- const matches=(e,text)=>{const words=norm(text).trim().split(/\s+/).filter(Boolean),r=bounds(),y=eventYear(e),hay=norm([e?.date,e?.kind,placeBy.get(e?.place_id)?.name,e?.description,...[...(owners.get(e?.id)||[])].map(id=>name(personBy.get(id)))].join(' '));return selection.matches(owners.get(e.id))&&(!country.value||area(placeBy.get(e.place_id))===country.value)&&(!kind.value||e?.kind===kind.value)&&words.every(w=>hay.includes(w))&&(r.from===null||y!==null&&y>=r.from)&&(r.to===null||y!==null&&y<=r.to);};
+ const matches=(e,text)=>{const words=norm(text).trim().split(/\s+/).filter(Boolean),r=bounds(),y=eventYear(e),hay=norm([e?.date,e?.kind,eventPlace(e),e?.description,...[...(owners.get(e?.id)||[])].map(id=>name(personBy.get(id)))].join(' '));return selection.matches(owners.get(e.id))&&(!country.value||area(placeBy.get(e.place_id))===country.value)&&(!kind.value||e?.kind===kind.value)&&words.every(w=>hay.includes(w))&&(r.from===null||y!==null&&y>=r.from)&&(r.to===null||y!==null&&y<=r.to);};
  const sync=()=>{
   selection.update({from:from.value,to:to.value,country:country.value});
   keepAddress([['country',country.value],['q',search.value.trim()],['kind',kind.value],['from',from.value.trim()],['to',to.value.trim()]]);
@@ -1613,7 +1614,7 @@ async function timeline(){
  clear.addEventListener('click',()=>{selection.clear();country.value='';search.value='';kind.value='';from.value='';to.value='';sync();refresh();});
  if(compact){const index=[...host.children],results=el('ul',undefined,'record-list timeline'),LIMIT=100;results.hidden=true;host.append(results);status.setAttribute('role','status');
   const sorted=[...events].sort(byDate);
-  const item=e=>{const li=el('li'),who=el('p'),place=placeBy.get(e.place_id);const when=el('strong',`${eventDate(e)} · ${e.kind}`);if(e.date)when.dataset.date=e.date;li.append(when);if(place)li.append(` — ${place.name}`);if(e.description)li.append(el('p',e.description));[...(owners.get(e.id)||[])].forEach((id,i)=>{if(i)who.append(', ');who.append(linkTo(id,name(personBy.get(id))));});li.append(who);return li;};
+  const item=e=>{const li=el('li'),who=el('p'),place=eventPlace(e);const when=el('strong',`${eventDate(e)} · ${e.kind}`);if(e.date)when.dataset.date=e.date;li.append(when);if(place)li.append(` — ${place}`);if(e.description)li.append(el('p',e.description));[...(owners.get(e.id)||[])].forEach((id,i)=>{if(i)who.append(', ');who.append(linkTo(id,name(personBy.get(id))));});li.append(who);return li;};
   refresh=()=>{sync();const r=bounds(),has=selection.members||country.value||search.value.trim()||kind.value||r.from!==null||r.to!==null;if(!has){results.hidden=true;index.forEach(n=>n.hidden=false);status.textContent=`${events.length.toLocaleString()} events, one page per decade. Search to find events across every decade.`;return;}
    const found=sorted.filter(e=>matches(e,search.value));results.replaceChildren(...found.slice(0,LIMIT).map(item));results.hidden=false;index.forEach(n=>n.hidden=true);status.textContent=found.length>LIMIT?`The first ${LIMIT} of ${found.length.toLocaleString()} matching events, in date order. Refine the search to see the others.`:`${found.length.toLocaleString()} of ${plural(events.length,'event')} shown${(r.from!==null||r.to!==null)?' · events without a recorded year are excluded by the year filter':''}`;};
   search.addEventListener('input',refresh);for(const n of [kind,from,to])n.addEventListener('input',refresh);refresh();return;}

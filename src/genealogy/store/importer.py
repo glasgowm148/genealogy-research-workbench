@@ -245,9 +245,11 @@ class RecordLoader:
             self.tx, id=self.id_for(record.id), kind=record.kind, participants=participants,
             date_original=record.date, date_kind=DATE_KIND.get(precision, "unknown"),
             date_start=_iso(record.date), place_id=self.id_for(record.place_id) if record.place_id else None,
+            place_wording=None if self.private_details else record.place_wording,
             description=None if self.private_details else record.description, access=self._access(record),
             extra={"date_precision": precision} if precision not in DATE_KIND or DATE_KIND[precision] != precision else None)
         self.private_note(self.id_for(record.id), record.description, "imported_description")
+        self.private_note(self.id_for(record.id), record.place_wording, "imported_event_place")
         if record.external_ids:
             for ident in record.external_ids:
                 self.research.map_external(self.tx, self.id_for(record.id), ident.system, ident.value, status="alias")

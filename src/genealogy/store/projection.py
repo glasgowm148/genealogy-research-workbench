@@ -54,7 +54,8 @@ ITEM_TEXT = {"Finding": ("conclusion", "limitations"), "ResearchQuestion": ("que
              "Source": ("title", "author", "publication", "url"),
              "SourceRecord": ("id", "title", "category", "date", "locator", "place_wording")}
 FACT_TEXT = {"Relationship": ("rationale",), "Claim": ("rationale", "value", "vital_status"), "Evidence": ("assessment", "limitation"),
-             "Person": ("notes",), "Event": ("description",), "Citation": ("abstract", "quotation", "transcription", "record_title", "record_date")}
+             "Person": ("notes",), "Event": ("description", "place_wording"),
+             "Citation": ("abstract", "quotation", "transcription", "record_title", "record_date")}
 WORD = re.compile(r"[\w-]+")
 
 
@@ -373,13 +374,14 @@ def public_case(project: Project, *, build_year: int | None = None,
                 protected_records.add(row["record_id"])
             continue
         place_id = row["place_id"] if row["place_id"] in places else None
-        description = row["description"]
-        if not place_id and row["place_wording"]:
-            description = f"{row['place_wording']}" + (f". {description}" if description else "")
+        # Wording is an independent location only on an unlinked event. Never
+        # substitute it for a gazetteer entry the projection has withheld.
+        wording = row["place_wording"] if everything or not row["place_id"] else None
         principals = {item["person_id"] for item in roles if item["role"] == "principal"}
         events.append(Event(id=row["id"], kind=row["kind"], date=_recorded_date(row),
                        date_precision=_extra(row).get("date_precision") or DATE_PRECISION.get(row["date_kind"], "unknown"),
-                       place_id=place_id, participant_ids=participants, description=description, sensitivity=sens(row),
+                       place_id=place_id, place_wording=wording, participant_ids=participants,
+                       description=row["description"], sensitivity=sens(row),
                        non_principal_ids=[pid for pid in participants if pid not in principals],
                        external_ids=[ExternalIdentifier(system=x["system"], value=x["value"], url=x["url"])
                                      for x in external.get(row["id"], []) if everything or x["system"] in public_systems]))

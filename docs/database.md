@@ -191,6 +191,12 @@ Withholding the event also withholds its dependent claim. Importing a
 portable claim preserves its event link and assessment wording. Publication
 approval belongs to the receiving project.
 
+An event with no linked place can supply `place_wording`. The public
+catalogue, profile and GEDCOM preserve the wording separately from the
+description. A location written this way has no coordinates or place page.
+If a linked place is withheld, the publication process also withholds the
+event's alternative wording for that place.
+
 ## Builds
 
 `genealogy build` renders into a fresh `.<output>.staging` directory from one

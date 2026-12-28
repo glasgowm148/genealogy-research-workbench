@@ -62,7 +62,7 @@ function personPanel(panel,id,h,o){
  const ev=h.pe(p).sort(h.byDate),regions=[];for(const e of ev){if(e.non_principal_ids?.includes(id))continue;const pl=h.placeBy.get(e.place_id);const r=pl&&h.regionOfPlace(pl);if(r&&regions[regions.length-1]!==r)regions.push(r);}
  if(regions.length)panel.append(el('p',regions.join(' → '),'atlas-route'));
  const tabs=el('div',undefined,'atlas-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',`About ${name(p)}`);const bodies=[];
- const overview=el('dl',undefined,'atlas-facts');for(const e of h.portable?ev:ev.slice(0,8)){const pl=h.placeBy.get(e.place_id),row=el('div');row.append(el('dt',e.kind.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase())));const dd=el('dd',h.eventDate(e));if(pl)dd.append(el('span',pl.name,'meta'));row.append(dd);overview.append(row);}
+ const overview=el('dl',undefined,'atlas-facts');for(const e of h.portable?ev:ev.slice(0,8)){const pl=h.eventPlace(e),row=el('div');row.append(el('dt',e.kind.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase())));const dd=el('dd',h.eventDate(e));if(pl)dd.append(el('span',pl,'meta'));row.append(dd);overview.append(row);}
  if(!ev.length)overview.append(el('p','No public events recorded.','meta'));if(!h.portable&&ev.length>8)overview.append(el('p',`${ev.length-8} more events on the person’s page.`,'meta'));
  const fam=household(h,id,kinCache.get(h),(rid,label)=>{
   const b=button(label,'atlas-relative');
@@ -691,7 +691,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   for(const {id,label,year} of selectedRows){
    const n=nodes.get(id),events=h.pe(n.p);
    const record=k=>h.vitalRecord(n.p,k,events);
-   const place=k=>h.placeBy.get(record(k)?.place_id)?.name||'';
+   const place=k=>h.eventPlace(record(k));
    const links=parents.get(id)||[];
    rows.push([id,label,h.eventDate(record('birth'),''),h.eventDate(record('death'),''),place('birth'),place('death'),
     links.map(x=>x.id).join('; '),(partners.get(id)||[]).map(x=>x.id).join('; '),

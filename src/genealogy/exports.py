@@ -279,7 +279,7 @@ def to_gedcom(project: Mapping[str, Any]) -> str:
             memberships.setdefault(pid, []).append(key)
 
     def event_lines(level: int, tag: str, row: Mapping[str, Any]) -> list[str]:
-        lines = _gedcom_lines(level, tag, None if row.get("date") or row.get("place_id") else "Y")
+        lines = _gedcom_lines(level, tag, None if row.get("date") or row.get("place_id") or row.get("place_wording") else "Y")
         if row.get("date"):
             lines += _gedcom_lines(level + 1, "DATE", row["date"])
         place = places.get(row.get("place_id"))
@@ -289,6 +289,8 @@ def to_gedcom(project: Mapping[str, Any]) -> str:
                 lat, lon = float(place["latitude"]), float(place["longitude"])
                 lines += [f"{level + 2} MAP",
                           f"{level + 3} LATI {'N' if lat >= 0 else 'S'}{abs(lat):g}", f"{level + 3} LONG {'E' if lon >= 0 else 'W'}{abs(lon):g}"]
+        elif row.get("place_wording") and not row.get("place_id"):
+            lines += _gedcom_lines(level + 1, "PLAC", row["place_wording"])
         lines += citation_lines(level + 1, row["id"])
         return lines
 

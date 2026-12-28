@@ -130,7 +130,7 @@ DATA_FILES.add("data/findings-index.js")  # a long findings log's filters search
 SOURCE_INDEX_FIELDS = ("id", "title", "author", "publication", "source_type", "repository")
 BROWSER_FIELDS = {
     "people": ("id", "names", "event_ids", "notes"),
-    "events": ("id", "kind", "date", "date_precision", "place_id", "participant_ids", "non_principal_ids", "description"),
+    "events": ("id", "kind", "date", "date_precision", "place_id", "place_wording", "participant_ids", "non_principal_ids", "description"),
     "places": ("id", "name", "parent_id", "latitude", "longitude", "precision", "region"),
     "relationships": ("id", "subject_id", "object_id", "kind", "confidence", "grade", "estimate", "tree_status", "pedigree"),
     # A claim's citations, with each record's stated quality, let the catalogue
@@ -877,9 +877,17 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     def finding_kind(row: dict[str, Any], prefix: str = "") -> str:
         return " " + badge(str(row["kind"]).replace("-", " ").replace("_", " ").capitalize(), "finding-kind", prefix, f' data-kind="{_text(row["kind"])}"', "finding-kind") if row.get("kind") else ""
 
-    def event(row: dict[str, Any], prefix: str = "", *, canonical: bool = True) -> str:
+    def event_location(row: dict[str, Any], prefix: str) -> str:
         place = places.get(row.get("place_id"), {})
-        return (f'<li id="{_anchor(row["id"])}" data-event-id="{_text(row["id"])}">' if canonical else "<li>") + f'<strong>{when(row.get("date"), row.get("date_precision"))} · {_text(row["kind"])}</strong>' + (f' — {ref(place["id"], prefix, place["name"])}' if place else "") + (f'<p>{_text(row["description"])}</p>' if row.get("description") else "") + '<p>' + ", ".join(ref(pid, prefix) for pid in row.get("participant_ids", [])) + "</p></li>"
+        return ref(place["id"], prefix, place["name"]) if place else _text(row.get("place_wording") or "")
+
+    def event(row: dict[str, Any], prefix: str = "", *, canonical: bool = True) -> str:
+        location = event_location(row, prefix)
+        return ((f'<li id="{_anchor(row["id"])}" data-event-id="{_text(row["id"])}">' if canonical else "<li>")
+                + f'<strong>{when(row.get("date"), row.get("date_precision"))} · {_text(row["kind"])}</strong>'
+                + (f' — {location}' if location else "")
+                + (f'<p>{_text(row["description"])}</p>' if row.get("description") else "")
+                + '<p>' + ", ".join(ref(pid, prefix) for pid in row.get("participant_ids", [])) + "</p></li>")
 
     def relationship(row: dict[str, Any], prefix: str = "") -> str:
         # The sentence already names a parent's or sibling's pedigree ("an adoptive father", "half-siblings").
@@ -1046,7 +1054,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     def catalogue_vital(pid: str, kind: str) -> tuple[str, str]:
         """The first recorded birth or death: its date as written, and its place."""
         event = vital_event(events_by_person[pid], kind, proxies=False) or {}
-        return event.get("date") or "", places.get(event.get("place_id"), {}).get("name", "")
+        place = places.get(event.get("place_id"), {}).get("name") or event.get("place_wording")
+        return event.get("date") or "", place or ""
 
     pending_cache: list[dict[str, list[dict[str, Any]]]] = []  # worked out once, on first use
 
@@ -1125,7 +1134,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             firm = ' class="kin-firm"' if links and all(row.get("confidence") in ("documented", "probable") for row, _, _ in links) else ""
             cells.append(f'<td{firm}>{items or "—"}</td>')
             words += [person_name(other) for _, other, _ in links]
-        words += [f'{e["kind"]}: {e.get("date") or "date unknown"}' + (f' {places[e["place_id"]]["name"]}' if e.get("place_id") in places else "") for e in events_by_person[pid]]
+        for e in events_by_person[pid]:
+            place = places.get(e.get("place_id"), {}).get("name") or e.get("place_wording")
+            words.append(f'{e["kind"]}: {e.get("date") or "date unknown"}' + (f' {place}' if place else ""))
         return (f'<tr data-person-id="{_text(pid)}" data-surname="{_text(canonical_surname(pid))}" data-search-text="{_text(" ".join(words))}">'
                 + "".join(cells) + "</tr>")
 
@@ -1653,7 +1664,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
 
     def event_line(e: dict[str, Any]) -> str:
         """E.g. "c. 1850 · birth · Invented Parish": the date as written, not the year it is drawn at."""
-        place = places.get(e.get("place_id"), {}).get("name")
+        place = places.get(e.get("place_id"), {}).get("name") or e.get("place_wording")
         return " · ".join(str(part) for part in (event_date(e, ""), e["kind"], place) if part)
 
     def chronology(row: dict[str, Any], prefix: str) -> str:
@@ -1854,6 +1865,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 links.append((place, places[place]["name"]))
             label = str(event["kind"]).replace("_", " ").capitalize()
             names = [ref(pid, prefix, title) for pid, title in links]
+            if event.get("place_wording") and not place:
+                names.append(_text(event["place_wording"]))
+                links.append((None, event["place_wording"]))
             date, precision = event["date"], event.get("date_precision")
             rows.append(f'<li>{when(date, precision)} · {ref(eid, prefix, label)}'
                         + (" · " + ", ".join(names) if names else "") + "</li>")
@@ -2547,14 +2561,15 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     def vitals(pid: str) -> str:
         """Born and died, each with its recorded place linked; a baptism or burial stands in, named as such."""
         rows, recorded = [], False
-        available = [e for e in events_by_person[pid] if e.get("date") or e.get("place_id") in places]
+        available = [e for e in events_by_person[pid] if e.get("date") or e.get("place_id") in places or e.get("place_wording")]
         labels = {"baptism": "Baptised", "christening": "Baptised", "burial": "Buried"}
         for kind, heading in (("birth", "Born"), ("death", "Died")):
             e = vital_event(available, kind)
             value = '<span class="meta">Not recorded</span>'
             if e:
                 heading, recorded = labels.get(e["kind"].casefold(), heading), True
-                value = " · ".join(([when(e["date"], e.get("date_precision"))] if e.get("date") else []) + ([ref(e["place_id"], "../", places[e["place_id"]]["name"])] if e.get("place_id") in places else []))
+                date = when(e["date"], e.get("date_precision")) if e.get("date") else ""
+                value = " · ".join(filter(None, (date, event_location(e, "../"))))
                 if e.get("assessment_id"):
                     value += " · " + ref(e["assessment_id"], "../", e["vital_status"].replace("_", " "))
             rows.append(f"<div><dt>{heading}</dt><dd>{value}</dd></div>")
