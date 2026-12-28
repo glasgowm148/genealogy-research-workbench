@@ -32,7 +32,8 @@ parent('disputed','other');
 parent('a','b');parent('b','a');
 const research={record:{researched:true,latest:'1800-04-03',blocked:true},other:{researched:true,latest:'1789'}};
 const h={data:{site:{atlas:{research},catalogue_surname:'Vale'}},fold:v=>v.toLowerCase(),
-  pe:p=>p.death?[{kind:'death',date:p.death}]:[],year:Number,firm:r=>r.confidence==='documented'};
+  vitalRecord:(p,kind)=>kind==='death'&&p.death?{kind,date:p.death}:undefined,
+  year:value=>value==null?null:Number(value),firm:r=>r.confidence==='documented'};
 const model=()=>analyse({all,parents,children,partners,dna,h});
 const {sets,since}=model();
 assert.deepEqual([...sets.get('father-uncertain')],['record','disputed']);
@@ -72,7 +73,7 @@ const {descendants}=require('../src/genealogy/web/family-graph.js');
   }]));
   const places=new Map([['quay',{name:'Quay, Fableland'}],['mill',{name:'Mill, Fableland'}]]);
   const h={fold:v=>v.toLowerCase(),regionOfPlace:()=> 'Fableland',placeBy:places,
-    pe:p=>[{kind:'birth',place_id:p.id==='elsewhere'?'mill':'quay'}]};
+    preferredEvents:p=>[{kind:'birth',place_id:p.id==='elsewhere'?'mill':'quay'}]};
   const source={h,children:new Map([['head',[{id:'known child'}]]]),partners:new Map(),
     parents:new Map([['head',[{id:'known parent'}]],['known child',[{id:'head'}]]])};
   const leads=familyLeads({facts:factors},source,descendants);
