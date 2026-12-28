@@ -59,12 +59,12 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 
 | Area | Pages |
 | --- | --- |
-| People | Catalogue, dossiers, saved searches, early records by period with links to the atlas, notables, parent candidates, external profile checks and optional duplicate review |
-| Families & places | Surname and family groups, regional studies, place pages, maps of records and journeys, interactive statistics |
-| Family tree | Atlas, whole tree, family, branches, hourglass, sun, lanes, timeline, readable lists, comparison and connection paths |
+| People | People search, statistics, dossiers, saved searches, pending tree updates, the research queue, notables, early records and optional duplicate review |
+| Families & places | Surname and family groups, regional studies and an A–Z index of places |
+| Family tree | Atlas, whole tree, family, branches, hourglass, sun, lanes, timeline, readable lists and maps of records and journeys. Country and year filters follow you between maps. |
 | DNA | Choose a branch to read direct and downstream placements, linked studies and their limitations. Explore comparisons, the paternal timeline and research priorities when supplied. |
 | Records & sources | Cited and uncited records, source collections, transcriptions, evidence assessments, approved copies and archive enquiries |
-| Research | Searchable study collections, recorded family links between study members with their assessments, subjects, questions, hypotheses and review drafts |
+| Research | Open questions, connection paths, side-by-side comparisons, study collections, subjects, hypotheses, parent candidates, profile matching and review drafts |
 | Latest findings | Browse findings by study or place, including places where the people concerned appear in public records. Track progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles, feed and DNA documentary register. |
 | About | A reading guide, evidence notes, coverage, downloads with checksums, project status, dated release notes, research history, privacy and ways to contribute research |
 

@@ -90,7 +90,7 @@ class RecordsPageTests(unittest.TestCase):
     def test_the_page_is_a_route_in_the_navigation_and_the_site_index(self):
         self.assertEqual(("records", "Records"), ROUTES["records.html"])
         self.assertIn("records.html", json.loads((self.out / "data/routes.json").read_text()))
-        self.assertIn('<a data-view="records" href="records.html" aria-current="page">All records</a>', self.html)
+        self.assertIn('<a data-view="records" href="records.html" aria-current="page">Records by person</a>', self.html)
         self.assertIn('<a href="records.html">Records</a>', (self.out / "sitemap.html").read_text())
         self.assertIn("<title>Records — Fictional records</title>", self.html)
         self.assertEqual(1, self.html.count("<h1>"))
