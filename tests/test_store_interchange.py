@@ -13,7 +13,7 @@ from genealogy.cli import main
 from genealogy.store import open_project
 from genealogy.store.assets import prepare_managed, register_asset
 from genealogy.store.backup import create_backup, restore_backup, verify_backup
-from genealogy.store.build import LeakError, build_from_database, tree_digest
+from genealogy.store.build import LeakError, build_from_database, leak_scan, tree_digest
 from genealogy.store.errors import StoreError
 from genealogy.store.gedcom_export import export_gedcom
 from genealogy.store.native import dumps, export_document, import_document, logical_digest
@@ -310,6 +310,33 @@ class PublicationAndBuild(unittest.TestCase):
         self.assertIn("finding: its text names a withheld person or record", report["omitted"])
         case, _ = public_case(self.fx.project, build_year=2026)
         self.assertNotIn(finding, {f.id for f in case.records("Finding")})
+
+    def test_staging_scan_checks_filenames_text_databases_and_exact_bytes_together(self):
+        from hashlib import sha256
+        from genealogy.store.projection import withheld_matcher
+
+        root = self.fx.root / "staging"
+        root.mkdir()
+        raw = b"\xffPrivate entry\r\nHidden Quillfeather"
+        (root / "copy.html").write_bytes(raw)
+        (root / "second.bin").write_bytes(raw)
+        (root / "records.sqlite").touch()
+        (root / "Private-901").mkdir()
+        (root / "Private-901" / "image.png").touch()
+        (root / "unrelated.txt").write_text("Hidden Quillfeathery, Hidden Quill and Not-Private-901")
+        terms = {"Hidden Quillfeather", "Hidden Quill", "Private-901", "901", "44", "345678"}
+        # A shorter record is also a complete match in the unrelated file.
+        hits = leak_scan(root, terms, {sha256(raw).hexdigest()})
+        self.assertCountEqual([
+            ("copy.html", "the bytes of a withheld file"), ("copy.html", "Hidden Quillfeather"),
+            ("second.bin", "the bytes of a withheld file"), ("records.sqlite", "database file"),
+            ("Private-901/image.png", "Private-901"), ("unrelated.txt", "Hidden Quill"),
+        ], [(hit["file"], hit["term"]) for hit in hits])
+        find = withheld_matcher(terms)
+        self.assertIsNone(find("Hidden Quillfeathery · Not-Private-901 .Private-901 345678"))
+        self.assertEqual("Private-901", find("(Private-901)."))
+        self.assertEqual("Hidden Quillfeather", find("Hidden Quillfeather, 1804"))
+        self.assertTrue(leak_scan(root, {"entry\nHidden"}))
 
     def test_leak_guard_refuses_and_keeps_the_previous_site(self) -> None:
         from genealogy.store import build as build_module

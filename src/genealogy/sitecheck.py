@@ -210,40 +210,60 @@ def check_site(site_root: Path, options: LinkCheckOptions | None = None, jobs: i
     jobs = jobs if jobs is not None else max(1, min(8, (os.cpu_count() or 2) // 2))
     if jobs <= 1:
         _init(files, options)
-        results = [scan(page, str(site_root)) for page in pages]
+        results = (scan(page, str(site_root)) for page in pages)
     else:
         with ProcessPoolExecutor(max_workers=jobs, initializer=_init, initargs=(files, options)) as pool:
             results = list(pool.map(scan, pages, [str(site_root)] * len(pages), chunksize=64))
     # Generated pages under hashed names may be left over by earlier builds;
     # only those some ordinary page leads to can be reached by a reader.
     generated = options.generated_prefixes
-    by_page = {result["page"]: result for result in results}
-    reachable: set[str] = set()
-    frontier = {ref for result in results if not (generated and result["page"].startswith(generated)) for ref in result["refs"]}
-    while frontier:
-        page = frontier.pop()
-        if page not in reachable:
-            reachable.add(page)
-            frontier.update(ref for ref in (by_page.get(page) or {}).get("refs", []) if ref not in reachable)
-    unreferenced = sorted(r["page"] for r in results if generated and r["page"].startswith(generated) and r["page"] not in reachable)
-    skipped = set(unreferenced)
-    broken, ids, anchor_refs = [], {}, []
-    checked = internal = 0
+    skipped = set()
+    if generated:
+        by_page = {result["page"]: result for result in results}
+        results = by_page.values()
+        reachable: set[str] = set()
+        frontier = {ref for result in results if not result["page"].startswith(generated) for ref in result["refs"]}
+        while frontier:
+            page = frontier.pop()
+            if page not in reachable:
+                reachable.add(page)
+                frontier.update(ref for ref in (by_page.get(page) or {}).get("refs", []) if ref not in reachable)
+        skipped = {p for p in pages if p.startswith(generated) and p not in reachable}
+
+    # A large reader has many links to the same family and evidence pages.
+    # Keep a reference only until we have seen its destination, retaining
+    # the original scan order for any errors.
+    broken, ids, pending, missing = [], {}, {}, {}
+    checked = internal = anchors = 0
+
+    def check_anchor(order, page, target, anchor, value):
+        if anchor not in ids.get(target, ()):
+            missing[order] = {"page": page, "href": value, "target": target, "anchor": anchor}
+
     for result in results:
-        if result["page"] in skipped:
+        page = result["page"]
+        if page in skipped:
             continue
         checked += result["checked"]
         internal += result["internal"]
         if result["ids"] is not None:
-            ids[result["page"]] = set(result["ids"])
+            ids[page] = set(result["ids"])
+            for ref in pending.pop(page, ()):
+                check_anchor(*ref)
         for tag, attr, value, target, how in result["broken"]:
             broken.append({"page": result["page"], "tag": tag, "attr": attr, "href": value, "target": target, "how": how})
-        anchor_refs.extend((result["page"], *ref) for ref in result["anchors"])
-    missing_anchors = [{"page": page, "href": value, "target": target, "anchor": anchor}
-                       for page, target, anchor, value in anchor_refs if anchor not in ids.get(target, set())]
+        for target, anchor, value in result["anchors"]:
+            anchors += 1
+            if target in ids:
+                check_anchor(anchors, page, target, anchor, value)
+            else:
+                pending.setdefault(target, []).append((anchors, page, target, anchor, value))
+    for refs in pending.values():
+        for ref in refs:
+            check_anchor(*ref)
     return {"site": str(site_root), "pages": len(pages), "files": files, "references_checked": checked,
-            "internal_references": internal, "broken": broken, "anchor_references": len(anchor_refs),
-            "missing_anchors": missing_anchors, "unreferenced_generated_pages": unreferenced}
+            "internal_references": internal, "broken": broken, "anchor_references": anchors,
+            "missing_anchors": [missing[i] for i in sorted(missing)], "unreferenced_generated_pages": sorted(skipped)}
 
 
 def pairs_of(broken: Iterable[dict[str, Any]]) -> set[tuple[str, str]]:

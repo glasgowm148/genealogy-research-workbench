@@ -18,6 +18,23 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class LinkCheckTests(unittest.TestCase):
+    def test_forward_and_backward_links_keep_order_and_optional_generated_reachability(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "generated").mkdir()
+            (root / "a.html").write_text('<h1 id="ok">A</h1><a href="z.html#last">Z</a>'
+                                         '<a href="generated/b.html#first">B</a>')
+            (root / "generated/b.html").write_text('<a href="../a.html#ok">A</a><a href="c.html#ok">C</a>')
+            (root / "generated/c.html").write_text('<p id="ok">C</p>')
+            (root / "generated/unused.html").write_text('<a href="wrong.html">Unlinked</a>')
+            (root / "z.html").write_text('<a href="a.html#other">A</a>')
+            for generated in ((), ("generated/",)):
+                result = check_site(root, LinkCheckOptions(generated_prefixes=generated))
+                self.assertEqual([e["anchor"] for e in result["missing_anchors"]], ["last", "first", "other"])
+                self.assertEqual(result["anchor_references"], 5)
+                self.assertEqual(result["unreferenced_generated_pages"], ["generated/unused.html"] if generated else [])
+                self.assertEqual(len(result["broken"]), 0 if generated else 1)
+
     def test_resolution_baseline_and_anchors(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

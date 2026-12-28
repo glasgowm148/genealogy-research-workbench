@@ -58,18 +58,22 @@ FACT_TEXT = {"Relationship": ("rationale",), "Claim": ("rationale", "value"), "E
 WORD = re.compile(r"[\w-]+")
 
 
-def _matcher(terms: set[str]):
-    by_first: dict[str, list[tuple[str, list[str]]]] = {}
+def withheld_matcher(terms: set[str]):
+    """Share the exact same word boundaries between the projection and the final scan."""
+    by_token: dict[str, list[str]] = {}
     for term in terms:
         words = WORD.findall(term)
         if len(term) >= 4 and words and any(character.isalpha() for character in term):
-            by_first.setdefault(words[0], []).append((term, words))
+            # Long identifiers and surnames are usually more selective than
+            # a shared first name. A match still requires the entire term.
+            by_token.setdefault(max(words, key=len), []).append(term)
 
     def find(text: str) -> str | None:
-        present = set(WORD.findall(text))
-        for token in present & by_first.keys():
-            for term, words in by_first[token]:
-                if all(word in present for word in words) and re.search(
+        if not by_token:
+            return None
+        for token in set(WORD.findall(text)):
+            for term in by_token.get(token, ()):
+                if term in text and re.search(
                         r"(?<![\w.-])" + re.escape(term) + r"(?![\w-])", text):
                     return term
         return None
@@ -694,7 +698,7 @@ def _texts(record: Any, fields: tuple[str, ...]) -> list[tuple[str, str]]:
 
 def _remove_indirect_references(case: ResearchCase, omissions: Omissions) -> None:
     """Prose naming a withheld id, name or file is not published, wherever it appears."""
-    find = _matcher(omissions.withheld_terms)
+    find = withheld_matcher(omissions.withheld_terms)
     for kind, fields in ITEM_TEXT.items():
         kept = []
         for record in case.records(kind):

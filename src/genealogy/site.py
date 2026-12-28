@@ -4677,8 +4677,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         except (ValueError, OSError):
             previous = []
     stale = [exports.safe_output_path(directory, name) for name in previous if isinstance(name, str) and _owned(name) and name not in outputs]
+    for parent in dict.fromkeys(path.parent for path in destinations.values()):
+        parent.mkdir(parents=True, exist_ok=True)
     for name, destination in destinations.items():
-        destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(outputs[name], encoding="utf-8", newline="")
     for destination in stale:
         if destination.is_file():

@@ -16,14 +16,13 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 from typing import Any
 
 from .assets import sha256_file
 from .errors import StoreError
 from .project import Project
-from .projection import public_case
+from .projection import public_case, withheld_matcher
 
 TEXT_SUFFIXES = {".html", ".json", ".js", ".css", ".xml", ".txt", ".csv", ".ndjson", ".geojson", ".ged", ".svg",
                  ".atom", ".md", ".webmanifest", ""}
@@ -40,44 +39,30 @@ class LeakError(StoreError):
                          f"was left in place; inspect {staging} and change the research's access or wording.")
 
 
-WORD = re.compile(r"[\w-]+")
-
-
 def leak_scan(root: Path, terms: set[str], files: set[str] = frozenset()) -> list[dict[str, str]]:
-    """Find withheld terms as whole tokens in every output file (and withheld file names).
-
-    Terms are indexed by their first word, so each file costs one pass over its
-    own words rather than one search per term.
-    """
-    by_first: dict[str, list[tuple[str, list[str]]]] = {}
-    for term in terms:
-        words = WORD.findall(term)
-        if term and len(term) >= 4 and words and any(character.isalpha() for character in term):
-            by_first.setdefault(words[0], []).append((term, words))
+    """Check filenames, text and exact withheld bytes in the staged tree."""
+    find = withheld_matcher(terms)
     findings: list[dict[str, str]] = []
 
     def scan(text: str, where: str) -> None:
-        tokens = WORD.findall(text)
-        present = set(tokens)
-        for token in present & by_first.keys():
-            for term, words in by_first[token]:
-                if all(word in present for word in words) and re.search(
-                        r"(?<![\w.-])" + re.escape(term) + r"(?![\w-])", text):
-                    findings.append({"file": where, "term": term})
-                    return
+        if term := find(text):
+            findings.append({"file": where, "term": term})
 
     for path in sorted(root.rglob("*")):
         if not path.is_file():
             continue
         relative = path.relative_to(root).as_posix()
-        if files and hashlib.sha256(path.read_bytes()).hexdigest() in files:
+        suffix = path.suffix.lower()
+        # Test the same bytes against both gates, including on slow volumes.
+        raw = path.read_bytes() if files or suffix in TEXT_SUFFIXES else b""
+        if files and hashlib.sha256(raw).hexdigest() in files:
             findings.append({"file": relative, "term": "the bytes of a withheld file"})
-        if path.suffix.lower() in PRIVATE_SUFFIXES:
+        if suffix in PRIVATE_SUFFIXES:
             findings.append({"file": relative, "term": "database file"})
             continue
         scan(relative.replace("/", " "), relative)
-        if path.suffix.lower() in TEXT_SUFFIXES:
-            scan(path.read_text(encoding="utf-8", errors="replace"), relative)
+        if suffix in TEXT_SUFFIXES:
+            scan(raw.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n"), relative)
     return findings
 
 
