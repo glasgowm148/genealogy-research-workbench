@@ -209,6 +209,7 @@ class ProjectConfig:
         self.dna_heading  # validates [site] dna_heading
         self.brand  # validates [site] brand_name and brand_caption
         self.site_releases
+        self.approved_files
         home_settings(self.raw.get("home", {}))
         for key in ("allow_living", "allow_licensed", "allow_restricted"):
             if key in self.privacy:
@@ -338,6 +339,14 @@ class ProjectConfig:
         """``[site] tree_name``: the online tree the people's external identifiers belong to, e.g. "WikiTree"."""
         value = (self.raw.get("site") or {}).get("tree_name")
         return value.strip() if isinstance(value, str) and value.strip() else None
+
+    @property
+    def approved_files(self) -> str:
+        """Choose which exact-file approvals to use in the generated reader."""
+        mode = (self.raw.get("site") or {}).get("approved_files", "all")
+        if mode not in ("all", "documents"):
+            raise ValueError('site.approved_files must be "all" or "documents"')
+        return mode
 
     @property
     def public_maintainer(self) -> str | None:

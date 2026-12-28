@@ -103,12 +103,24 @@ def build_from_database(project: Project, output: Path | None = None, *, build_d
     store.conn.execute("BEGIN")  # one consistent read snapshot for every part of the build
     try:
         case, omissions = public_case(project, build_year=build_year)
+        assets = omissions.published_assets
+        if config.approved_files == "documents":
+            from ..reader import document_target
+
+            # Preserve the original approvals. Legacy pages frequently require
+            # a separate site's styles, scripts, data and profile addresses.
+            assets = []
+            for item in omissions.published_assets:
+                if document_target(item["target"].lstrip("/")):
+                    assets.append(item)
+                else:
+                    omissions.add(item["target"], "approval", "site.approved_files selects documents only")
         # Compile into a clean directory, reading only the previous site's
         # validated progress counts. Never seed staging with old public files.
         build_project(case, config, staging, build_date=str(when), previous_output=output, published_files={
-            item["target"].lstrip("/"): tuple(item["citations"]) for item in omissions.published_assets})
+            item["target"].lstrip("/"): tuple(item["citations"]) for item in assets})
         copied = []
-        for item in omissions.published_assets:
+        for item in assets:
             target = (staging / item["target"].lstrip("/")).resolve()
             if ".." in Path(item["target"]).parts or not target.is_relative_to(staging.resolve()):
                 raise StoreError(f"approval target {item['target']} escapes the site")

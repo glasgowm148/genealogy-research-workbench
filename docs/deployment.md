@@ -127,6 +127,25 @@ python -m http.server 8000 --bind 127.0.0.1 --directory my-family/dist
 
 For a guided walkthrough of the fictional build, see [Alderwick](../examples/demo/README.md). The [Glasgow feature map](parity.md) includes the research tools, maps, directories and optional branches. The table below gives technical details for the main portable documents.
 
+### Publishing approved files
+
+An older site may have its own atlas, scripts and data files. By default the
+builder copies every current exact-file approval to its original address.
+Those pages can depend on other resources that the workbench cannot publish.
+To build an independent reader, add this setting to the existing site table.
+
+```toml
+[site]
+approved_files = "documents"
+```
+
+The reader copies eligible JPEG, PNG, GIF, WebP, AVIF, PDF and plain text
+files at their approved addresses. It builds its own atlas and page shortcuts.
+Other approved files, including HTML, scripts, JSON and CSV, appear in the
+private omissions report. The original files and approvals stay intact.
+Remove the setting or choose `"all"` to use them again. Run
+`genealogy check-links` after building either edition.
+
 ### Publishing optional readings
 
 - Use a public study with `kind="profile-update"`, an outstanding status and exactly one person in `related_ids` to show a suggested biography on that person’s page. Put the proposed wording in the study body. The profile download contains only that wording. Link the captured profile as a publication snapshot to enable a side-by-side comparison. In **Compare the biographies line by line**, select **Show changes only** to hide unchanged text. For readings longer than 3,000 lines combined, compare the two complete texts. Try this on Otis Harrow’s profile.

@@ -158,6 +158,8 @@ The reusable package includes the research model, adapters, local upload workflo
 
 If your project already publishes an original atlas through exact-file approvals, its bookmarks still open those approved files. The **Data** page links to the offline atlas built from your current public tree. A conflict with a primary page such as the catalogue stops the build and leaves the last successful site in place.
 
+For a portable edition of an existing site, set `approved_files = "documents"` under `[site]` in `genealogy.toml`. The reader copies approved images, PDFs and plain text and supplies its own pages, scripts, data and shortcuts. The private build report lists the files left out. See [publishing approved files](docs/deployment.md#publishing-approved-files).
+
 ## Continue the research
 
 Research lives in one SQLite database per project (`private/research.sqlite`). Every command below writes through the same audited services; nothing edits JSON files.

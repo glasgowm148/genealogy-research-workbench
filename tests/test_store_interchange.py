@@ -492,6 +492,42 @@ class PublicationAndBuild(unittest.TestCase):
             build_from_database(self.fx.project, out, build_date="2026-10-25")
         self.assertEqual(original.read_bytes(), (out / originals[0]).read_bytes())
 
+    def test_document_approvals_leave_the_generated_tree_and_its_shortcuts_intact(self):
+        from genealogy.sitecheck import check_site
+        from genealogy.store.assets import sha256_file
+        fx = self.fx
+        assets = fx.directory / "evidence"
+        assets.mkdir()
+        fx.project.settings.asset_roots["evidence"] = "evidence"
+        originals = {"onetree/index.html": b'<a href="old.html">Earlier site</a>',
+                     "assets/unified/atlas-standalone.html": b'<script src="old.js"></script>',
+                     "assets/legacy.js": b"void 0", "data/archive.json": b"{}",
+                     "copies/note.txt": b"A fictional register entry"}
+        with fx.write() as tx:
+            for target, raw in originals.items():
+                path = assets / Path(target).name
+                path.write_bytes(raw)
+                register_asset(fx.project, tx, path, root="evidence", kind="document")
+                fx.research.add_approval(tx, kind="exact_file", target=target,
+                                         sha256=sha256_file(path), authority="Demo owner")
+        site = fx.project.config.raw.setdefault("site", {})
+        site["approved_files"] = "documents"
+        out = fx.root / "site"
+        report = build_from_database(fx.project, out)
+        self.assertEqual(["copies/note.txt"], report["published_files"])
+        self.assertEqual(originals["copies/note.txt"], (out / "copies/note.txt").read_bytes())
+        self.assertIn("data-portable", (out / "assets/unified/atlas-standalone.html").read_text())
+        self.assertIn("tree.html", (out / "onetree/index.html").read_text())
+        self.assertFalse((out / "assets/legacy.js").exists())
+        self.assertEqual([], check_site(out, jobs=1)["broken"])
+        site["approved_files"] = "all"
+        build_from_database(fx.project, out)
+        for target, raw in originals.items():
+            self.assertEqual(raw, (out / target).read_bytes())
+        site["approved_files"] = True
+        with self.assertRaisesRegex(ValueError, "approved_files"):
+            fx.project.config.validate()
+
     def test_exact_file_approvals_follow_the_bytes(self) -> None:
         crop = self.fx.directory / "evidence" / "will-crop.jpg"
         crop.parent.mkdir()
