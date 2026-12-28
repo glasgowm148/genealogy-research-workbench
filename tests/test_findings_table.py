@@ -9,7 +9,7 @@ import unittest
 
 from genealogy.case import ResearchCase, validate_case
 from genealogy.config import ProjectConfig
-from genealogy.models import (AccessLevel as A, Citation, Confidence, Event, Finding, LivingStatus as L,
+from genealogy.models import (AccessLevel as A, Citation, Claim, Confidence, Event, Finding, LivingStatus as L,
                               Name, Person, Place, Relationship, Source, Study)
 from genealogy.site import FINDINGS_PER_PAGE, LATEST_FINDINGS, _anchor, build_site
 from genealogy.sitecheck import check_site
@@ -116,7 +116,7 @@ class FindingsTableTests(unittest.TestCase):
             self.assertIn('<h2 id="by-study">Findings by study</h2>', log)
             self.assertIn('<a href="findings.html?study=household">The Fable household</a> <span class="meta">2 findings</span>', log)
             self.assertIn('<a href="findings.html?place=lantern">Lanternford (fictional)</a> <span class="meta">1 finding</span>', log)
-            self.assertIn('<a href="findings.html?place=willow">Willowmere (fictional)</a> <span class="meta">1 finding</span>', log)
+            self.assertIn('<a href="findings.html?place=willow">Willowmere (fictional)</a> <span class="meta">2 findings</span>', log)
             self.assertEqual([], check_site(out)["broken"])
             # A short log needs no index: every finding is on the page.
             self.assertFalse((out / "data/findings-index.js").exists())
@@ -160,14 +160,16 @@ class FindingsTableTests(unittest.TestCase):
                 self.assertIn('data-label="Revised assessment"', html)
                 self.assertIn(' · Latest findings</h1>', html)
                 self.assertIn("Read the study →" if group == "studies" else "Explore the place →", html)
-                self.assertIn("newest first" if group == "studies" else "1 dated finding linked to this place", html)
+                self.assertIn("newest first", html)
+                if group == "places":
+                    self.assertIn("62 findings linked to this place", html)
+                    self.assertIn("people or events recorded there", html)
                 self.assertNotIn('href="../findings.xml"', html)
                 self.assertNotIn('SECRET', html)
-                if subject == "household":
-                    older = page.removesuffix(".html") + "-2.html"
-                    self.assertIn("../" + older, html)
-                    html += paths[older].read_text()
-                    self.assertIn('id="month-undated"', html)
+                older = page.removesuffix(".html") + "-2.html"
+                self.assertIn("../" + older, html)
+                html += paths[older].read_text()
+                self.assertIn('id="month-undated"', html)
                 self.assertEqual(data[subject], re.findall(r'data-finding-id="([^"]+)"', html))
             self.assertEqual([], check_site(root)["broken"])
             build(ResearchCase("empty", "Empty"), directory)
@@ -181,7 +183,7 @@ class FindingsTableTests(unittest.TestCase):
             out = Path(directory)
             build_site(case(more), ProjectConfig(), out, directory_urls=True)
             subjects = json.loads((out / "data/findings-by-subject.json").read_bytes())["subjects"]
-            self.assertEqual(subjects["willow"], ["direct", "f-brother"])
+            self.assertEqual(subjects["willow"], ["direct", "f-brother", "f-undated"])
             self.assertEqual(subjects["household"], ["direct", "f-baptism", "f-undated"])
             log = main((out / "findings.html").read_text())
             self.assertIn('href="findings-by-place.html"', log)
@@ -193,7 +195,7 @@ class FindingsTableTests(unittest.TestCase):
             self.assertIn('href="findings.html?place=willow"', place)
             self.assertIn('<summary>Jump to a place (', place)
             self.assertIn('<ul data-finding-jumps>', place)
-            self.assertIn("2 findings · 2026-11-01 · A new household entry.", place)
+            self.assertIn("3 findings · 2026-11-01 · A new household entry.", place)
             self.assertNotIn("SECRET", study + place)
             check = check_site(out)
             self.assertEqual([], check["broken"] + check["missing_anchors"])
@@ -202,6 +204,22 @@ class FindingsTableTests(unittest.TestCase):
             self.assertFalse((out / "latest-findings/places/index.html").exists())
             self.assertFalse((out / "browse/findings-by-study-2.html").exists())
             self.assertFalse((out / "data/findings-by-study-directory.js").exists())
+
+    def test_findings_follow_public_records_once_without_inventing_a_study_link(self):
+        extra = [
+            Place("mill", "Millbank (fictional)", sensitivity=A.PUBLIC),
+            Study("mill-study", "Mill history", related_ids=["mill"], sensitivity=A.PUBLIC),
+            Citation("mill-list", "register", locator="Entry 3", place_id="mill", sensitivity=A.PUBLIC),
+            Claim("work", "ada", "occupation", "weaver", citation_ids=["mill-list"], sensitivity=A.PUBLIC),
+            Event("again", "residence", place_id="willow", participant_ids=["bram"], sensitivity=A.PUBLIC),
+            Event("held", "residence", place_id="mill", participant_ids=["bram"], sensitivity=A.PRIVATE),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            paths = build_site(case(extra), ProjectConfig(), Path(directory), directory_urls=True)
+            data = json.loads(paths["data/findings-by-subject.json"].read_text())["subjects"]
+            self.assertEqual(["f-baptism", "f-undated"], data["mill"])
+            self.assertEqual(["f-brother", "f-undated"], data["willow"])
+            self.assertNotIn("mill-study", data)
 
     def test_without_a_base_url_there_is_no_feed_link(self):
         with tempfile.TemporaryDirectory() as directory:

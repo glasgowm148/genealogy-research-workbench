@@ -2057,6 +2057,42 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     # Latest findings: the dated discovery log; the research page keeps the full account.
     months = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 
+    def citation_subjects(c):
+        """The public people and events associated with a record, shared by both indexes."""
+        kind_of = lambda text: re.sub(r"[\s_-]+", " ", str(text or "")).strip().casefold()
+        who: dict[str, None] = {}
+        supported: dict[str, dict[str, Any]] = {}
+        for claim_row in claims_by_citation[c["id"]].values():
+            if claim_row.get("predicate") == "sex":  # never shown as a claim on the site
+                continue
+            subject = claim_row["subject_id"]
+            if subject in events_by_id:  # a claim about an event concerns its people, as on the sources page
+                supported[subject] = events_by_id[subject]
+                subjects = set(events_by_id[subject].get("participant_ids", [])) | event_owners[subject]
+            elif subject in relationships_by_id:
+                subjects = {relationships_by_id[subject]["subject_id"], relationships_by_id[subject]["object_id"]}
+            else:
+                subjects = {subject}
+                # A claim about a person's birth, say, supports their birth event.
+                supported.update((e["id"], e) for e in events_by_person.get(subject, []) if kind_of(e["kind"]) == kind_of(claim_row["predicate"]))
+            who.update((pid, None) for pid in subjects & people.keys())
+        for rel in links_by_citation[c["id"]].values():
+            who[rel["subject_id"]] = who[rel["object_id"]] = None
+        named = sorted(who, key=lambda pid: (person_name(pid).casefold(), pid))
+        dated = sorted(supported.values(), key=lambda e: (date_sort_key(e.get("date")), e["id"]))
+        return named, dated
+
+    # A finding can concern a place through someone recorded there. Only
+    # use explicit public event or citation links, never a name match.
+    places_by_person: dict[str, set[str]] = defaultdict(set)
+    for location, participants in place_people.items():
+        for person in participants:
+            places_by_person[person].add(location)
+    for citation in project["citations"]:
+        if citation.get("place_id") in places and citation["source_id"] in sources:
+            for person in citation_subjects(citation)[0]:
+                places_by_person[person].add(citation["place_id"])
+
     # Use one set of public associations for the table, filters, directories and downloads.
     finding_subjects: dict[str, dict[str, list[str]]] = {}
     for row in project["findings"]:
@@ -2067,7 +2103,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         locations = list(dict.fromkeys(locations))
         named = [rid for rid in linked if rid in studies]
         named += [s["id"] for rid in [row["id"], *linked, *locations] for s in studies_by_subject.get(rid, [])]
-        finding_subjects[row["id"]] = {"study": list(dict.fromkeys(named)), "place": locations}
+        # Do not propagate an indirect place match into an unrelated study.
+        local_people = Counter(location for rid in dict.fromkeys(linked)
+                               for location in places_by_person.get(rid, ()))
+        locations += sorted(local_people, key=lambda pid: (-local_people[pid], places[pid]["name"].casefold(), pid))
+        finding_subjects[row["id"]] = {"study": list(dict.fromkeys(named)), "place": list(dict.fromkeys(locations))}
 
     # Preserve the recorded distinction between a first grade, a reassessment
     # and a relationship explicitly raised to documented in a finding.
@@ -2199,6 +2239,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                     code = "s" if key == "study" else "pl"
                     subject_paths[subject] = f"findings/{code}-{_key(subject)}.html"
 
+    place_note = '<p class="meta">Includes findings linked directly to the place or to people or events recorded there.</p>'
+
     def findings_groups(key: str, heading: str, label: Any) -> str:
         counts = finding_groups[key]
         if not counts:
@@ -2210,7 +2252,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         more = f'<p class="meta">{caption}<a href="{target}">Browse all by {key}</a></p>'
         def destination(rid):
             return subject_paths.get(rid, f'findings.html?{key}={quote(rid, safe="")}')
-        return (f'<section class="findings-groups" aria-labelledby="by-{key}"><h2 id="by-{key}">{heading}</h2><ul class="findings-group-list">'
+        return (f'<section class="findings-groups" aria-labelledby="by-{key}"><h2 id="by-{key}">{heading}</h2>'
+                + (place_note if key == "place" else "") + '<ul class="findings-group-list">'
                 + "".join(f'<li><a href="{destination(rid)}">{_text(label(rid))}</a> <span class="meta">{n:,} finding{"" if n == 1 else "s"}</span></li>' for rid, n in top)
                 + f'</ul>{more}</section>')
 
@@ -2300,7 +2343,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 f'<header class="subject-findings" data-findings-summary><p class="eyebrow">{heading}</p>'
                 f'<h1>{_text(name)} · Latest findings</h1>'
                 f'<p class="lead">{total} {subject}{order_note}{scope}. {read}</p>'
-                f'<nav class="reader-links" aria-label="Related findings"><a href="../findings.html">All latest findings</a>'
+                + (place_note if key == "place" else "")
+                + f'<nav class="reader-links" aria-label="Related findings"><a href="../findings.html">All latest findings</a>'
                 + directories.link(f"../findings-by-{key}.html", "Other studies" if key == "study" else "Other places")
                 + directories.link("../" + query, "Filter the complete log")
                 + feed + '</nav></header>' + pager
@@ -3775,7 +3819,6 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             evidence_by_citation[e["citation_id"]].append(e)
         # Strongest first: the standard grade a record counts as, then a supporting reading before a challenge.
         strength = lambda e: (progress_rank.get(assessed_as(e), len(progress_rank)), not e.get("supports", True), e["id"])
-        kind_of = lambda text: re.sub(r"[\s_-]+", " ", str(text or "")).strip().casefold()
 
         def clip(text: Any) -> str:
             text = " ".join(str(text or "").split())
@@ -3789,26 +3832,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         for c in project["citations"]:
             if c["source_id"] not in sources:
                 continue
-            who: dict[str, None] = {}
-            supported: dict[str, dict[str, Any]] = {}
-            for claim_row in claims_by_citation[c["id"]].values():
-                if claim_row.get("predicate") == "sex":  # never shown as a claim on the site
-                    continue
-                subject = claim_row["subject_id"]
-                if subject in events_by_id:  # a claim about an event concerns its people, as on the sources page
-                    supported[subject] = events_by_id[subject]
-                    subjects = set(events_by_id[subject].get("participant_ids", [])) | event_owners[subject]
-                elif subject in relationships_by_id:
-                    subjects = {relationships_by_id[subject]["subject_id"], relationships_by_id[subject]["object_id"]}
-                else:
-                    subjects = {subject}
-                    # A claim about a person's birth, say, supports their birth event.
-                    supported.update((e["id"], e) for e in events_by_person.get(subject, []) if kind_of(e["kind"]) == kind_of(claim_row["predicate"]))
-                who.update((pid, None) for pid in subjects & people.keys())
-            for rel in links_by_citation[c["id"]].values():
-                who[rel["subject_id"]] = who[rel["object_id"]] = None
-            named = sorted(who, key=lambda pid: (person_name(pid).casefold(), pid))
-            dated = sorted(supported.values(), key=lambda e: (date_sort_key(e.get("date")), e["id"]))
+            named, dated = citation_subjects(c)
             written = RECORD_YEAR.search(str(c.get("locator") or "")) or RECORD_YEAR.search(str(c.get("abstract") or ""))
             year = int(written[1]) if written else next((year_of(e.get("date")) for e in dated if year_of(e.get("date"))), None)
             year = year_of(c.get("record_date")) or year

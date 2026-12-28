@@ -65,7 +65,7 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 | DNA | Choose a branch to read direct and downstream placements, linked studies and their limitations. Explore comparisons, the paternal timeline and research priorities when supplied. |
 | Records & sources | Cited and uncited records, source collections, transcriptions, evidence assessments, approved copies and archive enquiries |
 | Research | Searchable study collections, recorded family links between study members with their assessments, subjects, questions, hypotheses and review drafts |
-| Latest findings | Dated discoveries, a feed and progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles, feed and DNA documentary register. |
+| Latest findings | Browse findings by study or place, including places where the people concerned appear in public records. Track progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles, feed and DNA documentary register. |
 | About | A reading guide, evidence notes, coverage, downloads with checksums, project status, dated release notes, research history, privacy and ways to contribute research |
 
 **Download a profile** to see the published aliases, occupations, locations, dates and family assessments as JSON. Each provider with one unambiguous public WikiTree or FamilySearch ID has a direct profile link. When a single published assessment identifies a birth or death record, the profile and catalogue use its date and place together. The profile links to the assessment and keeps competing accounts visible. For a smaller file, download the immediate family network.

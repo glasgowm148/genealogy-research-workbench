@@ -140,8 +140,8 @@ class FindingsTableBrowserTests(unittest.TestCase):
         self.assertEqual('22 of 43 findings match.', self.status())
         self.open(query='?place=willow')
         self.page.wait_for_function("document.querySelector('.findings-match').textContent.includes('of 43')")
-        self.assertEqual(['f-brother'], self.shown())
-        self.assertEqual('Willowmere (fictional) (1)', self.page.get_by_role('combobox', name='Place', exact=True).locator('option:checked').inner_text())
+        self.assertEqual(['f-brother', *[f'f{i:03d}' for i in range(39, 0, -2)], 'f-undated'], self.shown())
+        self.assertEqual('Willowmere (fictional) (22)', self.page.get_by_role('combobox', name='Place', exact=True).locator('option:checked').inner_text())
 
     def test_subject_log_starts_with_the_findings_and_reopens_active_filters(self):
         from test_findings_table import case

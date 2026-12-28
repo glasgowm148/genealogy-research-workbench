@@ -587,7 +587,9 @@ class Reader:
                 f"findings-by-{key}",
                 "Research",
                 f"Findings by {key}",
-                f"Choose a {key} to filter the full log. Each entry shows its most recent dated finding when available.",
+                ("Choose a study to filter the full log." if study else
+                 "Findings include people and events recorded at each place. Choose a place to filter the full log.")
+                + " Each entry shows its most recent dated finding when available.",
                 entries,
                 {"group": "Study type" if study else "Region"},
                 before='<p><a href="findings.html">All findings</a></p>' + jump,
