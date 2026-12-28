@@ -77,14 +77,14 @@ class CatalogueViewsBrowserTests(unittest.TestCase):
         self.page.get_by_role('button', name='Clear search and filters').click()
         self.assertTrue(self.page.url.endswith('?all=1'), self.page.url)
         self.page.reload(wait_until='networkidle')
-        self.assertEqual([['People catalogue', 'page']], self.current())
+        self.assertEqual([['People search', 'page']], self.current())
         self.open('filtered/catalogue.html?no_external=1')
         self.assertEqual([[self.labels[0], 'page']], self.current())
         self.assertNotIn('year_to', self.page.url)
 
     def test_the_view_the_address_carries_is_current(self):
         self.open('catalogue.html')
-        self.assertEqual([['People catalogue', 'page']], self.current())
+        self.assertEqual([['People search', 'page']], self.current())
         self.open('catalogue.html?no_external=1')
         self.assertEqual([[self.labels[0], 'page']], self.current())
         # The same parameters in another order are the same view.
@@ -101,12 +101,12 @@ class CatalogueViewsBrowserTests(unittest.TestCase):
         search = self.page.locator('#catalogue-query')
         search.fill('Alderwick')
         self.page.wait_for_function("() => location.search.includes('q=')")
-        self.page.wait_for_function(f"() => JSON.stringify({CURRENT}) === JSON.stringify({json.dumps([['People catalogue', 'page']])})")
+        self.page.wait_for_function(f"() => JSON.stringify({CURRENT}) === JSON.stringify({json.dumps([['People search', 'page']])})")
         search.fill('')
         self.page.wait_for_function(f"() => JSON.stringify({CURRENT}) === JSON.stringify({json.dumps([[self.labels[0], 'page']])})")
         # Another filter on top is no longer exactly the view.
         self.open('catalogue.html?no_external=1&sex=F')
-        self.assertEqual([['People catalogue', 'page']], self.current())
+        self.assertEqual([['People search', 'page']], self.current())
 
     def test_other_people_pages_mark_no_view(self):
         self.page.goto(self.base + 'branches.html?no_external=1', wait_until='networkidle')

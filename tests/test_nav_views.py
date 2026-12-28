@@ -134,7 +134,7 @@ class CatalogueViewsSidebarTests(unittest.TestCase):
 
     def test_views_follow_the_catalogue_under_people(self):
         items = people_section(self.views["catalogue.html"])
-        self.assertEqual([("", "catalogue.html", "People catalogue", "page"),
+        self.assertEqual([("", "catalogue.html", "People search", "page"),
                           ("nav-view", "catalogue.html?no_external=1", "No WikiTree link", None),
                           ("nav-view", "catalogue.html?surname=Fable&amp;year_to=1800", "Fable &amp; kin &lt;early&gt;", None)], items[:3])
         self.assertEqual("statistics.html", items[3][1])

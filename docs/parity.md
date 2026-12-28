@@ -1,6 +1,6 @@
 # Glasgow reader and workbench feature map
 
-The [Glasgow Surname Project](https://glasgow.phenotype.dev/) is the reference for the workbench reader. The desktop and phone reference views were captured on 27 December 2026. On 28 December we checked the local builders through revision `a6d263d76347` and the public site’s shared styles and scripts. Glasgow’s people, research, site credentials and record copies stay in that project.
+The [Glasgow Surname Project](https://glasgow.phenotype.dev/) is the reference for the workbench reader. The desktop and phone reference views were captured on 27 December 2026. On 28 December we checked the local builders through revision `e05a22f524e2` and the public site’s shared styles and scripts. Glasgow’s people, research, site credentials and record copies stay in that project.
 
 Run `make demo` from a checkout to build and check a [fictional example](../examples/demo/README.md). Open `output/alderwick-parity/index.html` to explore it. No account or remote service is needed.
 
@@ -32,7 +32,9 @@ The first column uses the reference site's paths. The second names the portable 
 
 ## Reading the results
 
-- Older map links can combine several public regions. For example, `?country=oceania` selects Australia and New Zealand, and `?country=america` selects the United States, including entries filed under USA. The selection follows you between maps. Choose a single region for a narrower view or clear the filters to see everything.
+- In **People**, open **People search**, **Statistics**, profiles without external links or pending tree updates. **Held & pending research** opens the queue. Under **Research**, follow **Open questions**, **Find a relationship**, **Compare two people** or the study collection. Candidate matches and profile reviews are also in this section.
+
+- Older map links can combine several public regions. For example, `?country=oceania` selects Australia and New Zealand, and `?country=america` selects the United States, including entries filed under USA. The selection follows you between maps. On the advanced map, **Return to the records map** keeps your country and year filters even when the phone filter panel is open. Choose a single region for a narrower view or clear the filters to see everything.
 - On the record map, choose **Browse all matching records** to see the filtered table, including records without a pin. **Back to the record map** restores the same filters. A citation can be linked to more than one place. The country totals count it once per region.
 - In **Sources**, collapse **Filters** to keep search, sort and reset on screen. The timeline shows individual recorded years for sparse series. Select a century to see decades and a decade to see years. An exact year search matches each year explicitly given in a record date. For example, a single citation dated “1841 and 1911” is available by either year. The chronology and period totals count it once under 1841. The surname sort uses the recorded surname of the first linked person where available.
 - The family graph counts each reachable descendant once, even when recorded links overlap. The **working pairs** column counts pairs of people who would lose their connection if a named link were removed. If a second route exists, that count is zero. The potential gain from documenting a link between two groups is the product of their sizes. A link inside one group adds no connected pairs. This ranks the effect of a proposed link on the graph. It cannot establish parentage.

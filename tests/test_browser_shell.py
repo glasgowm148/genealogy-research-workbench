@@ -117,7 +117,11 @@ class BrowserShellTests(unittest.TestCase):
         self.assertLessEqual(saved['x'] + saved['width'], self.page.viewport_size['width'])
         sidebar = self.page.locator('.site-sidebar')
         self.assertEqual('true', sidebar.locator('a[data-view="people"]').get_attribute('aria-current'))
-        self.assertTrue(sidebar.locator('a[data-view="candidate-matches"]').is_visible())
+        self.assertTrue(sidebar.locator('#nav-people a[href$="queue.html"]').is_visible())
+        research = sidebar.locator('button[aria-controls="nav-research"]')
+        research.click()
+        self.assertTrue(sidebar.locator('#nav-research a[data-view="candidate-matches"]').is_visible())
+        research.click()
         self.assertEqual(0, sidebar.locator('a[data-view="tree"]').count())  # other sections load on demand
         places = sidebar.locator('button[aria-controls="nav-places"]')
         self.assertEqual('false', places.get_attribute('aria-expanded'))

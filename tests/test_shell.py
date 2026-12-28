@@ -118,6 +118,8 @@ class ShellTests(unittest.TestCase):
         people = [a["href"] for a, _ in parts(self.pages["catalogue.html"]).nav if "data-view" in a]
         self.assertNotIn("duplicates.html", people)
         self.assertIn('>People catalogue</a>', self.pages["branches.html"])
+        self.assertIn(("catalogue.html", "People search"),
+                      [(a["href"], title) for a, title in parts(self.pages["catalogue.html"]).nav])
 
     def test_a_record_page_sits_under_its_listing(self):
         dossier = self.page_for("people/p-")

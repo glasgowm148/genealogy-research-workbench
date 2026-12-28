@@ -711,7 +711,14 @@ class ReaderTests(unittest.TestCase):
             ],
         )
         self.assertTrue({"evidence.html", "corrections.html", "changes.html"} <= dict(sections["about"]).keys())
-        self.assertIn("statistics.html", dict(sections["people"]))
+        self.assertEqual([["catalogue.html", "People search"], ["statistics.html", "Statistics"],
+                          ["catalogue.html?no_external=1", "No external link"],
+                          ["catalogue.html?needs_update=1", "Tree updates"],
+                          ["queue.html", "Held & pending research"]], sections["people"][:5])
+        self.assertEqual(1, [url for url, _ in sections["people"]].count("catalogue.html?no_external=1"))
+        self.assertEqual(["research.html", "connections.html", "compare.html", "library.html"],
+                         [url for url, _ in sections["research"][:4]])
+        self.assertIn("candidate-matches.html", dict(sections["research"]))
         self.assertNotIn("documents.html", dict(sections["records"]))
         for links in sections.values():
             for href, _ in links:

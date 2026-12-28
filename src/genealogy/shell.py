@@ -11,22 +11,23 @@ from .paternal import CHAPTERS
 # built (an optional route switched off) is left out. A route listed in no
 # section is shown under the last one, so a new page is never unreachable.
 NAV_GROUPS = (
-    ("people", "People", ("catalogue.html", "statistics.html", "person-index.html", "notables.html", "early-records.html",
-                          "candidate-matches.html", "duplicates.html", "profile-matches.html")),
+    ("people", "People", ("catalogue.html", "statistics.html", "queue.html", "notables.html", "early-records.html",
+                          "person-index.html", "duplicates.html")),
     ("places", "Families & places", ("branches.html", "family-groups.html", "places.html", "place-index.html")),
     ("family", "Family tree", ("tree.html", "map.html", "advanced-map.html", "family-list.html", "timeline.html")),
     ("dna", "Y-DNA", ("ydna.html", "dna.html", "branch-comparison.html", "branch-priorities.html", "paternal-timeline.html", "paternal-evidence.html", "paternal-lineage.html")),
-    ("records", "Records & sources", ("sources.html", "references.html", "collections.html", "records.html",
-                                      "source-records.html", "source-copies.html", "transcriptions.html", "documents.html")),
-    ("research", "Research", ("research.html", "research-tools.html", "connections.html", "compare.html", "library.html",
-                              "studies.html", "events.html", "subjects.html", "queue.html", "review.html",
+    ("records", "Records & sources", ("sources.html", "records.html", "source-copies.html", "transcriptions.html",
+                                      "references.html", "collections.html", "source-records.html", "documents.html")),
+    ("research", "Research", ("research.html", "connections.html", "compare.html", "library.html", "research-tools.html",
+                              "studies.html", "events.html", "subjects.html", "candidate-matches.html", "profile-matches.html", "review.html",
                               "relationship-audit.html", "progress.html")),
     ("findings", "Latest findings", ("findings.html", "findings-by-study.html", "findings-by-place.html")),
     ("about", "About", ("about.html", "evidence.html", "about-data.html", "data.html", "resources.html", "changes.html",
                         "privacy.html", "corrections.html", "status.html", "explore.html", "sitemap.html")),
 )
 # Sidebar wording where a page's own title would only repeat its section's name.
-NAV_LABELS = {"catalogue.html": "People catalogue", "records.html": "All records", "places.html": "Map and places", "research.html": "Research notebook",
+NAV_LABELS = {"catalogue.html": "People search", "records.html": "Records by person", "places.html": "Map and places", "research.html": "Open questions",
+              "sources.html": "Source references", "queue.html": "Held & pending research",
               "sitemap.html": "Site index"}
 # One stroked path per section, styled by .nav-icon; kept short because every page carries them.
 ICONS = {
@@ -165,18 +166,19 @@ def breadcrumb(path: str, prefix: str, view: str, title: str, routes: dict[str, 
     return '<nav class="site-breadcrumb" aria-label="Breadcrumb"><ol>' + "".join(f"<li>{c}</li>" for c in crumbs) + "</ol></nav>"
 
 
-def reader_sections(routes, catalogue, source_links, pages):
+def reader_sections(routes, catalogue, source_links, pages, *, tree_name=None):
     """Navigation labels and views for the interactive edition, in reading order.
 
     Keep primary destinations and the fallback HTML links independent of a
     project's size. Only include an optional document or anchor if it exists.
     """
-    searches = [("catalogue.html?" + query, title) for title, query in catalogue]
-    saved = {path for path, _ in searches}
-    for query, label in (("no_external=1", "No external profile"), ("needs_update=1", "Tree updates")):
-        path = "catalogue.html?" + query
-        if path not in saved:
-            searches.append((path, label))
+    # Keep the two main filters next to Statistics, using a project's own
+    # names when it has saved either search. Other views stay in project order.
+    saved = {query: title for title, query in catalogue}
+    searches = [
+        ("catalogue.html?no_external=1", saved.pop("no_external=1", f"No {tree_name or 'external'} link")),
+        ("catalogue.html?needs_update=1", saved.pop("needs_update=1", f"{tree_name or 'Tree'} updates")),
+    ]
     families = [("branches.html", "All families")]
     if 'id="family-studies"' in pages["branches.html"]:
         families.append(("branches.html#family-studies", "Family studies"))
@@ -191,11 +193,11 @@ def reader_sections(routes, catalogue, source_links, pages):
                 if f'id="{key}"' in pages.get("ydna.html", "")]
     links = {
         "people": [
-            ("catalogue.html", "People catalogue"), ("statistics.html", "Statistics"), *searches,
-            ("person-index.html", "Browse people"),
+            ("catalogue.html", NAV_LABELS["catalogue.html"]), ("statistics.html", "Statistics"), *searches,
             ("queue.html", "Held & pending research"), ("notables.html", "Notables"),
-            ("early-records.html", "Early records"), ("candidate-matches.html", "Candidate matches"),
-            ("duplicates.html", "Possible duplicates"), ("profile-matches.html", "Profile matching audit"),
+            ("early-records.html", "Early records"),
+            *(("catalogue.html?" + query, title) for query, title in saved.items()),
+            ("person-index.html", "Browse people"), ("duplicates.html", "Possible duplicates"),
         ],
         "places": [*families, ("family-groups.html", "Browse family groups"), ("places.html", "Research places"), ("place-index.html", "Places A–Z")],
         "family": [*tree, ("map.html", "Map"), ("advanced-map.html", "Compare places and journeys"),
@@ -204,16 +206,19 @@ def reader_sections(routes, catalogue, source_links, pages):
                 ("branch-comparison.html", "Compare branches"), ("branch-priorities.html", "Priorities"),
                 ("paternal-evidence.html", "Full evidence"), ("paternal-timeline.html", "Paternal timeline"),
                 ("paternal-lineage.html", "Lineage presentation")],
-        "records": [("sources.html", "All source types"), *list(source_links)[:8],
-                    ("references.html", "All collected references"), ("collections.html", "Browse source collections"), ("records.html", "Records by person"),
-                    ("source-records.html", "Uncited records"),
+        "records": [("sources.html", "Source references"), *list(source_links)[:8],
+                    ("records.html", "Records by person"),
                     ("source-copies.html", "Source copies to obtain"), ("transcriptions.html", "Transcriptions"),
-                    ("documents.html", "Documents")],
-        "research": [("research.html", "Open questions"), ("research-tools.html", "Research tools"),
+                    ("references.html", "All collected references"), ("collections.html", "Browse source collections"),
+                    ("source-records.html", "Uncited records"), ("documents.html", "Documents")],
+        "research": [("research.html", "Open questions"),
                      ("connections.html", "Find a relationship"),
-                     ("compare.html", "Compare two people"), ("library.html", "Study collections"),
+                     ("compare.html", "Compare two people"),
+                     ("library.html", f"{tree_name} study pages" if tree_name else "Study collections"),
+                     ("research-tools.html", "Research tools"),
                      ("studies.html", "Research studies"), ("events.html", "Events and mentions"),
-                     ("subjects.html", "Research subjects"), ("queue.html", "Held & pending research"),
+                     ("subjects.html", "Research subjects"), ("candidate-matches.html", "Candidate matches"),
+                     ("profile-matches.html", "Profile matching audit"),
                      ("review.html", "Review decisions"), ("relationship-audit.html", "Relationship changes"),
                      ("progress.html", "Research progress")],
         "about": [("about.html", "About this project"), ("evidence.html", "How to read the evidence"),

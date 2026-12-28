@@ -4558,7 +4558,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         paternal.build(reader, parent_links, sex, rejected)
     pages["candidate-matches.html"] += duplicate_preview
     source_links = [(url, type_label(slug)) for slug, url in source_sections.items() if url != "sources.html"]
-    shortcuts = shell.reader_sections(routes, config.catalogue_views, source_links, pages)
+    shortcuts = shell.reader_sections(routes, config.catalogue_views, source_links, pages, tree_name=config.tree_name)
     reader.navigation(shortcuts)
     pages["sitemap.html"] = pages["sitemap.html"].replace("<!--site-index-->",
         editorial.site_index(routes, shortcuts, extra_titles, downloads))
