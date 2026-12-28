@@ -64,7 +64,9 @@ class RenderedTests(unittest.TestCase):
             after = {"id": f"local-{key}", "name": before["name"],
                      "external_ids": [{"system": "WikiTree", "value": before["id"].lower()}],
                      "html_url": f"people/p-{key}.html", "vitals": {"birth": {"date": "1817" if key == "A" else "1818"}}}
+            before["vitals"]["birth"]["place"] = "Secret Harbour"
             if key == "A":
+                after["vitals"]["birth"]["place"] = "Secret Harbour"
                 before["relationships"] = {"parents": [{"id": "Invented-B", "status": "contradicted"}]}
                 after["relationships"] = {"parents": [{"id": "local-B", "status": "disproved"}]}
             if key == "B":
@@ -81,8 +83,10 @@ class RenderedTests(unittest.TestCase):
         report = compare(self.old, self.new)
         self.assertEqual(report["profiles"], {
             "matched": 2, "same_display_name": 2, "years": {"birth": {"same": 1, "different": 1}, "death": {"neither": 2}},
+            "date_text": {"birth": {"different": 2}, "death": {"reference_only": 2}},
+            "place_text": {"birth": {"same": 1, "reference_only": 1}, "death": {"neither": 2}},
             "parent_links": {"same": 1, "reference_only": 0, "reader_only": 0}})
-        self.assertNotRegex(json.dumps(report), r"Invented-|local-[AB]|Private Example|1817")
+        self.assertNotRegex(json.dumps(report), r"Invented-|local-[AB]|Private Example|1817|Secret Harbour")
         rows.append({**rows[0], "html_url": "people/p-C.html"})
         index.write_text(json.dumps(rows))
         self.assertEqual(compare(self.old, self.new)["profiles"]["matched"], 1)

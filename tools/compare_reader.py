@@ -313,23 +313,32 @@ def shared_profiles(reference: Path, site: Path):
 
 
 def profile_counts(reference: Path, site: Path):
-    """Distinguish an absent year or link from a disagreement about the same fact."""
-    years = {"birth": Counter(), "death": Counter()}
+    """Separate absent data, year disagreements and differences in the recorded wording."""
+    comparisons = {field: {"birth": Counter(), "death": Counter()}
+                   for field in ("years", "date_text", "place_text")}
+
+    def note(counts, before, after):
+        if before is None or after is None:
+            counts["neither" if before == after else "reference_only" if after is None else "reader_only"] += 1
+        else:
+            counts["same" if before == after else "different"] += 1
+
+    def wording(record, field):
+        value = record.get(field)
+        return value if isinstance(value, str) and value.strip() else None
+
     ids, reference_links, reader_links = {}, set(), set()
     same_name = 0
     for _, _, old, new in shared_profiles(reference, site):
         key = old["id"].casefold()
         ids[new["id"]] = key
         same_name += bool(old.get("name") and old["name"] == new.get("name"))
-        for event, counts in years.items():
-            def year(person):
-                date = ((person.get("vitals") or {}).get(event) or {}).get("date")
-                return vital_year(date) if isinstance(date, str) else None
-            before, after = year(old), year(new)
-            if before is None or after is None:
-                counts["neither" if before == after else "reference_only" if after is None else "reader_only"] += 1
-            else:
-                counts["same" if before == after else "different"] += 1
+        for event in ("birth", "death"):
+            left, right = ((person.get("vitals") or {}).get(event) or {} for person in (old, new))
+            first, second = wording(left, "date"), wording(right, "date")
+            note(comparisons["years"][event], vital_year(first), vital_year(second))
+            note(comparisons["date_text"][event], first, second)
+            note(comparisons["place_text"][event], wording(left, "place"), wording(right, "place"))
         for person, links in ((old, reference_links), (new, reader_links)):
             for row in (person.get("relationships") or {}).get("parents", []):
                 if row.get("id") and row.get("status") not in ("disproved", "contradicted"):
@@ -337,7 +346,7 @@ def profile_counts(reference: Path, site: Path):
     shared = set(ids.values())
     before = {(child, parent.casefold()) for child, parent in reference_links if parent.casefold() in shared}
     after = {(child, ids[parent]) for child, parent in reader_links if parent in ids}
-    return {"matched": len(shared), "same_display_name": same_name, "years": years,
+    return {"matched": len(shared), "same_display_name": same_name, **comparisons,
             "parent_links": {"same": len(before & after), "reference_only": len(before - after),
                              "reader_only": len(after - before)}}
 
