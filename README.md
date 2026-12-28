@@ -187,7 +187,9 @@ my-family/
 └── dist/                   Generated, privacy-filtered website and downloads
 ```
 
-All generated site links are relative, so the site works under a subdirectory and can be hosted on an ordinary static server. It needs no external scripts, maps, fonts, or analytics. Each build renders into a fresh staging folder, checks it for withheld material and only then replaces the previous build; a folder the workbench did not build is never replaced.
+Generated site links are relative, so the site works under a subdirectory and can be hosted on an ordinary static server. It needs no external scripts, maps, fonts or analytics.
+
+The pages and downloads use the same privacy-filtered snapshot. For large collections, the builder compresses intermediate pages in memory and indexes family links and events before writing the GEDCOM. You still get ordinary files. The workbench checks the new site for withheld material before replacing the previous build. It leaves folders created by other tools alone.
 
 For a list of published people, use `dist/data/people-index.json`. Each entry points to the profile page, its JSON dossier and the family network through `html_url`, `json_url` and `network_url`. The `people/` directory also contains lookup pages and indexes.
 

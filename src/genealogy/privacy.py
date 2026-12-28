@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
-from typing import Iterable
+from typing import Any, Iterable
 from urllib.parse import parse_qsl
 
-from .case import NESTED_REFERENCES, ResearchCase, reference_values, validate_case
+from .case import NESTED_REFERENCES, ResearchCase, grade_errors, reference_values, validate_case
 from .markup import references
 from .models import AccessLevel, LivingStatus, Person, Record, Sensitivity, Source, Study, access_level, is_raw_dna
 
@@ -94,11 +94,13 @@ class PrivacyPolicy:
             raise PrivacyViolation("raw DNA is never accepted by the public export boundary")
         self.require(source)
 
-    def filter_public(self, case: ResearchCase) -> dict[str, list[dict]]:
+    def filter_public(self, case: ResearchCase, *, grades: dict[str, dict[str, Any]] | None = None) -> dict[str, list[dict]]:
         """Produce an export-safe projection; it never leaks omitted records."""
         errors = validate_case(case)
+        if grades is not None:
+            errors.extend(grade_errors(case, grades))
         if errors:
-            raise PrivacyViolation("invalid research case:\n" + "\n".join(f"- {error}" for error in errors))
+            raise PrivacyViolation("cannot export invalid research case:\n" + "\n".join(f"- {error}" for error in errors))
         self.reject_raw_dna(record for records in case.record_sets.values() for record in records)
         allowed_ids = {record.id for records in case.record_sets.values() for record in records
                        if self.permits(record)}

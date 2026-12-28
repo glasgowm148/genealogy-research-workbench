@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import MutableMapping
+
 from collections import Counter, defaultdict
 import csv
 import hashlib
@@ -79,7 +81,7 @@ def csv_table(rows: list[dict], columns: tuple[str, ...]) -> str:
     return result.getvalue()
 
 
-def review_records(reader: Reader, records: list[dict], outputs: dict[str, str]) -> None:
+def review_records(reader: Reader, records: list[dict], outputs: MutableMapping[str, str]) -> None:
     """Preserve evidence direction per claim, including citations awaiting assessment."""
     rows = []
     by_person = defaultdict(list)
@@ -118,7 +120,7 @@ def review_records(reader: Reader, records: list[dict], outputs: dict[str, str])
     outputs["data/profile-evidence.json"] = encode({"schema_version": "1.0", "people": by_person})
 
 
-def map_indexes(reader: Reader, outputs: dict[str, str]) -> None:
+def map_indexes(reader: Reader, outputs: MutableMapping[str, str]) -> None:
     mentions = []
     for entry, place, date in sorted(reader.dated_mentions, key=lambda item: (item[0].year, item[0].title.casefold())):
         place = place or {}
@@ -145,7 +147,7 @@ def map_indexes(reader: Reader, outputs: dict[str, str]) -> None:
 
 
 def indexes(
-    reader: Reader, cohorts: list[list], finding_subjects: dict, outputs: dict[str, str]
+    reader: Reader, cohorts: list[list], finding_subjects: dict, outputs: MutableMapping[str, str]
 ) -> dict[str, list[dict]]:
     """Keep stable record IDs and site-root-relative links across related indexes."""
     people = []
@@ -255,7 +257,7 @@ def indexes(
 
 
 def discover(
-    outputs: dict[str, str],
+    outputs: MutableMapping[str, str],
     reader: Reader,
     cohorts: list[list],
     finding_subjects: dict,

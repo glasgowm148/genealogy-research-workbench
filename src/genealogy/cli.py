@@ -16,7 +16,7 @@ from .adapters import resolve_adapter
 from .case import CaseStore, ResearchCase, grade_errors, validate_case
 from .config import ProjectConfig, safe_relative_path
 from .exports import (
-    build_public_views, configured_views, project_for_public_export, render, safe_output_path,
+    configured_views, project_for_public_export, render, safe_output_path,
 )
 from .artifacts import read_case_artifact_bundle, write_case_artifact_bundle
 from .models import AccessLevel, Confidence, Finding, MODEL_TYPES, Record, SEARCH_OUTCOMES, Search, record_from_dict
@@ -174,8 +174,7 @@ def initialize_project(target: Path, name: str | None = None) -> None:
 def build_project(case: ResearchCase, config: ProjectConfig, output: Path, *, previous_output: Path | None = None,
                   published_files: dict[str, tuple[str, ...]] | None = None, build_date: str | None = None) -> None:
     from .site import build_site
-    build_public_views(case, config, output)
-    build_site(case, config, output, directory_urls=True, published_files=published_files, build_date=build_date,
+    build_site(case, config, output, directory_urls=True, include_views=True, published_files=published_files, build_date=build_date,
                previous_output=previous_output)
 
 

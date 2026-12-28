@@ -6,7 +6,7 @@ script. Interactive filtering uses the same rows, in a local script for file://.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, MutableMapping
 from dataclasses import asdict, dataclass, field, replace
 from html import escape
 import json
@@ -233,9 +233,9 @@ def browse_navigation(prefix: str, path, page: int, last: int) -> str:
 
 @dataclass
 class Directories:
-    pages: dict[str, str]
+    pages: MutableMapping[str, str]
     titles: dict[str, tuple[str, str]]
-    files: dict[str, str]
+    files: MutableMapping[str, str]
 
     def article(self, path: str, view: str, title: str, lead: str, sections: list[tuple[str, list[str]]],
                 *, disclosure: str = "", expanded: bool = True, list_tag: str = "", fold_sections: bool = False) -> list[str]:

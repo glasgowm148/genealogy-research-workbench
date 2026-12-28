@@ -121,6 +121,19 @@ class FamilySiteTests(unittest.TestCase):
         self.assertIn("1 AUTH Imaginary Clerk", text)
         self.assertNotIn("SECRET", text)
 
+    def test_compact_build_preserves_every_file_and_export_digest(self):
+        from unittest.mock import patch
+        from genealogy import site
+        from genealogy.store.build import tree_digest
+
+        config = ProjectConfig(name="Fictional family")
+        with tempfile.TemporaryDirectory() as tmp:
+            ordinary, packed = Path(tmp) / "ordinary", Path(tmp) / "packed"
+            build_site(family_case(), config, ordinary, directory_urls=True)
+            with patch.object(site, "_page_store", side_effect=lambda _: site._PackedPages()):
+                build_site(family_case(), config, packed, directory_urls=True)
+            self.assertEqual(tree_digest(ordinary), tree_digest(packed))
+
     def test_invalid_base_url_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(ValueError, "base_url"):
             build_site(family_case(), ProjectConfig(raw={"site": {"base_url": "javascript:alert(1)"}}), Path(tmp))

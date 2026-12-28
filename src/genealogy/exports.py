@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from .case import ResearchCase, grade_errors, validate_case
+from .case import ResearchCase
 from .catalogue import catalogue_data, render_catalogue, render_catalogue_html
 from .config import ProjectConfig
 from .dates import qualified_date
@@ -72,15 +72,12 @@ def render(project: Mapping[str, Any], format_name: str) -> str:
 
 def project_for_public_export(case: ResearchCase, config: ProjectConfig) -> dict[str, Any]:
     """Return the only project representation intended for public outputs."""
-    errors = validate_case(case) + grade_errors(case, config.grades)
-    if errors:
-        raise ValueError("cannot export invalid research case:\n" + "\n".join(f"- {error}" for error in errors))
     policy = PrivacyPolicy(
         allow_living=config.boolean("privacy", "allow_living", False),
         allow_licensed=config.boolean("privacy", "allow_licensed", False),
         allow_restricted=config.boolean("privacy", "allow_restricted", False),
     )
-    safe = policy.filter_public(case)
+    safe = policy.filter_public(case, grades=config.grades)
     # Case titles and summaries may themselves describe protected people.  Use
     # only the explicitly public project name from configuration.
     project: dict[str, Any] = {"project": {"title": config.name}}
@@ -123,7 +120,11 @@ def write_public_export(
 
 def build_public_views(case: ResearchCase, config: ProjectConfig, directory: Path) -> dict[str, Path]:
     """Build configured public views from a case through the mandatory privacy gate."""
-    project = project_for_public_export(case, config)
+    return _write_views(project_for_public_export(case, config), config, directory)
+
+
+def _write_views(project: Mapping[str, Any], config: ProjectConfig, directory: Path) -> dict[str, Path]:
+    """Render the already filtered records shared with the HTML site."""
     results: dict[str, Path] = {}
     for section, default_name, content in configured_views(project, config):
         if config.boolean(section, "enabled", True):
@@ -253,13 +254,21 @@ def to_gedcom(project: Mapping[str, Any]) -> str:
         for group in groups:
             pedigrees = {row.get("pedigree") for row in group}
             family(tuple(row["object_id"] for row in group))["children"][child] = pedigrees.pop() if len(pedigrees) == 1 else None
+    individual_events: dict[str, set[str]] = {}
     for row in events.values():
+        if row.get("kind") in _GEDCOM_EVENTS:
+            for pid in row.get("participant_ids", []):
+                individual_events.setdefault(pid, set()).add(row["id"])
         tag = _GEDCOM_FAMILY_EVENTS.get(row.get("kind", ""))
         participants = tuple(sorted(pid for pid in row.get("participant_ids", [])
                                     if pid in pointers and pid not in row.get("non_principal_ids", [])))
         if tag and len(participants) == 2:
             family(participants)["events"].append((tag, row))
     family_pointers = {key: f"F{number}" for number, key in enumerate(sorted(families), 1)}
+    memberships: dict[str, list[tuple[str, ...]]] = {}
+    for key in family_pointers:
+        for pid in set(key).union(families[key]["children"]):
+            memberships.setdefault(pid, []).append(key)
 
     def event_lines(level: int, tag: str, row: Mapping[str, Any]) -> list[str]:
         lines = _gedcom_lines(level, tag, None if row.get("date") or row.get("place_id") else "Y")
@@ -298,12 +307,13 @@ def to_gedcom(project: Mapping[str, Any]) -> str:
                 lines += _gedcom_lines(2, "TYPE", {"alias": "aka", "nickname": "aka"}.get(name["kind"], name["kind"]))
         if sex.get(pid) in ("M", "F", "U", "X"):
             lines.append(f"1 SEX {sex[pid]}")
-        for eid in sorted(set(person.get("event_ids", [])) | {e["id"] for e in events.values() if pid in e.get("participant_ids", []) and e.get("kind") in _GEDCOM_EVENTS}):
+        for eid in sorted(set(person.get("event_ids", [])).union(individual_events.get(pid, ()))):
             row = events.get(eid)
             tag = _GEDCOM_EVENTS.get(row.get("kind", "")) if row else None
             if tag and pid not in row.get("non_principal_ids", []):
                 lines += event_lines(1, tag, row)
-        for key, pointer in family_pointers.items():
+        for key in memberships.get(pid, ()):
+            pointer = family_pointers[key]
             if pid in families[key]["children"]:
                 lines.append(f"1 FAMC @{pointer}@")
                 supplied = families[key]["children"][pid]

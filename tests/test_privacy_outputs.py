@@ -71,6 +71,29 @@ PROTECTED = ("Secretly", "Restricted /Person", "Restricted Person", "Unknown Sta
 
 
 class PublicOutputPrivacyTests(unittest.TestCase):
+    def test_one_public_projection_supplies_the_reader_and_configured_exports(self):
+        from unittest.mock import patch
+        from genealogy import exports
+        from genealogy.case import ResearchCase
+        from genealogy.cli import build_project
+        from genealogy.config import ProjectConfig
+        from genealogy.models import AccessLevel, LivingStatus, Name, Person
+
+        case = ResearchCase("fiction", "Private collection")
+        for key, status in (("Reader", LivingStatus.DECEASED), ("Withheld", LivingStatus.LIVING)):
+            case.add(Person(key, names=[Name(value=key + " Fable")], living=status, sensitivity=AccessLevel.PUBLIC))
+        config = ProjectConfig(name="Fable", timelines={"enabled": False})
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            with patch.object(exports, "project_for_public_export", wraps=exports.project_for_public_export) as gate:
+                build_project(case, config, output)
+                gate.assert_called_once_with(case, config)
+            self.assertFalse((output / "timeline.md").exists())
+            for relative in ("catalogue.md", "data/site.json", "catalogue.html"):
+                text = (output / relative).read_text(encoding="utf-8")
+                self.assertIn("Reader Fable", text, relative)
+                self.assertNotIn("Withheld Fable", text, relative)
+
     def test_public_archive_references_omit_search_sessions_and_notebook_copies_before_export(self):
         from genealogy.case import ResearchCase
         from genealogy.config import ProjectConfig

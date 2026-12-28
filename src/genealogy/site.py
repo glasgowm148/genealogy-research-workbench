@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import MutableMapping
 from functools import cache
 from hashlib import sha256
 from html import escape
@@ -13,6 +14,7 @@ from typing import Any
 import unicodedata
 from urllib.parse import quote, urlsplit
 from xml.sax.saxutils import escape as xml_escape
+import zlib
 
 from . import cohorts, directories, editorial, exports, paternal, portable, progress, public_index, research_pages, routes as web_routes
 from .reader import Reader, document_target, family_path
@@ -264,7 +266,41 @@ def _base_url(config: ProjectConfig) -> str | None:
     return url.rstrip("/") + "/"
 
 
+class _PackedPages(MutableMapping[str, str]):
+    """Keep a large build's intermediate documents compact until their final write.
+
+    Common navigation and HTML compress well. Keep the mapping in insertion order
+    and never unpack a document just to check whether a link target exists.
+    """
+
+    def __init__(self):
+        self._data: dict[str, bytes] = {}
+
+    def __getitem__(self, key):
+        return zlib.decompress(self._data[key]).decode("utf-8")
+
+    def __setitem__(self, key, value):
+        self._data[key] = zlib.compress(value.encode("utf-8"), level=1)
+
+    def __delitem__(self, key):
+        del self._data[key]
+
+    def __contains__(self, key):
+        return key in self._data
+
+    def __iter__(self):
+        return iter(self._data)
+
+    def __len__(self):
+        return len(self._data)
+
+
+def _page_store(project: dict[str, Any]) -> MutableMapping[str, str]:
+    return _PackedPages() if any(len(project[key]) > INLINE_LIMIT for key in exports.COLLECTIONS) else {}
+
+
 def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, directory_urls: bool = False,
+               include_views: bool = False,
                published_files: dict[str, tuple[str, ...]] | None = None,
                build_date: str | None = None, previous_output: Path | None = None) -> dict[str, Path]:
     """Build portable HTML and data, removing only previously generated stale pages.
@@ -273,6 +309,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     deliberately never consulted again after that call. No network is used.
     """
     project = exports.project_for_public_export(case, config)
+    if include_views:
+        exports._write_views(project, config, directory)
     base_url = _base_url(config)
     contact = site_contact(config.raw.get("site", {}))
     routes = {**ROUTES, **({"corrections.html": OPTIONAL_ROUTES["corrections.html"]} if contact.keys() & {"email", "url"} else {})}
@@ -1076,7 +1114,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         return (f'<div class="table-wrap"><table class="catalogue-table"><thead><tr>{heads}</tr></thead><tbody>'
                 + "".join(catalogue_row(pid, prefix) for pid in pids) + '</tbody></table></div>')
 
-    pages: dict[str, str] = {}
+    pages = _page_store(project)
     # Pages other than the fixed routes: (view, title).
     extra_titles: dict[str, tuple[str, str]] = {}
     # A single large register can have thousands of entries even in a project
@@ -4382,7 +4420,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                                                   if compact_studies else empty([f'<li><a href="{study_urls[sid]}">{_text(row["title"])}</a></li>' for sid, row in studies.items()])) if studies else "") + '<h2 id="downloads">Machine-readable data</h2>' + download_table(downloads) + '<p>Downloads contain only the public records shown on this site.</p>' + '<h2 id="people">People</h2>' + browse_people
     pages["about-data.html"] = about_data(downloads)
     pages["changes.html"] = change_log()
-    reader_files: dict[str, str] = dict(study_histories)
+    reader_files = _page_store(project)
+    reader_files.update(study_histories)
     if cohort_rows:
         recorded = dated + [f for f in project["findings"] if not f.get("recorded_on") and f.get("changes")]
         reader_files["data/cohorts.js"] = cohorts.index(cohort_rows, cohort_edges, recorded, record_routes, history,
@@ -4423,14 +4462,15 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     shared["site"]["place_urls"] = {p["id"]: record_routes[p["id"]] for p in project["places"] if p.get("latitude") is not None and p.get("longitude") is not None}
     # The places filter links every place it draws; the located ones are already listed for the map.
     shared["site"]["place_routes"] = {p["id"]: record_routes[p["id"]] for p in project["places"] if p["id"] not in shared["site"]["place_urls"]}
-    outputs: dict[str, str] = {
-        **reader_files,
-        "data/site.json": exports.to_json(project, compact=True), "data/site.csv": exports.to_csv(project),
-        "data/places.geojson": json.dumps(geojson(project), ensure_ascii=False, indent=2) + "\n",
-        "data/public-tree.ged": exports.to_gedcom(project),
-        # One cached script shared by every interactive page; works from file:// too.
-        "data/site-data.js": "window.GENEALOGY_SITE_DATA=" + _json(shared) + ";\n",
-    }
+    # Store each bulk export before rendering the next one, without copying
+    # all the individual dossiers into a second mapping.
+    outputs = reader_files
+    outputs["data/site.json"] = exports.to_json(project, compact=True)
+    outputs["data/site.csv"] = exports.to_csv(project)
+    outputs["data/places.geojson"] = json.dumps(geojson(project), ensure_ascii=False, indent=2) + "\n"
+    outputs["data/public-tree.ged"] = exports.to_gedcom(project)
+    # One cached script shared by every interactive page; works from file:// too.
+    outputs["data/site-data.js"] = "window.GENEALOGY_SITE_DATA=" + _json(shared) + ";\n"
     if dna_branches:
         outputs["data/dna-branches.csv"] = haplogroups.public_branch_csv(dna_branches, people, dna_people)
     # The search index as data, and as a script the sidebar loads on first use (a fetch fails on file://).
@@ -4472,14 +4512,18 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     person_ids_by_path = {url: pid for pid, url in people_urls.items()}
     study_titles = {url: studies[sid]["title"] for sid, url in study_urls.items()}
     stamp = shell.build_stamp(project["findings"], studies.values())
-    for path, content in pages.items():
+    catalogue_views = config.catalogue_views
+    # Release the thousands of detail pages as each document is assembled.
+    # The atlas and dashboard exports still use the top-level page bodies.
+    for path in list(pages):
+        content = pages.pop(path) if "/" in path else pages[path]
         prefix = "../" if "/" in path else ""
         view, title = routes[path] if path in routes else ("study", study_titles[path]) if path in study_titles else extra_titles[path] if path in extra_titles else ("person", person_titles[path])
         person_attribute = f' data-person-id="{_text(person_ids_by_path[path])}"' if path in person_ids_by_path else ""
         if path in area_members:
             person_attribute += ' data-study-group="' + Path(path).stem + '"'
         section = "branches" if path in area_members and view == "study" else view
-        nav = shell.sidebar_nav(path, prefix, section, routes, config.catalogue_views)
+        nav = shell.sidebar_nav(path, prefix, section, routes, catalogue_views)
         # Dossiers need only the menu enhancement. Interactive pages share one
         # data script rather than embedding the whole collection in each page.
         # The paged pages of a large site are plain lists and need no data.

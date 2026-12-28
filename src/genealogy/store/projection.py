@@ -625,7 +625,8 @@ def public_case(project: Project, *, build_year: int | None = None,
     omissions.withheld_terms = {
         term for term in omissions.withheld_terms
         if " " not in term or (sum(len(word) > 1 and any(c.isalpha() for c in word) for word in term.split()) >= 2
-                               and not re.search(r"(?<![\w.-])" + re.escape(term) + r"(?![\w-])", public_text))}
+                               and (term not in public_text or not re.search(
+                                   r"(?<![\w.-])" + re.escape(term) + r"(?![\w-])", public_text)))}
     # Identifiers published for a public person (its current and former ids) are public facts,
     # even when another local entity also carries them (an unmerged WikiTree redirect).
     for person in case.records("Person"):
@@ -668,5 +669,7 @@ def _remove_indirect_references(case: ResearchCase, omissions: Omissions) -> Non
                     # The assessment is required even when its prose is withheld.
                     setattr(record, name, "Assessment withheld." if name == "assessment" else None)
                     omissions.add(record.id, kind.lower(), f"{name} withheld: it names a withheld person or record")
-    case.question_ids = [rid for rid in case.question_ids if rid in {r.id for r in case.records("ResearchQuestion")}]
-    case.finding_ids = [rid for rid in case.finding_ids if rid in {r.id for r in case.records("Finding")}]
+    questions = {r.id for r in case.records("ResearchQuestion")}
+    findings = {r.id for r in case.records("Finding")}
+    case.question_ids = [rid for rid in case.question_ids if rid in questions]
+    case.finding_ids = [rid for rid in case.finding_ids if rid in findings]

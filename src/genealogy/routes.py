@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import MutableMapping
+
 from hashlib import sha256
 from html import escape
 import json
@@ -209,7 +211,7 @@ def item_routes(reader, outputs):
 
 
 def directory_routes(
-    outputs: dict[str, str], routes: dict[str, tuple[str, str]], base: str | None, source_types: dict[str, str], reader
+    outputs: MutableMapping[str, str], routes: dict[str, tuple[str, str]], base: str | None, source_types: dict[str, str], reader
 ) -> None:
     """Add redirects only to documents produced in this build, never to upstream sites."""
     aliases = {**item_routes(reader, outputs), **ENTRY_POINTS}

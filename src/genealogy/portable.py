@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import MutableMapping
+
 from base64 import b64encode
 from gzip import GzipFile
 from html import escape
@@ -13,7 +15,7 @@ from .shell import CREST
 STANDALONE = "assets/unified/atlas-standalone.html"
 
 
-def publish_atlas(files: dict[str, str], tree: str, title: str, *, standalone: bool) -> None:
+def publish_atlas(files: MutableMapping[str, str], tree: str, title: str, *, standalone: bool) -> None:
     """Bundle only the workspace and the static resources it uses.
 
     Work from the same public scripts as the main tree. No browser storage,
