@@ -396,7 +396,7 @@ function catalogue(){
  const record=(p,id,row,text)=>{const ev=p?pe(p):[];const related=p?relativeIds(p.id).map(id=>name(personBy.get(id))).join(' '):'';const cs=claimsByPerson.get(id)||[];const recorded=p?surnameOf(p):row?.dataset.surname||'';
   const all=[text,p?.notes,related,...ev.map(e=>[e.date,eventPlace(e),e.description].join(' ')),...cs.map(c=>`${c.predicate} ${c.value}`)].join(' ');
   return{row,p,recorded,surname:canonical(row?row.dataset.surname||'':recorded),norm:fold(all),raw:norm(all),years:ev.map(e=>year(e.date)).filter(n=>n!==null),supported:cs.some(c=>c.status==='supported'),original:cs.some(c=>c.status==='supported'&&(c.citation_ids||[]).some(id=>citationBy.get(id)?.quality==='original')),imported:imported.has(id)};};
- const records=(compact?people.map(p=>{const r=record(p,p.id,null,[name(p),...(p.names||[]).map(n=>n.value),p.id,p.external_id,summary(p)].join(' '));Object.defineProperty(r,'row',{get(){return this._row||(this._row=catalogueRow(p));}});return r;})
+ const records=(compact?people.map(p=>{const r=record(p,p.id,null,[name(p),...(p.names||[]).map(n=>n.value),...personIdentifiers(p),summary(p)].join(' '));Object.defineProperty(r,'row',{get(){return this._row||(this._row=catalogueRow(p));}});return r;})
   :rows.map((row,i)=>{const id=row.dataset.personId||row.dataset.id||people[i]?.id;return record(personBy.get(id),id,row,[row.dataset.searchText,row.textContent].join(' '));})).filter(r=>r.p);
  catalogueFacets(records,form.dataset.surname||'');
  const filters=window.GenealogyCatalogueFilters.mount({el,field,select,option,form,F,records,places,placeBy,locatedPlace,regionOfPlace,pe,norm,canonical,personBy});
@@ -577,7 +577,7 @@ function catalogue(){
    if(surnameLink.value&&r.surname!==surnameLink.value||!flags.every(k=>FLAG[k](r)))return false;
    return !(cr||ca||cc)||r.changes.some(x=>(!cr||x.relation===cr)&&(!ca||(ca==='topology'?x.action==='add'||x.action==='replace':x.action===ca))&&(!cc||(cc==='unrated'?x.after==='unknown':x.after===cc)));};}
  // Best match: the name, then a record or external ID, then each word in a name, an ID or the birth year.
- const relevance=(r,q)=>{const phrase=q.join(' '),nm=fold(name(r.p)),ids=fold([r.p.id,r.p.external_id].filter(Boolean).join(' '));let s=nm===phrase?120:nm.includes(phrase)?70:0;if(ids.split(' ').includes(phrase))s+=180;
+ const relevance=(r,q)=>{const phrase=q.join(' '),nm=fold(name(r.p)),ids=fold(personIdentifiers(r.p).join(' '));let s=nm===phrase?120:nm.includes(phrase)?70:0;if(ids.split(' ').includes(phrase))s+=180;
   for(const t of q){if(r.full.includes(t))s+=10;if(ids.includes(t))s+=24;if(/^\d{3,4}$/.test(t)&&String(r.birth)===t)s+=48;}return s;};
  function render(){const q=(on('exact')?v=>norm(v).trim().split(/\s+/).filter(Boolean):words)(search.value),matches=tester(q),filtered=records.filter(matches);
   // Best match is offered only while there is a query; without one the order falls back to name.

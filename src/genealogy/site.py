@@ -171,13 +171,23 @@ def _anchor(value: str) -> str:
     return "r-" + _key(value)
 
 
-def _profile_address(person: dict[str, Any], shown_id: str) -> str | None:
+def _tree_identifiers(person, tree_name):
+    """Keep the identifier and its service together, including when two services share a value."""
     for item in person.get("external_ids", []):
-        if item.get("value") == shown_id:
-            if link := public_profile_link(item):
-                return link[1]
-            if url := _url(item.get("url")):
-                return url
+        if item.get("value") and (not tree_name or item["system"].casefold() == tree_name.casefold()):
+            yield item
+
+
+def _profile_address(item):
+    if link := public_profile_link(item):
+        return link[1]
+    return _url(item.get("url"))
+
+
+def _update_profile(person, tree_name):
+    for item in _tree_identifiers(person, tree_name):
+        if address := _profile_address(item):
+            return [tree_name or item["system"], address]
     return None
 
 
@@ -188,7 +198,7 @@ def _json(value: Any) -> str:
 
 def browser_data(project: dict[str, Any], people_urls: dict[str, str], *,
                  grades: dict[str, dict[str, str]] | None = None, study_urls: dict[str, str] | None = None,
-                 name_variants: dict[str, str] | None = None) -> dict[str, Any]:
+                 name_variants: dict[str, str] | None = None, tree_name: str | None = None) -> dict[str, Any]:
     """The public records the interactive pages need, without empty values."""
     def slim(row: dict[str, Any], fields: tuple[str, ...]) -> dict[str, Any]:
         out = {key: row[key] for key in fields if row.get(key) is not None and row.get(key) != [] and row.get(key) != ""}
@@ -224,14 +234,15 @@ def browser_data(project: dict[str, Any], people_urls: dict[str, str], *,
         value = sex.get(row["id"], "")
         if value:
             row["sex"] = {"f": "F", "female": "F", "m": "M", "male": "M"}.get(value.casefold(), value)
-    # The catalogue shows a person's first external identifier in place of the record id, as the dossier lists it.
+    # Only an ID from the named tree satisfies the confirmed-profile filter.
+    # IDs from other services remain searchable even without a primary ID.
     for row, person in zip(data["people"], project.get("people", []), strict=True):
-        ids = list(dict.fromkeys(i["value"] for i in person.get("external_ids", []) if i.get("value")))
-        if ids:
-            row["external_id"] = ids[0]
-            if address := _profile_address(person, ids[0]):
+        if shown := next(_tree_identifiers(person, tree_name), None):
+            row["external_id"] = shown["value"]
+            if address := _profile_address(shown):
                 row["profile_url"] = address
-        other = list(dict.fromkeys([*ids[1:], *person.get("former_ids", [])]))
+        ids = [i["value"] for i in person.get("external_ids", []) if i.get("value")]
+        other = list(dict.fromkeys(i for i in [*ids, *person.get("former_ids", [])] if i != row.get("external_id")))
         if other:
             row["alternate_ids"] = other
     return data
@@ -1115,10 +1126,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     def catalogue_row(pid: str, prefix: str = "") -> str:
         """One person as the research table shows them; site.js's catalogueRow builds the same row from the shared data."""
         person = people[pid]
-        shown_id = next((i["value"] for i in person.get("external_ids", []) if i.get("value")), pid)
+        shown = next(_tree_identifiers(person, config.tree_name), None)
+        shown_id = shown["value"] if shown else pid
         kin = catalogue_kin(pid)
         identifier = _text(shown_id)
-        if address := _profile_address(person, shown_id):
+        if shown and (address := _profile_address(shown)):
             identifier = f'<a href="{_text(address)}" target="_blank" rel="noopener noreferrer">{identifier}</a>'
         cells = [f'<td>{ref(pid, prefix)}<span class="record-id">{identifier}</span>{update_note(pid, prefix)}</td>']
         words = [n["value"] for n in person.get("names", []) if n.get("value")] + [pid] + [i["value"] for i in person.get("external_ids", []) if i.get("value")]
@@ -2804,8 +2816,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         items.sort(key=lambda item: item[0][1], reverse=True)
         items.sort(key=lambda item: item[0][0])
         more = len(items) - PENDING_LIMIT
-        profile = next(((i, _url(i.get("url"))) for i in person.get("external_ids", []) if _url(i.get("url"))), None)
-        link = (f'<p class="pending-profile"><a href="{_text(profile[1])}" rel="noreferrer">Open on {_text(tree or profile[0]["system"])}<span aria-hidden="true"> ↗</span></a></p>' if profile else "")
+        profile = _update_profile(person, tree)
+        link = (f'<p class="pending-profile"><a href="{_text(profile[1])}" rel="noreferrer">Open on {_text(profile[0])}<span aria-hidden="true"> ↗</span></a></p>' if profile else "")
         return (f'<h2 id="updates">Pending {_text(tree or "tree")} updates</h2><p class="meta">Changes the research supports making on {_text(tree or "the online tree")}, '
                 'not yet marked reviewed or applied, each with the finding behind it.</p>' + empty([item for _, item in items[:PENDING_LIMIT]]).replace('class="record-list"', 'class="record-list pending-updates"', 1)
                 + (f'<p class="meta">and {more:,} more, each noted beside its link under <a href="#relationships">All recorded relationships</a></p>' if more > 0 else "") + link)
@@ -4116,7 +4128,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             name0 = next((n for n in person.get("names", []) if n.get("value")), {})
             given = next(iter((name0.get("given") or str(name0.get("value") or "").replace(str(name0.get("surname") or "\0"), "")).split()), "")
             family = surname(first)
-            examples += [person_name(first), next((i["value"] for i in person.get("external_ids", []) if i.get("value")), first)]
+            examples += [person_name(first), next((i["value"] for i in _tree_identifiers(person, tree_name)), first)]
             place = next((places[e["place_id"]]["name"] for e in [*events_by_person[first], *events_sorted] if e.get("place_id") in places), "")
             if place:
                 examples.append(place.split(",")[0].strip())
@@ -4462,9 +4474,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         external identifier with a web address, for the person panel's profile button."""
         profile = {}
         for pid, p in people.items():
-            found = next((i for i in p.get("external_ids", []) if _url(i.get("url"))), None)
-            if found:
-                profile[pid] = [config.tree_name or str(found.get("system") or "Profile"), found["url"]]
+            if found := _update_profile(p, config.tree_name):
+                profile[pid] = found
         research = {}
         for pid in people:
             rows = research_by_subject.get(pid, ())
@@ -4563,7 +4574,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     pages["sitemap.html"] = pages["sitemap.html"].replace("<!--site-index-->",
         editorial.site_index(routes, shortcuts, extra_titles, downloads))
     shared = browser_data(project, people_urls, grades=config.grades, study_urls=study_urls if compact_studies else None,
-                          name_variants=name_variants)
+                          name_variants=name_variants, tree_name=config.tree_name)
     catalogue_facets(shared)
     reader.catalogue(cohort_rows, shared["people"], published=directory_urls)
     pages["statistics.html"] = pages["statistics.html"].replace(

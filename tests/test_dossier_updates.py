@@ -104,6 +104,37 @@ class DossierUpdatesTests(unittest.TestCase):
         self.assertIn('<span class="record-id">Fable-12</span>', catalogue)
         self.assertNotIn("Fable-13</a>", catalogue)
 
+    def test_catalogue_and_updates_prefer_the_named_tree_but_keep_other_identifiers(self):
+        case = updates_case()
+        ada = next(p for p in case.records("Person") if p.id == "ada")
+        other = "https://archive.example.invalid/"
+        ada.external_ids.insert(0, ExternalIdentifier("Archive", "A-17", other + "17"))
+        ada.external_ids.insert(1, ExternalIdentifier("Archive", "Fable-12", other + "12"))
+        ada.external_ids[2].system = "fabletree"
+        for has_tree in (True, False):
+            with self.subTest(has_tree=has_tree):
+                if not has_tree:
+                    del ada.external_ids[2:]
+                temp, paths = build(case)
+                self.addCleanup(temp.cleanup)
+                script = paths["data/site-data.js"].read_text()
+                rows = json.loads(script.removeprefix("window.GENEALOGY_SITE_DATA=").removesuffix(";\n"))["people"]
+                record = next(p for p in rows if p["id"] == "ada")
+                page = dossier(paths, "ada")
+                self.assertIn(other + "17", page)
+                self.assertIn("A-17", record["alternate_ids"])
+                self.assertNotIn(other, section(page))
+                if has_tree:
+                    url = "https://tree.example.invalid/Fable-12"
+                    self.assertEqual(("Fable-12", url), (record["external_id"], record["profile_url"]))
+                    self.assertIn(url, section(page))
+                    self.assertIn(f'href="{url}" target="_blank"', paths["catalogue.html"].read_text())
+                else:
+                    self.assertNotIn("external_id", record)
+                    self.assertNotIn("profile_url", record)
+                    self.assertIn("Fable-12", record["alternate_ids"])
+                    self.assertNotIn("pending-profile", section(page))
+
     def test_section_lists_each_pending_change_with_its_finding(self):
         temp, paths = build(updates_case())
         self.addCleanup(temp.cleanup)

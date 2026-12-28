@@ -983,7 +983,8 @@ class Reader:
         values = (
             (len(people), "Historical people"), (len(self.citations), "Record entries"), (located, "Mapped places"),
             (len(families), "Connected families"), (linked, "People in families"), (crossed, "Cross-region life courses"),
-            (sum(not p.get("external_id") for p in facets), "Without an external profile"),
+            (sum(not p.get("external_id") for p in facets),
+             f"No {self.config.tree_name} link" if self.config.tree_name else "Without an external profile"),
             (sum(bool(p.get("open_question")) for p in facets), "With open questions"),
             (sum("original" in p.get("qualities", ()) for p in facets), "With original evidence"),
         )
