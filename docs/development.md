@@ -56,7 +56,7 @@ CI compares the public Glasgow repository’s tracked HTML paths and checks for 
 
 The `alderwick-layout` artifact contains 204 fictional viewport captures and two sets of measurements. The complete measurements include control hints, navigation labels and variable profile sections even where these have no direct counterpart. Inspect those differences in the paired local review. The fixed checks use the reference CSS properties and ignore text length and the resulting line wrapping.
 
-For a quick local check run `python tools/reader_contract.py --glasgow ../wikitree-api-scrape --site output/alderwick-parity`. It checks the committed paths at `HEAD` and the rendered workbench routes. A new, missing or unclassified page group needs review. This command does not build either site.
+For a quick local check run `python tools/reader_contract.py --glasgow ../wikitree-api-scrape --site output/alderwick-parity`. It checks the committed paths at `HEAD`, the rendered workbench routes and 46 nonempty downloads in the extended demo. A new, missing or unclassified page group needs review. This command does not build either site.
 
 Use public builds from the same point in the investigation where possible. Generate the workbench site with `--directory-urls`, or use `make demo` for fictional data. Keep comparison output outside both web roots.
 

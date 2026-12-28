@@ -45,6 +45,9 @@ class ReaderContractTests(unittest.TestCase):
         record = {"section": "/", "target": "index.html"}
         inventory = {"comparison": [record], "missing": []}
         self.assertNotIn("Private", json.dumps(snapshot(inventory, views, Path("."))))
+        for files in ({"same_path": ["data/Private.json"]}, {"missing": ["data/people-index.json"]}):
+            with self.assertRaisesRegex(ValueError, "downloads"):
+                snapshot({**inventory, "downloads": files}, views, Path("."))
         record["target"] = "people/Private.html"
         with self.assertRaises(ValueError):
             snapshot(inventory, views, Path("."))

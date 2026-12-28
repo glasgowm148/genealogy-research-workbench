@@ -75,6 +75,25 @@ Use `warnings` and `record_comparisons` to find conflicting dates or parental ro
 `recorded_estimate` is an authored assessment and `score` is a search priority.
 The scores leave the recorded family links unchanged.
 
+## Comparing downloads
+
+The inventory checks 42 files at the same paths and four with portable names. Each
+file must be nonempty and inside the built reader. Check the contents before
+using an export with software that expects a specific schema.
+
+| Glasgow download in `data/` | Workbench download in `data/` |
+| --- | --- |
+| `wikitree-profile-evidence.json` | `profile-evidence.json` |
+| `wikitree-new-profile-suggestions.json` | `profile-suggestions.json` |
+| `glasgow-newspaper-review.json` | `published-readings.json` |
+| `newspaper-targets.json` | `reading-targets.json` |
+
+The extended Alderwick example exercises all four. In a personal project, drafts
+need a source and a negative search, and readings need an approved copy linked
+to a citation. The check counts five Glasgow supplements separately. These are
+three parish register extracts, the Irish civil death index and a set of recent
+profile edits maintained outside the tree export.
+
 ## Boundaries of the comparison
 
 The comparison covers navigation, presentation and available actions in a public project. It does not reproduce the Glasgow collection, historical gazetteer, handwritten branch histories, surname-specific inference rules, provider identifiers or prior publication history. An import alone cannot generate these. Maps start with supplied coordinates and local assets. Readers on HTTP or HTTPS can request online street detail. Person and citation paths use stable project IDs.

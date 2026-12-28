@@ -14,7 +14,7 @@ if __name__ == "__main__":
 
 from tools.compare_reader import (
     ALLOWED, AUTHORED_PROFILE, BRANCH_LAYOUTS, ENTRY_POINTS, LEGACY, PROFILE_FOCUS, PROFILE_SECTIONS, SECTIONS,
-    TEMPLATES, classify, entry_path,
+    DOWNLOADS, TEMPLATES, classify, entry_path, present,
 )
 from tools.compare_rendered import SIZES, representative
 
@@ -117,13 +117,19 @@ def snapshot(inventory, layout, repo):
                 styles.append(style)
             viewports.append(styles.index(style))
         groups[section] = [target, *viewports]
-    return {"tracked": sorted(tracked), "sources": reader_sources(repo), "styles": styles, "groups": groups}
+    files = inventory.get("downloads", {})
+    targets = set(files.get("same_path", [])) | set(files.get("alternatives", {}).values())
+    if files.get("missing") or not targets <= DOWNLOADS:
+        raise ValueError("Check the fixed downloads against the extended fictional reader")
+    return {"tracked": sorted(tracked), "sources": reader_sources(repo), "downloads": sorted(targets),
+            "styles": styles, "groups": groups}
 
 
 def write_snapshot(data):
     # One line per layout and page group keeps subsequent reviews small.
     parts = ['  "tracked": ' + json.dumps(data["tracked"])]
     parts.append('  "sources": ' + json.dumps(data["sources"]))
+    parts.append('  "downloads": ' + json.dumps(data["downloads"]))
     parts.append('  "styles": [\n    ' + ',\n    '.join(map(json.dumps, data["styles"])) + '\n  ]')
     parts.append('  "groups": {\n' + ',\n'.join(
         f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in data["groups"].items()) + '\n  }')
@@ -143,6 +149,9 @@ def examples(site, baseline):
         if not path:
             raise ValueError(f"No workbench page for {key}")
         yield key, path.relative_to(site).as_posix(), [baseline["styles"][i] for i in styles]
+    for name in baseline["downloads"]:
+        if name not in DOWNLOADS or not present(site, name):
+            raise ValueError(f"Missing or invalid reader download: {name}")
 
 
 def mismatches(page, expected):
@@ -185,7 +194,8 @@ def main():
                              "). Compare both builds before refreshing the baseline. See docs/development.md.")
         print("Verified Glasgow reader code including " + ", ".join(f"{v[0]} {k}" for k, v in sources.items()))
     if args.site:
-        print(f"Verified {len(list(examples(args.site, baseline)))} workbench page groups")
+        print(f"Verified {len(list(examples(args.site, baseline)))} workbench page groups "
+              f"and {len(baseline['downloads'])} downloads")
 
 
 if __name__ == "__main__":

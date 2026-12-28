@@ -6,10 +6,32 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.compare_reader import Counts, classify, compare, counterparts
+from tools.compare_reader import Counts, classify, compare, counterparts, downloads
 
 
 class CompareReaderTests(unittest.TestCase):
+    def test_download_report_separates_portable_readings_and_project_supplements(self):
+        with tempfile.TemporaryDirectory() as temp:
+            old, new = (Path(temp, name) for name in ("old", "new"))
+            for root in (old, new):
+                (root / "data").mkdir(parents=True)
+                (root / "data/people-index.json").write_text("[]")
+            (old / "data/private-filename.json").write_text("Private content")
+            (old / "data/glasgow-newspaper-review.json").write_text("{}")
+            (old / "data/scotlandspeople-opr-births-to-1700.json").write_text("[]")
+            record = new / "data/published-readings.json"
+            record.symlink_to(old / "data/glasgow-newspaper-review.json")
+            files = downloads(old, new)
+            self.assertEqual(["data/people-index.json"], files["same_path"])
+            self.assertEqual(1, files["project_supplements"])
+            self.assertEqual(["data/published-readings.json"], files["missing"])
+            self.assertNotIn("private", str(files).lower())
+            record.unlink()
+            record.touch()
+            self.assertEqual(files, downloads(old, new))
+            record.write_text("{}")
+            self.assertFalse(downloads(old, new)["missing"])
+
     def test_profile_sections_count_pages_once_even_across_read_boundaries(self):
         with tempfile.TemporaryDirectory() as tmp:
             page = Path(tmp) / "profile.html"

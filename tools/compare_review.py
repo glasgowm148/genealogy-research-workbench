@@ -78,6 +78,12 @@ def review(reference, site, inventory, layout, output, *, receipt=None, archive=
         raise ValueError("Complete the inventory and both viewport checks for every page group")
     cards = {"Glasgow HTML files": report["reference_files"], "Workbench HTML files": report["workbench_files"],
              "Page groups": len(groups), "Paired views": len(groups) * len(widths)}
+    if files := report.get("downloads"):
+        total = len(set(files["same_path"]) | set(files["alternatives"].values()))
+        cards["Downloads available"] = total - len(files["missing"])
+        if files["missing"]:
+            cards["Downloads missing"] = len(files["missing"])
+        cards["Project supplements"] = files["project_supplements"]
     links = {"Open " + name: site / "index.html", "File inventory": inventory, "Layout measurements": layout}
     if archive:
         links["Download offline ZIP"] = archive

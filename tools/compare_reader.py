@@ -23,7 +23,41 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT / "src"))
 
 from genealogy.dates import vital_year
+from genealogy.public_index import DISCOVERY
 from genealogy.routes import ENTRY_POINTS, entry_path
+
+# Compare only known, fixed reader endpoints. Do not report individual dossier paths.
+DOWNLOADS = DISCOVERY | {"sitemap.xml", "findings.xml"}
+ALTERNATIVES = {
+    "data/wikitree-profile-evidence.json": "data/profile-evidence.json",
+    "data/wikitree-new-profile-suggestions.json": "data/profile-suggestions.json",
+    "data/glasgow-newspaper-review.json": "data/published-readings.json",
+    "data/newspaper-targets.json": "data/reading-targets.json",
+}
+SUPPLEMENTS = {
+    "data/irish-civil-deaths-1864-1900.csv", "map/data/recent-profile-supplement.json",
+    *(f"data/scotlandspeople-opr-{kind}-to-1700.json" for kind in ("births", "marriages", "deaths")),
+}
+
+
+def present(root, path):
+    """Require a nonempty file inside the reader without following linked directories."""
+    candidate = root / path
+    return (candidate.resolve() == root.resolve() / path and candidate.is_file()
+            and candidate.stat().st_size > 0)
+
+
+def downloads(reference, site):
+    direct = sorted(k for k in DOWNLOADS if present(reference, k))
+    alternatives = {k: v for k, v in ALTERNATIVES.items() if present(reference, k)}
+    targets = set(direct) | set(alternatives.values())
+    return {
+        "same_path": direct,
+        "alternatives": alternatives,
+        "missing": sorted(k for k in targets if not present(site, k)),
+        "project_supplements": sum(present(reference, k) for k in SUPPLEMENTS),
+    }
+
 
 # Only fixed public routes are reportable. Never use a record slug as a key.
 SECTIONS = {entry_path(alias): alias for alias in ENTRY_POINTS}
@@ -360,6 +394,7 @@ def compare(reference: Path, site: Path):
         "reference_files": total,
         "workbench_files": sum(1 for _ in documents(site)),
         "profiles": profile_counts(reference, site),
+        "downloads": downloads(reference, site),
         "missing": [row["section"] for row in comparisons if not row["available"]],
         "comparison": comparisons,
     }
@@ -386,7 +421,12 @@ def main(argv=None):
           f"{len(report['missing'])} unmapped groups.")
     if report["profiles"]["matched"]:
         print("Shared public profiles:", json.dumps(report["profiles"], sort_keys=True))
-    print("Static HTML inventory only. Dynamic and visual behaviour need separate tests.")
+    files = report["downloads"]
+    print(f"Download checks cover {len(files['same_path'])} shared routes and {len(files['alternatives'])} "
+          f"portable alternatives. {files['project_supplements']} project supplements counted separately.")
+    if files["missing"]:
+        print("Unavailable downloads:", ", ".join(files["missing"]))
+    print("Static inventory only. Dynamic behaviour, layout and data contents need separate checks.")
     return int(bool(report["missing"]))
 
 
