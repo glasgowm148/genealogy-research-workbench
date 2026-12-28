@@ -76,6 +76,17 @@ const vitalRecord=(p,kind,records=pe(p))=>{
  const selected=p.vital_events?.[kind],short=kind==='birth'?'birt':'deat';
  return records.find(e=>(!selected||e.id===selected)&&[kind,short].includes(String(e.kind).toLowerCase()));
 };
+// Use this subset for derived years, colours and ordering only. Timelines
+// and event lists must continue to include the competing records.
+const preferredEvents=(p,records=pe(p))=>{
+ const choices=p.vital_events;
+ if(!choices)return records;
+ return records.filter(event=>{
+  const kind=String(event.kind).toLowerCase();
+  const chosen=kind==='birth'||kind==='birt'?choices.birth:kind==='death'||kind==='deat'?choices.death:null;
+  return !chosen||event.id===chosen;
+ });
+};
 const lifespan=p=>{const ev=pe(p);return [['birth','b.'],['death','d.']].map(([kind,label])=>{const e=vitalRecord(p,kind,ev);const y=e&&year(e.date);if(!y)return '';const q=/^\s*(ABOUT|ABT|EST|CAL|CIRCA|CA|C|BEF|BEFORE|AFT|AFTER|BET|FROM|INT)\b/i.exec(e.date);return `${label} ${q?(QUALIFIER[q[1].toUpperCase()]||'c. '):''}${y}`;}).filter(Boolean).join(' – ');};
 const linkTo=(id,label)=>{if(!links[id])return document.createTextNode(label);const a=el('a',label);a.href=links[id];return a;};
 const eventPlace=e=>placeBy.get(e?.place_id)?.name||e?.place_wording||'';
@@ -1288,13 +1299,13 @@ const TREE_VIEWS={hourglass:hourglassTree,sun:familySun,lanes:familyLanes};
 // A view in its own module (reading_room.js, the Branch cards view) registers a maker before this script runs; it is
 // handed the shared data and helpers, and an assessment read as a badge reads it: a grade counts as its confidence.
 const assess=r=>{const c=String(r?.confidence||'unknown'),g=GRADES[r?.grade],level=(g&&data.site?.grade_confidence?.[r.grade])||c;return {level,family:FAMILY[level]||'unassessed',words:(g||CONFIDENCE[c]||'Unassessed')+(Number.isInteger(r?.estimate)?` · ${r.estimate}%`:'')};};
-for(const [key,make] of Object.entries(window.GENEALOGY_TREE_VIEWS||{})){try{TREE_VIEWS[key]=make({people,personBy,placeBy,relationships,links,atlas:data.site?.atlas,portable,regionOfPlace,el,svgEl,name,lifespan,pe,year,assess,empty,PARENT_KINDS,PARTNER_KINDS,SIBLING_KINDS});}catch(error){console.warn('Optional genealogy enhancement unavailable:',key,error);}}
+for(const [key,make] of Object.entries(window.GENEALOGY_TREE_VIEWS||{})){try{TREE_VIEWS[key]=make({people,personBy,placeBy,relationships,links,atlas:data.site?.atlas,portable,regionOfPlace,el,svgEl,name,lifespan,pe,preferredEvents,vitalRecord,year,assess,empty,PARENT_KINDS,PARTNER_KINDS,SIBLING_KINDS});}catch(error){console.warn('Optional genealogy enhancement unavailable:',key,error);}}
 // The atlas lives in atlas.js, loaded on the tree page only; it draws with these helpers.
 let openTreeView=null;
 // One helper object for the atlas and the tree page's person drawer, both drawn by atlas.js.
 let atlasH=null;
 const atlasHelpers=()=>{if(atlasH)return atlasH;const studyUrls=data.site?.study_urls||{};
- return atlasH={portable,data,people,personBy,placeBy,kin,name,selectPerson,personId,personIdentifiers,lifespan,shownDates,pe,vitalRecord,eventPlace,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year:vitalYear,byDate,prefix:root,
+ return atlasH={portable,data,people,personBy,placeBy,kin,name,selectPerson,personId,personIdentifiers,lifespan,shownDates,pe,preferredEvents,vitalRecord,eventPlace,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year:vitalYear,byDate,prefix:root,
   studies:list('studies'),claimsOf:id=>claimsByPerson.get(id)||[],studyUrl:id=>root+(studyUrls[id]||`studies/s-${sha256(id)}.html`),open:(value,id)=>openTreeView?.(value,id)};};
 TREE_VIEWS.atlas=(output,menu)=>{if(typeof window.GenealogyAtlas!=='function'){output.append(empty('The atlas could not be loaded. Choose another view.'));return NO_VIEW;}
  return window.GenealogyAtlas(output,menu,atlasHelpers());};
@@ -1660,7 +1671,7 @@ function map(){
  const recordMap=geography?.dataset.geography==='map';
  let spread,recordPins;
  const startGeography=(draw,fitPlaces)=>window.GenealogyGeography?.({geography,host,draw,fitPlaces,broad:BROAD,people,personBy,places,placeBy,
-  events,relationships,links,name,personId,personIdentifiers,year,pe,lifespan,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,surnameFacets,svgEl});
+  events,relationships,links,name,personId,personIdentifiers,year,pe,vitalRecord,lifespan,regionOfPlace,assess,PARENT_KINDS,relativeIndex,givenPart,surnamePart,surnameFacets,svgEl});
  if(!located.length){if(geography)startGeography(null);return;}
  const panel=el('div',undefined,'map-panel'),svg=svgEl('svg',{viewBox:'0 0 900 470',role:'group',tabindex:0,'aria-label':'Interactive recorded places on a Natural Earth world overview','aria-describedby':'map-instructions'});const xy=(lon,lat)=>[(lon+180)*2.5,(90-lat)*2.5];
  for(let lon=-180;lon<=180;lon+=30){const [x]=xy(lon,0);svg.append(svgEl('path',{d:`M${x} 0V450`,class:'map-grid'}));}for(let lat=-60;lat<=60;lat+=30){const [,y]=xy(0,lat);svg.append(svgEl('path',{d:`M0 ${y}H900`,class:'map-grid'}));}

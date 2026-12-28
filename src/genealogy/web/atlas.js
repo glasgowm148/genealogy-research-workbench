@@ -137,8 +137,8 @@ window.GenealogyAtlas=function atlas(output,menu,h){
 
  // Years: the birth (or baptism) year; else one read from the person's other events or their relatives'
  // years, drawn hollow as an estimate; with none at all, the person sits on the "no dates" ring.
- const YEARLY=['birth','baptism','christening'],OFFSET={death:-60,burial:-60,marriage:-25};
- const personalEvents=n=>h.pe(n.p).filter(e=>!e.non_principal_ids?.includes(n.id));
+ const YEARLY=['birth','birt','baptism','christening'],OFFSET={death:-60,burial:-60,marriage:-25};
+ const personalEvents=n=>h.preferredEvents(n.p).filter(e=>!e.non_principal_ids?.includes(n.id));
  for(const n of all){const ev=personalEvents(n);let y=null;for(const kind of YEARLY){const e=ev.find(x=>x.kind===kind&&h.year(x.date)!==null);if(e){y=h.year(e.date);break;}}
   if(y===null){const dated=ev.map(e=>[h.year(e.date),e.kind]).filter(([v])=>v!==null).sort((a,b)=>a[0]-b[0]);if(dated.length){y=dated[0][0]+(OFFSET[dated[0][1]]??-30);n.est=true;}}n.year=y;}
  const estimate=(x,offset)=>{const birth=nodes.get(x.id)?.year;return birth==null?null:birth+offset;};
@@ -162,7 +162,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
  // Colour categories, most common first; the swatch list names them with their counts.
  const BEST=['documented','probable','possible','unassessed'],family=r=>h.FAMILY[h.GRADES[r?.grade]?h.data.site?.grade_confidence?.[r.grade]:String(r?.confidence||'unknown')]||'unassessed';
  const firstPlace=n=>{const ev=personalEvents(n),e=YEARLY.map(k=>ev.find(x=>x.kind===k&&h.placeBy.has(x.place_id))).find(Boolean)||ev.find(x=>h.placeBy.has(x.place_id));return e?h.placeBy.get(e.place_id):null;};
- for(const n of all){const place=firstPlace(n);n.country=place?h.regionOfPlace(place)||'Location unknown':'Location unknown';const end=h.pe(n.p).find(e=>['death','burial'].includes(e.kind)&&h.placeBy.has(e.place_id));n.end=end?h.regionOfPlace(h.placeBy.get(end.place_id)):null;n.family=h.canonical(h.surnameOf(n.p))||'No surname recorded';
+ for(const n of all){const place=firstPlace(n);n.country=place?h.regionOfPlace(place)||'Location unknown':'Location unknown';const end=personalEvents(n).find(e=>['death','deat','burial'].includes(e.kind)&&h.placeBy.has(e.place_id));n.end=end?h.regionOfPlace(h.placeBy.get(end.place_id)):null;n.family=h.canonical(h.surnameOf(n.p))||'No surname recorded';
   const fams=(parents.get(n.id)||[]).map(x=>family(x.r));n.evidence=BEST.find(f=>fams.includes(f))||(fams.length?'unassessed':'none');}
  const journeys=all.some(n=>n.end&&n.end!==n.country);
  const categories={};

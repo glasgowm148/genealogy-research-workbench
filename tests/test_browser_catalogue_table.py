@@ -165,6 +165,15 @@ class CatalogueTableBrowserTests(unittest.TestCase):
         self.assertEqual([['Father', 'descending']], self.sorted_by())
         self.assertEqual('Ada Table', self.column(0)[0].removesuffix('Table-12'))
 
+    def test_atlas_range_uses_the_same_assessed_birth_as_the_catalogue(self):
+        # Ada's earlier competing record says 1794. The published assessment selects 1801.
+        self.page.goto(self.base + "large/tree.html#view=atlas&bornFrom=1801&born=1801&surname=Table")
+        self.assertIn("1 person shown of", self.page.locator(".atlas-count").inner_text())
+        self.page.get_by_role("button", name="People directory", exact=True).click()
+        rows = self.page.locator("#atlas-directory .atlas-directory-list li")
+        self.assertEqual(1, rows.count())
+        self.assertIn("Ada Table", rows.first.inner_text())
+
     def test_grouping_by_birth_region_and_surname(self):
         self.open('demo')
         page = self.page

@@ -26,7 +26,7 @@
     for (const n of all) {
       const {id,p}=n, research=stats[id]||{};
       const birth=n.est?null:n.year;
-      const death=h.pe(p).filter(e=>e.kind==='death').map(e=>h.year(e.date)).find(y=>y!==null)??null;
+      const death=h.year(h.vitalRecord(p,'death')?.date);
       const young=birth!=null&&death!=null&&death>=birth&&death-birth<16;
       const fathers=(parents.get(id)||[]).filter(link=>{
         const kind=link.r.kind.toLowerCase();
@@ -121,7 +121,7 @@
     const counts=descendants([...parents].flatMap(([id,links])=>links.map(link=>[id,link.id])));
     const years=new Map(), heads=[];
     const place=(p,kinds)=>{
-      const events=h.pe(p);
+      const events=h.preferredEvents(p);
       for (const kind of kinds) {
         const event=events.find(e=>e.kind===kind&&h.placeBy.has(e.place_id));
         if (event) return h.placeBy.get(event.place_id);
@@ -133,8 +133,8 @@
       return parts.length>2?h.fold(parts.slice(-2).join(', ')):'';
     };
     function area(f) {
-      const birth=place(f.n.p,['birth','baptism','christening']);
-      const death=place(f.n.p,['death','burial']);
+      const birth=place(f.n.p,['birth','birt','baptism','christening']);
+      const death=place(f.n.p,['death','deat','burial']);
       const origin=birth||death;
       return {birth,death,origin,region:origin?h.regionOfPlace(origin,''):''};
     }

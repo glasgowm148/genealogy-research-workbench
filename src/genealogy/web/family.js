@@ -1,7 +1,7 @@
 /* A connected family's page uses the same public people and geographic projection as the main map. */
 window.GenealogyGeography = api=>{
   'use strict';
-  const {geography,host,draw,personBy,placeBy,links,name,pe,lifespan,year,regionOfPlace}=api;
+  const {geography,host,draw,personBy,placeBy,links,name,pe,vitalRecord,lifespan,year,regionOfPlace}=api;
   const {node,anchor,field,fold,pager,saveQuery,root}=window.GenealogyReader;
   const family=window.GENEALOGY_MAP_FAMILIES?.find(row=>row[0]===geography.dataset.family);
   if(!family)return;
@@ -9,7 +9,7 @@ window.GenealogyGeography = api=>{
   const routes={...site.place_routes,...site.place_urls};
   const people=family[2].map(id=>personBy.get(id)).filter(Boolean);
   const rows=people.map(person=>{
-    const events=pe(person),birth=events.find(e=>e.kind.toLowerCase()==='birth');
+    const events=pe(person),birth=vitalRecord(person,'birth',events);
     const places=[...new Set(events.map(e=>placeBy.get(e.place_id)).filter(Boolean))];
     const terms=fold([person.id,...(person.names||[]).map(n=>n.value),
       ...(person.external_ids||[]).map(i=>i.value),...places.flatMap(p=>[p.name,regionOfPlace(p)])].join(' '));

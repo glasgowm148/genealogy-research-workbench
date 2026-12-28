@@ -316,7 +316,7 @@
 
   // The same connected groups and partners as the whole-tree drawing. The
   // last group can contain people without links. They are not one family.
-  function timelineIndex({atlas, people, pe, year, name, placeBy, regionOfPlace}) {
+  function timelineIndex({atlas, people, pe, vitalRecord, year, name, placeBy, regionOfPlace}) {
     const groupFor = new Map();
     for (const [title, roots, size, anchor] of atlas?.groups || []) {
       const group = {title, size, anchor, first: Infinity};
@@ -331,13 +331,14 @@
     const rows = people.map(p => {
       const all = pe(p);
       const events = all.map(e => [year(e.date), e]).filter(([y]) => y !== null).sort((a,b) => a[0]-b[0]);
-      const birth = events.find(([,e]) => e.kind === 'birth')?.[0];
-      const death = events.find(([,e]) => e.kind === 'death')?.[0];
+      const born = vitalRecord(p, 'birth', all);
+      const birth = year(born?.date) ?? undefined;
+      const death = year(vitalRecord(p, 'death', all)?.date) ?? undefined;
       const group = groupFor.get(p.id) || unplaced;
       const start = events[0]?.[0], end = events.at(-1)?.[0];
       if (start != null) group.first = Math.min(group.first, start);
       const places = all.map(e => placeBy.get(e.place_id)).filter(Boolean);
-      const place = placeBy.get(all.find(e => e.kind === 'birth')?.place_id) ||
+      const place = placeBy.get(born?.place_id) ||
         events.map(([,e]) => placeBy.get(e.place_id)).find(Boolean) || places[0];
       const region = (place && regionOfPlace(place)) || 'Location unknown';
       const words = fold([p.id, p.external_id, ...(p.names || []).map(n=>n.value), group.title, region,
