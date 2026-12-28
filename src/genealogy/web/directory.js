@@ -296,7 +296,10 @@
   const rows = data.rows.map(entry => ({...entry, search: fold([entry.title, entry.detail, entry.year,
     ...Object.values(entry.tags || {}), entry.terms, entry.clue?.[1], entry.caution?.[1], ...(entry.links || []).map(l => l[1])].join(' '))}));
 
-  let libraryList=false,showCollections,showList;
+  let libraryList=false,showCollections,showList,refine;
+  const libraryHeading=document.querySelector('.library-heading');
+  const libraryIcons=libraryHeading?.querySelector('template')?.content;
+  const topicIcons=new Map();
   if(view==='library'){
     libraryList=params.get('display')==='list'||params.get('view')==='all'||
       (page>0&&params.get('display')!=='collections')||[...fields.values()].some(input=>input.value);
@@ -305,11 +308,22 @@
     showCollections=node('button','Collections');
     showList=node('button','Study list');
     showCollections.type=showList.type='button';
-    showCollections.onclick=()=>{controls.reset();showCollections.focus();};
+    const overview=()=>{libraryList=false;controls.reset();};
+    showCollections.onclick=()=>{overview();showCollections.focus();};
     showList.onclick=()=>{libraryList=true;page=0;render(true);};
-    modes.append(showCollections,showList);box.before(modes);
-    document.querySelector('.library-hero a[href="#research-studies"]')?.addEventListener('click',()=>controls.reset());
+    modes.append(showCollections,showList);
+    const bar=node('div',null,'library-bar'),label=search.parentElement;
+    search.setAttribute('aria-label','Search studies');
+    search.placeholder='Search studies by name, place or subject';
+    label.firstChild.remove();
+    if(libraryIcons)label.prepend(libraryIcons.firstElementChild.cloneNode(true));
+    bar.append(label,modes);
+    refine=node('div',null,'library-refine');
+    refine.append(...controls.children);
+    controls.append(bar,refine);
+    document.querySelector('.library-hero a[href="#research-studies"]')?.addEventListener('click',overview);
     for(const a of document.querySelectorAll('.library-topics [data-topic]')){
+      topicIcons.set(a.dataset.topic,a.querySelector('svg'));
       a.addEventListener('click',e=>{
         if(e.button||e.altKey||e.shiftKey||e.ctrlKey||e.metaKey)return;
         e.preventDefault();openCollection(a.dataset.topic);
@@ -393,7 +407,11 @@
       const card=node('li',null,'directory-section'),head=node('div',null,'collection-heading');
       const word=group.length===1?'study':'studies';
       const heading=node('h3',topic);
-      head.append(heading,node('span',group.length.toLocaleString()+' '+word));
+      const icon=topicIcons.get(topic)||libraryIcons?.lastElementChild;
+      if(icon)head.append(icon.cloneNode(true));
+      const count=node('span');
+      count.append(node('strong',group.length.toLocaleString()),' '+word);
+      head.append(heading,count);
       collectionHeading(card,heading,topic);
       const primary=group[0],body=node('div',null,'collection-body');
       body.append(node('p','Principal study','eyebrow'),anchor(primary.url,primary.title));
@@ -833,6 +851,11 @@
     if(view==='library'){
       showCollections.setAttribute('aria-pressed',String(!libraryList));
       showList.setAttribute('aria-pressed',String(libraryList));
+      refine.hidden=!libraryList;
+      if(libraryHeading){
+        libraryHeading.querySelector('h2').textContent=libraryList ? query.kind||'All studies' : 'Explore the collections';
+        libraryHeading.querySelector('.library-guide').hidden=libraryList;
+      }
       results.classList.toggle('study-cards',!libraryList);
       if(!libraryList){
         collections(found);
@@ -890,6 +913,10 @@
     }
     summary.textContent = found.length ? `${found.length.toLocaleString()} of ${rows.length.toLocaleString()} entries` :
       query.from && query.to && +query.from > +query.to ? 'The start year is later than the end year.' : 'No entries match these filters.';
+    if(view==='library'&&found.length){
+      const start=page*data.size;
+      summary.textContent=found.length===1?'1 study':`${start+1}–${start+batch.length} of ${found.length.toLocaleString()} studies`;
+    }
     if (candidates) {
       document.querySelector('[data-lead-count]').textContent=found.length.toLocaleString();
       maleOnly.checked=query.sex==='Male';
@@ -920,7 +947,10 @@
       numberLinks(count);
     }
   }
-  controls.addEventListener('submit', e => e.preventDefault());
+  controls.addEventListener('submit', e => {
+    e.preventDefault();
+    if(view==='library'){libraryList=true;page=0;render(true);}
+  });
   fields.forEach(input => input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {
     if(view==='library')libraryList=true;
     if (earlyPeriods.size) {
@@ -940,7 +970,7 @@
   controls.addEventListener('reset', e => {
     selection?.clear();
     e.preventDefault();
-    selected='';libraryList=false;
+    selected='';
     fields.forEach(input => {input.value = '';});
     if(automatic)fields.get('score').value='40';
     if (candidates) candidateOnly.checked=false;
@@ -997,6 +1027,7 @@
     document.querySelector('.browse-summary')?.remove();
     box.prepend(options,summary);
   } else box.prepend(controls, summary);
+  if(view==='library'&&libraryHeading)libraryHeading.querySelector('div').append(summary);
   box.append(nav.element);
   if(fragmentPrefix)window.addEventListener('hashchange',revealCollection);
   if(!revealCollection())render(false);

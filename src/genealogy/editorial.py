@@ -174,7 +174,12 @@ def study_library(project: str, studies: list[Entry], counts, updates: list[tupl
             f'<a href="library.html?{text(query)}#research-studies" data-topic="{text(topic)}">'
             f'{icon(symbol)}<strong>{text(topic)}</strong><span>{count(total)} ↓</span></a>'
         )
-    opening += '</nav><h2 id="research-studies" tabindex="-1">Explore the collections</h2>'
+    opening += (
+        '</nav><header class="library-heading"><p class="eyebrow">Find your next study</p>'
+        '<div><h2 id="research-studies" tabindex="-1">Explore the collections</h2></div>'
+        '<p class="library-guide">Begin with a principal study and follow its sources and family questions.</p>'
+        f'<template>{icon("search")}{icon("research")}</template></header>'
+    )
     after = ""
     if updates:
         newest = sorted(updates, key=lambda pair: pair[0], reverse=True)[:12]

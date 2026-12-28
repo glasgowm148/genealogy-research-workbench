@@ -316,7 +316,7 @@ class Directories:
         if compact or view in ("references", "source-records"):
             size = BROWSE_SIZE
         else:
-            size = {"review": 12, "early-records": 24}.get(view, PAGE_SIZE)
+            size = {"review": 12, "library": 12, "early-records": 24}.get(view, PAGE_SIZE)
         intro = (opening or header(section, headline or heading, lead)) + before
         if not entries:
             self.pages[route] = intro + f'<p class="empty-state">{text(empty)}</p>' + after

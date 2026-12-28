@@ -253,8 +253,11 @@ def add_example(project):
             rationale="Who made the plates, and what does the payment tell us about her family?",
             body="## Reading the entry\n\nThe clerk names [[person:iona]] as the engraver and [[person:otis]] as "
             "the collector.[^payment] The same entry describes their relationship.\n\n"
-            "Six days later, [[cite:notice|an advertisement for the prints]] named Iona. "
-            "The notice gives no information about who collected the fee.\n\n"
+            "Six days later an advertisement named Iona again. The two accounts answer different questions.\n\n"
+            "| Entry | Who engraved the plates? | Who collected the fee? |\n"
+            "|---|---|---|\n"
+            "| [[cite:plates|12 May 1822 · Payment]] | Iona Harrow | Otis Harrow |\n"
+            "| [[cite:notice|18 May 1822 · Advertisement]] | Iona Harrow | Unstated |\n\n"
             "[^payment]: See [[cite:plates|the payment for the East Quay plates]].",
             limitations="The payment gives no address for Iona. The quay is the subject of the plates.",
             links=["person:iona", "place:quay", citation, notice],
