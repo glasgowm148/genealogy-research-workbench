@@ -70,9 +70,15 @@ const vitalYear=v=>/^\s*(?:(?:aft(?:er)?|bef(?:ore)?)(?:\b|(?=\d))|[<>])/i.test(
 const byDate=(a,b)=>(year(a.date)??Infinity)-(year(b.date)??Infinity)||String(a.date||'').localeCompare(String(b.date||''))||a.id.localeCompare(b.id);
 const surnameOf=p=>(p?.names||[]).find(n=>n.surname)?.surname||'';
 const QUALIFIER={BEF:'bef. ',BEFORE:'bef. ',AFT:'aft. ',AFTER:'aft. '};
-const lifespan=p=>{const ev=pe(p).sort(byDate);return [['birth','b.'],['death','d.']].map(([kind,label])=>{const e=ev.find(x=>x.kind===kind&&x.date);const y=e&&year(e.date);if(!y)return '';const q=/^\s*(ABOUT|ABT|EST|CAL|CIRCA|CA|C|BEF|BEFORE|AFT|AFTER|BET|FROM|INT)\b/i.exec(e.date);return `${label} ${q?(QUALIFIER[q[1].toUpperCase()]||'c. '):''}${y}`;}).filter(Boolean).join(' – ');};
+// A published assessment may select a later record. Keep every alternative
+// in the chronological list, but use one account in summaries and exports.
+const vitalRecord=(p,kind,records=pe(p))=>{
+ const selected=p.vital_events?.[kind],short=kind==='birth'?'birt':'deat';
+ return records.find(e=>(!selected||e.id===selected)&&[kind,short].includes(String(e.kind).toLowerCase()));
+};
+const lifespan=p=>{const ev=pe(p);return [['birth','b.'],['death','d.']].map(([kind,label])=>{const e=vitalRecord(p,kind,ev);const y=e&&year(e.date);if(!y)return '';const q=/^\s*(ABOUT|ABT|EST|CAL|CIRCA|CA|C|BEF|BEFORE|AFT|AFTER|BET|FROM|INT)\b/i.exec(e.date);return `${label} ${q?(QUALIFIER[q[1].toUpperCase()]||'c. '):''}${y}`;}).filter(Boolean).join(' – ');};
 const linkTo=(id,label)=>{if(!links[id])return document.createTextNode(label);const a=el('a',label);a.href=links[id];return a;};
-const vitalDates=p=>{const e=pe(p);return ['birth','death'].map(k=>e.find(x=>x.kind===k&&x.date));};
+const vitalDates=p=>{const e=pe(p);return ['birth','death'].map(k=>vitalRecord(p,k,e));};
 const dates=p=>vitalDates(p).map(x=>x?.date||'Unknown');
 // Readable dates, worded as dates.display_date words them in the pages: "24 May 1731",
 // "1754" for a year-precision date, "c. 1754", "before 1800"; free text as recorded.
@@ -219,7 +225,7 @@ function catalogueFacets(records,surname){
  const names=id=>fold((personBy.get(id)?.names||[]).map(n=>n.value).join(' '));
  const {atBirth,current,isTarget,marriedInto,suffix}=surnameFacets(surname);
  // Family branch: the earliest-born ancestor up the parent links (the person themselves when none is recorded).
- const roots=new Map,born=id=>{const e=pe(personBy.get(id)).find(x=>x.kind==='birth'&&year(x.date)!==null);return e?year(e.date):Infinity;};
+ const roots=new Map,born=id=>year(vitalRecord(personBy.get(id),'birth')?.date)??Infinity;
  const root=id=>{
   const path=new Set(),stack=[];
   const push=here=>{path.add(here);stack.push({id:here,next:0,parents:parentsOf.get(here)||[],up:[]});};
@@ -242,9 +248,9 @@ function catalogueFacets(records,surname){
  for(const r of records){const p=r.p;if(!p)continue;const id=p.id,ev=pe(p).sort(byDate),nm=p.names||[],placeOf=e=>placeBy.get(e.place_id)?.name||'';
   const at=test=>[...new Set(ev.filter(test).map(placeOf).filter(Boolean))],recorded=at(()=>true);
   const rel=relatives(id);
-  const birthNames=atBirth(p),firstYear=k=>{const e=ev.find(x=>x.kind===k&&vitalYear(x.date)!==null);return e?vitalYear(e.date):null;};
-  Object.assign(r,{sex:p.sex||'',birth:firstYear('birth'),death:firstYear('death'),
-   birthLabel:eventDate(ev.find(e=>e.kind==='birth'&&year(e.date)!==null),''),deathLabel:eventDate(ev.find(e=>e.kind==='death'&&year(e.date)!==null),''),
+  const birthNames=atBirth(p),[birth,death]=vitalDates(p);
+  Object.assign(r,{sex:p.sex||'',birth:vitalYear(birth?.date),death:vitalYear(death?.date),
+   birthLabel:eventDate(birth,''),deathLabel:eventDate(death,''),
    first:givenPart(nm),last:surnamePart(nm),lastBirth:fold(birthNames.join(' ')),lastCurrent:fold(current(p).join(' ')),full:fold(nm.map(n=>n.value).join(' ')),
    relatives:Object.fromEntries(Object.entries(rel).map(([k,ids])=>[k,ids.map(names)])),
    where:{record:recorded.map(norm),birth:at(e=>e.kind==='birth').map(norm),death:at(e=>e.kind==='death').map(norm),marriage:at(e=>/^marriage/.test(e.kind||'')).map(norm),bio:p.notes?[norm(p.notes)]:[]},
@@ -323,8 +329,7 @@ const FACTS=new Map,NO_FACTS={birth:{date:'',place:''},death:{date:'',place:''},
 function catalogueFacts(p){
  if(!p)return NO_FACTS;if(FACTS.has(p.id))return FACTS.get(p.id);
  const ev=pe(p),vital=kind=>{
-  const selected=p.vital_events?.[kind],abbreviation=kind==='birth'?'birt':'deat';
-  const event=ev.find(e=>(!selected||e.id===selected)&&[kind,abbreviation].includes(String(e.kind).toLowerCase()));
+  const event=vitalRecord(p,kind,ev);
   return{date:event?.date||'',place:placeBy.get(event?.place_id)?.name||'',placeId:event?.place_id};
  };
  const kind=r=>String(r.kind||'').toLowerCase();
@@ -1252,7 +1257,7 @@ function familyLanes(output,root,refocus){
  lanes.push(family(id,'focus person',`Own family: ${who(id)}`));
  for(const c of ids(children,id))if(ids(partners,c).length||ids(children,c).length)lanes.push(family(c,'child',`Family of ${who(c)}`));
  // A bar runs from birth to death; without them, from the first to the last dated event.
- const span=pid=>{const ev=pe(personBy.get(pid)).filter(e=>year(e.date)!==null).sort(byDate),ys=ev.map(e=>year(e.date)),b=ev.find(e=>e.kind==='birth'),d=ev.find(e=>e.kind==='death');return {ev,start:b?year(b.date):ys[0]??null,end:d?year(d.date):ys[ys.length-1]??null,closed:!!d};};
+ const span=pid=>{const ev=pe(personBy.get(pid)).filter(e=>year(e.date)!==null).sort(byDate),ys=ev.map(e=>year(e.date)),b=vitalRecord(personBy.get(pid),'birth',ev),d=vitalRecord(personBy.get(pid),'death',ev);return {ev,start:b?year(b.date):ys[0]??null,end:d?year(d.date):ys[ys.length-1]??null,closed:!!d};};
  const spans=new Map;lanes.forEach(l=>l.rows.forEach(([pid])=>{if(!spans.has(pid))spans.set(pid,span(pid));}));
  const known=[...spans.values()].filter(s=>s.start!==null),lo=known.length?Math.min(...known.map(s=>s.start)):0,hi=known.length?Math.max(...known.map(s=>s.end)):0;
  const step=hi-lo>200?50:hi-lo>80?20:hi-lo>30?10:5,from=Math.floor(lo/step)*step,to=Math.max(from+step,Math.ceil(hi/step)*step),W=900,X0=214,X1=W-24,ROW=24,HEAD=30,AXIS=34;
@@ -1287,7 +1292,7 @@ let openTreeView=null;
 // One helper object for the atlas and the tree page's person drawer, both drawn by atlas.js.
 let atlasH=null;
 const atlasHelpers=()=>{if(atlasH)return atlasH;const studyUrls=data.site?.study_urls||{};
- return atlasH={portable,data,people,personBy,placeBy,kin,name,selectPerson,personId,personIdentifiers,lifespan,shownDates,pe,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year:vitalYear,byDate,prefix:root,
+ return atlasH={portable,data,people,personBy,placeBy,kin,name,selectPerson,personId,personIdentifiers,lifespan,shownDates,pe,vitalRecord,eventDate,regionOfPlace,links,el,empty,relBadges,firm,canonical,surnameOf,fold,FAMILY,GRADES,plural,year:vitalYear,byDate,prefix:root,
   studies:list('studies'),claimsOf:id=>claimsByPerson.get(id)||[],studyUrl:id=>root+(studyUrls[id]||`studies/s-${sha256(id)}.html`),open:(value,id)=>openTreeView?.(value,id)};};
 TREE_VIEWS.atlas=(output,menu)=>{if(typeof window.GenealogyAtlas!=='function'){output.append(empty('The atlas could not be loaded. Choose another view.'));return NO_VIEW;}
  return window.GenealogyAtlas(output,menu,atlasHelpers());};

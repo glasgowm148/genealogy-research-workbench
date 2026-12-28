@@ -58,6 +58,8 @@ def schema():
 
 def vital_status(event):
     """A dated baptism or burial alone cannot establish an exact birth or death."""
+    if event.get("vital_status"):
+        return event["vital_status"]
     date = event.get("date") or ""
     if not date:
         return None
@@ -151,7 +153,7 @@ class PublicProfiles:
         stem = url.removesuffix(".html")
         name = reader.label(pid)
         relations = self.related[pid]
-        events = [personal_event(reader.events[e], pid) for e in groups.get("events", [])]
+        events = [personal_event(reader.events[e], pid, reader.vital_reviews) for e in groups.get("events", [])]
         vitals = {}
         for key in ("birth", "death"):
             event = vital_event(events, key)
@@ -163,6 +165,8 @@ class PublicProfiles:
                     "display_date": display_date(event.get("date"), event.get("date_precision")) if event.get("date") else None,
                     "url": reader.urls[event["id"]],
                 }
+                if event.get("assessment_id"):
+                    vitals[key]["assessment_url"] = reader.urls[event["assessment_id"]]
         identity = {
             "id": pid, "name": name, "html_url": url, "json_url": stem + ".json", "network_url": stem + ".network.json",
         }

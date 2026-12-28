@@ -110,7 +110,7 @@ class PrivacyPolicy:
             values: set[str] = set()
             for field in (
                 "subject_id", "object_id", "source_id", "citation_id", "claim_id",
-                "place_id", "parent_id",
+                "place_id", "parent_id", "event_id",
             ):
                 value = getattr(record, field, None)
                 if value:

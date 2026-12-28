@@ -20,7 +20,7 @@ from .portable import STANDALONE
 from .study_page import Notebook
 from .shell import ICONS, latest_date, readable_date
 from .config import ProjectConfig, home_settings
-from .catalogue import VITAL_KINDS, vital_event
+from .catalogue import VITAL_KINDS, personal_event, reviewed_vitals, vital_event
 from .dates import additional_years, display_date, vital_year, year_of
 from .directories import Directories, Entry, cards, external_url, header, link, script_data, short, text
 from .review import conflicts, context as review_context
@@ -103,6 +103,7 @@ class Reader:
             for cid in rel.get("claim_ids", []):
                 self.supported_relations[cid].append(rel["id"])
         self.claims = {row["id"]: row for row in self.project["claims"]}
+        self.vital_reviews = reviewed_vitals(self.claims.values())
         self.claim_citations = {cid: set(c.get("citation_ids", [])) for cid, c in self.claims.items()}
         self.evidence = {e["id"]: e for e in self.project["evidence"]}
         self.disputes = conflicts(self.project, self.config.grades)
@@ -143,7 +144,7 @@ class Reader:
                 if pid in event.get("non_principal_ids", []):
                     continue
                 if event["kind"].casefold() in VITAL_KINDS["birth"]:
-                    births[pid].append(event)
+                    births[pid].append(personal_event(event, pid, self.vital_reviews))
         self.births = {pid: vital_event(events, "birth") for pid, events in births.items()}
 
     def links(self, ids, limit=5) -> list[tuple[str, str]]:

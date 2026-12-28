@@ -181,6 +181,16 @@ and extra fields stay outside this list. Its public entries appear under
 links to the bibliography. They add nothing to citation or assessment counts.
 The separate directory is omitted when there are no eligible entries.
 
+## Assessed dates
+
+A claim can name its source event through `event_id`. A birth or death claim
+approved for publication can carry the current project assessment in
+`vital_status`. The reader uses that label only for the principal named in
+the event. A shared record does not give its witnesses the same life dates.
+Withholding the event also withholds its dependent claim. Importing a
+portable claim preserves its event link and assessment wording. Publication
+approval belongs to the receiving project.
+
 ## Builds
 
 `genealogy build` renders into a fresh `.<output>.staging` directory from one

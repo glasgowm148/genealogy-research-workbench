@@ -290,6 +290,15 @@ class Claim(Record):
     rationale: str | None = None
     sensitivity: Sensitivity = Sensitivity.PRIVATE
     grade: str | None = None  # see Relationship.grade
+    event_id: str | None = None
+    vital_status: str | None = None  # Current published assessment of a specific vital event.
+
+    def to_dict(self) -> dict[str, Any]:
+        data = Record.to_dict(self)
+        for key in ("event_id", "vital_status"):
+            if data[key] is None:  # Preserve fingerprints of claims without an event link.
+                del data[key]
+        return data
 
 
 @dataclass(slots=True)

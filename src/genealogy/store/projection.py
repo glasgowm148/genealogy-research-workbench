@@ -53,7 +53,7 @@ ITEM_TEXT = {"Finding": ("conclusion", "limitations"), "ResearchQuestion": ("que
              "Study": ("title", "summary", "rationale", "body", "conclusion", "limitations"),
              "Source": ("title", "author", "publication", "url"),
              "SourceRecord": ("id", "title", "category", "date", "locator", "place_wording")}
-FACT_TEXT = {"Relationship": ("rationale",), "Claim": ("rationale", "value"), "Evidence": ("assessment", "limitation"),
+FACT_TEXT = {"Relationship": ("rationale",), "Claim": ("rationale", "value", "vital_status"), "Evidence": ("assessment", "limitation"),
              "Person": ("notes",), "Event": ("description",), "Citation": ("abstract", "quotation", "transcription", "record_title", "record_date")}
 WORD = re.compile(r"[\w-]+")
 
@@ -472,14 +472,18 @@ def public_case(project: Project, *, build_year: int | None = None,
             public_claims.add(row["id"])
         elif row["kind"] in ("vital", "attribute", "other"):
             subject = row["subject_person_id"] or _extra(row).get("subject_id")
-            if subject not in people and subject not in public_event_ids:
+            if row["id"] in protected_claims or (subject not in people and subject not in public_event_ids):
                 withhold(row, "claim", "claim concerns a withheld person or record")
                 continue
+            vital_status = None
+            if (row["kind"] == "vital" and row["event_id"] and row["predicate"] in ("birth", "death")
+                    and row["publication_status"] == "approved" and revision and confidence is not Confidence.DISPROVED):
+                vital_status = (revision.get("status") or revision.get("grade") or "").strip() or None
             status = ClaimStatus.REJECTED if confidence is Confidence.DISPROVED else (
                 ClaimStatus.SUPPORTED if confidence in (Confidence.DOCUMENTED, Confidence.PROBABLE) else ClaimStatus.ASSERTED)
             assertions.append(Claim(id=row["id"], subject_id=subject, predicate=row["predicate"],
                            value=row["value_text"] or row["proposition"], citation_ids=evidence_citations(row["id"]),
-                           status=status, confidence=confidence,
+                           status=status, confidence=confidence, event_id=row["event_id"], vital_status=vital_status,
                            rationale=revision.get("reasoning") if revision else None, sensitivity=sens(row), grade=grade))
             public_claims.add(row["id"])
         else:

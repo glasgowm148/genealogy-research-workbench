@@ -51,9 +51,29 @@ def render_catalogue(project: Mapping[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def personal_event(event, person_id):
+def reviewed_vitals(claims):
+    """Find unambiguous published assessments of births and deaths."""
+    choices = {}
+    for claim in claims:
+        if not isinstance(claim, Mapping):
+            continue
+        status = claim.get("vital_status")
+        kind = claim.get("predicate")
+        if (kind not in ("birth", "death") or not status or not claim.get("event_id")
+                or claim.get("status") == "rejected" or claim.get("confidence") == "disproved"
+                or status.casefold() in {"disproved", "rejected", "contradicted", "withdrawn"}):
+            continue
+        key = (claim["subject_id"], kind)
+        choices[key] = None if key in choices else claim
+    return choices
+
+
+def personal_event(event, person_id, reviews=None):
     """Describe the named person's part without altering the underlying event."""
     if person_id not in event.get("non_principal_ids", ()):
+        review = reviews.get((person_id, event.get("kind"))) if reviews else None
+        if review and review["event_id"] == event.get("id") and person_id in event.get("participant_ids", ()):
+            return {**event, "vital_status": review["vital_status"], "assessment_id": review["id"]}
         return event
     kind = event["kind"].replace("_", " ")
     return {**event, "kind": f"mention in {kind} record"}
@@ -68,9 +88,9 @@ VITAL_KINDS = {
 def vital_event(events, kind, *, proxies=True):
     """Pick one recorded event for display, without merging competing accounts.
 
-    Use an actual birth/death before a baptism/burial. Within a kind use the
-    same chronological order as the reader's event list, with undated entries
-    last. This is a display order, not an assessment of the evidence.
+    Use an actual birth/death before a baptism/burial. Prefer a uniquely
+    assessed account within a kind. Otherwise follow the reader's event
+    list, with undated entries last. Keep all alternatives in that list.
     """
     priorities = VITAL_KINDS[kind]
     best = choice = None
@@ -80,7 +100,7 @@ def vital_event(events, kind, *, proxies=True):
         if priority is None or (priority and not proxies):
             continue
         date = event.get("date")
-        key = (priority, not date, date_sort_key(date), str(event.get("id", "")))
+        key = (priority, not event.get("assessment_id"), not date, date_sort_key(date), str(event.get("id", "")))
         if best is None or key < best:
             best, choice = key, event
     return choice
@@ -121,10 +141,11 @@ def catalogue_data(project: Mapping[str, Any]) -> dict[str, Any]:
     for claim in project.get("claims", []):
         if isinstance(claim, Mapping) and str(claim.get("subject_id", "")) in people_ids:
             claims_by_person.setdefault(str(claim.get("subject_id", "")), []).append(claim)
+    reviews = reviewed_vitals(project.get("claims", []))
     people = []
     for person in sorted(public_people, key=lambda item: display_name(item).casefold()):
         person_id = str(person.get("id", ""))
-        events = sorted((dict(personal_event(event, person_id)) for event in events_by_person.get(person_id, [])),
+        events = sorted((dict(personal_event(event, person_id, reviews)) for event in events_by_person.get(person_id, [])),
                         key=lambda item: (date_sort_key(item.get("date")), str(item.get("id", ""))))
         summary: dict[str, Any] = {}
         for prefix in ("birth", "death"):

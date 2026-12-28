@@ -65,6 +65,11 @@ The dossier's `identity` lists recorded names, occupations, locations and study 
 The original events and evidence remain available for inspection. Date limits keep
 their wording, and a baptism or burial alone cannot supply an exact birth or death.
 
+When one published assessment identifies a birth or death event, the summary uses
+that record's date, place and assessment label. Follow `assessment_url` for the claim.
+If two assessments compete, the chronological display order applies and both
+accounts remain in the event list.
+
 Use `warnings` and `record_comparisons` to find conflicting dates or parental roles.
 `similar_people` contains possible duplicates. In `potential_parentage.candidates`,
 `recorded_estimate` is an authored assessment and `score` is a search priority.

@@ -52,6 +52,27 @@ class CatalogueExportParityTests(unittest.TestCase):
             self.assertEqual(len([e for e in person["events"] if e["kind"] == "birth"]), 3)
             self.project["events"].reverse()
 
+    def test_only_one_reviewed_account_for_the_principal_can_choose_the_summary(self):
+        other = {"id": "e3", "kind": "birth", "date": "1806", "participant_ids": ["p1", "p2"]}
+        self.project["events"].append(other)
+        claim = {"id": "c2", "subject_id": "p1", "predicate": "birth", "event_id": "e3", "vital_status": "probable"}
+        self.project["claims"].append(claim)
+
+        def entry():
+            return catalogue_data(self.project)["people"][0]
+
+        self.assertEqual("1806", entry()["birth_date"])
+        self.assertNotIn("birth_place", entry())
+        other["non_principal_ids"] = ["p1"]
+        self.assertEqual("1801-02-03", entry()["birth_date"])
+        other.pop("non_principal_ids")
+        claim["status"] = "rejected"
+        self.assertEqual("1801-02-03", entry()["birth_date"])
+        claim["status"] = "supported"
+        self.project["claims"].append(dict(claim, id="c3", event_id="e1"))
+        self.assertEqual("1801-02-03", entry()["birth_date"])
+        self.assertFalse(any(e.get("assessment_id") for e in entry()["events"]))
+
     def test_proxy_events_keep_their_kind_and_do_not_override_recorded_events(self):
         baptism = {"kind": "baptism", "date": "1801"}
         birth = {"kind": "birth", "place_id": "pl1"}

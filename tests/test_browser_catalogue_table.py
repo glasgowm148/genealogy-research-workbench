@@ -12,6 +12,7 @@ import unittest
 from urllib.parse import parse_qs, urlsplit
 
 from genealogy.config import ProjectConfig
+from genealogy.models import Claim, Event, Sensitivity
 from genealogy.site import build_site
 
 from test_catalogue_table import GRADES, HEADINGS, table_records  # tests/ is on the path under unittest discovery
@@ -46,6 +47,11 @@ class CatalogueTableBrowserTests(unittest.TestCase):
         cls.demo_people = len(case.records('Person')) - 1  # less the withheld parent
         large = large_case()
         large.add_many(table_records())
+        large.add_many([
+            Event("alternative-birth", "birth", date="1794", participant_ids=["t0001"]),
+            Claim("assessed-birth", "t0001", "birth", "ABT 1801", sensitivity=Sensitivity.PUBLIC,
+                  event_id="t0001-b", vital_status="estimated"),
+        ])
         build_site(large, ProjectConfig(name='Fictional large table', grades=GRADES), cls.root / 'large')
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(cls.root)))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
@@ -110,6 +116,8 @@ class CatalogueTableBrowserTests(unittest.TestCase):
         self.assertEqual(50, len(written))
         self.assertEqual(written, live)
         ada = self.page.locator('[data-person-id="t0001"]')
+        self.assertIn('1801', ada.locator('td').nth(1).inner_text())
+        self.assertIn('Lanternby', ada.locator('td').nth(2).inner_text())
         self.assertIn('Strongly supported (80%)', ada.locator('td').nth(7).inner_text())
         self.assertEqual(['date-approx', 'date-exact'], [ada.locator('td').nth(n).get_attribute('class') for n in (1, 3)])
         # A row past the first page has the same eight columns.

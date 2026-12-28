@@ -23,7 +23,7 @@ from .study_editions import profile_updates
 from .public_profiles import PublicProfiles
 from . import statistics as stats
 from . import shell, source_collections, study_page
-from .catalogue import VITAL_KINDS, personal_event, vital_event
+from .catalogue import VITAL_KINDS, personal_event, reviewed_vitals, vital_event
 from .directories import external_url as _url
 from . import haplogroups
 from .case import ResearchCase
@@ -374,9 +374,10 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         for eid in person.get("event_ids", []):
             event_owners[eid].add(person["id"])
     events_sorted = sorted(project["events"], key=lambda e: (date_sort_key(e.get("date")), e["id"]))
+    reviews = reviewed_vitals(project["claims"])
     for event_row in events_sorted:
         for pid in set(event_row.get("participant_ids", [])) | event_owners[event_row["id"]]:
-            events_by_person[pid].append(personal_event(event_row, pid))
+            events_by_person[pid].append(personal_event(event_row, pid, reviews))
         if event_row.get("place_id"):
             events_by_place[event_row["place_id"]].append(event_row)
     for row in project["relationships"]:
@@ -2527,6 +2528,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             if e:
                 heading, recorded = labels.get(e["kind"].casefold(), heading), True
                 value = " · ".join(([when(e["date"], e.get("date_precision"))] if e.get("date") else []) + ([ref(e["place_id"], "../", places[e["place_id"]]["name"])] if e.get("place_id") in places else []))
+                if e.get("assessment_id"):
+                    value += " · " + ref(e["assessment_id"], "../", e["vital_status"].replace("_", " "))
             rows.append(f"<div><dt>{heading}</dt><dd>{value}</dd></div>")
         return '<dl class="vitals">' + "".join(rows) + "</dl>" if recorded else ""
 

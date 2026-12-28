@@ -246,6 +246,41 @@ class PublicationAndBuild(unittest.TestCase):
         projected, _ = public_case(fx.project, build_year=2026)
         self.assertFalse(set(people) & {row.id for row in projected.record_sets["Person"]})
 
+    def test_published_vital_assessment_selects_its_event_without_losing_the_other_date(self):
+        fx = self.fx
+        pid = fx.person("Nell Fen", birth="1824")
+        with fx.write() as tx:
+            for access, date in (("private", "1825"), ("public", "1826")):
+                event = fx.research.add_event(tx, kind="birth", participants=[(pid, "principal")],
+                                              date_start=date, date_original=date, access=access)
+                claim = fx.research.create_claim(tx, kind="vital", predicate="birth", proposition=f"Born in {date}",
+                                                 subject_person_id=pid, event_id=event, value_text=date, access="public",
+                                                 publication_status="approved")
+                fx.research.assess(tx, claim, new=True, status="estimated", confidence="possible")
+                if access == "private":
+                    hidden = claim
+        out = fx.root / "site"
+        build_from_database(fx.project, out)
+        public = json.loads((out / "data/site.json").read_text())
+        self.assertNotIn(hidden, {c["id"] for c in public["claims"]})
+        entry = next(r for r in catalogue_data(public)["people"] if r["id"] == pid)
+        self.assertEqual("1826", entry["birth_date"])
+        self.assertEqual(["1824", "1826"], [e["date"] for e in entry["events"]])
+        self.assertEqual({"birth": event}, next(p for p in shared_data(out)["people"] if p["id"] == pid)["vital_events"])
+        people = json.loads((out / "data/people-index.json").read_text())
+        profile = (out / next(row["html_url"] for row in people if row["id"] == pid)).with_suffix(".json")
+        birth = json.loads(profile.read_text())["vitals"]["birth"]
+        self.assertEqual((event, "estimated", "1826"), (birth["event_id"], birth["status"], birth["date"]))
+        self.assertTrue(birth["assessment_url"])
+        hero = profile.with_suffix(".html").read_text().split('class="vitals">')[1].split('</dl>')[0]
+        self.assertIn("1826", hero)
+        self.assertIn("estimated", hero)
+        self.assertNotIn("1824", hero)
+        with fx.write() as tx:
+            fx.research.assess(tx, claim, expected_revision=1, confidence="disproved")
+        build_from_database(fx.project, out)
+        self.assertEqual("1824", json.loads(profile.read_text())["vitals"]["birth"]["date"])
+
     def test_current_assessed_father_outside_the_project_surname_reaches_the_atlas(self):
         fx = self.fx
         fx.project.config.names["surname"] = "Harrow"

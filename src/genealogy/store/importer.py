@@ -292,6 +292,7 @@ class RecordLoader:
             self.tx, id=self.id_for(record.id), kind=kind if subject_type == "person" else "other", predicate=predicate,
             proposition=f"{predicate}: {record.value}", value_text=record.value,
             subject_person_id=subject if subject_type == "person" else None, origin=self.origin,
+            event_id=self.id_for(record.event_id) if record.event_id else None,
             access=self._access(record), extra=None if subject_type == "person" else {"subject_id": subject})
         if subject_type == "person" and predicate == "sex" and record.value and self._access(record) == "public":
             value = {"m": "male", "male": "male", "f": "female", "female": "female", "u": "unknown"}.get(
@@ -301,7 +302,7 @@ class RecordLoader:
         for citation in self.ids(record.citation_ids):
             self.research.add_evidence(self.tx, id=stable_id("evd", claim_id, citation), claim_id=claim_id,
                                        citation_id=citation, extra={"cited_by_claim": True})
-        self._assess(claim_id, status=getattr(record.status, "value", record.status),
+        self._assess(claim_id, status=record.vital_status or getattr(record.status, "value", record.status),
                      confidence=getattr(record.confidence, "value", record.confidence), grade=record.grade,
                      reasoning=record.rationale)
 

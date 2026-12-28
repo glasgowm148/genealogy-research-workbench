@@ -690,7 +690,7 @@ window.GenealogyAtlas=function atlas(output,menu,h){
   if(kind==='dna')rows[0].push('Branch','Published branch path','Placement note');
   for(const {id,label,year} of selectedRows){
    const n=nodes.get(id),events=h.pe(n.p);
-   const record=k=>events.find(e=>e.kind===k);
+   const record=k=>h.vitalRecord(n.p,k,events);
    const place=k=>h.placeBy.get(record(k)?.place_id)?.name||'';
    const links=parents.get(id)||[];
    rows.push([id,label,h.eventDate(record('birth'),''),h.eventDate(record('death'),''),place('birth'),place('death'),

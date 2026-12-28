@@ -163,7 +163,7 @@ def validate_case(case: ResearchCase) -> list[str]:
         "Relationship": {"subject_id": "Person", "object_id": "Person", "claim_ids": "Claim"},
         "Citation": {"source_id": "Source", "place_id": "Place"},
         "SourceRecord": {"source_id": "Source", "place_id": "Place"},
-        "Claim": {"subject_id": None, "citation_ids": "Citation"},
+        "Claim": {"subject_id": None, "citation_ids": "Citation", "event_id": "Event"},
         "Evidence": {"claim_id": ("Claim", "Relationship"), "citation_id": "Citation"},
         "Hypothesis": {"related_ids": None, "evidence_ids": "Evidence"},
         "ResearchQuestion": {"related_ids": None},
@@ -406,6 +406,10 @@ def _validate_record_fields(record: Record) -> list[str]:
         errors.append(f"{record.id}.confidence must be a recognised value")
     if isinstance(record, Claim) and not isinstance(record.status, ClaimStatus):
         errors.append(f"{record.id}.status must be a recognised claim status")
+    if isinstance(record, Claim) and record.vital_status is not None:
+        if (not record.event_id or record.predicate not in ("birth", "death")
+                or not isinstance(record.vital_status, str) or not record.vital_status.strip()):
+            errors.append(f"{record.id}.vital_status requires a birth or death event and a non-empty label")
     if isinstance(record, Evidence) and type(record.supports) is not bool:
         errors.append(f"{record.id}.supports must be a boolean")
     if isinstance(record, Person):
