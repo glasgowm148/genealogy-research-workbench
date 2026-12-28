@@ -28,6 +28,9 @@ GROUPS = {*SECTIONS.values(), *LEGACY, "Authored biographies",
 PROFILE_PAGES = {"People", "Authored biographies", *PROFILE_FOCUS}
 CONTROL_HINTS = {"Atlas page template", "Embedded atlas", "Older atlas addresses",
                  "assets/research/atlas-standalone.html", "map/advanced.html", "onetree/"}
+# A presentation has a full-bleed canvas behind its title. Its reading
+# column can sit outside main. Compare its visible masthead in both builds.
+PRESENTATIONS = {"Paternal-line readings", "Supplied paternal timeline", "timeline/", "timeline.html"}
 
 
 def load(path):
@@ -82,8 +85,25 @@ def metrics(page):
             "header": pick("header", SHELL), "rail": pick("rail", SHELL)}
 
 
+def edges(page, area):
+    box = page.get(area)
+    if not box or box.get("x") is None or box.get("width") is None:
+        return None
+    return [box["x"], box["x"] + box["width"]]
+
+
 def reference_style(section, page):
     style = metrics(page)
+    # Map and tree controls occupy the full workspace and supply their
+    # own gutters. Other reading pages use the content area's padding.
+    column = "content"
+    if section in PRESENTATIONS:
+        column = "heading"
+    elif section in CONTROL_HINTS:
+        column = "main"
+    style[column + "_edges"] = edges(page, column)
+    if column != "heading" and page.get("heading"):
+        style["title_start"] = [page["heading"]["x"]]
     if section in PROFILE_PAGES or section in CONTROL_HINTS:
         # A dossier may open with dates, an authored introduction or a
         # research update. Atlas and map controls use their own help text.
@@ -159,6 +179,17 @@ def mismatches(page, expected):
     if page["overflow"] > 1:
         yield "horizontal overflow"
     for area, values in expected.items():
+        if area.endswith("_edges") or area == "title_start":
+            if values is None:
+                continue
+            if area == "title_start":
+                measured = [page["heading"]["x"]] if page.get("heading") else None
+            else:
+                measured = edges(page, area.removesuffix("_edges"))
+            # Browser rounding can move a boundary by a single CSS pixel.
+            if not measured or any(abs(a - b) > 1 for a, b in zip(values, measured, strict=True)):
+                yield f"{area}: expected {values}, received {measured}"
+            continue
         # Standalone originals can gain the workbench menu. A hidden heading
         # or absent shell supplies no reference dimensions to compare against.
         if values is not None and actual[area] != values:

@@ -56,6 +56,24 @@ class ReaderContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             snapshot(inventory, {"Private": views["/"]}, Path("."))
 
+    def test_reader_boundaries_allow_rounding_but_detect_shifted_or_narrow_columns(self):
+        page = {"heading": {"x": 40, "width": 700}, "main": {"x": 0, "width": 900},
+                "content": {"x": 40, "width": 820}, "overflow": 0}
+        expected = reference_style("about/", page)
+        tool = reference_style("onetree/", page)
+        story = reference_style("Supplied paternal timeline", page)
+        page["content"].update(x=41, width=818)
+        self.assertEqual([], list(mismatches(page, expected)))
+        page["content"]["width"] = 710
+        self.assertIn("content_edges", next(mismatches(page, expected)))
+        self.assertEqual([], list(mismatches(page, tool)))
+        page["main"]["width"] = 780
+        self.assertIn("main_edges", next(mismatches(page, tool)))
+        self.assertEqual([], list(mismatches(page, story)))
+        page["heading"]["x"] = 48
+        self.assertIn("heading_edges", next(mismatches(page, story)))
+        self.assertIn("title_start", " ".join(mismatches(page, expected)))
+
     def test_secondary_type_checks_ignore_wrapping_and_keep_navigation_separate(self):
         style = {"font": "Georgia", "size": 18, "line": 24, "color": "green", "weight": 500}
         page = {"main": dict(style), "content": dict(style), "lead": dict(style), "section": dict(style),

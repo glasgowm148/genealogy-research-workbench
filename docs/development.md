@@ -43,14 +43,15 @@ They exercise desktop/mobile routes, search and surname filters, tree views, fam
 
 ### Comparing two built readers
 
-Each browser job saves two short-lived artifacts. `alderwick-gallery` holds
+Each successful browser job saves three short-lived artifacts.
+`browser-validation` records the test results and resource checks. `alderwick-gallery` holds
 the 15 README images. `alderwick-layout` holds a desktop and phone JPEG
 for each page group, with the corresponding measurements in `1440.json`
 and `390.json`. Both use the fictional project only. To capture the latter
 locally, set `GENEALOGY_LAYOUT_DIR` to an empty folder outside the published
 site when running the browser suite.
 
-The standard tests build Alderwick and resolve the routes and template variants in `tests/reader-layout.json`. The browser suite checks navigation, page titles, body type and horizontal overflow at both widths. It also checks introductions and first section headings where the templates use them for the same purpose. Run just those checks with `python tools/browser_check.py test_browser_reader_contract`.
+The standard tests build Alderwick and resolve the routes and template variants in `tests/reader-layout.json`. The browser suite checks navigation, page titles, body type and horizontal overflow at both widths. A change of more than one CSS pixel in a title’s left edge or either edge of the reading column fails the comparison. For full-width maps and trees it measures the workspace. For full-screen presentations it measures the title block. It also checks introductions and first section headings where the templates use them for the same purpose. Run just those checks with `python tools/browser_check.py test_browser_reader_contract`.
 
 CI compares the public Glasgow repository’s tracked HTML paths and checks for changes to the reader’s style sheets, scripts and Python builders. It uses Git tree metadata, without checking out research files. The baseline stores three aggregate code checksums. A code change prompts a review even when all the routes still exist. Content edits and generated pages outside Git need a full local comparison.
 

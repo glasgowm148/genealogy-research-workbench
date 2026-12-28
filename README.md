@@ -223,7 +223,7 @@ Use `dist/data/manifest.json` to discover available downloads. The research queu
 
 ## Documentation and development
 
-The [reader comparison](docs/parity.md) covers 102 Glasgow page groups and 46 downloads. Automated checks flag changes to Glasgow’s tracked routes, styles, scripts and page builders. The browser suite compares Alderwick’s navigation, page titles, body type, introductions and comparable section headings at desktop and phone widths. Each full run saves 204 views in the `alderwick-layout` artifact. The [developer guide](docs/development.md#comparing-two-built-readers) explains how to compare two local builds by shared public identifiers without putting names or record paths in the results.
+The [reader comparison](docs/parity.md) covers 102 Glasgow page groups and 46 downloads. Automated checks flag changes to Glasgow’s tracked routes, styles, scripts and page builders. The browser suite compares Alderwick’s navigation, title alignment, column widths, typography, introductions and comparable section headings at desktop and phone widths. Each full run saves 204 views in the `alderwick-layout` artifact. The [developer guide](docs/development.md#comparing-two-built-readers) explains how to compare two local builds by shared public identifiers without putting names or record paths in the results.
 
 | Guide | Contents |
 | --- | --- |
