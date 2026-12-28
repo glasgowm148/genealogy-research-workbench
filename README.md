@@ -64,7 +64,7 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 | Records & sources | Cited and uncited records, source collections, transcriptions, evidence assessments, approved copies and archive enquiries |
 | Research | Studies, subjects, questions, hypotheses, review drafts and relationship changes |
 | Latest findings | Dated discoveries, a feed and progress by birth date and evidence threshold. Same-day additions appear newest first on the home page, profiles, feed and DNA documentary register. |
-| About | Coverage, data downloads, a public manifest with checksums, project status, changes, resources, privacy and optional corrections |
+| About | A reading guide, evidence notes, coverage, downloads with checksums, project status, changes, privacy and ways to contribute research |
 
 **Download a profile** to see the published aliases, occupations, locations, dates and family assessments as JSON. A profile keeps competing dates and explains conflicts. Recorded estimates and calculated leads have separate fields. For a smaller file, download the immediate family network.
 

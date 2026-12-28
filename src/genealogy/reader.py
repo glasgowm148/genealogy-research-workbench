@@ -10,7 +10,10 @@ from typing import Any, Callable
 from urllib.parse import quote
 
 from . import browse as catalogue_indexes, candidates, duplicates, family_page, research_pages, source_collections, study_editions
-from .editorial import collection_status, correction_link, explore, maintainer, record_groups, research_tools, resources, study_library, transcription_guide
+from .editorial import (
+    collection_status, correction_link, explore, maintainer, record_groups, research_tools, resources,
+    study_library, take_part, transcription_guide,
+)
 from .transcription import family_guide, guided_reading
 from .maps import boundary_paths
 from .portable import STANDALONE
@@ -2161,25 +2164,33 @@ class Reader:
                 self.config.raw.get("site", {}).get("description")
                 or "A public collection of family history and the evidence behind it.",
             )
+            + '<div class="about-columns"><section><section class="about-editor" aria-labelledby="maintainer">'
             + maintainer(self.config)
             + contact
-            + '<h2>What does the website contain?</h2>'
+            + '</section><h2>What does the website contain?</h2>'
               f'<p>Browse {len(self.people):,} <a href="catalogue.html">people</a>, '
               f'{len(self.citations):,} <a href="records.html">cited records</a> and '
               f'{len(self.studies):,} <a href="library.html">studies</a>. '
               'The <a href="findings.html">latest findings</a> link conclusions to the evidence behind them.</p>'
-            + collection_status(self)
-            + "<h2>Where should I start?</h2>"
-            + cards(overview)
+            + "<h2>Where should I start?</h2><ol>"
+            + "".join(f"<li>{link(href, label)}. {text(desc)}</li>" for href, label, desc in overview)
+            + "</ol>"
             + f"<h2>How does this relate to {tree_name}?</h2>"
             "<p>Profiles can carry public identifiers from another tree. A shared identifier can help trace an entry "
             'back to its origin. Check the <a href="profile-matches.html">profile matching audit</a> for shared IDs.</p>'
-            + "<h2>How is the research checked?</h2><p>A source identifies a work or collection. A citation locates a record within it. "
+            + '</section><aside aria-labelledby="checking"><h2 id="checking">How is the research checked?</h2>'
+            '<p>A source identifies a work or collection. A citation locates a record within it. '
             "Read the claim and its evidence together. An imported family link can remain unassessed even when an adjacent link is documented.</p>"
+            '<p>Open the <a href="evidence.html">evidence guide</a> to interpret confidence labels and check '
+            'whether dates are recorded, estimated or bounded by other events.</p>'
+            '<h2>What is included?</h2><p>These pages contain the people, family links and research released '
+            'for public reading. Private notes, living people and restricted record copies are excluded.</p>'
             '<p>See <a href="about-data.html">what the data covers</a>, the <a href="status.html">catalogue status</a> and '
             '<a href="privacy.html">publication policy</a>.</p>'
             '<h2>What is still open?</h2><p>See the <a href="research.html">open questions</a> and '
-            '<a href="research-tools.html">how to follow a lead</a>.</p>'
+            '<a href="research-tools.html">how to follow a lead</a>.</p></aside></div>'
+            + collection_status(self)
+            + take_part(self.routes)
         )
         self.pages["privacy.html"] = (
             '<p class="eyebrow">Public information</p><h1>Privacy and publication policy</h1>'

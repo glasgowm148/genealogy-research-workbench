@@ -167,9 +167,12 @@ def study_library(project: str, studies: list[Entry], counts, updates: list[tupl
     )
     for topic, total in counts.most_common(4):
         query = urlencode({"kind": topic, "display": "list"})
+        symbol = {"place": "places", "county": "places", "biography": "people", "profile": "people",
+                  "group": "family", "family": "family", "dna": "dna", "ydna": "dna",
+                  "timeline": "hourglass", "record": "records"}.get(topic.casefold(), "research")
         opening += (
             f'<a href="library.html?{text(query)}#research-studies" data-topic="{text(topic)}">'
-            f'<strong>{text(topic)}</strong><span>{count(total)} ↓</span></a>'
+            f'{icon(symbol)}<strong>{text(topic)}</strong><span>{count(total)} ↓</span></a>'
         )
     opening += '</nav><h2 id="research-studies" tabindex="-1">Explore the collections</h2>'
     after = ""
@@ -333,6 +336,19 @@ def maintainer(config):
             + (f'<p>{text(name)} maintains the public edition of {text(config.name)}.</p>' if name else
                f'<p>This site is the public edition of {text(config.name)}. '
                'The project has not named an individual editor.</p>'))
+
+
+def take_part(routes):
+    actions = (
+        ("corrections.html", "findings", "Suggest a correction", "Describe the change and include a source."),
+        ("source-copies.html", "records", "Find a record", "Follow the catalogue reference or prepare an archive enquiry."),
+        ("queue.html", "research", "Follow a question", "See what is unresolved and which records could help."),
+    )
+    return ('<section class="about-actions" aria-labelledby="take-part"><h2 id="take-part">Take part in the research</h2>'
+            '<div>' + "".join(
+                f'<a href="{href}">{icon(symbol)}<strong>{title}</strong><span>{description}</span></a>'
+                for href, symbol, title, description in actions if href in routes
+            ) + '</div></section>')
 
 
 def correction_link(routes, page, *, label="Prepare a correction or add evidence", **context):
