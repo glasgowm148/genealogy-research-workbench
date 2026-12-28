@@ -169,8 +169,10 @@ class CatalogueTableBrowserTests(unittest.TestCase):
         # Ada's earlier competing record says 1794. The published assessment selects 1801.
         self.page.goto(self.base + "large/tree.html#view=atlas&bornFrom=1801&born=1801&surname=Table")
         self.assertIn("1 person shown of", self.page.locator(".atlas-count").inner_text())
-        self.page.get_by_role("button", name="People directory", exact=True).click()
+        # The people directory lists the whole project. Visible records uses the current frame.
+        self.page.get_by_role("button", name="Visible records", exact=True).click()
         rows = self.page.locator("#atlas-directory .atlas-directory-list li")
+        rows.first.wait_for()
         self.assertEqual(1, rows.count())
         self.assertIn("Ada Table", rows.first.inner_text())
 
