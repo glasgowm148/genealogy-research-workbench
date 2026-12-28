@@ -181,9 +181,31 @@ window.GenealogyGeography = async api => {
   const params = new URLSearchParams(location.search);
   const replaced=advanced?window.GenealogyMapParameters(params,people):{};
   const selection = await window.GenealogyReader.readSelection(window.GENEALOGY_SITE_DATA);
-  const country = params.get('country');
-  if (country && !params.has('region')) {
-    const match = places.map(area).find(label=>fold(label)===fold(country));
+  // Earlier map bookmarks used a short code for several jurisdictions.
+  // Use the project's public region labels, never a substring of a place name.
+  const country = params.has('region') ? '' : params.get('country');
+  const countryGroups = new Map([
+    ['america',['United States','United States of America','USA','US','U.S.A.','U.S.','America']],
+    ['oceania',['Australia / New Zealand','Australia','New Zealand','NZ','Oceania']],
+    ['england',['England / Wales','England','Wales','England and Wales']],
+    ['ireland',['Ireland / Ulster','Ireland','Northern Ireland','Ulster','Republic of Ireland']],
+    ['canada',['Canada']], ['scotland',['Scotland']]
+  ]);
+  const otherCountry = country === 'other';
+  const regionNames = [...new Set(places.map(area))];
+  let countryOption = '', countryAreas;
+  if (countryGroups.has(country) || otherCountry) {
+    const aliases = new Set((otherCountry ? [...countryGroups.values()].flat() : countryGroups.get(country)).map(fold));
+    countryAreas = new Set([...regionNames,''].filter(label => aliases.has(fold(label.trim())) !== otherCountry));
+    if (countryAreas.size === 1 && !otherCountry) params.set('region',[...countryAreas][0]);
+    else {
+      // Keep a group, even one with no matches, visible and clearable.
+      countryOption = otherCountry ? 'Other / unknown' : countryGroups.get(country)[0];
+      while (regionNames.includes(countryOption)) countryOption += ' (group)';
+      params.set('region',countryOption);
+    }
+  } else if (country) {
+    const match = regionNames.find(label=>fold(label)===fold(country));
     if (match) params.set('region',match);
   }
   const tools = node('form', '', 'reader-filters geography-filters');
@@ -203,7 +225,8 @@ window.GenealogyGeography = async api => {
     return select([['',all], ...[...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b)).map(v => [v,v])]);
   }
   const q = control('q', 'Search', node('input')); q.type = 'search'; q.placeholder = 'Person, place or reference';
-  const region = control('region', 'Country or region', menu(places.map(area)));
+  const region = control('region', 'Country or region', menu([...regionNames,countryOption]));
+  const groupedCountry = () => countryOption && region.value === countryOption;
   const mode = control('source', 'Show', select([['','Events and sources'],['event','Life events'],['record','Source associations']]));
   const kind = control('kind', 'Record type', menu(records.map(r => r.type)));
   const from = control('from', 'From year', node('input')), to = control('to', 'To year', node('input'));
@@ -877,6 +900,10 @@ window.GenealogyGeography = async api => {
       if (value && !(key==='group'&&advanced&&['county','study'].includes(value))) query.set(key,value);
       else query.delete(key);
     }
+    if (groupedCountry()) {
+      query.delete('region');
+      query.set('country',country);
+    }
     if (!advanced) {
       const browse=geography.querySelector('.record-map-browse');
       if (browse) {
@@ -900,7 +927,8 @@ window.GenealogyGeography = async api => {
   function filter(save = true, resetView = false) {
     const terms=fold(q.value.trim()).split(/\s+/);
     if (advanced && first.picker.value !== selection.id) selection.pick(first.picker.value);
-    selection.update({from:from.value,to:to.value,country:region.value});
+    const countryActive = groupedCountry();
+    selection.update({from:from.value,to:to.value,country:countryActive ? country : region.value});
     const a = advanced ? family(first.picker.value) : new Set();
     if (!selection.place) for (const id of selection.members || []) a.add(id);
     const b = advanced ? family(other.picker.value) : new Set();
@@ -926,7 +954,8 @@ window.GenealogyGeography = async api => {
     found = records.filter(r => {
       if (selection.place && r.place?.id!==selection.place) return false;
       if ((mode.value && mode.value !== r.source) || (kind.value && r.type !== kind.value) ||
-          (region.value && r.region !== region.value) || (precision.value && r.place?.precision!==precision.value) ||
+          (countryActive ? !countryAreas.has(r.region) : region.value && r.region !== region.value) ||
+          (precision.value && r.place?.precision!==precision.value) ||
           !terms.every(t=>r.search.includes(t))) return false;
       if (regions&&!regions.has(r.region)) return false;
       if (evidence&&!evidence.has(r.evidence)) return false;
@@ -1021,7 +1050,8 @@ window.GenealogyGeography = async api => {
     buildTable();
     exportButton.disabled=!found.length;
     csvButton.disabled=!tableData.length;
-    if (save) saveQuery({...replaced,country:'',hideColumns:'',...(hierarchy?hierarchy.settings():{}),...Object.fromEntries([...fields].map(([key,f])=>[key,f.type==='checkbox'?(f.checked?'1':''):f.value])),
+    if (save) saveQuery({...replaced,hideColumns:'',...(hierarchy?hierarchy.settings():{}),...Object.fromEntries([...fields].map(([key,f])=>[key,f.type==='checkbox'?(f.checked?'1':''):f.value])),
+      country:countryActive ? country : '',region:countryActive ? '' : region.value,
       view:resetView ? '' : advanced && !display.value ? 'both' : display.value,
       paths:advanced&&(individualPath.picker.value||familyPath.picker.value)?(connect.checked?'1':'0'):connect?.checked?'1':'',
       columns:advanced&&visibleColumns().length<personColumns.length?visibleColumns().map(([key])=>key).join(','):'',

@@ -12,9 +12,9 @@ import threading
 import unittest
 from urllib.parse import parse_qs, urljoin, urlsplit
 
-from genealogy.case import CaseStore
+from genealogy.case import CaseStore, ResearchCase
 from genealogy.config import ProjectConfig
-from genealogy.models import AccessLevel, Event, LivingStatus, Name, Person, ResearchQuestion
+from genealogy.models import AccessLevel, Event, LivingStatus, Name, Person, Place, ResearchQuestion
 from genealogy.server import UploadServer
 from genealogy.site import SOURCES_PER_PAGE, build_site
 
@@ -1699,6 +1699,33 @@ class BrowserSiteTests(unittest.TestCase):
         self.assertEqual(['1760'], query['from'])
         self.assertEqual(['1840'], query['to'])
         self.assertEqual(['Lanternford'], query['q'])
+
+    def test_country_bookmarks_keep_their_records_across_maps_and_clear(self):
+        sample = ResearchCase("islands", "Fictional voyages")
+        sample.add(Person("iona", names=[Name("Iona Harrow")], living=LivingStatus.DECEASED,
+                          sensitivity=AccessLevel.PUBLIC))
+        for i, region in enumerate(["Australia", "New Zealand", "United States", "USA", "Wales", "Fableland"]):
+            sample.add(Place(f"port-{i}", f"Fictional harbour {i}", region=region,
+                             latitude=10 + i, longitude=12 + i, sensitivity=AccessLevel.PUBLIC))
+            sample.add(Event(f"visit-{i}", "residence", date=str(1830 + i), place_id=f"port-{i}",
+                             participant_ids=["iona"], sensitivity=AccessLevel.PUBLIC))
+        build_site(sample, ProjectConfig(), self.root / "voyages", directory_urls=True)
+        base = urljoin(self.base, "../voyages/")
+        page = self.page
+        total = page.locator(".record-map-summary strong")
+        for code, count in (("america", 2), ("england", 1), ("other", 1), ("ireland", 0), ("oceania", 2)):
+            page.goto(base + "map.html?country=" + code)
+            self.assertEqual(count, int(total.inner_text().split()[0]), code)
+        page.locator("#r-map-from").fill("1831")
+        self.assertEqual("1 matching record", total.inner_text())
+        page.locator('main .reader-links a[href^="advanced-map.html"]').first.click()
+        self.assertEqual("Australia / New Zealand", page.locator('[name="region"]').input_value())
+        page.locator('main .reader-links a[href^="map.html"]').first.click()
+        self.assertEqual("1 matching record", total.inner_text())
+        self.assertEqual(["oceania"], parse_qs(urlsplit(page.url).query)["country"])
+        page.locator("#r-map-clear").click()
+        self.assertEqual("6 matching records", total.inner_text())
+        self.assertNotIn("country", parse_qs(urlsplit(page.url).query))
 
     def test_record_map_lists_visible_locations_and_counts_records_without_pins(self):
         page = self.page
