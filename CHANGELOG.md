@@ -2,11 +2,20 @@
 
 ## Unreleased
 
+## 0.11.0 — 28 December 2026
+
 - The public reader now covers the Glasgow site's 32 main sections when the corresponding project data and contact settings are present. See the [feature map](docs/parity.md) and run `make demo` for a fictional example.
 - Find a person by exact public ID, keep a notebook of profiles and pages, compare family lines on a map, explore link thresholds and follow published DNA placements.
 - Trace an assertion to a citation, reading and any approved copy. The public projection retains direct relationship evidence, including contrary assessments, and filters private links and assessments.
 - Filter archive enquiries and research priorities, stage sourced decisions in the browser and export them for review.
 - Standard builds provide a public data manifest, checksums, individual dossiers and small index files. Existing portable HTML addresses still work.
+- A project can open the catalogue on a named saved view, display both birth and married surnames, and use its own masthead, tree and contact labels. Searches still find each recorded name and alternate ID. Set `site.tree_system` when the identifier system differs from the displayed label. When a combined name matches withheld text, the reader keeps the recorded public name.
+- A uniquely reviewed birth or death account supplies the profile, family order, statistics and tree. Competing records remain available. Recorded place wording can appear without a map pin when there is no identified place.
+- Browse uncited records separately, compare captured and proposed biographies line by line, or download sourced profile suggestions with their duplicate checks. Review and save an authored biography as WikiTree markup with its public sources. An index by file connects every public reading of an approved copy.
+- Keep reviewed person addresses with `site.profile_bookmarks`. See findings by places where the people appear in public records and keep grouped countries and years when switching maps. The return link is available with the phone filters open or closed.
+- Enable `site.tree_bookmarks` to keep addresses based on unique current public tree IDs. Profile and family downloads identify siblings linked through shared parents and keep direct assessments separate.
+- Set `site.approved_files` to `"documents"` to keep the workbench’s generated pages and include approved images, PDFs and text. The default still honours every exact-file approval.
+- Explore the fictional Alderwick project online or extract the offline ZIP from the release. The progress calendar retains the original date when a later finding repeats an assessment. The comparison checks 102 Glasgow page groups at two widths and 46 download paths. It keeps project-specific records and local captures out of the package.
 
 ## 0.10.3 — 28 October 2026
 

@@ -33,7 +33,9 @@ jobs:
           /tmp/release-check/bin/genealogy init release-demo --name "Release check"
           /tmp/release-check/bin/genealogy --project release-demo import "$GITHUB_WORKSPACE/examples/demo/input/family.ged" --publish-deceased
           /tmp/release-check/bin/genealogy --project release-demo build
-          /tmp/release-check/bin/genealogy --project release-demo check-links
+          /tmp/release-check/bin/genealogy --project release-demo check-links --same-page
+          /tmp/release-check/bin/python "$GITHUB_WORKSPACE/tools/build_demo.py" --output /tmp/alderwick --archive /tmp/alderwick.zip
+          /tmp/release-check/bin/python -m zipfile --test /tmp/alderwick.zip
       - uses: actions/upload-artifact@v4
         with:
           name: dist

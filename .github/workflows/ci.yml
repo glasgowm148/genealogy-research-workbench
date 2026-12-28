@@ -66,7 +66,7 @@ jobs:
               assert json.loads((root / person["json_url"]).read_text())["id"] == pid
               assert json.loads((root / person["network_url"]).read_text())["person"]["id"] == pid
           PY
-          /tmp/wheel-check/bin/genealogy --project import-demo check-links
+          /tmp/wheel-check/bin/genealogy --project import-demo check-links --same-page
           test -f import-demo/dist/data/site-data.js
           test -f import-demo/dist/data/public-tree.ged
   browser:
