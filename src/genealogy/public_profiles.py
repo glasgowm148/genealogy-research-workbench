@@ -7,7 +7,7 @@ from hashlib import sha256
 import re
 import unicodedata
 
-from .catalogue import personal_event
+from .catalogue import personal_event, vital_event
 from .dates import display_date, machine_date, vital_year
 from .labels import OUTSTANDING, relationship_label
 from .public_index import encode
@@ -151,8 +151,8 @@ class PublicProfiles:
         relations = self.related[pid]
         events = [personal_event(reader.events[e], pid) for e in groups.get("events", [])]
         vitals = {}
-        for key, aliases in (("birth", ("birth", "baptism", "christening")), ("death", ("death", "burial"))):
-            event = next((e for kind in aliases for e in events if e["kind"].casefold() == kind), None)
+        for key in ("birth", "death"):
+            event = vital_event(events, key)
             if event:
                 place = reader.places.get(event.get("place_id"), {})
                 vitals[key] = {

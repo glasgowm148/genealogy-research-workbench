@@ -59,6 +59,33 @@ def personal_event(event, person_id):
     return {**event, "kind": f"mention in {kind} record"}
 
 
+VITAL_KINDS = {
+    "birth": {"birth": 0, "birt": 0, "baptism": 1, "christening": 2},
+    "death": {"death": 0, "deat": 0, "burial": 1},
+}
+
+
+def vital_event(events, kind, *, proxies=True):
+    """Pick one recorded event for display, without merging competing accounts.
+
+    Use an actual birth/death before a baptism/burial. Within a kind use the
+    same chronological order as the reader's event list, with undated entries
+    last. This is a display order, not an assessment of the evidence.
+    """
+    priorities = VITAL_KINDS[kind]
+    best = choice = None
+    for event in events:
+        recorded = str(event.get("kind") or event.get("type") or "").casefold()
+        priority = priorities.get(recorded)
+        if priority is None or (priority and not proxies):
+            continue
+        date = event.get("date")
+        key = (priority, not date, date_sort_key(date), str(event.get("id", "")))
+        if best is None or key < best:
+            best, choice = key, event
+    return choice
+
+
 def catalogue_data(project: Mapping[str, Any]) -> dict[str, Any]:
     """Build a stable, presentation-neutral catalogue index."""
     # Callers pass the privacy-filtered project representation.
@@ -100,10 +127,9 @@ def catalogue_data(project: Mapping[str, Any]) -> dict[str, Any]:
         events = sorted((dict(personal_event(event, person_id)) for event in events_by_person.get(person_id, [])),
                         key=lambda item: (date_sort_key(item.get("date")), str(item.get("id", ""))))
         summary: dict[str, Any] = {}
-        for event in events:
-            kind = str(event.get("kind") or event.get("type") or "").casefold()
-            if kind in ("birth", "birt", "death", "deat"):
-                prefix = "birth" if kind in ("birth", "birt") else "death"
+        for prefix in ("birth", "death"):
+            event = vital_event(events, prefix, proxies=False)
+            if event:
                 summary[f"{prefix}_date"] = event.get("date")
                 place = places.get(str(event.get("place_id", "")))
                 if place:

@@ -1080,6 +1080,31 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(["Two different birth dates are recorded."], profile["warnings"])
             self.assertEqual(["born", "other-birth"], profile["record_comparisons"][0]["record_ids"])
 
+    def test_dossier_and_catalogue_keep_the_same_dated_event_and_disclose_alternatives(self):
+        case = chronology_case()
+        case.records("Event")[0].date_precision = "year"
+        case.records("Person")[0].event_ids.append("undated")
+        case.add_many([
+            Event("earlier", "birth", date="1789", date_precision="year", participant_ids=["ada"]),
+            Event("undated", "birth", place_id="other", participant_ids=["ada"]),
+            Place("other", "Fictional Corner", sensitivity=A.PUBLIC),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = build_site(case, ProjectConfig(), Path(tmp), directory_urls=True)
+            people = json.loads(paths["data/people-index.json"].read_text())
+            row = next(p for p in people if p["id"] == "ada")
+            dossier = json.loads(paths[row["html_url"].replace(".html", ".json")].read_text())
+            self.assertEqual(row["birth_year"], 1789)
+            self.assertIsNone(row["birth_place"])
+            self.assertEqual(dossier["vitals"]["birth"]["event_id"], "earlier")
+            shared = json.loads(paths["data/site-data.js"].read_text().split("=", 1)[1].strip().removesuffix(";"))
+            ada = next(p for p in shared["people"] if p["id"] == "ada")
+            self.assertEqual(ada["vital_events"], {"birth": "earlier"})
+            self.assertEqual({e["id"] for e in dossier["events"] if e["kind"] == "birth"},
+                             {"born", "earlier", "undated"})
+            self.assertIn("Two different birth dates are recorded.", dossier["warnings"])
+            self.assertIn("b. 1789", paths[row["html_url"]].read_text())
+
     def test_networks_match_both_ends_and_dossier_schema(self):
         index = json.loads(self.paths["data/people-index.json"].read_text())
         schema = json.loads(self.paths["data/schema/person.schema.json"].read_text())

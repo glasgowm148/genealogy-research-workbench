@@ -322,7 +322,11 @@ const locatedPlace=p=>typeof p?.latitude==='number'&&typeof p.longitude==='numbe
 const FACTS=new Map,NO_FACTS={birth:{date:'',place:''},death:{date:'',place:''},spouses:[],fathers:[],mothers:[]};
 function catalogueFacts(p){
  if(!p)return NO_FACTS;if(FACTS.has(p.id))return FACTS.get(p.id);
- const ev=pe(p).sort(byDate),vital=kind=>{const f=ev.filter(e=>e.kind===kind),at=f.find(e=>placeBy.has(e.place_id));return{date:f.find(e=>e.date)?.date||'',place:at?placeBy.get(at.place_id).name||'':'',placeId:at?.place_id};};
+ const ev=pe(p),vital=kind=>{
+  const selected=p.vital_events?.[kind],abbreviation=kind==='birth'?'birt':'deat';
+  const event=ev.find(e=>(!selected||e.id===selected)&&[kind,abbreviation].includes(String(e.kind).toLowerCase()));
+  return{date:event?.date||'',place:placeBy.get(event?.place_id)?.name||'',placeId:event?.place_id};
+ };
  const kind=r=>String(r.kind||'').toLowerCase();
  // In name order, each relative once.
  const links=(test,other)=>{const seen=new Set;return (relationsByPerson.get(p.id)||[]).filter(r=>inPublicTree(r)&&test(r)).map(r=>({r,id:other(r)})).filter(x=>x.id!==p.id&&personBy.has(x.id))

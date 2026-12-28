@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from genealogy.catalogue import catalogue_data, render_catalogue_html
+from genealogy.catalogue import catalogue_data, render_catalogue_html, vital_event
 
 
 class CatalogueExportParityTests(unittest.TestCase):
@@ -39,6 +39,26 @@ class CatalogueExportParityTests(unittest.TestCase):
         self.assertIn("Bram Example", html)
         embedded = json.loads(html.split('<script id="catalogue-data" type="application/json">', 1)[1].split("</script>", 1)[0])
         self.assertEqual({"p1", "p2"}, {p["id"] for p in embedded["people"]})
+
+    def test_conflicting_vitals_do_not_merge_one_date_with_another_place(self):
+        self.project["events"].extend([
+            {"id": "e3", "kind": "birth", "date": "1799", "participant_ids": ["p1"], "sensitivity": "public"},
+            {"id": "e4", "kind": "birth", "place_id": "pl1", "participant_ids": ["p1"], "sensitivity": "public"},
+        ])
+        for _ in range(2):
+            person = next(p for p in catalogue_data(self.project)["people"] if p["id"] == "p1")
+            self.assertEqual(person["birth_date"], "1799")
+            self.assertFalse(person.get("birth_place"))
+            self.assertEqual(len([e for e in person["events"] if e["kind"] == "birth"]), 3)
+            self.project["events"].reverse()
+
+    def test_proxy_events_keep_their_kind_and_do_not_override_recorded_events(self):
+        baptism = {"kind": "baptism", "date": "1801"}
+        birth = {"kind": "birth", "place_id": "pl1"}
+        self.assertIs(vital_event([baptism, birth], "birth"), birth)
+        self.assertIs(vital_event([baptism], "birth"), baptism)
+        self.assertIsNone(vital_event([baptism], "birth", proxies=False))
+        self.assertIsNone(vital_event([{"kind": "mention in death record"}], "death"))
 
     def test_person_event_references_also_supply_vital_facts(self):
         self.project["events"][0]["participant_ids"] = []

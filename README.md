@@ -205,6 +205,8 @@ The pages and downloads use the same privacy-filtered snapshot. For large collec
 
 For a list of published people, use `dist/data/people-index.json`. Each entry points to the profile page, its JSON dossier and the family network through `html_url`, `json_url` and `network_url`. The `people/` directory also contains lookup pages and indexes.
 
+When several records describe a birth or death, the catalogue and dossier take the date and place from the same event. They use chronological order, with undated entries last. This display choice leaves the evidence unchanged. Check the dossier’s `events`, `warnings` and `record_comparisons` for other accounts.
+
 ## Documentation and development
 
 The [reader comparison](docs/parity.md) covers 102 Glasgow page groups. Automated checks build the fictional study and compare desktop and phone layouts with the saved measurements. Each browser run also saves a view of every page group at both widths in the `alderwick-layout` artifact. The [developer guide](docs/development.md#comparing-two-built-readers) explains how to compare two local builds by shared public identifiers without putting names or record paths in the results.

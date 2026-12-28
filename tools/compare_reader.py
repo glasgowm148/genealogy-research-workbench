@@ -291,7 +291,7 @@ def profile_counts(reference: Path, site: Path):
                 counts["same" if before == after else "different"] += 1
         for person, links in ((old, reference_links), (new, reader_links)):
             for row in (person.get("relationships") or {}).get("parents", []):
-                if row.get("id") and row.get("status") != "disproved":
+                if row.get("id") and row.get("status") not in ("disproved", "contradicted"):
                     links.add((key, row["id"]))
     shared = set(ids.values())
     before = {(child, parent.casefold()) for child, parent in reference_links if parent.casefold() in shared}

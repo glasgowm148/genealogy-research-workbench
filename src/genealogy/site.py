@@ -23,7 +23,7 @@ from .study_editions import profile_updates
 from .public_profiles import PublicProfiles
 from . import statistics as stats
 from . import shell, source_collections, study_page
-from .catalogue import personal_event
+from .catalogue import VITAL_KINDS, personal_event, vital_event
 from .directories import external_url as _url
 from . import haplogroups
 from .case import ResearchCase
@@ -143,7 +143,8 @@ BROWSER_FIELDS = {
 }
 # Added per person by the build: the catalogue's recorded sex and external id, and the facets its
 # Evidence and tree menus filter on (studies naming them, cited record types and qualities, pending changes).
-BROWSER_FIELDS["people"] += ("sex", "external_id", "profile_url", "alternate_ids", "study_ids", "record_types", "qualities", "changes", "open_question")
+BROWSER_FIELDS["people"] += ("sex", "external_id", "profile_url", "alternate_ids", "study_ids", "record_types", "qualities",
+                             "changes", "open_question", "vital_events")
 BROAD_PRECISIONS = {"parish", "district", "county", "region", "country", "approximate"}
 ASSETS = ("site.css", "site.js", "favicon.svg", "world.svg")
 # The branch cards and the catalogue tree each load on their own page.
@@ -582,8 +583,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         """Recorded birth/death years, e.g. "b. 1840 – d. 1908"; approximate years keep "c."."""
         parts = []
         for kind, label in (("birth", "b."), ("death", "d.")):
-            event = next((e for e in events_by_person[pid] if e["kind"] == kind and e.get("date")), None)
-            year = year_of(event["date"]) if event else None
+            event = vital_event(events_by_person[pid], kind, proxies=False)
+            year = year_of(event.get("date")) if event else None
             if year:
                 qualifier = re.match(r"\s*(ABOUT|ABT|EST|CAL|CIRCA|CA|C|BEF|BEFORE|AFT|AFTER|BET|FROM|INT)\b\.?", event["date"].upper())
                 marker = {"BEF": "bef. ", "BEFORE": "bef. ", "AFT": "aft. ", "AFTER": "aft. "}.get(qualifier[1], "c. ") if qualifier else ""
@@ -1044,10 +1045,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
 
     def catalogue_vital(pid: str, kind: str) -> tuple[str, str]:
         """The first recorded birth or death: its date as written, and its place."""
-        found = [e for e in events_by_person[pid] if e["kind"] == kind]
-        dated = next((e["date"] for e in found if e.get("date")), "")
-        placed = next((places[e["place_id"]]["name"] for e in found if e.get("place_id") in places), "")
-        return dated, placed
+        event = vital_event(events_by_person[pid], kind, proxies=False) or {}
+        return event.get("date") or "", places.get(event.get("place_id"), {}).get("name", "")
 
     pending_cache: list[dict[str, list[dict[str, Any]]]] = []  # worked out once, on first use
 
@@ -2521,13 +2520,13 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     def vitals(pid: str) -> str:
         """Born and died, each with its recorded place linked; a baptism or burial stands in, named as such."""
         rows, recorded = [], False
-        for heading, kinds in (("Born", (("birth", "Born"), ("baptism", "Baptised"), ("christening", "Baptised"))),
-                               ("Died", (("death", "Died"), ("burial", "Buried")))):
-            found = next(((e, label) for kind, label in kinds for e in events_by_person[pid]
-                          if str(e["kind"]).casefold() == kind and (e.get("date") or e.get("place_id") in places)), None)
+        available = [e for e in events_by_person[pid] if e.get("date") or e.get("place_id") in places]
+        labels = {"baptism": "Baptised", "christening": "Baptised", "burial": "Buried"}
+        for kind, heading in (("birth", "Born"), ("death", "Died")):
+            e = vital_event(available, kind)
             value = '<span class="meta">Not recorded</span>'
-            if found:
-                (e, heading), recorded = found, True
+            if e:
+                heading, recorded = labels.get(e["kind"].casefold(), heading), True
                 value = " · ".join(([when(e["date"], e.get("date_precision"))] if e.get("date") else []) + ([ref(e["place_id"], "../", places[e["place_id"]]["name"])] if e.get("place_id") in places else []))
             rows.append(f"<div><dt>{heading}</dt><dd>{value}</dd></div>")
         return '<dl class="vitals">' + "".join(rows) + "</dl>" if recorded else ""
@@ -4157,6 +4156,12 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             facets = {"open_question": pid in open_people, "study_ids": [s["id"] for s in studies_by_subject.get(pid, []) if not group_studies or s["id"] in group_studies], "record_types": kinds,
                       "qualities": sorted({c["quality"] if c.get("quality") in SOURCE_QUALITY else "unknown" for c in cited.values()}), "changes": pending.get(pid, [])}
             row.update({key: value for key, value in facets.items() if value})
+            # For competing accounts send the selected ID, not a second
+            # implementation of the historical date ordering in JavaScript.
+            for kind, priorities in VITAL_KINDS.items():
+                records = [e for e in events_by_person[pid] if priorities.get(e["kind"].casefold()) == 0]
+                if len(records) > 1:
+                    row.setdefault("vital_events", {})[kind] = vital_event(records, kind)["id"]
         if used:
             shared["site"]["source_type_labels"] = {slug: type_label(slug) for slug in sorted(used)}
 

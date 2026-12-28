@@ -44,11 +44,17 @@ def conflicts(project, grades):
     count witnesses as principals or treat an approximate date as an exact one."""
     result = {}
     events = {e["id"]: e for e in project["events"] if e["kind"] in {"birth", "death"}}
+    participating = defaultdict(list)
+    for eid, event in events.items():
+        for pid in event.get("participant_ids", []):
+            participating[pid].append(eid)
     for person in project["people"]:
         dates = []
-        for eid in dict.fromkeys(person.get("event_ids", [])):
+        for eid in dict.fromkeys([*person.get("event_ids", []), *participating.get(person["id"], [])]):
             event = events.get(eid)
-            if not event or event.get("date_precision") not in {"year", "month", "day", "exact"}:
+            if not event or person["id"] in event.get("non_principal_ids", []):
+                continue
+            if event.get("date_precision") not in {"year", "month", "day", "exact"}:
                 continue
             date = machine_date(event.get("date"), event["date_precision"])
             if date:

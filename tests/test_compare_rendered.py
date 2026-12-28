@@ -64,6 +64,9 @@ class RenderedTests(unittest.TestCase):
             after = {"id": f"local-{key}", "name": before["name"],
                      "external_ids": [{"system": "WikiTree", "value": before["id"].lower()}],
                      "html_url": f"people/p-{key}.html", "vitals": {"birth": {"date": "1817" if key == "A" else "1818"}}}
+            if key == "A":
+                before["relationships"] = {"parents": [{"id": "Invented-B", "status": "contradicted"}]}
+                after["relationships"] = {"parents": [{"id": "local-B", "status": "disproved"}]}
             if key == "B":
                 before["relationships"] = {"parents": [{"id": "Invented-A"}, {"id": "Invented-Outside"}]}
                 after["relationships"] = {"parents": [{"id": "local-A"}]}
