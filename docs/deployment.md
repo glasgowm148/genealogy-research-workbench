@@ -178,6 +178,19 @@ Remove the setting or choose `"all"` to use them again. Run
 
 Use the portable `.html` files when opening a build directly from disk. The CLI and upload workflow also build directory entry pages, such as `catalogue/index.html`, for hosts that serve `index.html` by default. These point to the portable files. With scripts enabled they keep the query and fragment. Without scripts a normal link and a refresh lead to the corresponding document. `data/entry-points.json` lists the shortcuts present in this build.
 
+To keep old person addresses, review the public paths registered with
+`Research.add_route` in the project database. Set `profile_bookmarks = true`
+under `[site]` after review. This setting defaults to off. It publishes the
+registered filenames themselves, including former addresses, in
+`data/entry-points.json`. Never register a private identifier as a public URL.
+
+A shortcut such as `people/iona-harrow.html#family-heading` takes readers
+to the published dossier and retains the query and section. Without scripts
+the page provides a direct link. Use lower-case ASCII letters, digits, hyphens
+and underscores in the filename stem, starting with a letter or digit.
+Built-in addresses, approved files and withheld people take precedence.
+The next database build drops the shortcut if the person is no longer public.
+
 Older biography links still work with the enhanced reader. The fragment `#imported-identity` opens Family and `#full-research` opens the source notebook when available, then falls back to the findings. If the profile has no public entries for that section, both lead to About. A link to `#research-update` opens the proposed changes if available and otherwise opens the archive.
 
 Upload the whole output directory together, including `assets/`, `data/` and all nested pages. A host must serve JavaScript with an appropriate MIME type. If it restricts workers, allow the same origin for `worker-src` to enable background search. A project served below a path prefix should include that prefix in `site.base_url`. The public site needs no server-side database.

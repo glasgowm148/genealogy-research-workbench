@@ -106,6 +106,25 @@ class SiteTests(unittest.TestCase):
             self.assertEqual(len(data['people']), 2)
             self.assertEqual(json.loads(paths['data/places.geojson'].read_text())['features'][0]['geometry']['coordinates'], [-4.0, 50.0])
 
+    def test_registered_bookmarks_respect_approved_and_handwritten_pages(self):
+        config = ProjectConfig(raw={"site": {"profile_bookmarks": True}})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "people").mkdir()
+            owner = root / "people/owner.html"
+            owner.write_text("Owner content")
+            aliases = {"people/" + slug + ".html": "parent" for slug in ("owner", "copy", "public", "taken")}
+            aliases["people/hidden.html"] = "SECRET-ID"
+            site = build_site(self.case(), config, root, directory_urls=True, profile_bookmarks=aliases,
+                              published_files={"people/COPY.html": ()})
+            entries = json.loads(site["data/entry-points.json"].read_text())
+            self.assertEqual({"people/public.html", "people/taken.html"}, entries.keys() & aliases.keys())
+            self.assertEqual("Owner content", owner.read_text())
+            site["people/taken.html"].write_text("Now maintained by the owner")
+            build_site(self.case(), config, root, directory_urls=True)
+            self.assertEqual("Now maintained by the owner", site["people/taken.html"].read_text())
+            self.assertFalse(site["people/public.html"].exists())
+
     def test_empty_rebuild_removes_only_owned_stale_pages(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

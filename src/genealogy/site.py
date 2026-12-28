@@ -310,6 +310,7 @@ def _page_store(project: dict[str, Any]) -> MutableMapping[str, str]:
 def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, directory_urls: bool = False,
                include_views: bool = False,
                published_files: dict[str, tuple[str, ...]] | None = None,
+               profile_bookmarks: dict[str, str] | None = None,
                build_date: str | None = None, previous_output: Path | None = None) -> dict[str, Path]:
     """Build portable HTML and data, removing only previously generated stale pages.
 
@@ -4739,7 +4740,19 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     if people:
         portable.publish_atlas(outputs, pages["tree.html"], config.name, standalone=reader.atlas_path if directory_urls else None)
     if directory_urls:
-        web_routes.directory_routes(outputs, {**routes, **extra_titles}, base_url, source_sections, reader, reserved=reserved)
+        if not config.profile_bookmarks or (directory / "people").is_symlink():
+            profile_bookmarks = None
+        elif profile_bookmarks and (directory / "people").is_dir():
+            # A direct rebuild can share an output folder with hand-written
+            # profiles. A database build starts in an empty staging area.
+            profile_bookmarks = {
+                path: pid for path, pid in profile_bookmarks.items()
+                if web_routes.profile_bookmark(path)
+                and not (directory / path).is_symlink()
+                and (not (directory / path).exists() or web_routes.generated_bookmark(directory / path))
+            }
+        web_routes.directory_routes(outputs, {**routes, **extra_titles}, base_url, source_sections, reader,
+                                    reserved=reserved, profile_bookmarks=profile_bookmarks)
         public_index.discover(outputs, reader, cohort_rows, finding_subjects, base_url, build_date,
                               edges=cohort_edges, descendants=descendants)
     # Validate every destination before writing anything, including symlink escapes.
@@ -4752,7 +4765,15 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             previous = loaded if isinstance(loaded, list) else []
         except (ValueError, OSError):
             previous = []
-    stale = [exports.safe_output_path(directory, name) for name in previous if isinstance(name, str) and _owned(name) and name not in outputs]
+    stale = []
+    for name in previous:
+        if not isinstance(name, str) or name in outputs:
+            continue
+        if _owned(name):
+            stale.append(exports.safe_output_path(directory, name))
+        elif (web_routes.profile_bookmark(name) and not (directory / "people").is_symlink()
+              and web_routes.generated_bookmark(directory / name)):
+            stale.append(exports.safe_output_path(directory, name))
     for parent in dict.fromkeys(path.parent for path in destinations.values()):
         parent.mkdir(parents=True, exist_ok=True)
     for name, destination in destinations.items():

@@ -488,6 +488,49 @@ class PublicationAndBuild(unittest.TestCase):
             build_from_database(self.fx.project, other, build_date="2026-10-25")
         self.assertTrue((other / "site-2026.tar.gz").is_file())
 
+    def test_profile_bookmarks_require_public_people_and_survive_only_while_eligible(self):
+        from genealogy.sitecheck import LinkCheckOptions, check_site
+
+        person = self.fx.person("Amabel Wren", living="unknown", birth="1860")
+        unsafe = ["../outside.html", "people/../index.html", "people/old%2fpath.html",
+                  "people/aux.html", "people/name.html?x", "people/p-" + "3" * 64 + ".html",
+                  "people/hidden-quillfeather.html", "people/secret-42.html"]
+        public = ["people/harrow-21.html", "people/former_21.html"]
+        hidden = ["people/no-1.html", "people/no-2.html"]
+        with self.fx.write() as tx:
+            self.fx.research.map_external(tx, self.ids["private"], "wikitree", "Secret-42")
+            for path in [public[0], *unsafe, "people/early-bearers.html"]:
+                self.fx.research.add_route(tx, path, person)
+            self.fx.research.add_route(tx, public[1], person, kind="former")
+            self.fx.research.add_route(tx, hidden[0], self.ids["living"])
+            self.fx.research.add_route(tx, hidden[1], self.ids["private"])
+        project = self.fx.project
+        self.assertFalse(public_case(project)[1].profile_bookmarks)
+        site = project.config.raw.setdefault("site", {})
+        site["profile_bookmarks"] = "false"
+        with self.assertRaisesRegex(ValueError, "profile_bookmarks"):
+            project.config.validate()
+        site["profile_bookmarks"] = True
+        self.assertEqual(dict.fromkeys(public, person), public_case(project, build_year=2026)[1].profile_bookmarks)
+        out = self.fx.root / "site"
+        build_from_database(project, out, build_date="2026-10-25")
+        entries = json.loads((out / "data/entry-points.json").read_text())
+        self.assertTrue(set(hidden + unsafe).isdisjoint(entries))
+        for alias in public:
+            target = entries[alias]
+            self.assertRegex(target, r"^people/p-[0-9a-f]{64}\.html$")
+            self.assertIn("Amabel Wren", (out / target).read_text())
+            self.assertIn('href="' + Path(target).name + '"', (out / alias).read_text())
+        self.assertNotEqual(entries.get("people/early-bearers.html"), entries[public[0]])
+        checked = check_site(out, LinkCheckOptions(same_page=True))
+        self.assertEqual([], checked["broken"] + checked["missing_anchors"])
+        # Rebuild under a living-person policy that now withholds this person.
+        project.config.privacy["living_birth_years"] = 180
+        build_from_database(project, out, build_date="2026-10-25")
+        for alias in [*public, *hidden]:
+            self.assertFalse((out / alias).exists())
+            self.assertNotIn(alias, (out / "data/entry-points.json").read_text())
+
     def test_approved_atlas_owns_its_bookmarks_and_generated_atlas_remains_available(self) -> None:
         from genealogy.store.assets import sha256_file
         original = self.fx.directory / "evidence" / "original.html"

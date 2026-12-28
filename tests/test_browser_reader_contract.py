@@ -125,6 +125,13 @@ class ReaderLayoutTests(unittest.TestCase):
         finally:
             page.remove_listener("request", request)
 
+    def test_former_profile_bookmark_preserves_the_query_and_family_section(self):
+        suffix = "?reading=full#family-heading"
+        self.page.goto(page_url(self.host, "people/iona-harrow.html") + suffix)
+        self.page.wait_for_url(page_url(self.host, self.iona) + suffix)
+        self.assertIn("Iona Harrow", self.page.locator(".dossier-hero h1").inner_text())
+        self.assertTrue(self.page.locator("#family-heading").is_visible())
+
     def test_authored_profile_preserves_the_parent_grade_and_distinct_tree_views(self):
         page = self.page
         page.set_viewport_size({"width": 390, "height": 844})

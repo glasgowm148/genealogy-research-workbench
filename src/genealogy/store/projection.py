@@ -89,6 +89,7 @@ class Omissions:
     withheld_terms: set[str] = field(default_factory=set)
     withheld_files: set[str] = field(default_factory=set)   # SHA-256 of withheld files: their bytes must not appear
     published_assets: list[dict[str, Any]] = field(default_factory=list)
+    profile_bookmarks: dict[str, str] = field(default_factory=dict)
 
     def add(self, entity_id: str, kind: str, reason: str) -> None:
         self.items.append({"id": entity_id, "type": kind, "reason": reason})
@@ -689,6 +690,21 @@ def public_case(project: Project, *, build_year: int | None = None,
         omissions.withheld_terms.difference_update(identifier.value for identifier in person.external_ids)
     if not everything:
         _remove_indirect_references(case, omissions)
+        if config.profile_bookmarks:
+            from ..routes import profile_bookmark
+
+            public_people = {person.id for person in case.records("Person")}
+            # A former URL can itself contain a withheld name or identifier,
+            # even if a later merge assigned it to a public survivor.
+            def slug(value: str) -> str:
+                return re.sub(r"[^a-z0-9]+", "-", value.casefold()).strip("-")
+
+            hidden = {slug(term) for term in omissions.withheld_terms}
+            for link in store.all("SELECT path, entity_id FROM route_alias ORDER BY path"):
+                path, pid = link["path"], link["entity_id"]
+                stem = path.removeprefix("people/").removesuffix(".html")
+                if pid in public_people and profile_bookmark(path) and slug(stem) not in hidden:
+                    omissions.profile_bookmarks[path] = pid
     return case, omissions
 
 

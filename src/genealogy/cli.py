@@ -172,10 +172,11 @@ def initialize_project(target: Path, name: str | None = None) -> None:
 
 
 def build_project(case: ResearchCase, config: ProjectConfig, output: Path, *, previous_output: Path | None = None,
-                  published_files: dict[str, tuple[str, ...]] | None = None, build_date: str | None = None) -> None:
+                  published_files: dict[str, tuple[str, ...]] | None = None, build_date: str | None = None,
+                  profile_bookmarks: dict[str, str] | None = None) -> None:
     from .site import build_site
     build_site(case, config, output, directory_urls=True, include_views=True, published_files=published_files, build_date=build_date,
-               previous_output=previous_output)
+               previous_output=previous_output, profile_bookmarks=profile_bookmarks)
 
 
 def logs_search(argv: list[str]) -> bool:

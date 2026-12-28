@@ -7,6 +7,7 @@ from collections.abc import MutableMapping
 from hashlib import sha256
 from html import escape
 import json
+from pathlib import Path
 import posixpath
 import re
 import unicodedata
@@ -99,6 +100,22 @@ def owned(alias: str) -> bool:
 
 
 ENTRY_FILES = frozenset(entry_path(alias) for alias in ENTRY_POINTS)
+BOOKMARK_START = '<!doctype html><html lang="en" data-workbench-bookmark>'
+
+
+def profile_bookmark(path: str) -> bool:
+    """Only plain, portable person filenames outside the generated route space."""
+    return bool(re.fullmatch(r"people/[a-z0-9][a-z0-9_-]{0,179}\.html", path)
+                and path not in ENTRY_FILES
+                and not re.fullmatch(r"people/(?:p-[0-9a-f]{64}|con|prn|aux|nul|com[1-9]|lpt[1-9])\.html", path))
+
+
+def generated_bookmark(page: Path) -> bool:
+    """A friendly address might instead be a hand-written profile."""
+    if page.is_symlink() or not page.is_file():
+        return False
+    with page.open("rb") as stream:
+        return stream.read(len(BOOKMARK_START)) == BOOKMARK_START.encode("ascii")
 
 
 # Only these generated paths can be retired on a later build.
@@ -214,10 +231,18 @@ def item_routes(reader, outputs):
 
 def directory_routes(
     outputs: MutableMapping[str, str], routes: dict[str, tuple[str, str]], base: str | None,
-    source_types: dict[str, str], reader, *, reserved: frozenset[str] = frozenset()
+    source_types: dict[str, str], reader, *, reserved: frozenset[str] = frozenset(),
+    profile_bookmarks: dict[str, str] | None = None
 ) -> None:
     """Add redirects only to documents produced in this build, never to upstream sites."""
     aliases = {**item_routes(reader, outputs), **ENTRY_POINTS}
+    if profile_bookmarks:
+        # Only the final public reader can choose the target. Keep exact-file
+        # approvals intact on case-insensitive hosts as well.
+        taken = {path.casefold() for path in reserved}
+        for path, pid in profile_bookmarks.items():
+            if profile_bookmark(path) and path not in taken and pid in reader.people and pid in reader.urls:
+                aliases.setdefault(path, reader.urls[pid])
     for alias, target in _source_filters(reader.source_groups):
         aliases.setdefault(alias, target)
     for slug, target in source_types.items():
@@ -245,8 +270,9 @@ def directory_routes(
         href = escape(relative + query + ("#" + fragment if fragment else ""))
         script = posixpath.relpath("assets/route.js", posixpath.dirname(path))
         canonical = f'<link rel="canonical" href="{escape(base + document + query)}">' if base else ""
+        start = BOOKMARK_START if profile_bookmark(path) else '<!doctype html><html lang="en">'
         outputs[path] = (
-            '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            f'{start}<head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{title}</title><meta name="robots" content="noindex">{canonical}'
             f'<noscript><meta http-equiv="refresh" content="0; url={href}"></noscript>'

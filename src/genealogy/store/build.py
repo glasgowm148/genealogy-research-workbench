@@ -117,7 +117,8 @@ def build_from_database(project: Project, output: Path | None = None, *, build_d
                     omissions.add(item["target"], "approval", "site.approved_files selects documents only")
         # Compile into a clean directory, reading only the previous site's
         # validated progress counts. Never seed staging with old public files.
-        build_project(case, config, staging, build_date=str(when), previous_output=output, published_files={
+        build_project(case, config, staging, build_date=str(when), previous_output=output,
+                      profile_bookmarks=omissions.profile_bookmarks, published_files={
             item["target"].lstrip("/"): tuple(item["citations"]) for item in assets})
         copied = []
         for item in assets:

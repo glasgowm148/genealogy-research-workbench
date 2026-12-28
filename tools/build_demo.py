@@ -110,6 +110,7 @@ def add_example(project):
             )
             if uid == "otis":
                 research.map_external(tx, person, "example", "Harrow-" + born)
+        research.add_route(tx, "people/iona-harrow.html", "person:iona", kind="former")
         research.create_place(
             tx,
             id="place:cross",
@@ -474,6 +475,7 @@ def build_demo(out: Path, *, hosted: bool = False):
             config.names = {"surname": "Alder"}
             config.raw["site"].update(
                 brand_name="Alderwick",
+                profile_bookmarks=True,
                 public_maintainer="Alderwick Family History Circle (fictional)",
                 brand_caption="Family study",
                 releases=[

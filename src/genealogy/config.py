@@ -210,6 +210,7 @@ class ProjectConfig:
         self.brand  # validates [site] brand_name and brand_caption
         self.site_releases
         self.approved_files
+        self.profile_bookmarks
         self.name_style
         home_settings(self.raw.get("home", {}))
         for key in ("allow_living", "allow_licensed", "allow_restricted"):
@@ -360,6 +361,12 @@ class ProjectConfig:
         if value not in ("recorded", "birth-and-married"):
             raise ValueError('site.name_style must be "recorded" or "birth-and-married"')
         return value
+
+    @property
+    def profile_bookmarks(self) -> bool:
+        """Publish previously registered person addresses when the project opts in."""
+        return exact_bool((self.raw.get("site") or {}).get("profile_bookmarks", False),
+                          setting="site.profile_bookmarks")
 
     @property
     def approved_files(self) -> str:
