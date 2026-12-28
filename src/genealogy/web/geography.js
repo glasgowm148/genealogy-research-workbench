@@ -654,10 +654,16 @@ window.GenealogyGeography = async api => {
     pins.append(node('p','View','eyebrow'),pinButtons,pinCaption);
     displayGroup.append(node('p','Display','eyebrow'),modes,pins);
     if (draw && !params.size) display.value='map';
+    const main=host.closest('main');
+    const mapLinks=main.querySelector(':scope > .reader-links');
     function adaptPanel(){
       const overlay=narrow.matches && !panel.hidden;
       primary.inert=overlay;
       shade.hidden=!overlay;
+      if (mapLinks) {
+        if (overlay) panelTitle.after(mapLinks);
+        else top.append(mapLinks);
+      }
     }
     panel.id = 'map-sidebar';
     panel.setAttribute('aria-label','Map filters');
@@ -704,10 +710,9 @@ window.GenealogyGeography = async api => {
       host,detail,personBy,personLink,vitalPlaces,
       relatives:id=>{familyIndex ||= relativeIndex();return familyIndex.relatives(id,false);}
     });
-    const main=host.closest('main');
     const guide=node('details',null,'geo-guide');
     guide.append(node('summary','About the map'));
-    for(const p of main.querySelectorAll(':scope > .lead,:scope > .reader-links'))guide.append(p);
+    for(const p of main.querySelectorAll(':scope > .lead'))guide.append(p);
     const intro=main.querySelector(':scope > .eyebrow');
     const heading=main.querySelector(':scope > h1');
     if(intro)panelTitle.querySelector('h2').before(intro);
