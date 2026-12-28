@@ -160,7 +160,7 @@ If your project already publishes an original atlas through exact-file approvals
 
 Research lives in one SQLite database per project (`private/research.sqlite`). Every command below writes through the same audited services; nothing edits JSON files.
 
-You can catalogue a record before citing it. **Uncited records** lets readers search public entries by title, source, type, locator and year. Adding a citation removes the separate entry. The public list excludes private copies, protected people and unreviewed notes. Try searching for `ferry` in the [Alderwick example](examples/demo/README.md).
+You can catalogue a record before citing it. Search for `ferry` in the [Alderwick example](examples/demo/README.md) and follow the result to its entry in **Uncited records**. The record and source searches include public titles, locators, recorded places and dates. A place can be searchable before anyone has identified it on a map. Adding a citation replaces the uncited listing. The public catalogue excludes private copies, protected people and unreviewed notes.
 
 ```sh
 genealogy --project my-family source add "Parish register of St Ann" --repository "County Record Office"

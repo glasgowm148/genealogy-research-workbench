@@ -20,6 +20,8 @@ Original typed records are retained in private import provenance before convenie
 
 ## Public projection
 
+Public uncited records can show the source, title, category, date, locator and place. For an unidentified place, check the wording as entered, including any street address, before making the record public. A catalogue entry never publishes a working identification, the names of witnesses from separate mention rows or a copy of the record. The database projection excludes entries linked to protected people, sources, places, mentions or copies. Adding a citation removes the separate catalogue listing.
+
 `project_for_public_export` validates the case and applies the public gate. Default publication requires records to be explicitly public and people to be deceased. Dependencies are filtered to a fixed point: an otherwise public relationship, claim or citation cannot reveal an omitted person or source by referencing it. Raw DNA payloads are rejected from portable cases.
 
 A hand-maintained case can mark deliberately reviewed records public. Its author remains responsible for free text: a biography of a deceased person can still mention living relatives. The convenience importer therefore does not promote free-form notes or quotations. [Research recipes](research.md) explain explicit case review.

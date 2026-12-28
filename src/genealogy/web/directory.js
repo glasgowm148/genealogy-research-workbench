@@ -250,13 +250,19 @@
     }
   }
   summary.tabIndex = -1;
-  let selected = data.review ? params.get('item') || '' : '';
+  const sourceRecords = view==='source-records';
+  const selectionKey = sourceRecords ? (params.get('record')?'record':'source') : 'item';
+  let selected = data.review||sourceRecords ? params.get(selectionKey)||'' : '';
+  const selectionId = row => sourceRecords ?
+    (selectionKey==='record' ? row.record_id : row.source?.[0]) : row.key;
   const focusBar = node('div',null,'reader-links');
   const release = node('button','Show all items');
   release.onclick = () => {
     selected=''; page=0; render(true); summary.focus();
   };
-  focusBar.append(node('p','Opened from an individual item.'),release);
+  const focusText=sourceRecords ? (selectionKey==='record'?'Showing one catalogue entry.':'Showing entries from one source.') :
+    'Opened from an individual item.';
+  focusBar.append(node('p',focusText),release);
   if (selected) box.before(focusBar);
   const aliases = view === 'candidate-matches'
     ? {maxYear:'to', max_year:'to', minScore:automatic?'score':'minimum', min_score:automatic?'score':'minimum', parentRole:'role', parent_role:'role'}
@@ -825,14 +831,16 @@
     };
     focusBar.hidden = !selected;
     selection?.update({from:query.from,to:query.to,country:query.region});
-    const found = rows.filter(r => (!selection || selection.matches(r.ids)) && (!selected || r.key === selected) &&
+    const exactYear = query.from && query.from===query.to ? Number(query.from) : null;
+    const found = rows.filter(r => (!selection || selection.matches(r.ids)) && (!selected || selectionId(r) === selected) &&
       (!query.person || r.people?.some(([id])=>id===query.person)) && terms.every(t => r.search.includes(t)) &&
       active.every(k => matchesFacet(r,k)) &&
       locations.every(term => fold(candidateOnly?.checked?r.candidate_location:r.terms).includes(term)) &&
       (!query.draft || (!r.closed && drafts.has(r.key) === (query.draft === 'staged'))) &&
       (!automatic || !Number.isFinite(r.score) || r.score >= Number(query.score)) &&
       (!query.minimum || (Number.isFinite(r.estimate) && r.estimate >= +query.minimum)) &&
-      (!(query.from || query.to) || (r.year != null && (!query.from || r.year >= +query.from) && (!query.to || r.year <= +query.to))));
+      (!(query.from || query.to) || r.other_years?.includes(exactYear) ||
+        (r.year != null && (!query.from || r.year >= +query.from) && (!query.to || r.year <= +query.to))));
     if (['title','reverse'].includes(query.order)) {
       found.sort((a,b) => a.title.localeCompare(b.title) * (query.order === 'reverse' ? -1 : 1));
     } else if (query.order === 'score') {
@@ -907,7 +915,7 @@
       if(view==='transcriptions'&&!query.display&&!query.q&&!query.order&&batch.length===1)
         collectionHeading(results.firstElementChild,results.querySelector('h2'),batch[0].tags.collection);
     }
-    if (selected && found.length===1) {
+    if (data.review && selected && found.length===1) {
       const form = (columns?table:results).querySelector('.review-editor');
       if (form) form.open=true;
     }
@@ -936,6 +944,7 @@
     }
     nav.update(candidates?0:page, candidates?1:count);
     if (save) saveQuery({...Object.fromEntries(Object.keys(aliases).map(k => [k,''])),
+      ...(sourceRecords ? {record:'',source:'',[selectionKey]:selected} : {}),
       ...(view === 'candidate-matches' ? {malesOnly:'',males_only:'',leadPage:overflow.open?offset+2:''} : {}),
       ...(data.review ? {item:selected} : {}), ...(view === 'queue' ? {review:''} : {}), ...query, ...(view==='library'?{topic:'',category:'',view:'',display:'list'}:{}),
       ...(['library','notables'].includes(view)?{sort:''}:{}),

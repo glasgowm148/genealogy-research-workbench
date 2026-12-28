@@ -9,6 +9,14 @@ from __future__ import annotations
 import calendar
 import re
 
+RECORD_YEAR = re.compile(r"(?<![0-9])(1[0-9]{3}|20[0-9]{2})(?![0-9])")
+
+
+def additional_years(date: str | None, year: int | None) -> tuple[int, ...]:
+    """Other years actually written in a record, without filling in a range."""
+    return tuple(sorted({int(y) for y in RECORD_YEAR.findall(date or "")} - {year})) if year else ()
+
+
 MONTHS = {month: index for index, month in enumerate(
     ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"), 1)}
 _MONTH_WORDS = {

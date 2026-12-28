@@ -21,7 +21,7 @@ from .study_page import Notebook
 from .shell import ICONS, latest_date, readable_date
 from .config import ProjectConfig, home_settings
 from .catalogue import VITAL_KINDS, vital_event
-from .dates import display_date, vital_year, year_of
+from .dates import additional_years, display_date, vital_year, year_of
 from .directories import Directories, Entry, cards, external_url, header, link, script_data, short, text
 from .review import conflicts, context as review_context
 from .labels import OUTSTANDING, assessment_label, change_label, relationship_label, status_label
@@ -1665,8 +1665,12 @@ class Reader:
 
     def early_guide(self, entries: list[Entry]) -> str:
         uncited = ""
-        if self.project.get("source_records"):
-            uncited = '<p><a href="source-records.html">Browse uncited records separately →</a></p>'
+        if rows := self.project.get("source_records"):
+            uncited = '<p class="reader-links"><a href="source-records.html">Browse uncited records separately →</a>'
+            total = sum(1 for r in rows if (year := year_of(r.get("date"))) and year <= 1650)
+            if total:
+                uncited += f' <a href="source-records.html?to=1650">Through 1650 ({total:,})</a>'
+            uncited += '</p>'
         if not entries:
             return uncited
         start, end = entries[0].year, entries[-1].year
@@ -1690,26 +1694,52 @@ class Reader:
             result.append(("tree.html#view=family&person=" + quote(people[0], safe=""), "Locate in the atlas"))
         return result
 
-    def uncited_records(self) -> None:
+    def uncited_records(self, references: list[Entry]) -> set[str]:
+        """Index catalogue descriptions separately from citations and person evidence."""
         rows = self.project.get("source_records", [])
         if not rows:
-            return
+            return set()
         entries, catalogue = [], []
+        represented = set()
         for row in rows:
             sid = row["source_id"]
+            represented.add(sid)
             source = self.sources[sid]
             pid = row.get("place_id")
+            place = self.places.get(pid)
+            wording = row.get("place_wording") if not place else None
+            location = place["name"] if place else wording
             date = row.get("date")
+            year = year_of(date)
             entry = Entry(
                 row["title"], self.urls[sid],
-                " · ".join(filter(None, (source["title"], row.get("locator")))),
+                joined(source["title"], row.get("locator"), wording),
                 {"type": words(row.get("category") or source["source_type"]), "date": "Dated" if date else "Undated"},
                 links=[(self.urls[pid], self.places[pid]["name"])] if pid else [],
-                dates=display_date(date) if date else "", year=year_of(date),
+                dates=display_date(date) if date else "", year=year, other_years=additional_years(date, year),
+                source=(sid, source["title"]),
                 terms=joined(sid, row["id"], source.get("repository")), record_id=row["id"],
             )
             entries.append(entry)
-            catalogue.append({**row, "source_url": self.urls[sid], "source_title": source["title"]})
+            url = self.urls[row["id"]]
+            catalogue.append({**row, "url": url, "source_url": self.urls[sid], "source_title": source["title"]})
+            self.search_rows.append({
+                "t": short(entry.title, 180), "k": "record", "u": url,
+                "s": short(joined("Uncited record", year, entry.tags["type"]), 64),
+                "q": joined(location, short(source["title"], 140), short(row.get("locator"), 80)),
+            })
+            references.append(Entry(
+                entry.title, url, short(joined(entry.detail, place and place["name"]), 270),
+                {"type": words(source.get("source_type")) or "Other", "repository": source.get("repository") or "",
+                 "area": self.region(place) if place else "", "use": "No person linked",
+                 "status": "Uncited record", "held": "Catalogue entry", "profile": "No profile"},
+                year=year, dates=entry.dates, other_years=entry.other_years, source=entry.source,
+                collection=self.collection_by_source[sid].key if self.collections else "",
+                record_id=entry.record_id, record_place_id=pid or "",
+                record_place=entry.links[0] if place else ("", wording) if wording else None,
+                terms=joined(entry.terms, entry.tags["type"], row.get("locator"), source.get("author"),
+                             source.get("publication"), date),
+            ))
         entries.sort(key=lambda e: (e.year is None, e.year or 0, e.title.casefold(), e.record_id))
         self.files["data/source-records.json"] = script_data(catalogue) + "\n"
         self.indexes.add(
@@ -1720,7 +1750,7 @@ class Reader:
             before='<p class="reader-links"><a href="records.html">Search cited records</a> · '
             '<a href="sources.html">Sources</a> · <a href="data/source-records.json">Download catalogue (JSON)</a></p>',
         )
-        self.pages["data.html"] += '<p><a href="data/source-records.json">Uncited source records (JSON)</a></p>'
+        return represented
 
     def records(self, records_index: dict[str, Any]) -> None:
         """Use the records table's dates and places, including its chronology fallback."""
@@ -1994,9 +2024,10 @@ class Reader:
         events.sort(key=lambda e: (e.year is None, e.year, e.title.casefold()))
         early.sort(key=lambda e: (e.year, e.title.casefold()))
         sources = []
+        represented = self.uncited_records(references)
         for sid, source in self.sources.items():
             cited = by_source[sid]
-            if not cited:
+            if not cited and sid not in represented:
                 references.append(
                     Entry(
                         source["title"], self.urls[sid],
@@ -2039,7 +2070,7 @@ class Reader:
             source_collections.publish(self, references, self.collections)
         add(
             "references", "Records & sources", "Browse source references",
-            "Dated and undated citations, including records with no person attached and sources awaiting their first citation.",
+            "Search citations, uncited catalogue records and sources awaiting their first entry.",
             references, {"type": "Collection", "repository": "Repository", "area": "Region", "use": "People",
                          "quality": "Source quality", "status": "Citation status", "reading": "Text", "copy": "Image or document",
                          "held": "Evidence held", "profile": "Linked profile"},
@@ -2739,7 +2770,8 @@ class Reader:
         self.dna(dna_branches, dna_people)
         self.profiles(profiles)
         self.download_guide(download_table, profiles)
-        self.uncited_records()
+        if self.project.get("source_records"):
+            self.pages["data.html"] += '<p><a href="data/source-records.json">Uncited source records (JSON)</a></p>'
         research_pages.pair_index(self, profiles=bool(profiles))
         self.documents(published_files)
         self.search_rows.extend(

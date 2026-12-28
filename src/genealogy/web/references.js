@@ -177,7 +177,7 @@
   const count=box.querySelector('#other-refs span');
   if(other){
     const facts=new Map(Object.values(window.GENEALOGY_RECORD_FACETS||{}).map(f=>[f[4],f]));
-    const places=new Map(rows.map(r=>[r,(facts.get(r.url)?.[7]||[]).map(fold)]));
+    const places=new Map(rows.map(r=>[r,(facts.get(r.url)?.[7] || (r.record_place?[r.record_place[1]]:[])).map(fold)]));
     let last='',lastMembers;
     window.GenealogyReader.filterReferences=(words,locations,from,to,selection,place)=>{
       const key=JSON.stringify([words,locations,from,to,selection?.place,place]);
@@ -185,7 +185,8 @@
       last=key;lastMembers=selection?.members;
       shared=r=>{
         const f=facts.get(r.url);
-        return (!selection||selection.matches(f?.[3],f?.[5]||[]))&&(!place||f?.[5]?.includes(place))&&
+        const ids=f?.[5] || (r.record_place_id?[r.record_place_id]:[]);
+        return (!selection||selection.matches(f?.[3],ids))&&(!place||ids.includes(place))&&
           ((from==null||r.year>=from)&&(to==null||r.year<=to)||from!=null&&from===to&&r.other_years?.includes(from))&&
           (!locations.length||places.get(r).some(name=>locations.every(term=>name.includes(term))))&&
           words.every(term=>searchable(r).includes(term)||places.get(r).some(p=>p.includes(term)));
@@ -210,8 +211,8 @@
       }
     }
     const place=cell('Place');
-    if (r.record_place) place.append(anchor(root+r.record_place[0],r.record_place[1]));
-    else place.append(r.tags.area||'—');
+    if (r.record_place?.[0]) place.append(anchor(root+r.record_place[0],r.record_place[1]));
+    else place.append(r.record_place?.[1]||r.tags.area||'—');
     const collection=cell('Source');
     collection.append(r.source?.[1]||r.tags.type||'Other');
     collection.append(node('p',[r.tags.type,r.tags.repository,r.tags.quality,r.tags.status,r.tags.held].filter(Boolean).join(' · '),'meta'));

@@ -28,7 +28,8 @@ from .directories import external_url as _url
 from . import haplogroups
 from .case import ResearchCase
 from .config import ProjectConfig, site_contact
-from .dates import DISPLAY_PRECISIONS, SHORT_MONTHS, date_sort_key, display_date, machine_date, vital_year, year_of
+from .dates import (DISPLAY_PRECISIONS, RECORD_YEAR, SHORT_MONTHS, additional_years, date_sort_key,
+                    display_date, machine_date, vital_year, year_of)
 from . import duplicates as duplicate_leads
 from .feeds import FeedEntry, atom_feed
 from .markup import references as prose_references, render as render_prose
@@ -85,8 +86,6 @@ PLACE_CARD_SURNAMES = 5  # surnames named on a place's card, most people first; 
 RECORDS_PER_PAGE = 100  # citations per records page; past this the records table is paged by year
 RECORDS_PEOPLE = 3  # people named in a records row; the rest are counted
 RECORDS_ABSTRACT = 160  # characters of a citation's abstract shown in a records row
-# A year written in a citation's locator or abstract ("1841 return", "baptised 3 May 1802").
-RECORD_YEAR = re.compile(r"(?<![0-9])(1[0-9]{3}|20[0-9]{2})(?![0-9])")
 ROUTES = {
     "index.html": ("overview", "Overview"), "catalogue.html": ("people", "People"),
     "tree.html": ("tree", "Family tree"), "branches.html": ("branches", "Families & places"),
@@ -523,7 +522,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             continue
         for row in rows:
             if collection == "source_records":
-                record_routes[row["id"]] = record_routes[row["source_id"]]
+                record_routes[row["id"]] = "source-records.html?record=" + quote(row["id"], safe="")
                 continue
             route = people_urls.get(row["id"]) or study_urls.get(row["id"]) or place_urls.get(row["id"])
             if not route:
@@ -1381,11 +1380,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         else:
             reading = empty(["<li>" + citation(c, prefix) + "</li>" for c in entries])
         if descriptions := by_source.get(src["id"]):
-            items = "".join("<li>" + _text(" · ".join(filter(None, (r.get("date"), r["title"], r.get("locator")))))
+            items = "".join("<li>" + _text(" · ".join(filter(None, (r.get("date"), r["title"], r.get("locator"), r.get("place_wording")))))
                             + "</li>" for r in descriptions[:8])
             reading += f'<{sub}>Uncited records</{sub}><ul>{items}</ul>'
             if len(descriptions) > 8:
-                reading += (f'<p><a href="{prefix}source-records.html?q={quote(src["id"], safe="")}">'
+                reading += (f'<p><a href="{prefix}source-records.html?source={quote(src["id"], safe="")}">'
                             f'Browse all {len(descriptions):,} entries for this source</a></p>')
         return (f'<article class="record-card card" data-source-id="{_text(src["id"])}" id="{_anchor(src["id"])}"><h{level}>{_text(src["title"])}</h{level}>{fields}' + (f'<p><a href="{_text(link)}" rel="noreferrer">Open original source</a></p>' if link else "")
                 + (f'<{sub}>Cited for</{sub}><dl class="cited-for">' + "".join(uses) + "</dl>" if uses else "")
@@ -3323,8 +3322,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         # into a site-wide search whose results open over the page in the panel under the box.
         return (f'<form class="site-search" role="search" action="{prefix}catalogue.html" method="get">'
                 '<label class="sr-only" for="site-search-input">Search the site</label>' + shell.icon("search")
-                + '<input id="site-search-input" type="search" name="q" autocomplete="off" placeholder="Search the site">'
-                '<div class="site-search-panel"><p class="site-search-count" aria-live="polite"></p><ul class="site-search-results" id="site-search-results" hidden></ul></div></form>')
+                + '<input id="site-search-input" type="search" name="q" autocomplete="off" placeholder="Search the site"></form>')
 
     count_of = lambda n, one, many: f'<strong>{n:,}</strong> {one if n == 1 else many}'
 
@@ -3860,7 +3858,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
                 out["y"] = r["year"]
                 # One citation keeps one position in the chronology. A search for
                 # a particular year can also find its other written dates.
-                extra = sorted({int(y) for y in RECORD_YEAR.findall(str(c.get("record_date") or ""))} - {r["year"]})
+                extra = additional_years(c.get("record_date"), r["year"])
                 if extra:
                     out["ys"] = extra
                     out["d"] = display_date(c["record_date"])

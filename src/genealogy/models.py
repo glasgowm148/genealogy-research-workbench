@@ -244,6 +244,7 @@ class SourceRecord(Record):
     date: str | None = None
     place_id: str | None = None
     sensitivity: Sensitivity = Sensitivity.PRIVATE
+    place_wording: str | None = None  # a recorded place without an identified gazetteer entry
 
 
 @dataclass(slots=True)

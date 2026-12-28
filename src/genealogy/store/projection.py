@@ -52,7 +52,7 @@ ITEM_TEXT = {"Finding": ("conclusion", "limitations"), "ResearchQuestion": ("que
              "Search": ("search", "result", "limitation"), "Hypothesis": ("statement", "supports", "objections"),
              "Study": ("title", "summary", "rationale", "body", "conclusion", "limitations"),
              "Source": ("title", "author", "publication", "url"),
-             "SourceRecord": ("id", "title", "category", "date", "locator")}
+             "SourceRecord": ("id", "title", "category", "date", "locator", "place_wording")}
 FACT_TEXT = {"Relationship": ("rationale",), "Claim": ("rationale", "value"), "Evidence": ("assessment", "limitation"),
              "Person": ("notes",), "Event": ("description",), "Citation": ("abstract", "quotation", "transcription", "record_title", "record_date")}
 WORD = re.compile(r"[\w-]+")
@@ -544,6 +544,7 @@ def public_case(project: Project, *, build_year: int | None = None,
         descriptions.append(SourceRecord(
             id=rid, source_id=record["source_id"], title=record["title"], category=record["record_type"],
             date=_recorded_date(record, record=True), locator=record["locator"], place_id=record["place_id"],
+            place_wording=record["place_wording"] if not record["place_id"] else None,
             sensitivity=sens(record)))
     if descriptions:
         case.add_many(descriptions)

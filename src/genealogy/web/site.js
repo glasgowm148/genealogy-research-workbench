@@ -1988,7 +1988,14 @@ function bookmarks(){
 // The index (a title and one short line per record) loads on first use as a script, which works from file:// as well.
 const SEARCH_KINDS={person:'People',place:'Places',study:'Studies',source:'Sources',finding:'Findings',question:'Research questions',page:'Pages',record:'Records'};
 function siteSearch(){
- const form=$('form.site-search');if(!form)return;const input=$('input[name=q]',form),results=$('.site-search-results',form),count=$('.site-search-count',form);if(!input||!results||!count)return;
+ const form=$('form.site-search');if(!form)return;
+ const input=$('input[name=q]',form);if(!input)return;
+ // Only the enhanced search needs a live region and results panel. Keep
+ // the ordinary GET form usable on its own on every static page.
+ const panel=el('div',undefined,'site-search-panel'),results=el('ul',undefined,'site-search-results');
+ const count=el('p',undefined,'site-search-count');
+ count.setAttribute('aria-live','polite');results.id='site-search-results';results.hidden=true;
+ panel.append(count,results);form.append(panel);
  const LIMIT=12,PAGE_SIZE=35;
  let scope='All',limit=LIMIT,offset=0,pending=false,acceptFirst=false,focusFirst=false;
  const client=window.GenealogyReader.searchClient(display,()=>{
@@ -2013,7 +2020,6 @@ function siteSearch(){
  paging.append(previous,next);
  count.before(filters);results.after(paging);
  const hint=el('span','Use the down arrow to reach the results and Escape to close them.','sr-only');hint.id='site-search-hint';form.append(hint);input.setAttribute('aria-describedby',hint.id);input.setAttribute('aria-controls',results.id);
- const panel=$('.site-search-panel',form);
  const palette=el('dialog',undefined,'search-palette');
  const modal=typeof palette.showModal==='function';
  const top=el('div',undefined,'palette-top');

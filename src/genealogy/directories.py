@@ -144,6 +144,7 @@ class Entry:
     collection: str = ""  # stable type key for the source library
     source: tuple[str, str] | None = None  # public source ID and title
     record_place: tuple[str, str] | None = None  # location page and name
+    record_place_id: str = ""  # location filter for catalogue entries without a citation
     clue: tuple[str, str] | None = None  # public record URL and its supporting assessment
     caution: tuple[str, str] | None = None  # challenge or documented limitation
     review_context: dict = field(default_factory=dict)  # public values behind a staged edit

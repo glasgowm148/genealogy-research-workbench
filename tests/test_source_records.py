@@ -30,6 +30,7 @@ class SourceRecordTests(unittest.TestCase):
             self.r.add_mention(tx, record_id=valid, name_as_written="A witness", access="public")
             self.entry(tx, "Nora Glasswing subscribed")
             self.entry(tx, "Register", locator="Nora Glasswing")
+            self.entry(tx, "Register", place_wording="House of Nora Glasswing")
             self.entry(tx, "Loose receipt", source_id=None)
             hidden = self.r.register_source(tx, title="Closed collection", access="restricted")
             self.entry(tx, "Separate source", source_id=hidden)
@@ -68,6 +69,12 @@ class SourceRecordTests(unittest.TestCase):
         build_from_database(self.fx.project, site)
         data = json.loads((site / "data/source-records.json").read_text())
         self.assertCountEqual(ids, [row["id"] for row in data])
+        def references():
+            script = (site / "data/references-directory.js").read_text()
+            return json.loads(script.split("=", 1)[1].strip().removesuffix(";"))["rows"]
+        self.assertCountEqual(ids, [row["record_id"] for row in references()])
+        self.assertTrue(all(row["tags"]["status"] == "Uncited record" for row in references()))
+        self.assertCountEqual([row["url"] for row in data], [row["url"] for row in references()])
         self.assertIn("101 uncited records", (site / "records.html").read_text())
         self.assertIn("Browse all 101 entries", (site / "sources.html").read_text())
         self.assertIn("source-records.html", (site / "early-records.html").read_text())
@@ -81,6 +88,54 @@ class SourceRecordTests(unittest.TestCase):
         self.assertNotIn("uncited records", (site / "records.html").read_text().lower())
         self.assertNotIn("source-records.html", (site / "early-records.html").read_text())
         self.assertIn("Receipt 000", (site / "data/records-index.json").read_text())
+        self.assertEqual(101, len(references()))
+        self.assertFalse(set(ids) & {row["record_id"] for row in references()})
         for path in ("source-records.html", "records/uncited/index.html", "data/source-records.json",
                      "data/source-records-directory.js", "browse/source-records-2.html"):
             self.assertFalse((site / path).exists(), path)
+
+    def test_source_guides_include_uncited_places_and_stated_dates_without_identifications(self):
+        with self.fx.write() as tx:
+            pid = self.r.create_place(tx, name="Old Bell Yard, Alderwick", region="Alderwick", access="public")
+            rid = self.entry(tx, "Bell repairs", id="ledger:1", place_id=pid, place_wording="Older place note", date_kind="between",
+                             date_start="1791", date_end="1794")
+            self.r.add_mention(tx, record_id=rid, name_as_written="Unnamed smith", access="public")
+        site = self.fx.root / "out"
+        build_from_database(self.fx.project, site)
+        body = (site / "data/references-directory.js").read_text()
+        row, = json.loads(body.split("=", 1)[1].strip().removesuffix(";"))["rows"]
+        self.assertNotIn("Unnamed smith", body)
+        self.assertNotIn("Older place note", body)
+        self.assertNotIn("links", row)
+        self.assertEqual([1794], row["other_years"])
+        self.assertEqual("source-records.html?record=ledger%3A1", row["url"])
+        index = (site / "data/search-records.js").read_text()
+        hits = [item for item in json.loads(index.split("=", 1)[1].strip().removesuffix(";"))
+                if item["u"] == row["url"]]
+        self.assertEqual(["Bell repairs"], [item["t"] for item in hits])
+        self.assertIn("Uncited record", hits[0]["s"])
+        self.assertEqual("Old Bell Yard, Alderwick", row["record_place"][1])
+        self.assertEqual(pid, row["record_place_id"])
+        self.assertEqual("Alderwick", row["tags"]["area"])
+        self.assertIn("Uncited record", body)
+        aliases = json.loads((site / "data/entry-points.json").read_text())
+        years = {name.rsplit("/", 2)[-2] for name in aliases if name.startswith("sources/") and "/alderwick/" in name}
+        self.assertIn("1791", years)
+        self.assertIn("1794", years)
+        self.assertNotIn("1793", years)
+
+    def test_an_unresolved_place_stays_searchable_without_creating_a_location(self):
+        with self.fx.write() as tx:
+            self.entry(tx, "Mill repairs", place_wording="West of the <mill>", date_original="1649")
+            self.entry(tx, "Rebinding", date_original="1651")
+        site = self.fx.root / "out"
+        build_from_database(self.fx.project, site)
+        data = (site / "data/references-directory.js").read_text()
+        row = json.loads(data.split("=", 1)[1].strip().removesuffix(";"))["rows"][0]
+        self.assertEqual(["", "West of the <mill>"], row["record_place"])
+        self.assertNotIn("record_place_id", row)
+        self.assertFalse(row["tags"].get("area"))
+        self.assertIn("West of the &lt;mill&gt;", (site / "source-records.html").read_text())
+        self.assertIn("West of the &lt;mill&gt;", (site / "sources.html").read_text())
+        self.assertIn("Through 1650 (1)", (site / "early-records.html").read_text())
+        self.assertFalse(json.loads((site / "data/site.json").read_text())["places"])

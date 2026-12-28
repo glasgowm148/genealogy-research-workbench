@@ -2318,6 +2318,10 @@ class BrowserSiteTests(unittest.TestCase):
         # Loaded on first use, not with the page.
         self.assertFalse(self.page.evaluate('"GENEALOGY_SEARCH_INDEX" in window'))
         box = self.search_box()
+        panel = self.page.locator('.site-search-panel')
+        self.assertEqual('polite', panel.locator('.site-search-count').get_attribute('aria-live'))
+        self.assertEqual('site-search-results', box.get_attribute('aria-controls'))
+        self.assertTrue(panel.locator('#site-search-results').is_hidden())
         box.fill('Lanternford')
         self.page.locator('.site-search-results:not([hidden])').wait_for()
         self.assertTrue(self.page.evaluate('Array.isArray(window.GENEALOGY_SEARCH_INDEX)'))

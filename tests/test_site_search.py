@@ -15,9 +15,7 @@ from genealogy.site import _owned, build_site
 LONG = "Ada Fable and Bram Fable are the couple married at Invented Parish in 1822, " * 3
 FORM = re.compile(r'<form class="site-search" role="search" action="((?:\.\./)?)catalogue\.html" method="get">'
                   r'<label class="sr-only" for="site-search-input">Search the site</label><svg [^>]*aria-hidden="true">.*?</svg>'
-                  r'<input id="site-search-input" type="search" name="q"[^>]*>'
-                  r'<div class="site-search-panel"><p class="site-search-count" aria-live="polite"></p>'
-                  r'<ul class="site-search-results" id="site-search-results" hidden></ul></div></form>')
+                  r'<input id="site-search-input" type="search" name="q"[^>]*></form>')
 
 
 def case() -> ResearchCase:
