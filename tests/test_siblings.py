@@ -13,7 +13,7 @@ from genealogy.models import (AccessLevel as A, Claim, Confidence as C, Event, L
                               Relationship)
 from genealogy.site import build_site
 from genealogy.sitecheck import check_site
-from tools.check_profiles import ProfileError, check_profiles
+from tools.check_profiles import ProfileError, check_family, check_profiles
 
 
 def person(pid, name, year, sex=None):
@@ -73,6 +73,30 @@ class RecordedSiblingTests(unittest.TestCase):
 
     def test_fixture_is_valid(self):
         self.assertEqual([], validate_case(sibling_case()))
+
+    def test_claim_shorthand_matches_only_a_single_claim_in_all_three_exports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paths = build_site(sibling_case(), ProjectConfig(), Path(directory), directory_urls=True)
+            people = {r["id"]: r for r in json.loads(paths["data/people-index.json"].read_text())}
+            entry = people["p0004"]
+            profile = json.loads(paths[entry["json_url"]].read_text())
+            network = json.loads(paths[entry["network_url"]].read_text())
+            copies = [network["relationships"], profile["relationships"]["siblings"],
+                      profile["presentation"]["relationships"]["siblings"]]
+            links = [next(r for r in rows if r["id"] == "p0001") for rows in copies]
+            for claims in (["c-sib"], [], ["c-sib", "other"]):
+                with self.subTest(claims=claims):
+                    for link in links:
+                        link["claim_ids"] = claims
+                        link["claim_id"] = "wrong"
+                    with self.assertRaisesRegex(ProfileError, "claim shorthand"):
+                        check_family(entry, profile, network, people)
+                    for link in links:
+                        if len(claims) == 1:
+                            link["claim_id"] = claims[0]
+                        else:
+                            del link["claim_id"]
+                    check_family(entry, profile, network, people)
 
     def test_check_every_profile_including_unmatched_and_derived_relatives(self):
         with tempfile.TemporaryDirectory() as directory:

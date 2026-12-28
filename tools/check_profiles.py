@@ -77,6 +77,9 @@ def check_family(entry, profile, network, people):
             require(row["relationship"] == group and other["id"] != entry["id"], "Invalid relative")
             require({row["subject_id"], row["object_id"]} == {entry["id"], other["id"]},
                     "Relationship endpoints differ")
+            claims = row.get("claim_ids")
+            require(isinstance(claims, list) and all(isinstance(c, str) and c for c in claims),
+                    "Invalid relationship claims")
             require(row["url"] == other["html_url"] and all(row[key] == other[key]
                     for key in ("name", "json_url", "network_url")), "Relative points to the wrong profile")
             if row["status"] != "disproved":
@@ -87,10 +90,14 @@ def check_family(entry, profile, network, people):
                 parents = set(entry["parent_ids"]).intersection(other["parent_ids"])
                 require(group == "siblings" and parents and sorted(parents) == row["shared_parent_ids"],
                         "Sibling link has no matching set of public parents")
-                require(row["status"] == "unknown" and not row["claim_ids"]
+                require(row["status"] == "unknown" and not claims
                         and "assessment_url" not in row and "relationship_id" not in row,
                         "Derived sibling link has an assessment")
                 derived += 1
+            if len(claims) == 1:
+                require(row.get("claim_id") == claims[0], "Relationship claim shorthand differs")
+            else:
+                require("claim_id" not in row, "Relationship claim shorthand is ambiguous")
         if group in fields:
             for suffix, values in (("_ids", list(active)), ("_names", list(active.values()))):
                 key = fields[group] + suffix
