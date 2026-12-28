@@ -142,6 +142,32 @@ class RecordsBrowserTests(unittest.TestCase):
         self.assertEqual(texts.last.input_value(), action.value.path().read_text())
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 391)
 
+    def test_notable_portrait_keeps_its_caption_and_source_after_filtering(self):
+        from test_reader import manuscript_example
+
+        paths, _ = manuscript_example(self.root / "portraits", portrait=True)
+        source, = [k for k in paths if k.startswith("references/r-") and k.endswith(".html")]
+        page = self.page
+        for width, height in ((1440, 960), (390, 844)):
+            with self.subTest(width=width):
+                page.set_viewport_size({"width": width, "height": height})
+                page.goto(self.base + "portraits/notables.html")
+                search = page.get_by_role("search", name="Filter this collection").get_by_role("searchbox")
+                figure = page.locator("figure.notable-portrait")
+                search.fill("unrelated entry")
+                figure.wait_for(state="detached")
+                search.fill("Arda")
+                image = figure.get_by_role("img", name="Arda & her sketchbook")
+                image.scroll_into_view_if_needed()
+                self.assertGreater(image.evaluate("async img => {await img.decode(); return img.naturalWidth}"), 0)
+                self.assertEqual("images/A%20%26%20B.png", figure.locator("a").first.get_attribute("href"))
+                self.assertNotIn("Withheld portrait", page.locator("body").inner_text())
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width + 1)
+                self.axe()
+                figure.get_by_role("link", name="Image source").click()
+                page.wait_for_url(self.base + "portraits/" + source)
+                self.assertIn("An invented entry for Arda.", page.locator("body").text_content())
+
     def test_authored_source_notebook_opens_from_an_old_bookmark_and_locates_a_record(self):
         from test_reader import manuscript_example
 

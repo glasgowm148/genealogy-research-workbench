@@ -117,7 +117,7 @@ def quay_records():
     return case
 
 
-def manuscript_example(root, extra=0, *, authored=False, shared=False):
+def manuscript_example(root, extra=0, *, authored=False, shared=False, portrait=False):
     """A fictional transcript and a one-pixel PNG stand in for an approved scan."""
     from base64 import b64decode
 
@@ -131,6 +131,12 @@ def manuscript_example(root, extra=0, *, authored=False, shared=False):
         case.add(Citation(cid, "book", record_title=f"Older register {i}", record_date=str(1800 + i), sensitivity=A.PUBLIC))
     case.add(Claim("name", "a", "name", "Arda", citation_ids=["r1", *additional], sensitivity=A.PUBLIC))
     case.add(Citation("r2", "book", locator="entry 2", transcription="Withheld reading", sensitivity=A.PRIVATE))
+    if portrait:
+        case.add(Claim("distinction", "a", "distinction", "Exhibited a sketch", sensitivity=A.PUBLIC))
+        case.add(Claim("portrait", "a", "portrait", "Arda & her sketchbook", ["r1"],
+                       status=ClaimStatus.SUPPORTED, sensitivity=A.PUBLIC))
+        case.add(Claim("private-caption", "a", "portrait", "Withheld portrait", ["r1"],
+                       status=ClaimStatus.SUPPORTED, sensitivity=A.PRIVATE))
     if authored:
         case.add_many([
             Place("port", "Fiction Quay", latitude=54.9, longitude=-4.2),
