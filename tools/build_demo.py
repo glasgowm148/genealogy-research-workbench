@@ -7,11 +7,12 @@ import argparse
 from pathlib import Path
 import shutil
 import tempfile
+import zipfile
 
 from genealogy.sitecheck import check_site
 from genealogy.store import NameInput, Research, open_project
 from genealogy.store.assets import prepare_managed, register_asset
-from genealogy.store.build import build_from_database
+from genealogy.store.build import SITE_MANIFEST, build_from_database
 from genealogy.store.operations import upgrade_cases
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -421,11 +422,43 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "output/alderwick-parity")
     parser.add_argument("--hosted", action="store_true", help="Use the public demo URL for canonical links and feeds")
+    parser.add_argument("--archive", type=Path, help="Write a new offline Alderwick ZIP outside the generated site")
     args = parser.parse_args()
     out = args.output.resolve()
+    if args.archive and (args.hosted or args.archive.resolve().is_relative_to(out) or args.archive.exists()):
+        parser.error("Choose a new archive path outside the offline build and omit --hosted")
     report, result = build_demo(out, hosted=args.hosted)
     print(f"{report['people']} people, {result['pages']} HTML pages, {result['internal_references']} local links checked")
     print(out / "index.html")
+    if args.archive:
+        archive_demo(out, result, args.archive)
+        print(args.archive)
+
+
+def archive_demo(out: Path, checked: dict, archive: Path) -> None:
+    """Package the generated reader and its approved files, excluding local build state."""
+    out = out.resolve()
+    if archive.resolve().is_relative_to(out):
+        raise ValueError("Keep the ZIP outside the site")
+    # The checked tree includes the standalone catalogue, timeline and
+    # GeoJSON exports as well as the site builder's own HTML manifest.
+    if out != Path(checked["site"]).resolve() or checked["broken"] or checked["missing_anchors"]:
+        raise ValueError("Use the checked demo site")
+    files = checked["files"] - {SITE_MANIFEST}
+    for name in files:
+        path = out / name
+        if (not path.is_relative_to(out) or "\\" in name or ":" in name or name != path.relative_to(out).as_posix()
+                or any(part.startswith(".") for part in Path(name).parts)
+                or path.resolve() != path or not path.is_file()):
+            raise ValueError("Unexpected path in the demo manifest")
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive, "x") as package:
+        for name in sorted(files):
+            # Fixed order, dates and permissions make repeat builds comparable.
+            entry = zipfile.ZipInfo("alderwick/" + name)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            package.writestr(entry, (out / name).read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
 
 
 def build_demo(out: Path, *, hosted: bool = False):

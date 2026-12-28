@@ -16,6 +16,8 @@ From a checkout with Python 3.11 or later, run `make demo`. On systems without M
 
 Open `output/alderwick-parity/index.html`. To choose a different destination, pass `--output PATH` to the script. The build works in a temporary project and checks the generated links before returning. It leaves these source fixtures untouched.
 
+For a portable copy, add `--archive output/alderwick.zip` to the script command. Choose a new filename outside the generated site. The archive includes the checked reader, its public downloads and the approved fictional sources. Extract the whole folder and open `alderwick/index.html`.
+
 1. Search for `Iona Harrow`. Follow her proposed father link to Otis (`Harrow-1767`). The 78% estimate and reasoning were entered by a fictional researcher. On Otis’s profile, compare the earlier text with the **Suggested biography** and download the proposed revision.
 2. In Iona’s **Sources**, follow **Chronology · Occupation** from the payment entry to her 1822 work. Return to **Sources** and open **Evidence · Occupation** to read the assessment. Open **Records & sources** and look up `engraved plates`. Read the fictional payment, the interpretation and its limitation. Compare the record's place with Iona's birthplace. On her profile, open the **Source notebook** and compare the illustrated newspaper notice with its transcription. Select **Read together** to see both documents and use **Reading guide** to highlight the lines about Otis.
 3. Open **Compare places and journeys**. Choose Iona and Otis, group the table by region and move the date range. For a direct link use `advanced-map.html?person=person%3Aiona&compare=person%3Aotis`.

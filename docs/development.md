@@ -111,13 +111,13 @@ An adapter returns `AdapterBatch`: typed neutral entities, private audit observa
 3. Install the wheel outside the checkout and check `init → import → build → check-links`.
 4. Inspect the fictional demo and validate documentation links. Install `.[browser,docs]` and run `python tools/readme_screenshots.py` for the README images alone, or use `python tools/browser_check.py --readme` to capture them in the same browser as the tests. The CI browser job retains the fictional `alderwick-gallery` for five days.
 5. Run `python tools/check_distribution.py dist` from a Git checkout to check the archives against tracked files. Check the release for real research, credentials, private captures and generated sites. The release job repeats the archive check before uploading anything.
-6. Commit, tag `vX.Y.Z`, push `main` and the tag, then publish the GitHub release:
+6. Build the fictional offline demo with `python tools/build_demo.py --archive output/alderwick.zip`. Commit, tag `vX.Y.Z`, push `main` and the tag, then publish the GitHub release.
 
    ```sh
-   gh release create vX.Y.Z dist/genealogy_research_workbench-X.Y.Z* --title "Genealogy Research Workbench X.Y.Z" --notes-file CHANGELOG.md
+   gh release create vX.Y.Z --verify-tag output/alderwick.zip --title "Genealogy Research Workbench X.Y.Z" --notes-file release-notes.md
    ```
 
-   Publishing the release runs `.github/workflows/release.yml`. That workflow rebuilds the distributions, checks that the version matches the tag, smoke-tests the wheel, and uploads it to PyPI.
+   Use the current version’s changelog entry for `release-notes.md`. Publishing the release runs `.github/workflows/release.yml`. That workflow rebuilds the distributions, checks that the version matches the tag, smoke-tests the wheel and uploads the packages to PyPI. Download its `dist` artifact, compare the checksums with PyPI and attach the same two files to the GitHub release.
 7. Update downstream consumers to the released commit and rerun their integration checks. Push the toolkit before any consumer commit that pins it.
 
 ### Publishing to PyPI (one-time setup)

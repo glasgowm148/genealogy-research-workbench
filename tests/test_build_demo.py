@@ -6,8 +6,9 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
-from tools.build_demo import DEMO, HOSTED_URL, NOTICE, build_demo
+from tools.build_demo import DEMO, HOSTED_URL, NOTICE, archive_demo, build_demo
 from tools.reader_contract import CONTRACT, examples, load
 
 
@@ -25,7 +26,7 @@ class DemoTests(unittest.TestCase):
     def test_public_copy_connects_reading_catalogue_and_profile(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "site"
-            build_demo(root)
+            _, result = build_demo(root)
             index = json.loads((root / "data/people-index.json").read_text())
             def dossier(pid):
                 path = next(row["json_url"] for row in index if row["id"] == pid)
@@ -54,6 +55,21 @@ class DemoTests(unittest.TestCase):
             self.assertEqual(before["with_assessed_parent"] + 1, after["with_assessed_parent"])
             self.assertIn('href="https://example.invalid/family/index.html"', (root / "index.html").read_text())
             self.assertFalse((root / ".nojekyll").exists())
+            image = "images/Fennwick-Gazette-1822-05-18.png"
+            self.assertEqual((root / image).read_bytes(), (DEMO / "input/fennwick-gazette.png").read_bytes())
+            archive = root.parent / "alderwick.zip"
+            (root / "local.txt").write_text("Unrelated working file")
+            archive_demo(root, result, archive)
+            with zipfile.ZipFile(archive) as package:
+                self.assertIsNone(package.testzip())
+                self.assertIn(b"https://example.invalid/family/index.html", package.read("alderwick/index.html"))
+                self.assertEqual({"alderwick/" + path for path in result["files"] if not path.startswith(".")},
+                                 set(package.namelist()))
+                self.assertEqual((root / image).read_bytes(), package.read("alderwick/" + image))
+            with self.assertRaises(FileExistsError):
+                archive_demo(root, result, archive)
+            with self.assertRaises(ValueError):
+                archive_demo(root, result, root / "archive.zip")
             build_demo(root, hosted=True)
             self.assertTrue((root / ".nojekyll").is_file())
             self.assertIn(f'href="{HOSTED_URL}index.html"', (root / "index.html").read_text())
@@ -78,8 +94,6 @@ class DemoTests(unittest.TestCase):
             self.assertIn('id="research-gap-1"', county)
             self.assertIn("Check the Thimble Cross household register for 1822.", county)
             self.assertIn("Have a record for this question?", county)
-            image = "images/Fennwick-Gazette-1822-05-18.png"
-            self.assertEqual((root / image).read_bytes(), (DEMO / "input/fennwick-gazette.png").read_bytes())
             self.assertFalse(list(root.rglob("fennwick-gazette.svg")))
             profiles = []
             for script in (root / "data/notebooks").glob("p-*.js"):

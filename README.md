@@ -26,6 +26,8 @@ Imports and builds run on your computer with **no runtime dependencies or networ
 
 Run `make demo` from a checkout, then open `output/alderwick-parity/index.html`. Search for `Iona Harrow`, follow the evidence for the proposed father and read the published payment entry. The [reader guide](docs/parity.md) maps the Glasgow site’s sections to the workbench and explains which features depend on extra research.
 
+To share the fictional example offline, run `PYTHONPATH=src python tools/build_demo.py --archive output/alderwick.zip`. Extract the whole ZIP and open `alderwick/index.html`. Keep its subfolders together so searches, source images and links work.
+
 ![Alderwick Family Study home page with a searchable tree, a radial diagram and a featured biography](docs/images/overview.webp)
 
 | Find a person | Read a dossier |
