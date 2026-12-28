@@ -456,6 +456,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     archive_page = ({row["id"]: (len(dated) - 1 - index) // FINDINGS_PER_PAGE + 1 for index, row in enumerate(dated)}
                     if len(dated) > LATEST_FINDINGS else {})
     compact_findings = len(project["findings"]) > INLINE_LIMIT
+    # Family order and duplicate comparisons use actual births, never baptism proxies.
+    birth_dates = {pid: (vital_event(events_by_person[pid], "birth", proxies=False) or {}).get("date") for pid in people}
+    birth_order = {pid: date_sort_key(date) for pid, date in birth_dates.items()}
     compact_people = len(people) > INLINE_LIMIT
     compact_relationships = len(project["relationships"]) > INLINE_LIMIT
     compact_claims = len(project["claims"]) > INLINE_LIMIT
@@ -963,10 +966,9 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
 
     def kin(pid: str) -> tuple[list[dict[str, Any]], list[tuple[dict[str, Any], str]], list[dict[str, Any]]]:
         """Parent, partner and child links in the order the family section lists them."""
-        birth = lambda p: date_sort_key(next((e.get("date") for e in events_by_person[p] if e["kind"] == "birth"), None))
         return (sorted(parents_of[pid], key=lambda r: (person_name(r["object_id"]), r["id"])),
                 sorted(partners_of[pid], key=lambda item: (person_name(item[1]), item[0]["id"])),
-                sorted(children_of[pid], key=lambda r: (birth(r["subject_id"]), person_name(r["subject_id"]))))
+                sorted(children_of[pid], key=lambda r: (birth_order[r["subject_id"]], person_name(r["subject_id"]))))
 
     def family(pid: str) -> str:
         """Parents, partners, children and siblings, each with its own recorded label.
@@ -1012,7 +1014,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             else:
                 recorded.setdefault(other, row)
         sibling_items = []
-        for sibling in sorted(set(siblings) | set(recorded), key=lambda s: (date_sort_key(next((e.get("date") for e in events_by_person[s] if e["kind"] == "birth"), None)), person_name(s), s)):
+        for sibling in sorted(set(siblings) | set(recorded), key=lambda s: (birth_order[s], person_name(s), s)):
             shared, row = siblings.get(sibling, set()), recorded.get(sibling)
             in_common = "two recorded parents in common" if len(shared) >= 2 else "shares a recorded parent"
             if row is None:
@@ -2359,7 +2361,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         years = sorted(y for pid in members for e in events_by_person[pid] if e["kind"] in ("birth", "death", "baptism", "christening", "burial") and (y := year_of(e.get("date"))))
         where = Counter(e["place_id"] for pid in members for e in events_by_person[pid] if e.get("place_id") in places)
         founders = [pid for pid in members if not any(canonical_surname(r["object_id"]) == name for r in parents_of[pid])]
-        founders.sort(key=lambda pid: (date_sort_key(next((e.get("date") for e in events_by_person[pid] if e["kind"] == "birth"), None)), person_name(pid)))
+        founders.sort(key=lambda pid: (birth_order[pid], person_name(pid)))
         label = name or "No surname recorded"
         link = f'catalogue.html?surname={quote(name)}' if name else "catalogue.html"
         spellings = Counter(surname(pid) for pid in members)
@@ -2384,7 +2386,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     connected = sorted((members for members in components.values() if len(members) > 1), key=lambda m: (-len(m), min(m)))
     singles = sum(1 for members in components.values() if len(members) == 1)
     def earliest_of(members: list[str]) -> str:
-        return min(members, key=lambda pid: (date_sort_key(next((e.get("date") for e in events_by_person[pid] if e["kind"] == "birth"), None)), person_name(pid)))
+        return min(members, key=lambda pid: (birth_order[pid], person_name(pid)))
 
     def group_name(members: list[str]) -> str:
         """A connected group named for what it is, e.g. "Group of 42 people around Ada Fable", on branches and progress alike."""
@@ -2393,8 +2395,8 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     component_rows = []
     for number, members in enumerate(connected[:60], 1):
         names = Counter(canonical_surname(pid) for pid in members if surname(pid))
-        years = sorted(y for pid in members for e in events_by_person[pid] if e["kind"] == "birth" and (y := year_of(e.get("date"))))
-        earliest = min(members, key=lambda pid: (date_sort_key(next((e.get("date") for e in events_by_person[pid] if e["kind"] == "birth"), None)), person_name(pid)))
+        years = sorted(y for pid in members if (y := year_of(birth_dates[pid])))
+        earliest = min(members, key=lambda pid: (birth_order[pid], person_name(pid)))
         component_rows.append(f'<tr><td><a href="tree.html?person={quote(earliest)}">{_text(group_name(members))}</a>{branch_story(members)}</td><td>{len(members)}</td><td>{_text(", ".join(n for n, _ in names.most_common(3)) or "—")}</td><td>{_text(f"{years[0]}–{years[-1]}" if years else "—")}</td><td>{ref(earliest)}</td></tr>')
     pages["branches.html"] = ('<p class="reader-links family-browse"><a href="family-groups.html">Browse family groups</a> · '
                               '<a href="data.html">Download research data</a></p><p class="eyebrow">Families &amp; places</p>'
@@ -2957,10 +2959,6 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
     def statistics() -> str:
         """Counts of the public projection only: a withheld person or record is never counted, so a table
         describes what is published. A table with nothing to count is left out."""
-        def recorded(pid: str, kinds: tuple[str, ...], key: str) -> dict[str, Any] | None:
-            # The first event of the first kind recorded with a date (or place), as the dossier's opening sentence reads it.
-            return next((e for kind in kinds for e in events_by_person[pid] if str(e["kind"]).casefold() == kind and e.get(key)), None)
-
         def table(key: str, heading: str, columns: tuple[str, ...], rows: list[tuple[tuple[str, ...], int]], note: str = "", once: int = 0) -> tuple[str, str]:
             """A chart card: ``rows`` are (escaped cells, count) in reading order; bars sit on a track scaled to the largest count.
             ``once`` counts the names left out because a single person bears them, so a long tail of ones does not fill the card."""
@@ -2980,11 +2978,12 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         ranked = lambda counts: sorted(counts.items(), key=lambda item: (-item[1], str(item[0]).casefold()))
         region_of = {p["id"]: region for region, members in regions.items() for p in members}
         region_link = lambda region: f'<a href="{region_pages[region][0] if compact_places else "places.html#" + _anchor("region:" + region)}">{_text(region)}</a>'
-        births = {pid: recorded(pid, ("birth", "baptism", "christening"), "date") for pid in people}
-        centuries = Counter(year // 100 * 100 for e in births.values() if e and (year := year_of(e["date"])))
+        # Keep the date and region on the same account as the profile, including reviewed alternatives.
+        births = {pid: vital_event(events_by_person[pid], "birth") or {} for pid in people}
+        centuries = Counter(year // 100 * 100 for e in births.values() if (year := year_of(e.get("date"))))
         undated = len(people) - sum(centuries.values())
-        birth_region = {pid: region_of.get((recorded(pid, ("birth", "baptism", "christening"), "place_id") or {}).get("place_id")) for pid in people}
-        death_region = {pid: region_of.get((recorded(pid, ("death", "burial"), "place_id") or {}).get("place_id")) for pid in people}
+        birth_region = {pid: region_of.get(event.get("place_id")) for pid, event in births.items()}
+        death_region = {pid: region_of.get((vital_event(events_by_person[pid], "death") or {}).get("place_id")) for pid in people}
         born_in = Counter(region for region in birth_region.values() if region)
         if set(born_in) <= {UNPLACED_REGION}:  # no birthplace names a broader jurisdiction: nothing to group
             born_in.clear()
@@ -3001,7 +3000,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             born = birth_region[pid]
             died = death_region[pid]
             external = " ".join(i["value"] for i in person.get("external_ids", []) if i.get("value"))
-            cohort_rows.append([pid, person_name(pid), people_urls[pid], vital_year((births[pid] or {}).get("date")),
+            cohort_rows.append([pid, person_name(pid), people_urls[pid], vital_year(births[pid].get("date")),
                                 forename(pid), canonical_surname(pid), cohorts.sex_label(sex.get(pid)),
                                 "" if born == UNPLACED_REGION else born, "" if died == UNPLACED_REGION else died, external])
         given = Counter(name for pid in people if (name := forename(pid)))
@@ -3222,8 +3221,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         born: dict[str, int | None] = {}
         places_of: dict[str, set[str]] = {}
         for pid in people:
-            birth = next((e for e in events_by_person[pid] if e["kind"] == "birth" and year_of(e.get("date"))), None)
-            born[pid] = vital_year(birth["date"]) if birth else None
+            born[pid] = vital_year(birth_dates[pid])
             places_of[pid] = {e["place_id"] for e in events_by_person[pid] if e.get("place_id") in places}
         related = {frozenset((r["subject_id"], r["object_id"])) for r in project["relationships"]}
         first_name = lambda pid: next((n for n in people[pid].get("names", []) if n.get("value")), {})
@@ -3274,8 +3272,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
             if n > 1:
                 extra_titles[page_url(n)] = ("duplicates", f"Possible duplicates, page {n}")
 
-        deaths = {pid: next((year for e in events_by_person[pid]
-                             if e["kind"] == "death" and (year := vital_year(e.get("date")))), None) for pid in people}
+        deaths = {pid: vital_year((vital_event(events_by_person[pid], "death", proxies=False) or {}).get("date")) for pid in people}
         ranked = duplicate_leads.rank(shown, born, deaths, places_of, project["relationships"],
                                       config.grades, PARENT_KINDS, PARTNER_KINDS)
         for match in ranked:
@@ -3380,7 +3377,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         if not heads:
             return ""
         _, pid = heads[0]
-        born = lambda c: (date_sort_key(next((e.get("date") for e in events_by_person[c] if e["kind"] == "birth"), None)), person_name(c).casefold(), c)
+        born = lambda c: (birth_order[c], person_name(c).casefold(), c)
         rings = sun_rings(sun_tree(pid, children_by_parent, born))
         drawn, slices = [], 0
         for ring in rings:  # whole generations only, so a crowded ring is counted, not half drawn
@@ -4348,7 +4345,7 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         person without recorded parents sits beside a partner who has them, or an older one; that person's
         children are listed under the partner. Returns each group's title, roots and size, the children under each
         person and the partners beside each person."""
-        born = lambda pid: (date_sort_key(next((e.get("date") for e in events_by_person[pid] if e["kind"] == "birth"), None)), person_name(pid), pid)
+        born = lambda pid: (birth_order[pid], person_name(pid), pid)
         live = lambda r: not rejected(r) and r["subject_id"] != r["object_id"] and r["subject_id"] in people and r["object_id"] in people
         primary = {pid: min(links, key=lambda r: (r.get("confidence") not in ("documented", "probable"), born(r["object_id"])))["object_id"]
                    for pid in people if (links := [r for r in parents_of[pid] if live(r)])}
@@ -4480,11 +4477,11 @@ def build_site(case: ResearchCase, config: ProjectConfig, directory: Path, *, di
         birth_regions, birth_years, links = {}, {}, defaultdict(list)
         for pid in people:
             ev = events_by_person[pid]
-            vital = [event for kind in ("birth", "baptism", "christening") for event in ev if event["kind"] == kind]
-            first = next((places[e["place_id"]] for e in (*vital, *ev) if e.get("place_id") in places), None)
+            vital = vital_event(ev, "birth") or {}
+            first = next((places[e["place_id"]] for e in (vital, *ev) if e.get("place_id") in places), None)
             region = place_region_of(first) if first else ""
             birth_regions[pid] = (first["name"] if region == UNPLACED_REGION else region) or "Location unknown"
-            birth_years[pid] = next((year_of(e["date"]) for e in vital if year_of(e.get("date"))), None)
+            birth_years[pid] = year_of(vital.get("date"))
             links[pid] = [(r["object_id"], assessed_as(r) in ("documented", "probable"))
                           for r in parents_of[pid] if not rejected(r)]
         preview = canopy(*atlas_layout, birth_regions, birth_years, links)

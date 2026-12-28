@@ -274,8 +274,8 @@ class PublicationAndBuild(unittest.TestCase):
         self.assertEqual({"birth": event}, next(p for p in shared_data(out)["people"] if p["id"] == pid)["vital_events"])
         people = json.loads((out / "data/people-index.json").read_text())
         index = next(p for p in people if p["id"] == pid)
-        self.assertEqual(("estimated", "North <Quay>", []),
-                         (index["birth_status"], index["birth_place"], index["locations"]))
+        self.assertEqual((1826, "estimated", "North <Quay>", []),
+                         (index["birth_year"], index["birth_status"], index["birth_place"], index["locations"]))
         mapped = json.loads((out / "data/catalogue-map-people.json").read_text())
         row = next(p for p in mapped if p["id"] == pid)
         self.assertEqual(("1826", "estimated"), (row["birth"], row["birth_status"]))
