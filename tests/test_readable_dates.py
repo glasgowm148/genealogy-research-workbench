@@ -112,14 +112,18 @@ class ReadableSiteTests(unittest.TestCase):
 
     def test_event_dates_honour_their_precision_and_keep_the_recorded_value(self):
         ada = self.dossier("p0001")
-        self.assertIn('<strong><time datetime="1754" data-date="1754-01-01">1754</time> · birth</strong>', ada)
-        self.assertIn('<strong><span class="date" data-date="ABT 1808">c. 1808</span> · death</strong>', ada)
+        birth = '<time datetime="1754" data-date="1754-01-01">1754</time>'
+        death = '<span class="date" data-date="ABT 1808">c. 1808</span>'
+        for markup, kind in ((birth, "birth"), (death, "death")):
+            self.assertIn(f'<strong class="event-date">{markup}</strong>'
+                          f'<div class="event-entry"><strong>{kind}</strong>', ada)
         self.assertIn('<time datetime="1777-06" data-date="1777-06-01">Jun 1777</time>', ada)
         self.assertNotIn(">1754-01-01<", ada)
         cara = self.dossier("p0003")
         self.assertIn('<time datetime="1780-05-24" data-date="24 MAY 1780">24 May 1780</time>', cara)
         timeline = self.page("timeline.html")
-        self.assertIn('data-date="1754-01-01">1754</time>', timeline)
+        self.assertIn(f'<strong>{birth} · birth</strong>', timeline)
+        self.assertIn(f'<strong>{death} · death</strong>', timeline)
 
     def test_the_opening_sentence_reads_its_dates(self):
         intro = text(re.search(r'<p class="lead intro">(.*?)</p>', self.dossier("p0001"))[1], "")
