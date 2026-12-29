@@ -57,7 +57,7 @@ These 1440 × 1000 screenshots show the [fictional Alderwick demo](examples/demo
 
 ### What a site contains
 
-Press **/** or **Ctrl/⌘ K** to search the site. Use the arrow keys to browse starting points or matches. **All** keeps places, records and research visible even when a surname matches hundreds of people. Choose a category to page through its results.
+Press **/** or **Ctrl/⌘ K** to search the site. Use the arrow keys to browse starting points or matches. **All** keeps places, records and research visible even when a surname matches hundreds of people. Choose a category to page through its results. Searching a former public ID opens the current profile and its family evidence.
 
 On a biography, open **Life and records → Explore the dated records**. **Record detail** shows the document date separately from the event date. Open the original record page or follow **Source register** back to the numbered citation.
 

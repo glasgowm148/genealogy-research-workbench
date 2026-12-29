@@ -2798,7 +2798,10 @@ class Reader:
         # even when a date or another identifier filled that subtitle.
         for pid, person in self.people.items():
             names = [n["value"] for n in person.get("names", []) if n.get("value")]
-            ids = [pid, *(i["value"] for i in person.get("external_ids", []) if i.get("value"))]
+            # Former public IDs are search aliases for this one current
+            # profile. Never create another person or duplicate a family link.
+            ids = list(dict.fromkeys([pid, *(i["value"] for i in person.get("external_ids", []) if i.get("value")),
+                                      *person.get("former_ids", [])]))
             self.search_rows.append({"k": "identity", "u": self.urls[pid], "ids": ids, "names": names})
         self.files["data/search-records.js"] = (
             "window.GENEALOGY_SEARCH_RECORDS=" + script_data(self.search_rows) + ";\n"

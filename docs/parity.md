@@ -1,6 +1,6 @@
 # Glasgow reader and workbench feature map
 
-The [Glasgow Surname Project](https://glasgow.phenotype.dev/) is the reference for the workbench reader. The desktop and phone reference views were captured on 27 December 2026. On 28 December we checked the local builders through revision `5e4d6fe38c17`, the published code at `a254138c4ea6` and the public site’s shared styles and scripts. Glasgow’s people, research, site credentials and record copies stay in that project.
+The [Glasgow Surname Project](https://glasgow.phenotype.dev/) is the reference for the workbench reader. The desktop and phone reference views were captured on 27 December 2026. On 29 December we reviewed the local dossier builder through revision `bc9f5cdff70b` and verified the published reader code at `69835865d346`. The workbench keeps a current profile’s assessed relationships when readers follow a former public ID. A shared name alone never transfers a parent assessment. Glasgow’s people, research, site credentials and record copies stay in that project.
 
 Run `make demo` from a checkout to build and check a [fictional example](../examples/demo/README.md). Open `output/alderwick-parity/index.html` to explore it. No account or remote service is needed.
 

@@ -2442,6 +2442,24 @@ class BrowserSiteTests(unittest.TestCase):
         finally:
             nojs.close()
 
+    def test_search_for_a_former_id_opens_the_current_family_not_a_namesake(self):
+        from test_former_ids import assessed_case, config, page
+
+        build_site(assessed_case(), config(), self.root / 'merged', directory_urls=True)
+        base = urljoin(self.base, '../merged/')
+        self.page.goto(base + 'index.html')
+        box = self.search_box()
+        box.fill('FABLE-OLD-1')
+        matches = self.page.locator('.site-search-group a')
+        matches.first.wait_for()
+        self.assertEqual(1, matches.count())
+        self.assertIn('Ada Fable', matches.first.inner_text())
+        box.press('Enter')
+        self.page.wait_for_url(base + page('p0001'))
+        family = self.page.locator('#family-question')
+        self.assertIn('Tobin Fable', family.inner_text())
+        self.assertIn('Probable', family.inner_text())
+
     def test_empty_category_can_search_every_section_without_retyping(self):
         self.page.goto(self.base + 'index.html')
         self.page.keyboard.press('ControlOrMeta+k')

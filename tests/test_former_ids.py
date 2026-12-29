@@ -13,7 +13,7 @@ from genealogy.case import CaseStore, ResearchCase, validate_case
 from genealogy.cli import main
 from genealogy.config import ProjectConfig
 from genealogy.importing import import_file
-from genealogy.models import AccessLevel as A, Event, Finding, LivingStatus as L, Name, Person, Study
+from genealogy.models import AccessLevel as A, Confidence, Event, Finding, LivingStatus as L, Name, Person, Relationship, Study
 from genealogy.site import DATA_FILES, _owned, build_site
 from genealogy.sitecheck import check_site
 from tools.check_profiles import ProfileError, check_profiles
@@ -35,6 +35,14 @@ def case(ada_former=("p0009", "fable-old-1"), **extra):
         *extra.get("records", []),
     ])
     return result
+
+
+def assessed_case():
+    """One recorded parent, two former identifiers and an unrelated namesake."""
+    return case(records=[
+        Relationship("father", "p0001", "p0002", "father", confidence=Confidence.PROBABLE, sensitivity=A.PUBLIC),
+        Person("namesake", names=[Name("Ada Fable", surname="Fable")], living=L.DECEASED, sensitivity=A.PUBLIC),
+    ])
 
 
 def config(base_url=None):
@@ -118,6 +126,23 @@ class StubTests(unittest.TestCase):
         root = Path(temp.name)
         build_site(built or case(), config(base_url), root)
         return root
+
+    def test_former_ids_index_the_single_current_profile_and_its_recorded_parent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = assessed_case()
+            self.assertEqual([], validate_case(data))
+            build_site(data, config(), root, directory_urls=True)
+            search = (root / "data/search-records.js").read_text().split("=", 1)[1].strip().rstrip(";")
+            aliases = [r for r in json.loads(search) if r["k"] == "identity"]
+            for former in ("p0009", "fable-old-1"):
+                self.assertEqual([page("p0001")], [r["u"] for r in aliases if former in r["ids"]])
+            profile = json.loads((root / page("p0001")).with_suffix(".json").read_text())
+            self.assertEqual([("p0002", "probable")],
+                             [(p["id"], p["status"]) for p in profile["relationships"]["parents"]])
+            unrelated = json.loads((root / page("namesake")).with_suffix(".json").read_text())
+            self.assertEqual([], unrelated["relationships"]["parents"])
+            self.assertEqual(2, check_profiles(root, expected=3)["former_profile_redirects"])
 
     def test_each_former_id_has_a_stub_that_leads_to_the_current_page(self):
         root = self.build()
